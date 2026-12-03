@@ -1060,7 +1060,9 @@ public class SkallPlugin: CAPPlugin, CAPBridgedPlugin {
             // rull: simulator-sjekken ber nettsiden bla nedover, så bildet viser linja i krympet stand
             let env = ProcessInfo.processInfo.environment
             var svar: [String: Any] = ["ok": true, "fane": i.map { s.faner[$0] } ?? s.valgtFane, "flere": true,
-                                       "rull": env["MV_RULL"] == "1", "sjekk": env["MV_SJEKK"] == "1", "moerk": env["MV_MORK"] == "1"]
+                                       "rull": env["MV_RULL"] == "1", "sjekk": env["MV_SJEKK"] == "1", "moerk": env["MV_MORK"] == "1",
+                                       // Simulator-sjekken: testnøkkelen, så rommene den lager ser lekene som ikke er sluppet ennå
+                                       "tester": env["MV_SJEKK"] == "1" ? (env["MV_TESTER"] ?? "") : ""]
             if let i = i, let u = s.hentVentende(i) { svar["gaaTil"] = u }
             call.resolve(svar)
             s.brukStartfane()

@@ -146,6 +146,10 @@ jobs:
             -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build/xcodebuild.log | grep -E "error:|warning: .*\.swift|BUILD|Compiling" || true
           grep -q "BUILD SUCCEEDED" build/xcodebuild.log
       - name: Starter appen og tar skjermbilder
+        env:
+          # Testnøkkelen: rommene sjekken lager (curl-verten og appen) ser også lekene som ikke er sluppet ennå (src/lib/godkjente.ts)
+          TESTER: ${{ secrets.TESTER_NOKKEL }}
+          SIMCTL_CHILD_MV_TESTER: ${{ secrets.TESTER_NOKKEL }}
         run: |
           UDID=${{ steps.sim.outputs.udid }}
           # Oppvarmingen (forrige steg) startet simulatoren på norsk og Maestro-driveren i bakgrunnen: vent til den er ferdig
@@ -188,7 +192,7 @@ jobs:
           API=https://www.mittvors.no/api/rom
           KODE=""
           if med flere; then
-          R=$(curl -fsS -X POST "$API" -H 'content-type: application/json' -d '{"navn":"Vert","lang":"no"}' || echo '{}')
+          R=$(curl -fsS -X POST "$API" -H 'content-type: application/json' -H "x-tester: $TESTER" -d '{"navn":"Vert","lang":"no"}' || echo '{}')
           KODE=$(node -pe 'JSON.parse(process.argv[1]).kode || ""' "$R"); VID=$(node -pe 'JSON.parse(process.argv[1]).id || ""' "$R"); VPOL=$(node -pe 'JSON.parse(process.argv[1]).pollett || ""' "$R")
           echo "rom for flere: $KODE" >> skjermbilder/maestro.txt
           fi
