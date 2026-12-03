@@ -206,7 +206,8 @@ struct LekerSkjerm: View {
         .padding(.horizontal, 16).padding(.top, 4)
     }
 
-    /// Kortene i «Spill fra hver sin telefon»: bildet, navnet, antall og Pluss/Gratis
+    /// Kortene i «Spill fra hver sin telefon»: bildet, navnet, antall og Pluss/Gratis.
+    /// Navnet har alltid plass til to linjer, så alle kortene i rutenettet blir like høye (kort og lange navn).
     private func stortKort(_ l: LekeKort) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack {
@@ -215,7 +216,7 @@ struct LekerSkjerm: View {
             }
             .frame(height: 92).clipped()
             VStack(alignment: .leading, spacing: 4) {
-                Text(l.navn.uppercased()).font(.archivo(15, vekt: 900)).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
+                Text(l.navn.uppercased()).font(.archivo(15, vekt: 900)).lineLimit(2, reservesSpace: true).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
                 HStack(spacing: 6) {
                     HStack(spacing: 3) { Image(systemName: "person.2").font(.system(size: 11, weight: .bold)); Text(l.pl).font(.archivo(12, vekt: 700)) }.opacity(0.7)
                     merke(l.pluss)
