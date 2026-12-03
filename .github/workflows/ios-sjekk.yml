@@ -4,7 +4,8 @@
 # Kjøres av seg selv på greiner som heter swift/… og ellers når du trykker «Run workflow».
 # Raskere: på en push testes bare lekene greina har endret (pluss grunntesten: start og lobby). Endres noe felles
 # (skallet, RomKlient, Tema, nettsidene utenom rom.js …), testes alt. «[sjekk alle]» i commit-meldingen tvinger alt;
-# «Run workflow» tester alt, eller bare flytene du skriver inn.
+# «Run workflow» tester alt, eller bare flytene du skriver inn. En tom commit starter ingenting (paths-filteret under):
+# en push må endre minst én fil i ios/, src/ eller denne fila.
 name: iPhone-app sjekk (simulator)
 
 on:
