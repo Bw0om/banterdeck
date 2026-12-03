@@ -4620,7 +4620,7 @@ export function startRom(LEKNAVN, LANG) {
   }
   function nrSporsmal(s, liten) {
     var r = s.runde, regel = r && s.nyRunde && s.fase === 'spm' && r.regel ? '<p class="nr-regel">' + esc(r.regel) + '</p>' : '';
-    return '<div class="nr-kort' + (liten ? ' liten' : '') + (r && r.finale ? ' finale' : '') + '">' + nrRundeMerke(s) + '<span class="nr-type">' + esc(TYPER[s.type] || TYPER[s.qtype] || '') + '</span>' + (erVert() && s.fase === 'spm' ? '<span class="nr-les">' + T('Les det høyt', 'Read it out loud') + '</span>' : '') +
+    return '<div class="nr-kort' + (liten ? ' liten' : '') + (r && r.finale ? ' finale' : '') + '">' + nrRundeMerke(s) + '<span class="nr-type">' + esc(TYPER[s.spmType] || TYPER[s.qtype] || '') + '</span>' + (erVert() && s.fase === 'spm' ? '<span class="nr-les">' + T('Les det høyt', 'Read it out loud') + '</span>' : '') +
       regel + '<p>' + esc(s.q) + '</p></div>';
   }
   function nrTastatur(s) {
@@ -4700,7 +4700,7 @@ export function startRom(LEKNAVN, LANG) {
     }
     var spm = s.fase === 'spm', har = s.harSvart || [], mitt = s.mittSvar;
     d.frist = spm ? s.frist || 0 : 0;
-    d.sporsmal = { type: (s.runde ? s.runde.navn + ' · ' : '') + (TYPER[s.type] || TYPER[s.qtype] || ''), les: vert && spm ? T('Les det høyt', 'Read it out loud') : '', q: String(s.q || '') };
+    d.sporsmal = { type: (s.runde ? s.runde.navn + ' · ' : '') + (TYPER[s.spmType] || TYPER[s.qtype] || ''), les: vert && spm ? T('Les det høyt', 'Read it out loud') : '', q: String(s.q || '') };
     if (spm) {
       d.spm = { qtype: s.qtype, mitt: mitt || '', mangler: alle.length - har.length,
         alt: s.alt ? s.alt.map(function (a, i) { return { bokstav: 'ABCD'.charAt(i), tekst: a, valgt: mitt === a }; }) : [],

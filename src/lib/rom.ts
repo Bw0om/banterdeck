@@ -3198,8 +3198,8 @@ function nyeVisning(s: any, meg: any, data: any) {
     const topp = (o: any) => { let id: any = null, n = 0; Object.keys(o || {}).forEach((k) => { if (o[k] > n) { n = o[k]; id = k; } }); return id ? { id, n } : null; };
     return {
       fase: s.fase, i: s.i, antall: s.sporsmal.length, uke: s.uke, rid: s.rid || null, qtype: q ? nrType(q) : null, alt: s.alt, vert: data.vert,
-      // Format 2: den egentlige typen, runden (nyRunde = første spørsmål i runden), vanskelighet 1–3 og enheten på nærmest-spørsmål
-      type: q ? q.type : null, runde, nyRunde: !!runde && (!forrige || forrige.runde !== q.runde), vansk: (q && q.vanskelighet) || 0, enhet: (q && q.enhet) || '',
+      // Format 2: den egentlige typen (spmType – ikke «type», som er spillets type og må forbli «nyhetsrunden»), runden (nyRunde = første spørsmål i runden), vanskelighet 1–3 og enheten på nærmest-spørsmål
+      spmType: q ? q.type : null, runde, nyRunde: !!runde && (!forrige || forrige.runde !== q.runde), vansk: (q && q.vanskelighet) || 0, enhet: (q && q.enhet) || '',
       godtas: aapen && q && Array.isArray(q.godtas) ? q.godtas : [],
       lengde: s.lengde || s.sporsmal.length, totalt: (s.alle || s.sporsmal).length,
       // Spørsmålet står på alle telefonene (og TV-en). Verten leser det fortsatt høyt.
