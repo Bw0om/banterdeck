@@ -1,13 +1,10 @@
-utvalg: flere nyhetsrunden spill  
-===== varm =====
-Running on iPhone 17 - iOS 26.4 - 21F13BF5-6982-4D62-8FCC-3133DF4D96E3
+===== varm (i bakgrunnen) ===== ferdig 18:38:30, kode 0
++ echo 'simulatoren er oppe 18:31:06'
+simulatoren er oppe 18:31:06
  > Flow varm
 Wait for animation to end... COMPLETED
-===== varm =====
-Running on iPhone 17 - iOS 26.4 - 21F13BF5-6982-4D62-8FCC-3133DF4D96E3
- > Flow varm
-Wait for animation to end... COMPLETED
-===== spill =====
+utvalg: flere leker nyhetsrunden spill  
+===== spill ===== 18:39:51
 Running on iPhone 17 - iOS 26.4 - 21F13BF5-6982-4D62-8FCC-3133DF4D96E3
  > Flow spill
 Take screenshot 10-start... COMPLETED
@@ -15,12 +12,7 @@ Tap on (Optional) id: start-navn... COMPLETED
 Wait for animation to end... COMPLETED
 Input text Sjekk... COMPLETED
 Run flow when "Sjekk" is not visible...
-  Tap on (Optional) "Navnet ditt"... COMPLETED
-  Wait for animation to end... COMPLETED
-  Tap on (Optional) id: start-navn... COMPLETED
-  Wait for animation to end... COMPLETED
-  Input text Sjekk... COMPLETED
-Run flow when "Sjekk" is not visible... COMPLETED
+Run flow when "Sjekk" is not visible... SKIPPED
 Take screenshot 11-start-navn... COMPLETED
 Tap on (Optional) "(?is)lag rom.*"... COMPLETED
 Assert that "(?is)alle lekene.*" is visible... COMPLETED
@@ -28,8 +20,10 @@ Take screenshot 12-lobby... COMPLETED
 Tap on "(?is)alle lekene.*"... COMPLETED
 Assert that "Velg lek" is visible... COMPLETED
 Take screenshot 13-velger... COMPLETED
-Swipe from (50%, 30%) to (50%, 95%) in 400 ms... COMPLETED
+Swiping in DOWN direction on "Velg lek"... COMPLETED
 Wait for animation to end... COMPLETED
+Run flow when "Velg lek" is visible...
+Run flow when "Velg lek" is visible... SKIPPED
 Take screenshot 13b-lobby-igjen... COMPLETED
 Tap on "(?is)mer.*tv.*qr.*"... COMPLETED
 Assert that "Lukk" is visible... COMPLETED
@@ -37,9 +31,59 @@ Take screenshot 14-lobby-mer... COMPLETED
 Tap on "Lukk"... COMPLETED
 Wait for animation to end... COMPLETED
 Take screenshot 15-lobby-igjen... COMPLETED
-rom for flere: QGTU
+===== leker ===== 18:48:25
+Running on iPhone 17 - iOS 26.4 - 21F13BF5-6982-4D62-8FCC-3133DF4D96E3
+ > Flow leker
+Assert that (Optional) "(?is)ja, jeg er over 18.*" is visible... WARNED
+Tap on (Optional) "(?is)ja, jeg er over 18.*"... WARNED
+Wait for animation to end... COMPLETED
+Take screenshot 20-leker... COMPLETED
+Tap on "I appen"... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 21-leker-i-appen... COMPLETED
+Tap on "Alle"... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on "(?is)søk etter lek.*"... COMPLETED
+Input text gris... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on id: lek-gris... COMPLETED
+Assert that "Slik spiller dere" is visible... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 22-lekeside... COMPLETED
+Assert that "(?is)spill i rommet" is visible... COMPLETED
+Swipe from (50%, 85%) to (50%, 25%) in 600 ms... COMPLETED
+Wait for animation to end... COMPLETED
+Swipe from (50%, 85%) to (50%, 25%) in 600 ms... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on id: lekeside-kopier... COMPLETED
+Wait for animation to end... COMPLETED
+Swipe from (50%, 25%) to (50%, 85%) in 600 ms... COMPLETED
+Wait for animation to end... COMPLETED
+Swipe from (50%, 25%) to (50%, 85%) in 600 ms... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on id: lekeside-tilbake... COMPLETED
+Assert that "(?is)spill fra hver sin telefon" is visible... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 23-leker-tilbake... COMPLETED
+Tap on "(?is)søk etter lek.*"... COMPLETED
+Erase 20 characters... COMPLETED
+Input text over eller... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on id: lek-over-eller-under... COMPLETED
+Assert that "Slik spiller dere" is visible... COMPLETED
+Tap on id: lekeside-verktoy... COMPLETED
+Assert that "(?is)reglene" is visible... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 24-lekeside-kortbunke... COMPLETED
+Tap on "(?is)reglene"... COMPLETED
+Assert that "Slik spiller dere" is visible... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 25-lekeside-igjen... COMPLETED
+Tap on id: lekeside-tilbake... COMPLETED
+Wait for animation to end... COMPLETED
+rom for flere: SHQZ
 ===== flere =====
-===== flere =====
+===== flere ===== 18:53:14
 Running on iPhone 17 - iOS 26.4 - 21F13BF5-6982-4D62-8FCC-3133DF4D96E3
  > Flow flere
 Tap on (Optional) id: start-navn... COMPLETED
@@ -50,20 +94,15 @@ Take screenshot 40-bli-med... COMPLETED
 Tap on "(?is)bli med.*"... COMPLETED
 Assert that "(?is).*(velger lek|starter kvelden).*" is visible... COMPLETED
 Take screenshot 41-gjest-lobby... COMPLETED
-===== nyhetsrunden =====
+===== nyhetsrunden ===== 19:00:42
 Running on iPhone 17 - iOS 26.4 - 21F13BF5-6982-4D62-8FCC-3133DF4D96E3
  > Flow nyhetsrunden
-Assert that "(?is)vi er klare.*" is visible... COMPLETED
-Wait for animation to end... COMPLETED
-Tap on "(?is)vi er klare.*"... COMPLETED
-Wait for animation to end...verten fikk ikke gjort: {"handling":"nr-vis","id":"b9dad0244c14","pollett":"f74a5a5f311cae8d0a748b67f9effbd2639b"}
- COMPLETED
-Tap on (Optional) "(?is)vi er klare.*"... WARNED
-Assert that "(?is).*(venter på at|hva fikk dere).*" is visible... FAILED
+Assert that "(?is)vi er klare.*" is visible...verten fikk ikke gjort: {"handling":"nr-vis","id":"4244c884f03c","pollett":"b93d6a8e5ce725ab7e5bb328edbb92125edd"}
+ FAILED
 
-Assertion is false: "(?is).*(venter på at|hva fikk dere).*" is visible
+Assertion is false: "(?is)vi er klare.*" is visible
 
-Assertion '"(?is).*(venter på at|hva fikk dere).*" is visible' failed. Check the UI hierarchy in debug artifacts to verify the element state and properties.
+Assertion '"(?is)vi er klare.*" is visible' failed. Check the UI hierarchy in debug artifacts to verify the element state and properties.
 
 Possible causes:
 - Element selector may be incorrect - check if there are similar elements with slightly different names/properties.
@@ -72,4 +111,5 @@ Possible causes:
 
 ==== Debug output (logs & screenshots) ====
 
-/Users/runner/work/banterdeck/banterdeck/skjermbilder/maestro-logg/nyhetsrunden/.maestro/tests/2026-11-28_082205
+/Users/runner/work/banterdeck/banterdeck/skjermbilder/maestro-logg/nyhetsrunden/.maestro/tests/2026-12-03_190100
+===== ferdig ===== 19:03:14

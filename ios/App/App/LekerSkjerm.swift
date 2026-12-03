@@ -11,6 +11,8 @@ struct LekeKort: Identifiable {
     let fra: Int, til: Int   // antall spillere (ikke «min»/«maks» – de navnene kolliderer med Swift sine)
     let pluss: Bool
     var bilde: UIImage?
+    /// Siste del av adressen (gris, over-eller-under): merkelappen simulatorsjekken trykker på (lek-gris)
+    var slug: String { id.split(separator: "/").last.map(String.init) ?? id }
     init?(_ d: [String: Any]) {
         guard let href = d["href"] as? String, let navn = d["navn"] as? String else { return nil }
         id = href; self.navn = navn
@@ -130,7 +132,7 @@ struct LekerSkjerm: View {
                     seksjon(m.t("romH2"), m.t("romP"))
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                         ForEach(Array(rom.enumerated()), id: \.element.id) { i, l in
-                            Button(action: { m.aapne(l) }) { stortKort(l) }.buttonStyle(TrykkStil3())
+                            Button(action: { m.aapne(l) }) { stortKort(l) }.buttonStyle(TrykkStil3()).accessibilityIdentifier("lek-" + l.slug)
                                 .opacity(m.inne ? 1 : 0).offset(y: m.inne ? 0 : 12)
                                 .animation(fjaer.delay(Double(min(i, 11)) * 0.03), value: m.inne)
                                 .transition(.opacity.combined(with: .scale(scale: 0.97)))
@@ -142,7 +144,7 @@ struct LekerSkjerm: View {
                 if !app.isEmpty {
                     seksjon(m.t("appH2"), m.t("appP"))
                     VStack(spacing: 10) {
-                        ForEach(app) { l in Button(action: { m.aapne(l) }) { rad(l) }.buttonStyle(TrykkStil3()).transition(.opacity.combined(with: .scale(scale: 0.97))) }
+                        ForEach(app) { l in Button(action: { m.aapne(l) }) { rad(l) }.buttonStyle(TrykkStil3()).accessibilityIdentifier("lek-" + l.slug).transition(.opacity.combined(with: .scale(scale: 0.97))) }
                     }
                     .padding(.horizontal, 16)
                 }
@@ -206,7 +208,8 @@ struct LekerSkjerm: View {
         .padding(.horizontal, 16).padding(.top, 4)
     }
 
-    /// Kortene i «Spill fra hver sin telefon»: bildet, navnet, antall og Pluss/Gratis
+    /// Kortene i «Spill fra hver sin telefon»: bildet, navnet, antall og Pluss/Gratis.
+    /// Navnet har alltid plass til to linjer, så alle kortene i rutenettet blir like høye (kort og lange navn).
     private func stortKort(_ l: LekeKort) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack {
@@ -215,7 +218,7 @@ struct LekerSkjerm: View {
             }
             .frame(height: 92).clipped()
             VStack(alignment: .leading, spacing: 4) {
-                Text(l.navn.uppercased()).font(.archivo(15, vekt: 900)).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
+                Text(l.navn.uppercased()).font(.archivo(15, vekt: 900)).lineLimit(2, reservesSpace: true).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
                 HStack(spacing: 6) {
                     HStack(spacing: 3) { Image(systemName: "person.2").font(.system(size: 11, weight: .bold)); Text(l.pl).font(.archivo(12, vekt: 700)) }.opacity(0.7)
                     merke(l.pluss)
