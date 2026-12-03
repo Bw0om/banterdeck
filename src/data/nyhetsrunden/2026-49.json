@@ -1,0 +1,447 @@
+{
+ "format": 2,
+ "aar": 2026,
+ "uke": 49,
+ "publisert": "2026-12-03",
+ "tittel": "Nyhetsrunden · uke 49",
+ "ingress": "Nobel-bråk i Ap, Haaland forbi en klubblegende og Netflix-bot for en naken David.",
+ "runder": [
+  {
+   "nr": 1,
+   "navn": "Runde 1",
+   "regel": ""
+  },
+  {
+   "nr": 2,
+   "navn": "Runde 2",
+   "regel": ""
+  },
+  {
+   "nr": 3,
+   "navn": "Runde 3",
+   "regel": ""
+  },
+  {
+   "nr": 4,
+   "navn": "Finale",
+   "regel": "Alle slurker teller dobbelt."
+  }
+ ],
+ "sporsmal": [
+  {
+   "type": "valg",
+   "runde": 1,
+   "vanskelighet": 1,
+   "q": "Hvem valgte Arbeiderpartiet 2. desember som sin nye kandidat til Nobelkomiteen, i stedet for komitéleder Jørgen Watne Frydnes?",
+   "alt": [
+    "Sturla Stålsett",
+    "Kristin Clemet",
+    "Asle Toje",
+    "Kenneth Svendsen"
+   ],
+   "svar": "Sturla Stålsett",
+   "info": "Stålsett er teolog og rektor ved MF vitenskapelig høyskole.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/nyheter/nobel-braket-ap-vraker-frydnes-gar-for-stalsett/10663189"
+  },
+  {
+   "type": "sant",
+   "runde": 1,
+   "vanskelighet": 2,
+   "q": "Sant eller tull: MDGs Margit Bye sier hun ikke er redd for en Listhaug-regjering, fordi Frp ikke har flertall på Stortinget.",
+   "svar": "Sant",
+   "info": "Bye sier også at MDG kan felle Støre-regjeringen hvis partiet ikke får mer igjen i budsjettforhandlingene.",
+   "kilde": "ABC Nyheter",
+   "url": "https://www.abcnyheter.no/nyheter/mdg-politikere-vil-felle-en-listhaug-regjering-ved-forste-anledning/1752404"
+  },
+  {
+   "type": "naermest",
+   "runde": 1,
+   "vanskelighet": 2,
+   "q": "Posten satte pakkerekord i uka etter Black Friday. Omtrent hvor mange pakker gikk gjennom logistikksenteret på Alnabru i løpet av den ene uka? Svar i millioner pakker.",
+   "svar": "2,5 millioner pakker",
+   "tall": 2.5,
+   "enhet": "millioner pakker",
+   "info": "Det er 5 prosent mer enn den travleste uka i fjor, som også var rekord.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/notice/10661392"
+  },
+  {
+   "type": "fritt",
+   "runde": 1,
+   "vanskelighet": 1,
+   "q": "Erling Haaland scoret mot Leeds 2. desember og har nå 178 mål for Manchester City. Hvem er den eneste spilleren med flere mål for klubben?",
+   "svar": "Sergio Agüero",
+   "godtas": [
+    "Agüero",
+    "Aguero",
+    "Sergio Aguero",
+    "Kun Agüero"
+   ],
+   "info": "Agüero har 260 mål – Haaland passerte klubblegenden Eric Brook (177).",
+   "kilde": "VG",
+   "url": "https://www.vg.no/sport/i/0vK3VA/manchester-city-haaland-med-milepael"
+  },
+  {
+   "type": "hvemskalut",
+   "runde": 1,
+   "vanskelighet": 2,
+   "q": "Hvem skal ut? Tre av disse var blant de fem mest strømmede artistene i Norge på Spotify i 2026.",
+   "alt": [
+    "Drake",
+    "Karpe",
+    "Synne Vo",
+    "Taylor Swift"
+   ],
+   "svar": "Taylor Swift",
+   "info": "Tobias Sten toppet lista; Swift kom på 6. plass, rett bak Synne Vo, som ble årets største kvinnelige artist.",
+   "kilde": "VG",
+   "url": "https://www.vg.no/rampelys/i/qOAvoL/tobias-sten-dominerer-spotify-wrapped-2026"
+  },
+  {
+   "type": "naermest",
+   "runde": 1,
+   "vanskelighet": 3,
+   "q": "Casper Ruud topper idrettsstjernenes skatteliste for fjerde år på rad. Hvor stor inntekt hadde han i 2025? Svar i millioner kroner.",
+   "svar": "50,1 millioner kroner",
+   "tall": 50.1,
+   "enhet": "millioner kroner",
+   "info": "Omtrent 39,8 millioner av det var premiepenger fra ATP-touren.",
+   "kilde": "VG",
+   "url": "https://www.vg.no/sport/i/z0g08O/skattelistene-2025-dette-tjente-idrettsstjernene"
+  },
+  {
+   "type": "valg",
+   "runde": 1,
+   "vanskelighet": 3,
+   "q": "Ifølge EU-tjenesten Copernicus var november 2026 den varmeste november som er målt. Hvor mange grader over gjennomsnittet for 1850–1900 lå den globale temperaturen?",
+   "alt": [
+    "1,55 grader",
+    "1,82 grader",
+    "2,05 grader",
+    "2,41 grader"
+   ],
+   "svar": "2,05 grader",
+   "info": "Det er det største månedlige avviket som er målt – mens Norge selv hadde en uvanlig kald og tørr november.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/nyheter/varmeste-november-i-moderne-tid/10664226"
+  },
+  {
+   "type": "sant",
+   "runde": 1,
+   "vanskelighet": 1,
+   "q": "Sant eller tull: Therese Johaug får starte i elitefeltet i Valencia maraton 6. desember.",
+   "svar": "Tull",
+   "info": "Arrangøren nekter henne elitestart på grunn av dopingdommen fra 2017. Målet hennes er 2.22.20.",
+   "kilde": "VG",
+   "url": "https://www.vg.no/sport/i/JnJBPX/johaug-faar-ikke-starte-i-elitefeltet-i-valencia"
+  },
+  {
+   "type": "fritt",
+   "runde": 1,
+   "vanskelighet": 2,
+   "q": "Tre Nobel-historikere mener én Høyre-politiker og Civita-leder er den beste kandidaten til å lede Nobelkomiteen. Hvem? Svar med navn.",
+   "svar": "Kristin Clemet",
+   "godtas": [
+    "Clemet"
+   ],
+   "info": "Historikerne mener Asle Toje, den andre lederkandidaten, er for omstridt.",
+   "kilde": "Aftenposten",
+   "url": "https://www.aftenposten.no/norge/i/qOAmeo/nobel-historikere-kristin-clemet-er-den-beste-lederkandidaten"
+  },
+  {
+   "type": "valg",
+   "runde": 2,
+   "vanskelighet": 1,
+   "q": "En domstol i Italia har gitt Netflix bot for en vits om de edle delene til en berømt statue i actionfilmen «6 Underground». Hvilken statue?",
+   "alt": [
+    "Michelangelos David",
+    "Den lille havfrue",
+    "Manneken Pis",
+    "Venus fra Milo"
+   ],
+   "svar": "Michelangelos David",
+   "info": "Ankedomstolen i Firenze satte erstatningen til 420 000 euro, og Netflix vil anke videre.",
+   "kilde": "VG",
+   "url": "https://www.vg.no/rampelys/i/wdeR4d/netflix-vitset-kostet-420-000-euro"
+  },
+  {
+   "type": "sant",
+   "runde": 2,
+   "vanskelighet": 1,
+   "q": "Sant eller tull: Statsforvalteren har gitt Bergen lov til å ha søndagsåpne butikker på Bryggen og Torget.",
+   "svar": "Tull",
+   "info": "Statsforvalteren i Vestland sa nei: mange turister gjør ikke området til et typisk turiststed etter loven.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/notice/10662022"
+  },
+  {
+   "type": "naermest",
+   "runde": 2,
+   "vanskelighet": 2,
+   "q": "Den svenske influenseren Bianca Ingrosso sier luksusleiligheten hennes på Östermalm i Stockholm er for stor. Hvor stor er den? Svar i kvadratmeter.",
+   "svar": "300 kvadratmeter",
+   "tall": 300,
+   "enhet": "kvadratmeter",
+   "info": "Leiligheten har fire soverom og to walk-in-garderober – hun vil heller ha to soverom.",
+   "kilde": "VG",
+   "url": "https://www.vg.no/rampelys/i/xJ3e0R/bianca-ingrosso-angrer-paa-luksusleiligheten-den-er-for-stor"
+  },
+  {
+   "type": "fritt",
+   "runde": 2,
+   "vanskelighet": 2,
+   "q": "Prins Sverre Magnus fylte 21 år 3. desember. I hvilken by studerer han? Svar med by.",
+   "svar": "Lisboa",
+   "godtas": [
+    "Lisbon",
+    "Lisbo"
+   ],
+   "info": "Han tar første år av en bachelor i Business Management ved Forward College.",
+   "kilde": "ABC Nyheter",
+   "url": "https://www.abcnyheter.no/nyheter/prins-sverre-magnus-fyller-21-ar/1752390"
+  },
+  {
+   "type": "bloff",
+   "runde": 2,
+   "vanskelighet": 2,
+   "q": "Bløff: Bare én av disse sakene er ekte. Hvilken?",
+   "alt": [
+    "En podkaster kalte lokale ledere i Surnadal farlige fordi de kaller julebelysningen «vinterlys».",
+    "Et borettslag på Østlandet innførte et gebyr på 500 kroner for blinkende julelys i vinduene.",
+    "En kommune på Sørlandet flyttet julegrana fra torget etter klager på at den skygget for en fartsdump."
+   ],
+   "svar": "En podkaster kalte lokale ledere i Surnadal farlige fordi de kaller julebelysningen «vinterlys».",
+   "info": "Aftenposten svarte på lederplass med «Ja til lys i mørket» – Surnadal har 5977 innbyggere.",
+   "kilde": "Aftenposten",
+   "url": "https://www.aftenposten.no/meninger/leder/i/Vxq6m4/vinterlys-eller-julelys-hets-og-kynisk-mobbing-mot-surnadal"
+  },
+  {
+   "type": "naermest",
+   "runde": 2,
+   "vanskelighet": 3,
+   "q": "Etter flere år med nedgang øker nordmenns forbruk av rødt kjøtt igjen. Hvor mange kilo rødt kjøtt gikk det per person i 2025, ifølge Helsedirektoratet? Svar i kilo.",
+   "svar": "47 kilo",
+   "tall": 47,
+   "enhet": "kilo",
+   "info": "Fiskeforbruket falt samtidig til 29 kilo per person.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/notice/10662355"
+  },
+  {
+   "type": "fritt",
+   "runde": 2,
+   "vanskelighet": 3,
+   "q": "Hvilken tidligere langrennsløper, OL-mester på stafett i 2018, blir manager for Johannes Høsflot Klæbo fra 1. januar? Svar med navn.",
+   "svar": "Didrik Tønseth",
+   "godtas": [
+    "Tønseth",
+    "Tonseth"
+   ],
+   "info": "Pågangen fra utenlandske medier og sponsorer har økt kraftig etter OL i Italia.",
+   "kilde": "VG",
+   "url": "https://www.vg.no/sport/i/kMRMa9/didrik-toenseth-blir-ny-manager-for-johannes-hoesflot-klaebo"
+  },
+  {
+   "type": "valg",
+   "runde": 2,
+   "vanskelighet": 2,
+   "q": "Hvilket land var det største markedet for norsk sjømat i november 2026?",
+   "alt": [
+    "Polen",
+    "Kina",
+    "USA",
+    "Frankrike"
+   ],
+   "svar": "Polen",
+   "info": "Polen kjøpte sjømat for 2,2 milliarder kroner, 18 prosent mer enn i november i fjor.",
+   "kilde": "ABC Nyheter",
+   "url": "https://www.abcnyheter.no/nyheter/norsk-sjomateksport-okte-i-november-loftes-av-laks-og-sild/1752396"
+  },
+  {
+   "type": "hvemskalut",
+   "runde": 2,
+   "vanskelighet": 2,
+   "q": "Hvem skal ut? Tre av disse reisemålene står på Fodor's «No List» over steder du bør styre unna i 2027.",
+   "alt": [
+    "Bali",
+    "Kyoto",
+    "Edinburgh",
+    "Dubrovnik"
+   ],
+   "svar": "Dubrovnik",
+   "info": "Lista har åtte reisemål, blant dem også Amalfikysten, Korsika og Sedona.",
+   "kilde": "ABC Nyheter",
+   "url": "https://www.abcnyheter.no/nyheter/advarer-ikke-reis-til-disse-atte-reisemalene/1750509"
+  },
+  {
+   "type": "valg",
+   "runde": 3,
+   "vanskelighet": 2,
+   "q": "Arbeidstilsynet fant 143 brudd etter et tilsyn i mars ved et datasenter i Skien. Hvilket selskap står bak datasenteret?",
+   "alt": [
+    "Google",
+    "Microsoft",
+    "Meta",
+    "Amazon"
+   ],
+   "svar": "Google",
+   "info": "Arbeidstilsynet skal prioritere tilsyn med datasentre i 2027.",
+   "kilde": "E24",
+   "url": "https://e24.no/naeringsliv/i/WmORbL/varsler-storkontroll-av-datasentre-maa-skjerpe-seg"
+  },
+  {
+   "type": "sant",
+   "runde": 3,
+   "vanskelighet": 2,
+   "q": "Sant eller tull: EU-kommisjonen mener Kypros oppfyller kravene, og et ja fra medlemslandene vil gjøre øya til Schengen-land nummer 30.",
+   "svar": "Sant",
+   "info": "Kypros har stått utenfor Schengen siden landet ble med i EU i 2004.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/notice/10662162"
+  },
+  {
+   "type": "naermest",
+   "runde": 3,
+   "vanskelighet": 3,
+   "q": "Stiftelsen CIFF konkluderte i september 2026 med at Bellona hadde misbrukt tilskuddsmidler, og krevde penger tilbake. Hvor mye? Svar i millioner kroner.",
+   "svar": "9 millioner kroner",
+   "tall": 9,
+   "enhet": "millioner kroner",
+   "info": "Bellona-sjef Sveinung Rotevatn innrømmer svak økonomistyring og sier gjelden snart er gjort opp.",
+   "kilde": "E24",
+   "url": "https://e24.no/i/WmOgnd"
+  },
+  {
+   "type": "valg",
+   "runde": 3,
+   "vanskelighet": 1,
+   "q": "Meteorologisk institutt har regnet på sjansen for hvit jul. Hvor stor er sjansen i Oslo?",
+   "alt": [
+    "23 prosent",
+    "33 prosent",
+    "43 prosent",
+    "63 prosent"
+   ],
+   "svar": "43 prosent",
+   "info": "Hvit jul betyr minst 5 cm snø på julaften – i Kristiansand er sjansen 33 prosent.",
+   "kilde": "Aftenposten",
+   "url": "https://www.aftenposten.no/norge/i/wdeK4L/droemmer-du-om-en-hvit-jul-meteorologene-har-daarlige-nyheter"
+  },
+  {
+   "type": "fritt",
+   "runde": 3,
+   "vanskelighet": 3,
+   "q": "Magnus Carlsen og kona Ella Victoria har kjøpt villa av investoren Nick Tollefsen. Hvilket strøk i Bærum ligger den i?",
+   "svar": "Gjettum",
+   "godtas": [],
+   "info": "Tollefsen kjøpte tomta i 2014 for 9,75 millioner kroner, rev det gamle huset og bygde ny villa.",
+   "kilde": "VG",
+   "url": "https://www.vg.no/rampelys/i/M535QE/magnus-carlsen-har-kjoept-ny-baerum-villa"
+  },
+  {
+   "type": "valg",
+   "runde": 3,
+   "vanskelighet": 3,
+   "q": "Regjeringen foreslår å øke Norgespris for 2027. Fra 50 øre til hva per kWh, inkludert moms?",
+   "alt": [
+    "52,50 øre",
+    "56,25 øre",
+    "59,90 øre",
+    "62,50 øre"
+   ],
+   "svar": "56,25 øre",
+   "info": "Hytteeiere mister Norgespris ved nyttår og må bestille på nytt fra 5. januar.",
+   "kilde": "ABC Nyheter",
+   "url": "https://www.abcnyheter.no/smarte-valg/norgespris-pa-hytta-sjekk-dette-for-du-bestiller-pa-nytt/1751620"
+  },
+  {
+   "type": "hvemskalut",
+   "runde": 3,
+   "vanskelighet": 3,
+   "q": "Hvem skal ut? Tre av disse er rettighetshavere i gassfunnet Rav Beta i Nordsjøen.",
+   "alt": [
+    "Equinor",
+    "Petoro",
+    "Orlen Upstream Norway",
+    "Aker BP"
+   ],
+   "svar": "Aker BP",
+   "info": "Equinor har om lag 67 prosent, Petoro 30 prosent og Orlen litt over 3 prosent.",
+   "kilde": "E24",
+   "url": "https://e24.no/bors/nyheter/a/306403?pinnedEntry=306403"
+  },
+  {
+   "type": "bloff",
+   "runde": 3,
+   "vanskelighet": 2,
+   "q": "Bløff: Bare én av disse sakene er ekte. Hvilken?",
+   "alt": [
+    "USAs helseminister har lagt fram landets første offisielle definisjon av ultraprosessert mat.",
+    "En amerikansk delstat har innført en egen avgift på frokostblanding med tegneseriefigurer på esken.",
+    "Et statlig organ i USA vil kreve at alle skolekantiner serverer minst én suppe hver dag."
+   ],
+   "svar": "USAs helseminister har lagt fram landets første offisielle definisjon av ultraprosessert mat.",
+   "info": "Robert F. Kennedy jr. la fram definisjonen, som blant annet omfatter kunstige farge- og søtningsstoffer.",
+   "kilde": "ABC Nyheter",
+   "url": "https://www.abcnyheter.no/nyheter/trump-administrasjonen-med-definisjon-av-ultraprosessert-mat/1752399"
+  },
+  {
+   "type": "valg",
+   "runde": 3,
+   "vanskelighet": 3,
+   "q": "Sentias datterselskap HENT skal bygge om Equinors nye hovedkontor på Forus i Stavanger. Omtrent hvor mye er kontrakten verdt?",
+   "alt": [
+    "1,2 milliarder kroner",
+    "2,8 milliarder kroner",
+    "4,6 milliarder kroner",
+    "9,1 milliarder kroner"
+   ],
+   "svar": "4,6 milliarder kroner",
+   "info": "Byggestart er planlagt i mai 2027, og prosjektet skal stå ferdig i desember 2030.",
+   "kilde": "E24",
+   "url": "https://e24.no/bors/nyheter/a/306404?pinnedEntry=306404"
+  },
+  {
+   "type": "valg",
+   "runde": 4,
+   "vanskelighet": 2,
+   "q": "Hvor fulle var vannmagasinene i Sør-Norge (NO1, NO2 og NO5) ifølge NVE-tallene E24 omtalte 2. desember?",
+   "alt": [
+    "33,8 prosent",
+    "53,8 prosent",
+    "73,8 prosent",
+    "79,3 prosent"
+   ],
+   "svar": "53,8 prosent",
+   "info": "Normalen (20-års median) for årstida er 79,3 prosent.",
+   "kilde": "E24",
+   "url": "https://e24.no/i/z0g8lK"
+  },
+  {
+   "type": "bloff",
+   "runde": 4,
+   "vanskelighet": 2,
+   "q": "Bløff: Bare én av disse sakene er ekte. Hvilken?",
+   "alt": [
+    "København vil bygge en ny bydel på en gammel containerkai – og beholde tre av de gamle containerkranene.",
+    "En by i Sverige vil gjøre en nedlagt flyplass om til en tre kilometer lang akebakke.",
+    "En kommune i Finland lar innbyggerne betale deler av eiendomsskatten med ved."
+   ],
+   "svar": "København vil bygge en ny bydel på en gammel containerkai – og beholde tre av de gamle containerkranene.",
+   "info": "Bydelen Levantkaj i Nordhavn skal på sikt få rundt 4500 boliger.",
+   "kilde": "ABC Nyheter",
+   "url": "https://www.abcnyheter.no/smarte-valg/her-vil-kobenhavn-bygge-en-helt-ny-bydel/1751270"
+  },
+  {
+   "type": "sant",
+   "runde": 4,
+   "vanskelighet": 2,
+   "q": "Sant eller tull: I Tromsø kommunes tåleevneanalyse sier bare 19 prosent at turismen gjør det vanskelig å leie bolig.",
+   "svar": "Tull",
+   "info": "Det var hele 91 prosent – og næringsminister Cecilie Myrseth sier regjeringen må stramme inn.",
+   "kilde": "ABC Nyheter",
+   "url": "https://www.abcnyheter.no/nyheter/turisme-alarm-i-nord-vi-er-nodt-til-a-stramme-inn/1752393"
+  }
+ ]
+}
