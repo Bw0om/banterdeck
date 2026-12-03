@@ -483,7 +483,18 @@ export function startRom(LEKNAVN, LANG) {
     rtKobl();
     // Skjermen holdes våken under en lek, og for verten i lobbyen (koden/QR-en står på skjermen) – ikke for gjester som venter
     if (d.spill || d.vert === d.meg) holdVaaken(); else slippVaaken();
+    meldGi(d);
     tegn();
+  }
+  /* Appen: hvor mange slurker du kan dele ut, så toppen i de native lekene kan vise «Del ut N» (trykket går til «del-ut» her).
+     Bare under en lek – i lobbyen er det ingen native topp. */
+  var sisteGi = -1;
+  function meldGi(d) {
+    if (!harSkall()) return;
+    var p = (d.spillere || []).find(function (x) { return x.id === d.meg; }), n = d.spill && p ? (p.gi || 0) : 0;
+    if (n === sisteGi) return;
+    sisteGi = n;
+    try { document.dispatchEvent(new CustomEvent('mv-gi', { detail: { n: n, tekst: T('Del ut', 'Hand out') } })); } catch (x) {}
   }
   // Byttet til det andre språket midt i rommet? Serveren husker språket fra da man ble med, så si fra.
   var sprakSendt = false;
@@ -2287,7 +2298,9 @@ export function startRom(LEKNAVN, LANG) {
     lenke: function (href) { var a = root.querySelector('a[href="' + href + '"]'); if (a) a.click(); else location.href = href; }
   };
   // Delingsarket (BDDel) og andre ark som ikke går via lagArk: de native skjermene trekker seg til side mens arket er oppe
-  if (harSkall()) { try { var delArkOppe = false; new MutationObserver(function () { var oppe = !!document.querySelector('body > .del-ark'); if (oppe !== delArkOppe) { delArkOppe = oppe; document.dispatchEvent(new CustomEvent('mv-ark-aapen', { detail: { aapen: oppe } })); } }).observe(document.body, { childList: true }); } catch (e) {} }
+  // Del ut-arket (delUtArk) også: åpnes det fra «Del ut» i toppen av en native lek, må leken vike, ellers havner arket bak den.
+  // Lukkes det mens Mer-arket fortsatt er oppe, blir leken borte til Mer-arket lukkes.
+  if (harSkall()) { try { var delArkOppe = false; new MutationObserver(function () { var oppe = !!document.querySelector('body > .del-ark, body > .ut-ark'); if (oppe !== delArkOppe) { delArkOppe = oppe; if (oppe || !aapentArk) document.dispatchEvent(new CustomEvent('mv-ark-aapen', { detail: { aapen: oppe } })); } }).observe(document.body, { childList: true }); } catch (e) {} }
   function pkTid(pk) { return Date.now() + klokkeAvvik - (pk.start || 0); }
   function pkTrinn(pk) { var t = pkTid(pk); return t < 0 ? 3 : t < 800 ? 3 : t < 1600 ? 2 : t < pk.tell ? 1 : 0; }
   function pkTikk() {
