@@ -20,8 +20,13 @@ appId: no.mittvors.app
 - tapOn:
     text: "Alle"
 - waitForAnimationToEnd
+# En lek som spilles i rom og er sluppet (lib/godkjente.ts): Gris – søk den fram
 - tapOn:
-    text: "(?is)muldvarpen.*"
+    text: "(?is)søk etter lek.*"
+- inputText: "gris"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Gris"
 # Lekesiden er native: reglene står på skjermen
 - extendedWaitUntil:
     visible:
@@ -68,6 +73,7 @@ appId: no.mittvors.app
 # En lek med kortbunke på én telefon: Over eller under – ligger langt nede i lista, så søk den fram
 - tapOn:
     text: "(?is)søk etter lek.*"
+- eraseText: 20
 - inputText: "over eller"
 - waitForAnimationToEnd
 - tapOn:
