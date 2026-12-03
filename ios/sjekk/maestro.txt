@@ -1,14 +1,11 @@
-utvalg: flere nyhetsrunden spill  
-===== varm =====
-Running on iPhone 17 - iOS 26.4 - 21F13BF5-6982-4D62-8FCC-3133DF4D96E3
+===== varm (i bakgrunnen) ===== ferdig 10:57:04, kode 0
++ echo 'simulatoren er oppe 10:49:50'
+simulatoren er oppe 10:49:50
  > Flow varm
 Wait for animation to end... COMPLETED
-===== varm =====
-Running on iPhone 17 - iOS 26.4 - 21F13BF5-6982-4D62-8FCC-3133DF4D96E3
- > Flow varm
-Wait for animation to end... COMPLETED
-===== spill =====
-Running on iPhone 17 - iOS 26.4 - 21F13BF5-6982-4D62-8FCC-3133DF4D96E3
+utvalg: alle 
+===== spill ===== 10:58:03
+Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow spill
 Take screenshot 10-start... COMPLETED
 Tap on (Optional) id: start-navn... COMPLETED
@@ -28,8 +25,10 @@ Take screenshot 12-lobby... COMPLETED
 Tap on "(?is)alle lekene.*"... COMPLETED
 Assert that "Velg lek" is visible... COMPLETED
 Take screenshot 13-velger... COMPLETED
-Swipe from (50%, 30%) to (50%, 95%) in 400 ms... COMPLETED
+Swiping in DOWN direction on "Velg lek"... COMPLETED
 Wait for animation to end... COMPLETED
+Run flow when "Velg lek" is visible...
+Run flow when "Velg lek" is visible... SKIPPED
 Take screenshot 13b-lobby-igjen... COMPLETED
 Tap on "(?is)mer.*tv.*qr.*"... COMPLETED
 Assert that "Lukk" is visible... COMPLETED
@@ -37,10 +36,103 @@ Take screenshot 14-lobby-mer... COMPLETED
 Tap on "Lukk"... COMPLETED
 Wait for animation to end... COMPLETED
 Take screenshot 15-lobby-igjen... COMPLETED
-rom for flere: QGTU
+===== sofa ===== 11:10:05
+Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
+ > Flow sofa
+Assert that "(?is)mer.*tv.*qr.*" is visible... COMPLETED
+Tap on "(?is)mer.*tv.*qr.*"... COMPLETED
+Wait for animation to end... COMPLETED
+Run flow when "(?is).{0,4}bare min telefon" is not visible...
+Run flow when "(?is).{0,4}bare min telefon" is not visible... SKIPPED
+Assert that "(?is).{0,4}bare min telefon" is visible... COMPLETED
+Tap on "(?is).{0,4}bare min telefon"... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on (Optional) "Lukk"... WARNED
+Wait for animation to end... COMPLETED
+Take screenshot 84-sofa-lobby... COMPLETED
+Tap on (Optional) "(?is).*sett i sofaen.*"... COMPLETED
+Wait for animation to end... COMPLETED
+Input text Kari... COMPLETED
+Take screenshot 85-sofa-dialog... COMPLETED
+Tap on (Optional) "(?is).*sett i sofaen.*"... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 85-sofa-folk... COMPLETED
+Swipe from (50%, 85%) to (50%, 25%) in 600 ms... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on (Optional) "(?is).*verten leser.*"... COMPLETED
+Wait for animation to end... COMPLETED
+Swipe from (50%, 85%) to (50%, 25%) in 600 ms... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on (Optional) "(?is)jeg har aldri.*"... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on (Optional) "(?is)nødt eller sannhet.*"... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on (Optional) "(?is)vi er klare.*"... WARNED
+Wait for animation to end... COMPLETED
+Take screenshot 86-sofa-kort... COMPLETED
+Tap on (Optional) "(?is).*les høyt.*"... COMPLETED
+Assert that (Optional) "(?is)drikk!.*" is visible... WARNED
+Take screenshot 87-sofa-tellt... COMPLETED
+Tap on (Optional) "(?is).*neste kort.*"... WARNED
+Wait for animation to end... COMPLETED
+Take screenshot 88-sofa-neste... COMPLETED
+===== leker ===== 11:23:07
+Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
+ > Flow leker
+Assert that (Optional) "(?is)ja, jeg er over 18.*" is visible... WARNED
+Tap on (Optional) "(?is)ja, jeg er over 18.*"... WARNED
+Wait for animation to end... COMPLETED
+Take screenshot 20-leker... COMPLETED
+Tap on "I appen"... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 21-leker-i-appen... COMPLETED
+Tap on "Alle"... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on "(?is)muldvarpen.*"... COMPLETED
+Assert that "Slik spiller dere" is visible... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 22-lekeside... COMPLETED
+Assert that "(?is)spill i rommet" is visible... COMPLETED
+Swipe from (50%, 85%) to (50%, 25%) in 600 ms... COMPLETED
+Wait for animation to end... COMPLETED
+Swipe from (50%, 85%) to (50%, 25%) in 600 ms... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on id: lekeside-kopier... COMPLETED
+Wait for animation to end... COMPLETED
+Swipe from (50%, 25%) to (50%, 85%) in 600 ms... COMPLETED
+Wait for animation to end... COMPLETED
+Swipe from (50%, 25%) to (50%, 85%) in 600 ms... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on id: lekeside-tilbake... COMPLETED
+Assert that "(?is)spill fra hver sin telefon" is visible... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 23-leker-tilbake... COMPLETED
+Tap on "(?is)søk etter lek.*"... COMPLETED
+Input text over eller... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on "(?is)over eller under.*"... COMPLETED
+Assert that "Slik spiller dere" is visible... COMPLETED
+Tap on id: lekeside-verktoy... COMPLETED
+Assert that "(?is)reglene" is visible... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 24-lekeside-kortbunke... COMPLETED
+Tap on "(?is)reglene"... COMPLETED
+Assert that "Slik spiller dere" is visible... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 25-lekeside-igjen... COMPLETED
+Tap on id: lekeside-tilbake... COMPLETED
+Wait for animation to end... COMPLETED
+===== deg ===== 11:26:52
+Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
+ > Flow deg
+Take screenshot 30-deg... COMPLETED
+Tap on "(?is)logg inn.*"... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 31-logg-inn... COMPLETED
+rom for flere: YN39
 ===== flere =====
-===== flere =====
-Running on iPhone 17 - iOS 26.4 - 21F13BF5-6982-4D62-8FCC-3133DF4D96E3
+===== flere ===== 11:29:00
+Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow flere
 Tap on (Optional) id: start-navn... COMPLETED
 Input text Sjekk... COMPLETED
@@ -50,20 +142,15 @@ Take screenshot 40-bli-med... COMPLETED
 Tap on "(?is)bli med.*"... COMPLETED
 Assert that "(?is).*(velger lek|starter kvelden).*" is visible... COMPLETED
 Take screenshot 41-gjest-lobby... COMPLETED
-===== nyhetsrunden =====
-Running on iPhone 17 - iOS 26.4 - 21F13BF5-6982-4D62-8FCC-3133DF4D96E3
- > Flow nyhetsrunden
-Assert that "(?is)vi er klare.*" is visible... COMPLETED
-Wait for animation to end... COMPLETED
-Tap on "(?is)vi er klare.*"... COMPLETED
-Wait for animation to end...verten fikk ikke gjort: {"handling":"nr-vis","id":"b9dad0244c14","pollett":"f74a5a5f311cae8d0a748b67f9effbd2639b"}
- COMPLETED
-Tap on (Optional) "(?is)vi er klare.*"... WARNED
-Assert that "(?is).*(venter på at|hva fikk dere).*" is visible... FAILED
+fikk ikke startet Ukjent avsender
+===== flere2 ===== 11:33:26
+Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
+ > Flow flere2
+Assert that "(?is)vi er klare.*" is visible... FAILED
 
-Assertion is false: "(?is).*(venter på at|hva fikk dere).*" is visible
+Assertion is false: "(?is)vi er klare.*" is visible
 
-Assertion '"(?is).*(venter på at|hva fikk dere).*" is visible' failed. Check the UI hierarchy in debug artifacts to verify the element state and properties.
+Assertion '"(?is)vi er klare.*" is visible' failed. Check the UI hierarchy in debug artifacts to verify the element state and properties.
 
 Possible causes:
 - Element selector may be incorrect - check if there are similar elements with slightly different names/properties.
@@ -72,4 +159,234 @@ Possible causes:
 
 ==== Debug output (logs & screenshots) ====
 
-/Users/runner/work/banterdeck/banterdeck/skjermbilder/maestro-logg/nyhetsrunden/.maestro/tests/2026-11-28_082205
+/Users/runner/work/banterdeck/banterdeck/skjermbilder/maestro-logg/flere2/.maestro/tests/2026-12-03_113334
+verten fikk ikke gjort: {"handling":"start","lek":"tosannheter","modus":"*","id":"d38546db7da9","pollett":"c0d5c6b2df1d38381c4730d5d3b47cfd247f"}
+===== tosannheter ===== 11:36:52
+Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
+ > Flow tosannheter
+Assert that "(?is)vi er klare.*" is visible...verten fikk ikke gjort: {"handling":"pastander","p":["Jeg har vært i Japan","Jeg kan jonglere","Jeg har møtt kongen"],"logn":1,"id":"d38546db7da9","pollett":"c0d5c6b2df1d38381c4730d5d3b47cfd247f"}
+ FAILED
+
+Assertion is false: "(?is)vi er klare.*" is visible
+
+Assertion '"(?is)vi er klare.*" is visible' failed. Check the UI hierarchy in debug artifacts to verify the element state and properties.
+
+Possible causes:
+- Element selector may be incorrect - check if there are similar elements with slightly different names/properties.
+- Element may be temporarily unavailable due to loading state
+- This could be a real regression that needs to be addressed
+
+==== Debug output (logs & screenshots) ====
+
+/Users/runner/work/banterdeck/banterdeck/skjermbilder/maestro-logg/tosannheter/.maestro/tests/2026-12-03_113658
+verten fikk ikke gjort: {"handling":"start","lek":"regelfabrikken","modus":"90","id":"d38546db7da9","pollett":"c0d5c6b2df1d38381c4730d5d3b47cfd247f"}
+===== skriv ===== 11:39:03
+verten fikk ikke gjort: {"handling":"startklokke","id":"d38546db7da9","pollett":"c0d5c6b2df1d38381c4730d5d3b47cfd247f"}
+Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
+ > Flow skriv
+Assert that "(?is)vi er klare.*" is visible... FAILED
+
+Assertion is false: "(?is)vi er klare.*" is visible
+
+Assertion '"(?is)vi er klare.*" is visible' failed. Check the UI hierarchy in debug artifacts to verify the element state and properties.
+
+Possible causes:
+- Element selector may be incorrect - check if there are similar elements with slightly different names/properties.
+- Element may be temporarily unavailable due to loading state
+- This could be a real regression that needs to be addressed
+
+==== Debug output (logs & screenshots) ====
+
+/Users/runner/work/banterdeck/banterdeck/skjermbilder/maestro-logg/skriv/.maestro/tests/2026-12-03_113919
+verten fikk ikke gjort: {"handling":"stokk","id":"d38546db7da9","pollett":"c0d5c6b2df1d38381c4730d5d3b47cfd247f"}
+===== skriv2 ===== 11:42:12
+Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
+ > Flow skriv2
+Assert that "(?is).*(trekk neste|går videre).*" is visible... FAILED
+
+Assertion is false: "(?is).*(trekk neste|går videre).*" is visible
+
+Assertion '"(?is).*(trekk neste|går videre).*" is visible' failed. Check the UI hierarchy in debug artifacts to verify the element state and properties.
+
+Possible causes:
+- Element selector may be incorrect - check if there are similar elements with slightly different names/properties.
+- Element may be temporarily unavailable due to loading state
+- This could be a real regression that needs to be addressed
+
+==== Debug output (logs & screenshots) ====
+
+/Users/runner/work/banterdeck/banterdeck/skjermbilder/maestro-logg/skriv2/.maestro/tests/2026-12-03_114220
+===== overunder ===== 11:45:01
+Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
+ > Flow overunder
+Assert that "(?is)vi er klare.*" is visible... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on "(?is)vi er klare.*"... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on (Optional) "(?is)vi er klare.*"... WARNED
+Assert that "(?is).*i potten.*" is visible... COMPLETED
+Take screenshot 60-over-under... COMPLETED
+Assert that "(?is).*(riktig|bommet).*" is visible... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 61-over-under-svar... COMPLETED
+Assert that "(?is).*din tur.*" is visible... COMPLETED
+Take screenshot 62-over-under-din-tur... COMPLETED
+Tap on "OVER"... COMPLETED
+Assert that "(?is).*vert gjetter.*" is visible... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 63-over-under-gjettet... COMPLETED
+verten fikk ikke gjort: {"handling":"start","lek":"opus","modus":"*","id":"d38546db7da9","pollett":"c0d5c6b2df1d38381c4730d5d3b47cfd247f"}
+===== opus ===== 11:47:53
+verten fikk ikke gjort: {"handling":"kast","id":"d38546db7da9","pollett":"c0d5c6b2df1d38381c4730d5d3b47cfd247f"}
+Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
+ > Flow opus
+Assert that "(?is)vi er klare.*" is visible... FAILED
+
+Assertion is false: "(?is)vi er klare.*" is visible
+
+Assertion '"(?is)vi er klare.*" is visible' failed. Check the UI hierarchy in debug artifacts to verify the element state and properties.
+
+Possible causes:
+- Element selector may be incorrect - check if there are similar elements with slightly different names/properties.
+- Element may be temporarily unavailable due to loading state
+- This could be a real regression that needs to be addressed
+
+==== Debug output (logs & screenshots) ====
+
+/Users/runner/work/banterdeck/banterdeck/skjermbilder/maestro-logg/opus/.maestro/tests/2026-12-03_114813
+verten fikk ikke gjort: {"handling":"start","lek":"mest","modus":"*","id":"d38546db7da9","pollett":"c0d5c6b2df1d38381c4730d5d3b47cfd247f"}
+===== mest ===== 11:54:43
+Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
+ > Flow mest
+Assert that "(?is)vi er klare.*" is visible... FAILED
+
+Assertion is false: "(?is)vi er klare.*" is visible
+
+Assertion '"(?is)vi er klare.*" is visible' failed. Check the UI hierarchy in debug artifacts to verify the element state and properties.
+
+Possible causes:
+- Element selector may be incorrect - check if there are similar elements with slightly different names/properties.
+- Element may be temporarily unavailable due to loading state
+- This could be a real regression that needs to be addressed
+
+==== Debug output (logs & screenshots) ====
+
+/Users/runner/work/banterdeck/banterdeck/skjermbilder/maestro-logg/mest/.maestro/tests/2026-12-03_115454
+verten fikk ikke gjort: {"handling":"start","lek":"dealer","modus":"*","id":"d38546db7da9","pollett":"c0d5c6b2df1d38381c4730d5d3b47cfd247f"}
+===== dealer ===== 11:59:03
+verten fikk ikke gjort: {"handling":"ftd-gjett","v":7,"id":"d38546db7da9","pollett":"c0d5c6b2df1d38381c4730d5d3b47cfd247f"}
+verten fikk ikke gjort: {"handling":"ftd-gjett","v":10,"id":"d38546db7da9","pollett":"c0d5c6b2df1d38381c4730d5d3b47cfd247f"}
+verten fikk ikke gjort: {"handling":"ftd-gjett","v":3,"id":"d38546db7da9","pollett":"c0d5c6b2df1d38381c4730d5d3b47cfd247f"}
+Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
+ > Flow dealer
+Assert that "(?is)vi er klare.*" is visible... FAILED
+
+Assertion is false: "(?is)vi er klare.*" is visible
+
+Assertion '"(?is)vi er klare.*" is visible' failed. Check the UI hierarchy in debug artifacts to verify the element state and properties.
+
+Possible causes:
+- Element selector may be incorrect - check if there are similar elements with slightly different names/properties.
+- Element may be temporarily unavailable due to loading state
+- This could be a real regression that needs to be addressed
+
+==== Debug output (logs & screenshots) ====
+
+/Users/runner/work/banterdeck/banterdeck/skjermbilder/maestro-logg/dealer/.maestro/tests/2026-12-03_115915
+===== nyhetsrunden ===== 12:03:03
+Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
+ > Flow nyhetsrunden
+Assert that "(?is)vi er klare.*" is visible... FAILED
+verten fikk ikke gjort: {"handling":"nr-vis","id":"d38546db7da9","pollett":"c0d5c6b2df1d38381c4730d5d3b47cfd247f"}
+
+Assertion is false: "(?is)vi er klare.*" is visible
+
+Assertion '"(?is)vi er klare.*" is visible' failed. Check the UI hierarchy in debug artifacts to verify the element state and properties.
+
+Possible causes:
+- Element selector may be incorrect - check if there are similar elements with slightly different names/properties.
+- Element may be temporarily unavailable due to loading state
+- This could be a real regression that needs to be addressed
+
+==== Debug output (logs & screenshots) ====
+
+/Users/runner/work/banterdeck/banterdeck/skjermbilder/maestro-logg/nyhetsrunden/.maestro/tests/2026-12-03_120313
+verten fikk ikke gjort: {"handling":"start","lek":"pannekort","modus":"*","id":"d38546db7da9","pollett":"c0d5c6b2df1d38381c4730d5d3b47cfd247f"}
+===== pannekort ===== 12:05:36
+Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
+ > Flow pannekort
+Assert that "(?is)vi er klare.*" is visible... FAILED
+
+Assertion is false: "(?is)vi er klare.*" is visible
+
+Assertion '"(?is)vi er klare.*" is visible' failed. Check the UI hierarchy in debug artifacts to verify the element state and properties.
+
+Possible causes:
+- Element selector may be incorrect - check if there are similar elements with slightly different names/properties.
+- Element may be temporarily unavailable due to loading state
+- This could be a real regression that needs to be addressed
+
+==== Debug output (logs & screenshots) ====
+
+/Users/runner/work/banterdeck/banterdeck/skjermbilder/maestro-logg/pannekort/.maestro/tests/2026-12-03_120557
+===== skal ===== 12:09:37
+Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
+ > Flow skal
+Assert that "(?is)vi er klare.*" is visible... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on "(?is)vi er klare.*"... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on (Optional) "(?is)vi er klare.*"... WARNED
+Assert that "(?is).*(vent|skål).*" is visible... COMPLETED
+Take screenshot 80-skaal-vent... COMPLETED
+Assert that "SKÅL!" is visible... COMPLETED
+Tap on "SKÅL!"... COMPLETED
+Take screenshot 81-skaal-trykket... COMPLETED
+Assert that "(?is).*(treigest|raskest).*" is visible... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 82-skaal-liste... COMPLETED
+verten fikk ikke gjort: {"handling":"start","lek":"ring-of-fire","modus":"enkel","id":"d38546db7da9","pollett":"c0d5c6b2df1d38381c4730d5d3b47cfd247f"}
+===== kort ===== 12:12:36
+Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
+ > Flow kort
+Assert that "(?is)vi er klare.*" is visible... FAILED
+
+Assertion is false: "(?is)vi er klare.*" is visible
+
+Assertion '"(?is)vi er klare.*" is visible' failed. Check the UI hierarchy in debug artifacts to verify the element state and properties.
+
+Possible causes:
+- Element selector may be incorrect - check if there are similar elements with slightly different names/properties.
+- Element may be temporarily unavailable due to loading state
+- This could be a real regression that needs to be addressed
+
+==== Debug output (logs & screenshots) ====
+
+/Users/runner/work/banterdeck/banterdeck/skjermbilder/maestro-logg/kort/.maestro/tests/2026-12-03_121254
+===== quiz ===== 12:15:54
+Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
+ > Flow quiz
+Assert that "(?is)vi er klare.*" is visible... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on "(?is)vi er klare.*"... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on (Optional) "(?is)vi er klare.*"... WARNED
+Assert that "(?is).*(trekker|velger kategori|svar!|svart).*" is visible... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 93-quiz-trekk... COMPLETED
+Assert that "(?is).*(svar!|svart).*" is visible... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 94-quiz-sporsmal... COMPLETED
+Tap on (Optional) "A"... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on (Optional) "Vert"... WARNED
+Wait for animation to end... COMPLETED
+Take screenshot 95-quiz-svart... COMPLETED
+Assert that "(?is).*(riktig|feil|ikke svart).*" is visible... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 96-quiz-svaret... COMPLETED
+Assert that "(?is).*(neste kategori|se hvem som vant).*" is visible... COMPLETED
+Tap on (Optional) "(?is).*(neste kategori|se hvem som vant).*"... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 97-quiz-videre... COMPLETED
+===== ferdig ===== 12:21:23
