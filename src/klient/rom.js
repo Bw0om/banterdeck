@@ -1283,7 +1283,25 @@ export function startRom(LEKNAVN, LANG) {
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
     });
   }
-  var fvSt = null, fvLagreT = null;
+  /* Figuren endres i stua med en gang du trykker. Lagringen (kontoen, så rommet) går i bakgrunnen som før.
+     Til serveren har bekreftet, tegnes figuren din med det du nettopp valgte, så en henting i mellomtiden ikke tar valget tilbake. */
+  var pyntLokal = null, pyntLagreT = null;
+  function lagrePynt(valgt) {
+    var ren = {}; Object.keys(valgt || {}).forEach(function (k) { if (valgt[k] != null) ren[k] = valgt[k]; });
+    pyntLokal = ren;
+    if (meg && tilstand) tegnStua(tilstand.spill);
+    clearTimeout(pyntLagreT);
+    pyntLagreT = setTimeout(function () {
+      var denne = pyntLokal;
+      function ferdig() { if (pyntLokal === denne) pyntLokal = null; }
+      function feil() { ferdig(); toast(T('Fikk ikke lagret. Prøv igjen.', 'Could not save. Try again.')); if (meg && tilstand) tegnStua(tilstand.spill); }
+      kontoApi('/api/konto/pynt', { method: 'POST', body: JSON.stringify({ valgt: denne }) }).then(function (r) {
+        if (!r.ok) return feil();
+        gjorAlltid({ handling: 'min-pynt' }); ko = ko.then(ferdig);
+      }).catch(feil);
+    }, 350);
+  }
+  var fvSt = null;
   function fvStart() {
     if (fvSt) return Promise.resolve(fvSt);
     var megS = megSpiller();
@@ -1293,12 +1311,6 @@ export function startRom(LEKNAVN, LANG) {
       if (d) { fvSt.laast = d.laast || []; fvSt.valgt = Object.assign({}, d.valgt || {}); fvSt.kvelder = d.kvelder || 0; }
       return fvSt;
     }).catch(function () { return fvSt; });
-  }
-  function fvLagre() {
-    clearTimeout(fvLagreT);
-    fvLagreT = setTimeout(function () {
-      kontoApi('/api/konto/pynt', { method: 'POST', body: JSON.stringify({ valgt: fvSt.valgt }) }).then(function (r) { if (r.ok) gjorAlltid({ handling: 'min-pynt' }); else toast(T('Fikk ikke lagret. Prøv igjen.', 'Could not save. Try again.')); }).catch(function () {});
-    }, 350);
   }
   function fvData() {
     return fvStart().then(function (st) {
@@ -1338,7 +1350,7 @@ export function startRom(LEKNAVN, LANG) {
         else if (e.haar) st.valgt.haar = e.haar;
         else if (e.skjegg) { if (e.skjegg === 'ingen') delete st.valgt.skjegg; else st.valgt.skjegg = e.skjegg; }
         else if (e.slot) st.valgt[e.slot] = e.id ? (st.valgt[e.slot] === e.id && e.slot !== 'beveg' ? null : e.id) : null;
-        fvLagre();
+        lagrePynt(st.valgt);
         return fvData();
       });
     }
@@ -6403,14 +6415,9 @@ export function startRom(LEKNAVN, LANG) {
     if (harSkall()) { try { document.dispatchEvent(new CustomEvent('mv-ark', { detail: { type: 'figur' } })); } catch (x) {} return; }
     lukkArk();
     var m = lagArk('figur-ark', T('Figuren din', 'Your figure')), kropp = m.querySelector('.ark-kropp');
-    var megS = megSpiller(), timer = null, inne = innlogget();
-    var velger = lagFigurVelger(kropp, { lang: EN ? 'en' : 'no', nokkel: megS.figur || tilstand.meg, inne: inne, laast: [], valgt: Object.assign({}, megS.pynt || {}), kvelder: 0, kontoHref: RUTE.konto,
-      onEndre: function (valgt) {
-        clearTimeout(timer);
-        timer = setTimeout(function () {
-          kontoApi('/api/konto/pynt', { method: 'POST', body: JSON.stringify({ valgt: valgt }) }).then(function (r) { if (r.ok) gjorAlltid({ handling: 'min-pynt' }); else toast(T('Fikk ikke lagret. Prøv igjen.', 'Could not save. Try again.')); }).catch(function () { toast(T('Fikk ikke lagret. Prøv igjen.', 'Could not save. Try again.')); });
-        }, 350);
-      } });
+    var megS = megSpiller(), inne = innlogget();
+    var velger = lagFigurVelger(kropp, { lang: EN ? 'en' : 'no', nokkel: megS.figur || tilstand.meg, inne: inne, laast: [], valgt: Object.assign({}, pyntLokal || megS.pynt || {}), kvelder: 0, kontoHref: RUTE.konto,
+      onEndre: lagrePynt });
     if (inne) kontoApi('/api/konto/pynt').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (!d || !aapentArk || aapentArk.el !== m) return; velger.sett({ laast: d.laast || [], valgt: d.valgt || {}, kvelder: d.kvelder || 0 }); }).catch(function () {});
     aapentArk = { el: m, oppdater: function () {} };
   }
@@ -7061,7 +7068,7 @@ export function startRom(LEKNAVN, LANG) {
         onSlipp: function (id, x, y) { gjorAlltid({ handling: 'stua-flytt', hvem: id, x: x, y: y }); },
         onFerdig: function () { if (stuaVentTegn) { stuaVentTegn = false; tegn(); } },
         // Trykk på deg selv: figuren gjør «din» bevegelse (vink er gratis). Arket åpnes fra lenka under stua.
-        onTrykk: function (id) { if (id === meg.id) { var b = (megSpiller().pynt || {}).beveg || 'vink'; gjorAlltid({ handling: 'beveg', b: b }); } },
+        onTrykk: function (id) { if (id === meg.id) { var b = (pyntLokal || megSpiller().pynt || {}).beveg || 'vink'; gjorAlltid({ handling: 'beveg', b: b }); } },
         onDor: dorArk,
       });
       stuaEl.appendChild(Object.assign(document.createElement('p'), { className: 'rom-stua-tips' }));
@@ -7073,7 +7080,8 @@ export function startRom(LEKNAVN, LANG) {
         '<button type="button" class="linkbtn" data-g="si-aapne">💬 ' + T('Si noe', 'Say something') + '</button>';
     if (stuaEl.parentNode !== plass) plass.appendChild(stuaEl);
     stuaEl.classList.toggle('kompakt', !!s && !iArk);
-    var st = tilstand.stua || {}, ute = st.ute || [], jegUte = ute.indexOf(meg.id) !== -1, alle = (tilstand.spillere || []).concat(st.sofa || []);
+    var st = tilstand.stua || {}, ute = st.ute || [], jegUte = ute.indexOf(meg.id) !== -1;
+    var alle = (tilstand.spillere || []).map(function (p) { return pyntLokal && p.id === meg.id ? Object.assign({}, p, { pynt: pyntLokal }) : p; }).concat(st.sofa || []);
     // Går du ut eller inn, følger skjermen deg
     if (jegUte !== stuaJegUte) { stuaJegUte = jegUte; stuaVis = jegUte ? 'ute' : 'inne'; }
     if (stuaVis === 'ute' && !ute.length) stuaVis = 'inne';
