@@ -3,10 +3,11 @@
 //  app    = telefonen hjelper: digital kortstokk, terning, klokke eller spørsmål
 //  regler = klassikere der dere bare trenger reglene
 import DECKS from '../data/decks.json';
-import { ROMLEK } from './romlenke';
+import { ROMLEK, romLenkeGodkjent } from './romlenke';
 
 export type Niva = 'rom' | 'app' | 'regler';
-const ROM = new Set([...Object.keys(ROMLEK), 'hemmelig-oppdrag']);
+// Bare lekene som er sluppet i rom (lib/godkjente.ts). De andre faller tilbake til «app» eller «regler» til de er klare.
+const ROM = new Set(Object.keys(ROMLEK).filter(romLenkeGodkjent));
 const APP = new Set([ ...Object.keys(DECKS as any), 'over-eller-under', 'fuck-the-dealer', 'krig', 'veddelopet', 'terningen-bestemmer',
   '21-med-terninger', 'opus', 'power-hour', 'snurr-flasken', 'gjett-aret',
   '100-sporsmal', 'nasjonal-vorsprove', 'drikkehjulet', 'tilbake-til-5-trinn']);

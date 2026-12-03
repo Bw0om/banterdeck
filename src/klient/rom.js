@@ -77,6 +77,8 @@ export function startRom(LEKNAVN, LANG) {
     // Innlogget? Da kan serveren sjekke Pluss når verten starter en pakke
     var sesjon = window.BDKonto && window.BDKonto.les();
     if (metode === 'POST' && sesjon && sesjon.access_token) h.Authorization = 'Bearer ' + sesjon.access_token;
+    // Simulator-sjekken: testnøkkelen fra skallet (app.js), så den ser lekene som ikke er sluppet ennå (lib/godkjente.ts)
+    try { var tn = metode === 'POST' && localStorage.getItem('bd_tester'); if (tn) h['x-tester'] = tn; } catch (e) {}
     // Trykk som venter på serveren: en tynn stripe øverst viser at noe skjer (vises først etter 150 ms, så raske svar ikke blinker)
     if (metode === 'POST') { sender++; clearTimeout(senderT); senderT = setTimeout(function () { if (sender > 0) document.documentElement.classList.add('rom-sender'); }, 150); }
     var ferdig = function () { if (metode === 'POST' && --sender <= 0) { sender = 0; clearTimeout(senderT); document.documentElement.classList.remove('rom-sender'); } };
@@ -459,7 +461,8 @@ export function startRom(LEKNAVN, LANG) {
     sisteFase = fase;
     if (d.versjon) versjon = d.versjon;
     // Lekelista sendes bare når telefonen ikke har den (første gang, eller nytt språk)
-    if (d.leker) { lekerHar = { lang: d.lang || (d.leker && tilstand && tilstand.lang) || '', kode: kode, liste: d.leker }; }
+    // Testere får også lekene som ikke er sluppet ennå (test: true) – de merkes i navnet, så det synes overalt
+    if (d.leker) { d.leker = d.leker.map(function (l) { return l.test && !/ · Test$/.test(l.navn) ? Object.assign({}, l, { navn: l.navn + ' · Test' }) : l; }); lekerHar = { lang: d.lang || (d.leker && tilstand && tilstand.lang) || '', kode: kode, liste: d.leker }; }
     else if (lekerHar.liste && lekerHar.kode === kode) d.leker = lekerHar.liste;
     sjekkSlurker(tilstand, d);
     try { sjekkHendelser(d); } catch (x) {}
@@ -964,6 +967,14 @@ export function startRom(LEKNAVN, LANG) {
     ['ring-of-fire', 'rundt', T('Ring of Fire', 'Ring of Fire'), T('Trekk ditt eget kort, les regelen og gi telefonen videre.', 'Draw your own card, read the rule and pass the phone on.'), 'kort'],
   ];
   var EN_IKON = { kort: 'M6 3h12v18h-12zM9 8h6M9 12h6', pek: 'M12 21v-9M8 12l4-9 4 9', bombe: 'M11 21a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM15 8l3-3M18 5h2' };
+  /** Lekene på én telefon som er sluppet: serveren sender bare dem i lekelista (testere får alle). Ingen = ingen «Bare min telefon». */
+  function enLekerNaa() { var ider = ((tilstand && tilstand.leker) || []).map(function (l) { return l.id; }); return EN_LEKER.filter(function (l) { return ider.indexOf(l[0]) !== -1; }); }
+  /** Anbefalte leker: de faste først, så de som er sluppet, så det alltid er noe å foreslå. */
+  function anbefalteIder(n) {
+    var ider = ((tilstand && tilstand.leker) || []).filter(function (l) { return !l.skjult; }).map(function (l) { return l.id; });
+    return (n >= 3 ? ['hvemskrev', 'mest', 'spion', 'quiz', 'nyhetsrunden', 'skal'] : ['mest', 'ring-of-fire', 'skal', 'overunder', 'quiz'])
+      .filter(function (id) { return id === 'mest' ? ider.indexOf('pekeleken') !== -1 : ider.indexOf(id) !== -1; }).slice(0, 3);
+  }
   function sofaLobby() {
     var folk = sofaFolk(), n = folk.length;
     var ut = '<div class="sofa-lobby"><p class="nr-etikett">' + T('Bare din telefon', 'Just your phone') + '</p><h2 class="sofa-tittel">' + T('Hvem er her?', 'Who’s here?') + '</h2>' +
@@ -977,7 +988,7 @@ export function startRom(LEKNAVN, LANG) {
         '<div class="sofa-faner" role="group" aria-label="' + T('Hvordan spiller dere?', 'How do you play?') + '"><i class="' + (leser ? 'h' : '') + '"></i>' +
         '<button type="button" data-g="sofa-fane" data-v="rundt" aria-pressed="' + !leser + '">' + T('Send rundt', 'Pass it round') + '</button>' +
         '<button type="button" data-g="sofa-fane" data-v="leser" aria-pressed="' + leser + '">' + T('Verten leser', 'Host reads') + '</button></div>' +
-        '<div class="sofa-leker">' + EN_LEKER.filter(function (l) { return l[1] === sofaFane; }).map(function (l, i) {
+        '<div class="sofa-leker">' + enLekerNaa().filter(function (l) { return l[1] === sofaFane; }).map(function (l, i) {
           return '<button type="button" class="sofa-lek" data-g="en-start" data-lek="' + l[0] + '" style="--f:' + i * 40 + 'ms"><span class="sofa-lek-merke"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + EN_IKON[l[4]] + '"/></svg></span><b>' + l[2] + '</b><small>' + l[3] + '</small></button>';
         }).join('') + '</div>';
     } else ut += '<button class="linkbtn sofa-av" data-g="sofa-av" type="button">' + T('Tilbake – vent på telefoner', 'Back – wait for phones') + '</button>';
@@ -985,7 +996,7 @@ export function startRom(LEKNAVN, LANG) {
   }
   function aleneArk() {
     var t = tilstand;
-    if (!erVert() || t.spill || sofaModus() || (t.spillere || []).length > 1) { aleneFra = 0; return ''; }
+    if (!erVert() || t.spill || sofaModus() || (t.spillere || []).length > 1 || !enLekerNaa().length) { aleneFra = 0; return ''; }
     if (!aleneFra) aleneFra = Date.now();
     if (aleneLukket === Infinity) return '';
     try { if (sessionStorage.getItem('bd_alene_vent_' + kode)) { aleneLukket = Infinity; return ''; } } catch (e) {}
@@ -1134,13 +1145,13 @@ export function startRom(LEKNAVN, LANG) {
       if (erApp) return venter + '</div>';
       return venter + romMerker() + '</div>' + kveldKort() + reglerKort();
     }
-    if (sofaModus()) return sofaLobby();
+    if (sofaModus() && enLekerNaa().length) return sofaLobby();
     if (erApp && !appMer) return appLobby();
     var borsFull = t.bors && t.bors.paa && !t.bors.fokus ? '<p><button class="btn ghost" data-g="bs-fokus" type="button">' + T('📈 Gjør Vorsbørsen til hovedspill', '📈 Make the Exchange the main game') + '</button></p>' : '';
     return (erApp ? '<p class="app-tilbake"><button type="button" class="linkbtn" data-g="app-tilbake">← ' + T('Tilbake til lekene', 'Back to the games') + '</button></p>' : '') + plassInfo() + planBoks() +
       (t.spillere.length > 1 ? '' : qrBoks()) +
       '<div class="rom-knapperad">' + (visSkjerm ? '' : '<button type="button" class="rom-knapp-stor" data-g="skjerm">📺 ' + T('Vis på TV', 'Show on TV') + '</button>') +
-        '<button type="button" class="rom-knapp-stor" data-g="sofa-start">🛋️ ' + T('Bare min telefon', 'Just my phone') + '</button></div>' +
+        (enLekerNaa().length ? '<button type="button" class="rom-knapp-stor" data-g="sofa-start">🛋️ ' + T('Bare min telefon', 'Just my phone') + '</button>' : '') + '</div>' +
       '<h2 class="rom-h2">' + T('Velg en lek', 'Pick a game') + '</h2>' + kveldKort() + reglerKort() + anbefalteLeker() +
       lekeGrupper(t.leker.filter(function (l) { return !l.pluss && !l.skjult; }), function (l) {
         var mod = l.moduser && (l.moduser.length > 1 || l.type === 'nyhetsrunden') ? l.moduser : [];
@@ -1231,7 +1242,7 @@ export function startRom(LEKNAVN, LANG) {
     var rest = leker.filter(function (x) { return !brukt[x.id] && !x.pluss; }), pluss = leker.filter(function (x) { return !brukt[x.id] && x.pluss; });
     if (rest.length) grupper.push({ navn: T('Kortstokker med spørsmål', 'Question decks'), leker: rest.map(en) });
     if (pluss.length) grupper.push({ navn: '✨ ' + T('Med Pluss', 'With Pluss'), leker: pluss.map(en) });
-    var n = t.spillere.length, anbefalt = (n >= 3 ? ['hvemskrev', 'mest', 'spion'] : ['mest', 'ring-of-fire', 'skal']);
+    var n = t.spillere.length, anbefalt = anbefalteIder(n);
     return { tittel: T('Velg lek', 'Pick a game'), anbefalt: anbefalt, spillere: n, grupper: grupper, senere: T('Når dere er flere', 'Once more of you are in'), anbefaltNavn: T('Anbefalt nå', 'Recommended now'), start: T('Start', 'Start'), minst: T('Minst', 'At least'), spillereOrd: T('spillere', 'players'), plussTekst: T('Krever Pluss', 'Needs Pluss') };
   }
   window.__mvLobby = {
@@ -1475,7 +1486,7 @@ export function startRom(LEKNAVN, LANG) {
   /** Tre leker som er lette å starte med – ut fra hvor mange dere er. */
   function anbefalteLeker() {
     var t = tilstand, n = t.spillere.length;
-    var ider = n >= 3 ? ['hvemskrev', 'mest', 'spion'] : ['mest', 'ring-of-fire', 'skal'];
+    var ider = anbefalteIder(n);
     var liste = ider.map(function (id) { return (t.leker || []).find(function (x) { return x.id === id; }); }).filter(function (l) { return l && !l.pluss && !forFa(l); });
     if (!liste.length) return '';
     return '<div class="rom-anbefalt">' +
@@ -6355,7 +6366,7 @@ export function startRom(LEKNAVN, LANG) {
     function fyll() {
       if (tilstand.spill) { lukkArk(); return; }
       kropp.innerHTML = '<div class="rom-knapperad">' + (visSkjerm ? '' : '<button type="button" class="rom-knapp-stor" data-g="skjerm">📺 ' + T('Vis på TV', 'Show on TV') + '</button>') +
-        '<button type="button" class="rom-knapp-stor" data-g="sofa-start">🛋️ ' + T('Bare min telefon', 'Just my phone') + '</button></div>' +
+        (enLekerNaa().length ? '<button type="button" class="rom-knapp-stor" data-g="sofa-start">🛋️ ' + T('Bare min telefon', 'Just my phone') + '</button>' : '') + '</div>' +
         (tilstand.spillere.length > 1 ? '' : qrBoks()) + vertVerktoy(null) +
         '<p class="rom-forlat"><button class="linkbtn" data-g="forlat" type="button">' + T('Forlat rommet', 'Leave the room') + '</button></p>';
     }

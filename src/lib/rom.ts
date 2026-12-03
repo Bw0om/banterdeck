@@ -15,6 +15,7 @@ import BINGO_EN from '../data/bingo.en.json';
 import PLUSSPAKKER_EN from '../data/pluss.en.json';
 import SOSIAL_EN from '../data/sosial.en.json';
 import { PLUSS_ROM, GRATIS_PLASSER } from './plussleker';
+import { romLekGodkjent } from './godkjente';
 import { BEVEG_GRATIS, rensPynt, temaLov, temaFor, figurNokkel, ekstraLov, EKSTRA as ROM_EKSTRA, rensStil, STIL_PLUSS } from './pynt.js';
 import { kveld, lekStartet, lekFerdig, velgVinner, kaarVinner, kveldVisning } from './kveld';
 import { MAKS_REGEL } from './lovbok';
@@ -90,6 +91,11 @@ const NAVN_L: Record<string, [string, string]> = {
 export function lekeliste(lang: Lang | string = 'no') {
   const sp = rensLang(lang);
   return lekelisteRa(sp).map((l: any) => (PLUSS_ROM.includes(l.id) ? { ...l, pluss: true } : l));
+}
+/** Lista telefonene får: bare lekene som er sluppet (lib/godkjente.ts). Testere får alle, med test: true på resten. */
+export function lekelisteFor(lang: Lang | string = 'no', tester = false) {
+  const l = lekeliste(lang);
+  return tester ? l.map((x: any) => (romLekGodkjent(x.id) ? x : { ...x, test: true })) : l.filter((x: any) => romLekGodkjent(x.id));
 }
 function moduserFor(lek: string, lang: Lang) {
   if (lek === 'nodt-eller-sannhet') return [{ v: 'snill', t: lang === 'en' ? 'Mild' : 'Snill' }, { v: 'droy', t: lang === 'en' ? 'Spicy' : 'Drøy' }];
@@ -177,12 +183,13 @@ export async function endreRom(kode: string, endring: (data: any) => any) {
   }
   return { feil: 'opptatt' as const };
 }
-export async function lagRom(navn: string, lek = '', modus = '', lang: Lang | string = 'no') {
+export async function lagRom(navn: string, lek = '', modus = '', lang: Lang | string = 'no', tester = false) {
   const vert = { id: nyId(), navn, pollett: nyPollett(), slurker: 0, lang: rensLang(lang) };
   // Kommer man fra en lekeside, er leken valgt på forhånd – men den starter først når alle er med
-  const l = lek ? lekeliste().find((x: any) => x.id === lek) : null;
+  const l = lek && (tester || romLekGodkjent(lek)) ? lekeliste().find((x: any) => x.id === lek) : null;
   const valgt = l ? { lek: l.id, modus: String(modus || '').slice(0, 20) } : null;
-  const data = { laget: Date.now(), vert: vert.id, spillere: [vert], spill: null, hendelse: null, nr: 0, valgt };
+  // tester: verten ser og kan starte leker som ikke er sluppet ennå (lib/godkjente.ts)
+  const data = { laget: Date.now(), vert: vert.id, spillere: [vert], spill: null, hendelse: null, nr: 0, valgt, ...(tester ? { tester: true } : {}) };
   for (let i = 0; i < 6; i++) {
     const kode = nyKode();
     const ok = await rpc('rom_lag', { p_kode: kode, p_data: data });
@@ -1238,6 +1245,9 @@ function handlingInne(data: any, meg: any, h: any) {
       // Verten har Pluss (sjekket av API-ruta): lås opp rommet for kvelden
       if (h._plussTil > Date.now() && !(data.pluss && data.pluss.til > Date.now())) data.pluss = { til: Math.min(h._plussTil, Date.now() + 24 * 3600 * 1000) };
       if (h.lek !== 'egen' && erPlussLek(String(h.lek || '')) && !romHarPluss(data)) return feilL('pluss', 'Denne leken krever mittvors pluss hos verten.', 'This game needs the host to have mittvors pluss.');
+      // Leker som ikke er sluppet ennå: bare for testere (API-ruta setter h._tester etter å ha sjekket kontoen)
+      if (h._tester) data.tester = true;
+      if (h.lek !== 'egen' && !data.tester && !romLekGodkjent(String(h.lek || ''))) return feilL('ikke-klar', 'Denne leken er ikke klar ennå.', 'This game isn’t ready yet.');
       if (h.lek === 'lov') return feilL('ukjent-lek', 'Gjengens lov er ikke lenger et eget spill – vinneren av kvelden velger regel.', 'The Crew’s Law is no longer a separate game – the winner of the night picks a rule.');
       const forrige = data.spill;
       if (forrige) lekFerdig(data);
@@ -1440,6 +1450,8 @@ function handlingInne(data: any, meg: any, h: any) {
       if (!erVert) return { feil: 'bare-vert' };
       const lek = String(h.lek || '');
       if (!EN_LEKER.includes(lek)) return { feil: 'ukjent-lek' };
+      if (h._tester) data.tester = true;
+      if (!data.tester && !romLekGodkjent(lek)) return feilL('ikke-klar', 'Denne leken er ikke klar ennå.', 'This game isn’t ready yet.');
       const rekke = enRekke(lek);
       if (!rekke.length) return { feil: 'tom' };
       data.spill = { type: 'en', lek, navn: lekNavnL(lek), rekke, pos: 0, ferdig: false, runde: 1, konger: rekke[0] && rekke[0].v === 'K' ? 1 : 0 };

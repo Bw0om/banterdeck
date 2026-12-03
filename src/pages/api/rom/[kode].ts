@@ -1,10 +1,11 @@
 // Ett rom: hente tilstanden (GET) eller gjøre noe i det (POST).
 // Telefonen identifiserer seg med spiller-id og pollett i egne felt, aldri i adressen.
 import type { APIRoute } from 'astro';
-import { kobleTv, hentRom, endreRom, visning, skjermVisning, skjermPinOk, handling, blimed, startSaldoFor, venteInn, finnVenter, finnSpiller, gyldigKode, rensNavn, lekeliste, varsle, loggRom, erPlussLek, rensLang } from '../../../lib/rom';
+import { kobleTv, hentRom, endreRom, visning, skjermVisning, skjermPinOk, handling, blimed, startSaldoFor, venteInn, finnVenter, finnSpiller, gyldigKode, rensNavn, lekelisteFor, varsle, loggRom, erPlussLek, rensLang } from '../../../lib/rom';
 import { rpc } from '../../../lib/spilt';
 import { etterpaa } from '../../../lib/etterpaa';
-import { innloggetBruker, laastFor } from '../../../lib/konto';
+import { innloggetBruker, laastFor, erTester } from '../../../lib/konto';
+import { romLekGodkjent } from '../../../lib/godkjente';
 import { plussStatus } from '../../../lib/pluss';
 import { rensPynt } from '../../../lib/pynt.js';
 import { kveldInn, vinnerValg, reglerForRom, startSaldo } from '../../../lib/lovbok';
@@ -69,9 +70,9 @@ export const GET: APIRoute = async ({ params, request }) => {
     // Den som ikke er med i rommet, får bare se lobbyen – aldri hemmeligheter fra spillet (spionens sted, ord osv.)
     // ?kikk=1: bli med-skjermen vil bare vise hvem som er her og hva som spilles – ingen lekeliste
     const kikk = new URL(request.url).searchParams.get('kikk') === '1';
-    if (!meg) return json({ versjon: vis.versjon, vert: vis.vert, meg: null, spillere: kikk ? vis.spillere.map((p: any) => ({ id: p.id, navn: p.navn })) : vis.spillere, spill: vis.spill ? { type: vis.spill.type, navn: vis.spill.navn } : null, lang, kode, ...(kikk ? {} : { leker: lekeliste(lang) }) });
+    if (!meg) return json({ versjon: vis.versjon, vert: vis.vert, meg: null, spillere: kikk ? vis.spillere.map((p: any) => ({ id: p.id, navn: p.navn })) : vis.spillere, spill: vis.spill ? { type: vis.spill.type, navn: vis.spill.navn } : null, lang, kode, ...(kikk ? {} : { leker: lekelisteFor(lang, !!rom.data.tester) }) });
     const ut: any = { ...vis, kode };
-    if (trengerLeker(request, lang)) ut.leker = lekeliste(lang);
+    if (trengerLeker(request, lang)) ut.leker = lekelisteFor(lang, !!rom.data.tester);
     return json(ut);
   } catch (e) {
     console.warn('Rom kunne ikke hentes:', (e as Error).message);
@@ -89,7 +90,7 @@ export const POST: APIRoute = async ({ params, request }) => {
   // Språk før vi vet hvem spilleren er: body.lang (bli-med), ellers x-lang-headeren
   const bLang: Sprak = d.lang === 'en' || d.lang === 'no' ? d.lang : hLang;
   // Pluss sjekkes her på serveren – aldri på det nettleseren påstår
-  delete d._plussTil; delete d._gjeng; delete d._konto; delete d._lov; delete d._ble; delete d._borsFri; delete d._venter; delete d._medlem; delete d._regler; delete d._start; delete d._startKr; delete d._pynt; delete d._bruker; delete d._kvelder; delete d._laast;
+  delete d._plussTil; delete d._gjeng; delete d._konto; delete d._lov; delete d._ble; delete d._borsFri; delete d._venter; delete d._medlem; delete d._regler; delete d._start; delete d._startKr; delete d._pynt; delete d._bruker; delete d._kvelder; delete d._laast; delete d._tester;
   // Gjengen sjekkes også her: verten må være innlogget og med i gjengen
   if (d.handling === 'gjeng' && d.gjengId) {
     try {
@@ -149,6 +150,10 @@ export const POST: APIRoute = async ({ params, request }) => {
         if (l) { const st: any = {}; rom.data.spillere.forEach((p: any) => { if (p.konto) st[p.id] = startSaldo(l.lov, p.konto); }); d._start = st; }
       }
     } catch { /* alle starter med 1000 */ }
+  }
+  // En lek som ikke er sluppet ennå: bare testere får starte den (lib/godkjente.ts)
+  if ((d.handling === 'start' || d.handling === 'en-start') && d.lek !== 'egen' && !romLekGodkjent(String(d.lek || ''))) {
+    if (await erTester(request).catch(() => false)) d._tester = true;
   }
   if (d.handling === 'pluss-aktiver' || (d.handling === 'start' && erPlussLek(d.lek))) {
     try {
@@ -215,7 +220,7 @@ export const POST: APIRoute = async ({ params, request }) => {
     }
     const lang: Sprak = meg ? rensLang(meg.lang) : bLang;
     const svar: any = { ...visning(res.data, res.versjon, meg, lang), kode };
-    if (trengerLeker(request, lang)) svar.leker = lekeliste(lang);
+    if (trengerLeker(request, lang)) svar.leker = lekelisteFor(lang, !!res.data.tester);
     if (ny) { svar.id = ny.id; svar.pollett = ny.pollett; }
     return json(svar);
   } catch (e) {

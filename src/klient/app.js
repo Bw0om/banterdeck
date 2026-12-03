@@ -189,6 +189,8 @@ if (Capacitor.isNativePlatform() && !window.__mvApp) {
       synkSkall(); sendSkjerm(); plussSide();
       if (r && r.rull) setTimeout(() => window.scrollTo({ top: 700, behavior: 'smooth' }), 1500);
       if (r && r.moerk) h.dataset.theme = 'dark';   // simulator-sjekken: bilde i mørk modus
+      // Simulator-sjekken: testnøkkelen (MV_TESTER) gjør rommene den lager til testrom, så den ser lekene som ikke er sluppet ennå
+      if (r && r.tester) { try { localStorage.setItem('bd_tester', String(r.tester)); } catch (e) {} }
       if (r && r.sjekk) {
         // Simulator-sjekken: feil og en kort tilstand går til Documents/sjekk.log, som jobben henter ut
         const logg = (t) => Skall.logg({ tekst: new Date().toISOString().slice(11, 19) + ' ' + t }).catch(() => {});
