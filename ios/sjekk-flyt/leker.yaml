@@ -25,8 +25,9 @@ appId: no.mittvors.app
     text: "(?is)søk etter lek.*"
 - inputText: "gris"
 - waitForAnimationToEnd
+# Kortet trykkes på merkelappen (LekerSkjerm.swift) – teksten «gris» står også i søkefeltet
 - tapOn:
-    text: "Gris"
+    id: "lek-gris"
 # Lekesiden er native: reglene står på skjermen
 - extendedWaitUntil:
     visible:
@@ -77,7 +78,7 @@ appId: no.mittvors.app
 - inputText: "over eller"
 - waitForAnimationToEnd
 - tapOn:
-    text: "(?is)over eller under.*"
+    id: "lek-over-eller-under"
 - extendedWaitUntil:
     visible:
       text: "Slik spiller dere"

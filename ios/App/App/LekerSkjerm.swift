@@ -11,6 +11,8 @@ struct LekeKort: Identifiable {
     let fra: Int, til: Int   // antall spillere (ikke «min»/«maks» – de navnene kolliderer med Swift sine)
     let pluss: Bool
     var bilde: UIImage?
+    /// Siste del av adressen (gris, over-eller-under): merkelappen simulatorsjekken trykker på (lek-gris)
+    var slug: String { id.split(separator: "/").last.map(String.init) ?? id }
     init?(_ d: [String: Any]) {
         guard let href = d["href"] as? String, let navn = d["navn"] as? String else { return nil }
         id = href; self.navn = navn
@@ -130,7 +132,7 @@ struct LekerSkjerm: View {
                     seksjon(m.t("romH2"), m.t("romP"))
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                         ForEach(Array(rom.enumerated()), id: \.element.id) { i, l in
-                            Button(action: { m.aapne(l) }) { stortKort(l) }.buttonStyle(TrykkStil3())
+                            Button(action: { m.aapne(l) }) { stortKort(l) }.buttonStyle(TrykkStil3()).accessibilityIdentifier("lek-" + l.slug)
                                 .opacity(m.inne ? 1 : 0).offset(y: m.inne ? 0 : 12)
                                 .animation(fjaer.delay(Double(min(i, 11)) * 0.03), value: m.inne)
                                 .transition(.opacity.combined(with: .scale(scale: 0.97)))
@@ -142,7 +144,7 @@ struct LekerSkjerm: View {
                 if !app.isEmpty {
                     seksjon(m.t("appH2"), m.t("appP"))
                     VStack(spacing: 10) {
-                        ForEach(app) { l in Button(action: { m.aapne(l) }) { rad(l) }.buttonStyle(TrykkStil3()).transition(.opacity.combined(with: .scale(scale: 0.97))) }
+                        ForEach(app) { l in Button(action: { m.aapne(l) }) { rad(l) }.buttonStyle(TrykkStil3()).accessibilityIdentifier("lek-" + l.slug).transition(.opacity.combined(with: .scale(scale: 0.97))) }
                     }
                     .padding(.horizontal, 16)
                 }
