@@ -107,6 +107,30 @@ extension View {
     }
 }
 
+/// Slurkene du kan dele ut, fra nettsiden (mv-gi → Skall.gi). Toppen i lekene viser «Del ut N» når det er noe å dele ut.
+@MainActor final class Utdeling: ObservableObject {
+    static let delt = Utdeling()
+    @Published var n = 0
+    @Published var tekst = "Del ut"
+}
+
+/// «Del ut N» i toppen av en lek – gul, så den synes etter et riktig svar. Trykket åpner nettsidens del ut-ark («del-ut»),
+/// og leken viker mens arket er oppe. Uten noe å dele ut tar den ingen plass.
+struct DelUtKnapp: View {
+    @ObservedObject private var ut = Utdeling.delt
+    let trykk: () -> Void
+    var body: some View {
+        if ut.n > 0 {
+            Button(action: trykk) {
+                Text("\(ut.tekst) \(ut.n)").font(.archivo(13, vekt: 900)).lineLimit(1).fixedSize()
+                    .padding(.horizontal, 11).frame(height: 34).foregroundColor(Tema.morkBlekk)
+                    .background(Capsule().fill(Tema.gul)).overlay(Capsule().stroke(Tema.morkBlekk, lineWidth: 2))
+            }
+            .buttonStyle(.plain).accessibilityIdentifier("del-ut")
+        }
+    }
+}
+
 /// Nedtellingen øverst i en lek: sekundene i en gul sirkel, oransje de siste ti
 struct Nedtelling: View {
     let igjen: () -> Int
@@ -141,6 +165,7 @@ struct Topplinje<Ekstra: View>: View {
             }
             Spacer()
             ekstra()
+            DelUtKnapp { trykk("del-ut") }
             liten(stua, "sofa.fill") { trykk("stua-ark") }
             liten(mer, "ellipsis") { trykk("mer-ark") }
         }

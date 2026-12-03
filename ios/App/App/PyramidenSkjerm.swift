@@ -93,6 +93,7 @@ struct PyramidenSkjerm: View {
     private func topp(_ d: PyData) -> some View {
         HStack(spacing: 8) {
             Spacer()
+            DelUtKnapp { m.trykk("del-ut") }
             liten(d.stua, "sofa.fill") { m.trykk("stua-ark") }
             liten(d.mer, "ellipsis") { m.trykk("mer-ark") }
         }

@@ -123,6 +123,7 @@ struct SkrivDrikkSkjerm: View {
             }
             Spacer()
             if d.fase == "skriv" && d.frist > 0 { klokke(d) }
+            DelUtKnapp { m.trykk("del-ut") }
             liten(d.stua, "sofa.fill") { m.trykk("stua-ark") }
             liten(d.mer, "ellipsis") { m.trykk("mer-ark") }
         }
