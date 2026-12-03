@@ -4,13 +4,13 @@
 // Engelsk: /crew og /crew?k=KODE.
 import Base from '../../layouts/Base.astro';
 import type { Lang } from '../../lib/i18n';
-import { lekeliste } from '../../lib/rom';
+import { lekelisteFor } from '../../lib/rom';
 import '../../styles/profil.css';
 const { lang = 'no' } = Astro.props as { lang?: Lang };
 const no = lang === 'no';
 // Lekene verten kan velge når kvelden startes fra gjengen (spilles fra hver sin telefon)
 const UTVALG = ['spion', 'hvemskrev', 'bloff', 'samme', 'pannekort', 'mest', 'forraeder', 'tosannheter', 'nyhetsrunden', 'skal', 'bussruta', 'yatzy', 'president', 'pyramiden', 'regelfabrikken', 'veddelopet', 'overunder', 'ring-of-fire', 'bingo'];
-const alle = lekeliste(lang);
+const alle = lekelisteFor(lang);   // bare lekene som er sluppet (lib/godkjente.ts)
 const LEKER = [{ id: 'bors', navn: no ? '📈 Vorsbørsen (hele kvelden)' : '📈 The Exchange (all night)' }]
   .concat(UTVALG.map((id) => alle.find((x: any) => x.id === id)).filter(Boolean).map((x: any) => ({ id: x.id, navn: x.navn })));
 ---

@@ -1,8 +1,8 @@
 // Lager et nytt rom. Svarer med koden og en hemmelig pollett som bare denne telefonen får.
 import type { APIRoute } from 'astro';
-import { lagRom, endreRom, rensNavn, lekeliste, loggRom, rensLang } from '../../../lib/rom';
+import { lagRom, endreRom, rensNavn, lekelisteFor, loggRom, rensLang } from '../../../lib/rom';
 import { rpc } from '../../../lib/spilt';
-import { innloggetBruker, laastFor } from '../../../lib/konto';
+import { innloggetBruker, laastFor, erTester } from '../../../lib/konto';
 import { rensPynt } from '../../../lib/pynt.js';
 export const prerender = false;
 
@@ -19,7 +19,9 @@ export const POST: APIRoute = async ({ request }) => {
   const navn = rensNavn(d.navn);
   if (!navn) return json({ feil: 'navn', melding: en ? 'Enter a name.' : 'Skriv inn et navn.' }, 400);
   try {
-    const { kode, spiller } = await lagRom(navn, String(d.lek || '').slice(0, 30), String(d.modus || ''), lang);
+    // Testere (admin-kontoene og simulatorsjekken) ser også lekene som ikke er sluppet ennå
+    const tester = await erTester(request).catch(() => false);
+    const { kode, spiller } = await lagRom(navn, String(d.lek || '').slice(0, 30), String(d.modus || ''), lang, tester);
     // Innlogget vert: figuren tar med seg pynten sin, og kvelden teller på kontoen
     if (request.headers.get('authorization')) {
       try {
@@ -33,7 +35,7 @@ export const POST: APIRoute = async ({ request }) => {
       } catch { /* rommet virker uten */ }
     }
     await loggRom('lag', 'rom');
-    return json({ kode, id: spiller.id, pollett: spiller.pollett, lang, leker: lekeliste(lang) });
+    return json({ kode, id: spiller.id, pollett: spiller.pollett, lang, leker: lekelisteFor(lang, tester) });
   } catch (e) {
     console.warn('Rom kunne ikke lages:', (e as Error).message);
     return json({ feil: 'server', melding: en ? "Couldn't create the room right now. Try again in a bit." : 'Fikk ikke laget rommet akkurat nå. Prøv igjen om litt.' }, 503);

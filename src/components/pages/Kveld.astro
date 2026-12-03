@@ -3,7 +3,7 @@
 // Felles for /no/kveld (lang="no") og /plan (lang="en").
 import Base from '../../layouts/Base.astro';
 import { gamesFor, t } from '../../lib/content';
-import { romLenke } from '../../lib/romlenke';
+import { romLenke, romLenkeGodkjent } from '../../lib/romlenke';
 import { PLUSS_SLUGS } from '../../lib/plussleker';
 import type { Lang } from '../../lib/i18n';
 const { lang = 'no' } = Astro.props as { lang?: Lang };
@@ -44,7 +44,8 @@ const finnes = new Set(synlige.map((g: any) => g.slug));
 const DATA = Object.fromEntries(Object.entries(LEKER).filter(([s]) => finnes.has(s)).map(([s, v]) => {
   const g = synlige.find((x: any) => x.slug === s);
   const { en, ...rest } = v;
-  return [s, { ...rest, tips: no ? v.tips : en, navn: t(g.name, lang), romHref: romLenke(s, '', lang), pluss: PLUSS_SLUGS.includes(s) }];
+  // «Åpne rom» bare for leker som er sluppet (lib/godkjente.ts)
+  return [s, { ...rest, rom: !!(rest as any).rom && romLenkeGodkjent(s), tips: no ? v.tips : en, navn: t(g.name, lang), romHref: romLenke(s, '', lang), pluss: PLUSS_SLUGS.includes(s) }];
 }));
 ---
 <Base title={no ? 'Kveldsplan' : 'Night plan'} description={no ? 'Planlegg kvelden: få en rekkefølge av drikkeleker tilpasset gjengen, tiden og utstyret dere har.' : 'Plan the night: get a running order of drinking games that fits your crew, your time and what you have to play with.'} lang={lang} gate={true} bilde="/og/drikkeleker.jpg">
@@ -93,7 +94,7 @@ const DATA = Object.fromEntries(Object.entries(LEKER).filter(([s]) => finnes.has
       if (!g || g.fase !== fase || brukt.indexOf(slug) !== -1) return false;
       if (g.pl > valg.pl) return false;
       if (g.utstyr && valg.utstyr.indexOf(g.utstyr) === -1) return false;
-      if (g.bareRom && !valg.rom) return false;
+      if (g.bareRom && (!valg.rom || !g.rom)) return false;   // rom-leker som ikke er sluppet ennå, foreslås ikke
       if (valg.vill === 1 && g.vill === 3) return false;
       if (valg.vill === 3 && g.vill === 1 && fase === 'h') return false;
       if (slug === 'power-hour' && valg.tid < 180) return false;

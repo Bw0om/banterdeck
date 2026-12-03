@@ -9,11 +9,12 @@ const DIGITALE = ['over-eller-under', 'fuck-the-dealer', 'krig', 'veddelopet', '
   'power-hour', 'snurr-flasken', 'drikke-yatzy', 'to-sannheter-og-en-logn'];
 const RomLeker = ['regelfabrikken', 'over-eller-under', 'veddelopet', 'pyramiden', 'president', 'gris', 'to-sannheter-og-en-logn', 'bussruta', 'drikke-yatzy', 'fuck-the-dealer'];
 const har = DIGITALE.includes(slug);
-import { romLenke } from '../lib/romlenke';
+import { romLenke, romLenkeGodkjent } from '../lib/romlenke';
 import KortVelger from './KortVelger.astro';
 import { games, t } from '../lib/content';
 const romHref = romLenke(slug, '', en ? 'en' : 'no');
-const bareRom = ['pyramiden', 'president', 'gris'].includes(slug);
+// Rom-lenkene vises bare for leker som er sluppet (lib/godkjente.ts)
+const bareRom = ['pyramiden', 'president', 'gris'].includes(slug) && romLenkeGodkjent(slug);
 const OVERSKRIFT_NO: Record<string, string> = { 'terningen-bestemmer': 'Telefonen er terningen', '21-med-terninger': 'Telefonen er terningen', 'opus': 'Telefonen er terningen', 'drikke-yatzy': 'Telefonen er terningene og blokka', 'regelfabrikken': 'Skriv kortene', 'power-hour': 'Klokka', 'snurr-flasken': 'Telefonen er flaska', 'to-sannheter-og-en-logn': 'Skriv og avslør', };
 const OVERSKRIFT_EN: Record<string, string> = { 'terningen-bestemmer': 'The phone is the die', '21-med-terninger': 'The phone is the dice', 'opus': 'The phone is the die', 'drikke-yatzy': 'The phone is the dice and the scorecard', 'regelfabrikken': 'Write the cards', 'power-hour': 'The clock', 'snurr-flasken': 'The phone is the bottle', 'to-sannheter-og-en-logn': 'Write and reveal', };
 const overskrift = bareRom ? (en ? 'Play without a deck of cards' : 'Spill uten kortstokk') : ((en ? OVERSKRIFT_EN : OVERSKRIFT_NO)[slug] || (en ? 'The phone is the deck' : 'Telefonen er kortstokken'));
@@ -35,7 +36,7 @@ const romNavn = en ? t((games.find((g) => g.slug === slug) || {}).name, 'en') : 
       </>
     )
   ) : <div class="dl-body"></div>}
-  {RomLeker.includes(slug) && !bareRom && (en
+  {RomLeker.includes(slug) && romLenkeGodkjent(slug) && !bareRom && (en
     ? <p class="small dl-romtips">Want to play from your own phones? <a href={romHref}>Create a room for this game</a>.</p>
     : <p class="small dl-romtips">Vil dere spille fra hver sin telefon? <a href={romHref}>Lag et rom for leken</a>.</p>)}
 </section>
