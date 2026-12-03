@@ -249,6 +249,7 @@ struct RingSkjerm: View {
             Spacer()
             Text(d.igjenTekst).font(.archivo(12, vekt: 800)).padding(.horizontal, 9).padding(.vertical, 5).background(Capsule().fill(kort)).overlay(Capsule().stroke(blekk.opacity(0.3), lineWidth: 1.5))
             Text(d.kongerTekst).font(.archivo(12, vekt: 800)).padding(.horizontal, 9).padding(.vertical, 5).background(Capsule().fill(rosa)).foregroundColor(morkBlekk)
+            DelUtKnapp { m.trykk("del-ut") }
             ikon("sofa.fill") { m.trykk("stua-ark") }
             ikon("ellipsis") { m.trykk("mer-ark") }
         }.padding(.horizontal, 14).padding(.top, 4)

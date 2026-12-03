@@ -108,6 +108,7 @@ struct BlokkListe: View {
             }
             Spacer()
             if let f = (b["frist"] as? NSNumber)?.doubleValue, f > 0 { Nedtelling { m.igjen(f) } }
+            DelUtKnapp { m.trykk("del-ut") }
             liten(m.stua, "sofa.fill") { m.trykk("stua-ark") }
             liten(m.mer, "ellipsis") { m.trykk("mer-ark") }
         }

@@ -306,6 +306,7 @@ struct SkalSkjerm: View {
                 }.accessibilityLabel(d.smaa)
             }
             Spacer()
+            DelUtKnapp { m.trykk("del-ut") }
             liten(d.stua, "sofa.fill") { m.trykk("stua-ark") }
             liten(d.mer, "ellipsis") { m.trykk("mer-ark") }
         }

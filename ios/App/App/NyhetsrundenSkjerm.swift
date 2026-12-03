@@ -387,6 +387,7 @@ struct NyhetsrundenSkjerm: View {
             }
             Spacer()
             if d.frist > 0 { Nedtelling { m.igjen(d.frist) } }
+            DelUtKnapp { m.trykk("del-ut") }
             liten(d.stua, "sofa.fill") { m.trykk("stua-ark") }
             liten(d.mer, "ellipsis") { m.trykk("mer-ark") }
         }
