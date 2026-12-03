@@ -154,8 +154,8 @@ struct NrData {
                           "naermest": "Closest – furthest off drinks", "hvemskalut": "Odd one out", "bloff": "Bluff – which one is real?"]
                        : ["valg": "Velg riktig", "sant": "Sant eller tull?", "tall": "Hvilket tall? Nærmest vinner", "fritt": "Svar fritt",
                           "naermest": "Nærmest – lengst unna drikker", "hvemskalut": "Hvem skal ut?", "bloff": "Bløff – hvilken er ekte?"]
-        // Format 2 av ukefilene: den egentlige typen, runden (finalen teller dobbelt), enheten på nærmest-spørsmål og «godtas også»
-        let egenType = s["type"]?.tekst ?? qtype, rundeNavn = s["runde"]?["navn"]?.tekst ?? "", finale = s["runde"]?["finale"] == .bool(true)
+        // Format 2 av ukefilene: den egentlige typen (spmType – «type» er spillets type, nyhetsrunden), runden (finalen teller dobbelt), enheten på nærmest-spørsmål og «godtas også»
+        let egenType = s["spmType"]?.tekst ?? qtype, rundeNavn = s["runde"]?["navn"]?.tekst ?? "", finale = s["runde"]?["finale"] == .bool(true)
         let enhet = s["enhet"]?.tekst ?? "", godtas = tekster(s["godtas"])
         let bokstaver = Array("ABCD")
         func bokstav(_ i: Int) -> String { i < bokstaver.count ? String(bokstaver[i]) : "" }
