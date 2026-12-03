@@ -24,7 +24,7 @@ struct FigurBilde: Identifiable {
 
 struct FigurData {
     let inne: Bool, kvelder: Int
-    let valgt: [String: String], naa: [String: String]
+    var valgt: [String: String], naa: [String: String]
     let slots: [(id: String, navn: String)]
     let ting: [FigurTing], frisyrer: [FigurBilde], skjegg: [FigurBilde]
     let farger: [String: [String]], fargenavn: [String: String], fargbar: [String: String]
@@ -69,10 +69,28 @@ final class FigurModell {
     @ObservationIgnored weak var nett: WKWebView?
     @ObservationIgnored var loggInn: ((String) -> Void)?
     @ObservationIgnored private var lappT: Timer?
+    /// Bare svaret på det siste kallet brukes: trykker du fort flere ganger, skal ikke et eldre svar ta valget tilbake
+    @ObservationIgnored private var nr = 0
 
-    func last() { kall("return await window.__mvFigur.data()", [:]) }
+    func last() { travel = true; kall("return await window.__mvFigur.data()", [:]) }
+    /// Valget vises med en gang (gul ramme, fargeprikk). Nettsiden lagrer i bakgrunnen og sender nye bilder etterpå.
     func velg(_ e: [String: Any]) {
         Haptikk.trykk()
+        if var d = d {
+            if let k = e["farge"] as? String, let v = e["verdi"] as? String {
+                d.valgt[k] = v
+                let n = ["fh": "h", "fhud": "hud", "ftopp": "topp"]
+                if let nk = n[k] { d.naa[nk] = v }
+            } else if let h = e["haar"] as? String {
+                d.valgt["haar"] = h; d.naa["haar"] = h
+            } else if let s = e["skjegg"] as? String {
+                if s == "ingen" { d.valgt["skjegg"] = nil } else { d.valgt["skjegg"] = s }
+                d.naa["skjegg"] = s
+            } else if let slot = e["slot"] as? String, let id = e["id"] as? String {
+                d.valgt[slot] = id.isEmpty || (d.valgt[slot] == id && slot != "beveg") ? nil : id
+            }
+            self.d = d
+        }
         kall("return await window.__mvFigur.velg(e)", ["e": e])
     }
     func visLapp(_ t: String) {
@@ -80,12 +98,14 @@ final class FigurModell {
         lappT = Timer.scheduledTimer(withTimeInterval: 2.6, repeats: false) { [weak self] _ in self?.lapp = nil }
     }
     private func kall(_ js: String, _ arg: [String: Any]) {
-        guard let w = nett else { return }
-        travel = true
+        guard let w = nett else { travel = false; return }
+        nr += 1
+        let mitt = nr
         w.callAsyncJavaScript(js, arguments: arg, in: nil, in: .page) { [weak self] res in
             DispatchQueue.main.async {
-                self?.travel = false
-                if case .success(let v) = res, let dict = v as? [String: Any] { self?.d = FigurData(dict) }
+                guard let self, mitt == self.nr else { return }
+                self.travel = false
+                if case .success(let v) = res, let dict = v as? [String: Any] { self.d = FigurData(dict) }
             }
         }
     }
