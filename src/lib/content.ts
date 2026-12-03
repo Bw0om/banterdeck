@@ -83,9 +83,19 @@ export function hrefFor(x: any, lang: Lang = 'no'): string {
   if (!x || !x.href) return '';
   return typeof x.href === 'string' ? x.href : (x.href[lang] || '');
 }
+// Sider som lages på serveren (prerender = false) er ikke med i app-pakken (scripts/bygg-app.mjs):
+// i appen går lenken til leken da til den vanlige regelsiden, som lages ved bygging.
+const SERVERSIDER = ['/no/nyhetsrunden'];
+const APP = typeof process !== 'undefined' && !!process.env && process.env.MV_APP === '1';
+/** Egen side for leken som også finnes der siden vises (i appen: bare sider som er med i pakken). */
+export function egenSide(x: any, lang: Lang = 'no'): string {
+  const h = hrefFor(x, lang);
+  if (h && APP && SERVERSIDER.some((s) => h === s || h.startsWith(s + '/'))) return '';
+  return h;
+}
 /** Lenken til en lek: egen side hvis den har det, ellers den vanlige regelsiden. */
 export function gameHref(x: any, pathFn: (p: string) => string, lang: Lang = 'no'): string {
-  return hrefFor(x, lang) || pathFn(`/drinking-games/${x.slug}`);
+  return egenSide(x, lang) || pathFn(`/drinking-games/${x.slug}`);
 }
 
 export function isCrude(it: any): boolean {
