@@ -1,0 +1,105 @@
++ UDID=921B1E95-0D47-4899-B345-C38E20EC02B2
++ ROT=/Users/runner/work/banterdeck/banterdeck
++ xcrun simctl boot 921B1E95-0D47-4899-B345-C38E20EC02B2
++ xcrun simctl bootstatus 921B1E95-0D47-4899-B345-C38E20EC02B2 -b
+Monitoring boot status for iPhone 17 (921B1E95-0D47-4899-B345-C38E20EC02B2).
+[2026-12-03 11:58:41 +0000] Status=2, isTerminal=NO, Elapsed=01:00.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.securityd.KeychainMigrator (KeychainMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:48 seconds
+
+[2026-12-03 11:58:42 +0000] Status=2, isTerminal=NO, Elapsed=01:02.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:51 seconds
+
+[2026-12-03 11:58:44 +0000] Status=2, isTerminal=NO, Elapsed=01:03.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:53 seconds
+
+[2026-12-03 11:58:44 +0000] Status=2, isTerminal=NO, Elapsed=01:03.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:54 seconds
+
+[2026-12-03 11:58:45 +0000] Status=2, isTerminal=NO, Elapsed=01:04.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:54 seconds
+
+[2026-12-03 11:58:49 +0000] Status=2, isTerminal=NO, Elapsed=01:08.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:55 seconds
+
+[2026-12-03 11:58:51 +0000] Status=2, isTerminal=NO, Elapsed=01:10.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.WebBookmarks.migrator (WebBookmarks.migrator)
+		Migration Elapsed:00:59 seconds
+
+[2026-12-03 11:58:52 +0000] Status=2, isTerminal=NO, Elapsed=01:11.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.cloudrecents.migrator (CloudRecentsMigrator.migrator)
+		Migration Elapsed:01:01 seconds
+
+[2026-12-03 11:58:53 +0000] Status=4, isTerminal=NO, Elapsed=01:12.
+	Waiting on System App
+
+[2026-12-03 11:58:54 +0000] Status=4, isTerminal=NO, Elapsed=01:13.
+	Waiting on System App
+
+[2026-12-03 11:58:55 +0000] Status=4, isTerminal=NO, Elapsed=01:15.
+	Waiting on System App
+
+[2026-12-03 11:58:56 +0000] Status=4, isTerminal=NO, Elapsed=01:15.
+	Waiting on System App
+
+[2026-12-03 11:58:57 +0000] Status=4, isTerminal=NO, Elapsed=01:16.
+	Waiting on System App
+
+[2026-12-03 11:58:59 +0000] Status=4, isTerminal=NO, Elapsed=01:18.
+	Waiting on System App
+
+[2026-12-03 11:58:59 +0000] Status=4, isTerminal=NO, Elapsed=01:19.
+	Waiting on System App
+
+[2026-12-03 11:59:00 +0000] Status=4, isTerminal=NO, Elapsed=01:19.
+	Waiting on System App
+
+[2026-12-03 11:59:03 +0000] Status=4, isTerminal=NO, Elapsed=01:23.
+	Waiting on System App
+
+[2026-12-03 11:59:04 +0000] Status=4, isTerminal=NO, Elapsed=01:24.
+	Waiting on System App
+
+[2026-12-03 11:59:04 +0000] Status=4, isTerminal=NO, Elapsed=01:24.
+	Waiting on System App
+
+[2026-12-03 11:59:07 +0000] Status=4, isTerminal=NO, Elapsed=01:26.
+	Waiting on System App
+
+[2026-12-03 11:59:12 +0000] Status=4294967295, isTerminal=YES, Elapsed=01:31.
+	Finished
+
++ xcrun simctl spawn 921B1E95-0D47-4899-B345-C38E20EC02B2 defaults write 'Apple Global Domain' AppleLanguages -array nb-NO
++ xcrun simctl spawn 921B1E95-0D47-4899-B345-C38E20EC02B2 defaults write 'Apple Global Domain' AppleLocale -string nb_NO
++ xcrun simctl shutdown 921B1E95-0D47-4899-B345-C38E20EC02B2
++ xcrun simctl boot 921B1E95-0D47-4899-B345-C38E20EC02B2
++ xcrun simctl bootstatus 921B1E95-0D47-4899-B345-C38E20EC02B2 -b
+Monitoring boot status for iPhone 17 (921B1E95-0D47-4899-B345-C38E20EC02B2).
+Device already booted, nothing to do.
+
+++ date +%H:%M:%S
++ echo 'simulatoren er oppe 12:01:23'
+simulatoren er oppe 12:01:23
++ export MAESTRO_DRIVER_STARTUP_TIMEOUT=600000 MAESTRO_CLI_NO_ANALYTICS=1
++ MAESTRO_DRIVER_STARTUP_TIMEOUT=600000
++ MAESTRO_CLI_NO_ANALYTICS=1
++ cd /Users/runner/work/banterdeck/banterdeck/ios/sjekk-flyt
++ maestro --udid 921B1E95-0D47-4899-B345-C38E20EC02B2 test varm.yaml --debug-output /Users/runner/work/banterdeck/banterdeck/skjermbilder/maestro-logg/varm
+Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
+ > Flow varm
+Wait for animation to end... COMPLETED
++ echo 0
+----- maestro.log -----

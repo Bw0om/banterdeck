@@ -1,26 +1,18 @@
-utvalg: flere nyhetsrunden spill  
-===== varm =====
-Running on iPhone 17 - iOS 26.4 - 21F13BF5-6982-4D62-8FCC-3133DF4D96E3
+===== varm (i bakgrunnen) ===== ferdig 12:06:30, kode 0
++ echo 'simulatoren er oppe 12:01:23'
+simulatoren er oppe 12:01:23
  > Flow varm
 Wait for animation to end... COMPLETED
-===== varm =====
-Running on iPhone 17 - iOS 26.4 - 21F13BF5-6982-4D62-8FCC-3133DF4D96E3
- > Flow varm
-Wait for animation to end... COMPLETED
-===== spill =====
-Running on iPhone 17 - iOS 26.4 - 21F13BF5-6982-4D62-8FCC-3133DF4D96E3
+utvalg: leker spill  
+===== spill ===== 12:07:03
+Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow spill
 Take screenshot 10-start... COMPLETED
 Tap on (Optional) id: start-navn... COMPLETED
 Wait for animation to end... COMPLETED
 Input text Sjekk... COMPLETED
 Run flow when "Sjekk" is not visible...
-  Tap on (Optional) "Navnet ditt"... COMPLETED
-  Wait for animation to end... COMPLETED
-  Tap on (Optional) id: start-navn... COMPLETED
-  Wait for animation to end... COMPLETED
-  Input text Sjekk... COMPLETED
-Run flow when "Sjekk" is not visible... COMPLETED
+Run flow when "Sjekk" is not visible... SKIPPED
 Take screenshot 11-start-navn... COMPLETED
 Tap on (Optional) "(?is)lag rom.*"... COMPLETED
 Assert that "(?is)alle lekene.*" is visible... COMPLETED
@@ -28,8 +20,10 @@ Take screenshot 12-lobby... COMPLETED
 Tap on "(?is)alle lekene.*"... COMPLETED
 Assert that "Velg lek" is visible... COMPLETED
 Take screenshot 13-velger... COMPLETED
-Swipe from (50%, 30%) to (50%, 95%) in 400 ms... COMPLETED
+Swiping in DOWN direction on "Velg lek"... COMPLETED
 Wait for animation to end... COMPLETED
+Run flow when "Velg lek" is visible...
+Run flow when "Velg lek" is visible... SKIPPED
 Take screenshot 13b-lobby-igjen... COMPLETED
 Tap on "(?is)mer.*tv.*qr.*"... COMPLETED
 Assert that "Lukk" is visible... COMPLETED
@@ -37,33 +31,27 @@ Take screenshot 14-lobby-mer... COMPLETED
 Tap on "Lukk"... COMPLETED
 Wait for animation to end... COMPLETED
 Take screenshot 15-lobby-igjen... COMPLETED
-rom for flere: QGTU
-===== flere =====
-===== flere =====
-Running on iPhone 17 - iOS 26.4 - 21F13BF5-6982-4D62-8FCC-3133DF4D96E3
- > Flow flere
-Tap on (Optional) id: start-navn... COMPLETED
-Input text Sjekk... COMPLETED
-Tap on id: start-kode... COMPLETED
-Input text ${KODE}... COMPLETED
-Take screenshot 40-bli-med... COMPLETED
-Tap on "(?is)bli med.*"... COMPLETED
-Assert that "(?is).*(velger lek|starter kvelden).*" is visible... COMPLETED
-Take screenshot 41-gjest-lobby... COMPLETED
-===== nyhetsrunden =====
-Running on iPhone 17 - iOS 26.4 - 21F13BF5-6982-4D62-8FCC-3133DF4D96E3
- > Flow nyhetsrunden
-Assert that "(?is)vi er klare.*" is visible... COMPLETED
+===== leker ===== 12:16:23
+Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
+ > Flow leker
+Assert that (Optional) "(?is)ja, jeg er over 18.*" is visible... WARNED
+Tap on (Optional) "(?is)ja, jeg er over 18.*"... WARNED
 Wait for animation to end... COMPLETED
-Tap on "(?is)vi er klare.*"... COMPLETED
-Wait for animation to end...verten fikk ikke gjort: {"handling":"nr-vis","id":"b9dad0244c14","pollett":"f74a5a5f311cae8d0a748b67f9effbd2639b"}
- COMPLETED
-Tap on (Optional) "(?is)vi er klare.*"... WARNED
-Assert that "(?is).*(venter på at|hva fikk dere).*" is visible... FAILED
+Take screenshot 20-leker... COMPLETED
+Tap on "I appen"... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot 21-leker-i-appen... COMPLETED
+Tap on "Alle"... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on "(?is)søk etter lek.*"... COMPLETED
+Input text gris... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on "Gris"... COMPLETED
+Assert that "Slik spiller dere" is visible... FAILED
 
-Assertion is false: "(?is).*(venter på at|hva fikk dere).*" is visible
+Assertion is false: "Slik spiller dere" is visible
 
-Assertion '"(?is).*(venter på at|hva fikk dere).*" is visible' failed. Check the UI hierarchy in debug artifacts to verify the element state and properties.
+Assertion '"Slik spiller dere" is visible' failed. Check the UI hierarchy in debug artifacts to verify the element state and properties.
 
 Possible causes:
 - Element selector may be incorrect - check if there are similar elements with slightly different names/properties.
@@ -72,4 +60,5 @@ Possible causes:
 
 ==== Debug output (logs & screenshots) ====
 
-/Users/runner/work/banterdeck/banterdeck/skjermbilder/maestro-logg/nyhetsrunden/.maestro/tests/2026-11-28_082205
+/Users/runner/work/banterdeck/banterdeck/skjermbilder/maestro-logg/leker/.maestro/tests/2026-12-03_121629
+===== ferdig ===== 12:19:15
