@@ -1,10 +1,10 @@
-===== varm (i bakgrunnen) ===== ferdig 23:47:33, kode 0
-+ echo 'simulatoren er oppe 23:41:18'
-simulatoren er oppe 23:41:18
+===== varm (i bakgrunnen) ===== ferdig 07:53:56, kode 0
++ echo 'simulatoren er oppe 07:48:00'
+simulatoren er oppe 07:48:00
  > Flow varm
 Wait for animation to end... COMPLETED
 utvalg: spill  
-===== spill ===== 23:48:23
+===== spill ===== 07:54:37
 Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow spill
 Take screenshot 10-start... COMPLETED
@@ -12,12 +12,7 @@ Tap on (Optional) id: start-navn... COMPLETED
 Wait for animation to end... COMPLETED
 Input text Sjekk... COMPLETED
 Run flow when "Sjekk" is not visible...
-  Tap on (Optional) "Navnet ditt"... COMPLETED
-  Wait for animation to end... COMPLETED
-  Tap on (Optional) id: start-navn... COMPLETED
-  Wait for animation to end... COMPLETED
-  Input text Sjekk... COMPLETED
-Run flow when "Sjekk" is not visible... COMPLETED
+Run flow when "Sjekk" is not visible... SKIPPED
 Take screenshot 11-start-navn... COMPLETED
 Tap on (Optional) "(?is)lag rom.*"... COMPLETED
 Assert that "(?is)alle lekene.*" is visible... COMPLETED
@@ -36,4 +31,4 @@ Take screenshot 14-lobby-mer... COMPLETED
 Tap on "Lukk"... COMPLETED
 Wait for animation to end... COMPLETED
 Take screenshot 15-lobby-igjen... COMPLETED
-===== ferdig ===== 00:06:40
+===== ferdig ===== 08:05:15
