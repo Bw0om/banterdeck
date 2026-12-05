@@ -1,0 +1,19 @@
+----- etter ny installasjon -----
+07:54:05 swift romklient: laget rom NLBM v1, 1 spiller, vert=true, leker=5
+07:54:07 swift romklient: sanntid koblet
+07:54:07 swift romklient: gjest med, ser 2 spillere
+07:54:08 swift romklient: verten ser 2 spillere, sanntidsvarsler=1 – OK
+07:54:08 swift romklient: ukjent handling ga feil som ventet: ukjent-handling (400): Det gikk ikke.
+07:54:10 side /no/rom klasser=is-mobile is-ios is-app is-standalone har-skall
+07:54:11 swift startskjerm: W=0 H=0 safe=0/0 global=62 kort=true
+07:54:11 swift plass: topp=186 bredde=364
+07:54:17 skjermer: hendelse:start start>ok leker=- klasser=is-mobile is-ios is-app is-standalone har-skall start-nativ
+07:54:17 startstua: 186,19 364x300 pos=fixed topp-var=186px bredde-var=364px __mvStart=true sat=
+07:54:17 etter 6s: stue-svg=mangler main-topp=0 safe-top= main-padding=76px helt-topp=- body-bg=rgb(255, 91, 31) html-bg=rgb(255, 91, 31) vw=402x874 ressurser-feilet=[]
+07:54:24 etter 14s: skjermer: hendelse:start start>ok leker=-
+08:05:31 side /no/rom klasser=is-mobile is-ios is-app is-standalone har-skall
+08:05:31 side /no/rom klasser=is-mobile is-ios is-app is-standalone har-skall i-rom
+08:05:37 skjermer: hendelse:rom(venter) rom>ok hendelse:lobby lobby> hendelse:lobby lobby>okok leker=- klasser=is-mobile is-ios is-app is-standalone har-skall i-rom lobby-nativ alene
+08:05:37 startstua: mangler __mvStart=false sat=
+08:05:37 etter 6s: stue-svg=mangler main-topp=0 safe-top= main-padding=76px helt-topp=- body-bg=rgb(28, 27, 31) html-bg=rgba(0, 0, 0, 0) vw=402x874 ressurser-feilet=["/api/rom/YSS6?v=0"]
+08:05:45 etter 14s: skjermer: hendelse:rom(venter) rom>ok hendelse:lobby lobby> hendelse:lobby lobby>okok leker=-
