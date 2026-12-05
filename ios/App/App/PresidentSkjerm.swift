@@ -203,13 +203,13 @@ struct PresidentSkjerm: View {
                     m.trykk("pr-legg", ["kort": ider])
                 }) {
                     Text(tekst.uppercased()).font(.archivo(17, vekt: 900)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).frame(height: 58)
-                        .foregroundColor(morkBlekk)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(gyldig ? gul : kort.opacity(0.6))).overlay(RoundedRectangle(cornerRadius: 12).stroke(morkBlekk, lineWidth: 3))
+                        .foregroundColor(gyldig ? morkBlekk : blekk.opacity(0.6))
+                        .background(RoundedRectangle(cornerRadius: 12).fill(gyldig ? gul : kort.opacity(0.6))).overlay(RoundedRectangle(cornerRadius: 12).stroke(gyldig ? morkBlekk : blekk.opacity(0.4), lineWidth: 3))
                         .background(RoundedRectangle(cornerRadius: 12).fill(morkBlekk).offset(x: gyldig ? 4 : 0, y: gyldig ? 4 : 0))
                 }.buttonStyle(.plain).disabled(!gyldig)
                 Button(action: { valgt = []; m.trykk("pass") }) {
-                    Text("PASS").font(.archivo(17, vekt: 900)).frame(width: 96, height: 58).foregroundColor(morkBlekk)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(d.kanPasse ? oransje : kort.opacity(0.6))).overlay(RoundedRectangle(cornerRadius: 12).stroke(morkBlekk, lineWidth: 3))
+                    Text("PASS").font(.archivo(17, vekt: 900)).frame(width: 96, height: 58).foregroundColor(d.kanPasse ? morkBlekk : blekk.opacity(0.6))
+                        .background(RoundedRectangle(cornerRadius: 12).fill(d.kanPasse ? oransje : kort.opacity(0.6))).overlay(RoundedRectangle(cornerRadius: 12).stroke(d.kanPasse ? morkBlekk : blekk.opacity(0.4), lineWidth: 3))
                         .background(RoundedRectangle(cornerRadius: 12).fill(morkBlekk).offset(x: d.kanPasse ? 4 : 0, y: d.kanPasse ? 4 : 0))
                 }.buttonStyle(.plain).disabled(!d.kanPasse)
             }

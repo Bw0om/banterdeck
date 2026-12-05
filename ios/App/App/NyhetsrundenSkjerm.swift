@@ -475,7 +475,7 @@ struct NyhetsrundenSkjerm: View {
                 Button(action: { if apne { m.svar(a.tekst) } }) {
                     HStack(alignment: .center, spacing: 10) {
                         Text(a.bokstav).font(.archivo(15, vekt: 900)).foregroundColor(lys).frame(width: 30, height: 30).background(Circle().fill(morkBlekk))
-                        Text(a.tekst).font(.archivo(16, vekt: 800)).foregroundColor(apne && !a.valgt ? blekk : morkBlekk).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        Text(a.tekst).font(.archivo(16, vekt: 800)).foregroundColor((apne ? a.valgt : a.rett || a.feil) ? morkBlekk : blekk).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 4)
                         if !apne && !a.hoder.isEmpty {
                             Hodestabel(antall: a.hoder.count, maks: 4, storrelse: 32, avstand: -8) { i in hode(a.hoder[i].png, 32, flat: !a.rett) }
