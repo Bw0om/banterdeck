@@ -349,7 +349,7 @@ struct DealerSkjerm: View {
     private func tast(_ t: FtdTast) -> some View {
         Button(action: { m.gjett(t.id) }) {
             Text(t.tekst).font(.archivo(22, vekt: 900)).strikethrough(t.streket, color: blekk)
-                .foregroundColor(t.ute ? blekk.opacity(0.3) : morkBlekk)
+                .foregroundColor(t.ute ? blekk.opacity(0.3) : t.mulig ? morkBlekk : blekk)
                 .frame(maxWidth: .infinity).frame(height: 58)
                 .background(RoundedRectangle(cornerRadius: 12).fill(t.ute ? papir : t.mulig ? mint : kortFarge))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(t.ute ? blekk.opacity(0.25) : blekk, lineWidth: 2.5))

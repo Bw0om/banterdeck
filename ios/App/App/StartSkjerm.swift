@@ -228,7 +228,7 @@ struct StartSkjerm: View {
 
                     // Koden fra verten: mørkt panel med feltet og «Bli med», som på nettet
                     HStack(spacing: 10) {
-                        TextField("ABCD", text: $m.kode)
+                        TextField("", text: $m.kode, prompt: Text("ABCD").foregroundColor(papir.opacity(0.35)))
                             .accessibilityIdentifier("start-kode")
                             .font(.archivo(28, vekt: 900))
                             .foregroundColor(papir)

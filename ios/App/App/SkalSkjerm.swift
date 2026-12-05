@@ -320,6 +320,7 @@ struct SkalSkjerm: View {
         let mitt: SkMitt? = v.mitt ?? (m.trykket.map { t in SkMitt(tidlig: t.tidlig, tekst: t.tidlig ? "" : "…") })
         let tidlig = mitt?.tidlig ?? false
         let bakgrunn: Color = tidlig ? rosa : skal || (mitt != nil) ? gul : kortFarge
+        let skrift: Color = tidlig || skal || mitt != nil ? morkBlekk : blekk   // grå knapp i mørk modus: lys skrift
         return Button(action: { m.skaal() }) {
             VStack(spacing: 10) {
                 Spacer(minLength: 0)
@@ -337,13 +338,13 @@ struct SkalSkjerm: View {
                 }
                 .frame(height: 240)
                 .animation(roligere ? nil : .spring(response: 0.35, dampingFraction: 0.6), value: skal)
-                Text(tidlig ? v.skal : skal ? v.skal.uppercased() : v.tekst).font(.archivo(skal && !tidlig ? 64 : 34, vekt: 900)).foregroundColor(morkBlekk).lineLimit(1).minimumScaleFactor(0.5)
-                if let mt = mitt { Text(mt.tekst).font(.archivo(26, vekt: 900)).foregroundColor(tidlig ? rust : morkBlekk).transition(.scale(scale: 0.7).combined(with: .opacity)) }
-                Text(v.hint).font(.archivo(13, vekt: 700)).foregroundColor(morkBlekk).opacity(0.7).multilineTextAlignment(.center).padding(.horizontal, 24)
+                Text(tidlig ? v.skal : skal ? v.skal.uppercased() : v.tekst).font(.archivo(skal && !tidlig ? 64 : 34, vekt: 900)).foregroundColor(skrift).lineLimit(1).minimumScaleFactor(0.5)
+                if let mt = mitt { Text(mt.tekst).font(.archivo(26, vekt: 900)).foregroundColor(tidlig ? rust : skrift).transition(.scale(scale: 0.7).combined(with: .opacity)) }
+                Text(v.hint).font(.archivo(13, vekt: 700)).foregroundColor(skrift).opacity(0.7).multilineTextAlignment(.center).padding(.horizontal, 24)
                 Spacer(minLength: 0)
                 HStack(spacing: 6) {
                     Hodestabel(antall: v.folk.count, maks: 6, storrelse: 30, avstand: -8) { i in hode(v.folk[i].png, 30) }
-                    Text(v.status).font(.archivo(12, vekt: 800)).foregroundColor(morkBlekk).opacity(0.8)
+                    Text(v.status).font(.archivo(12, vekt: 800)).foregroundColor(skrift).opacity(0.8)
                 }.padding(.bottom, 14)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
