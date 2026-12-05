@@ -20,7 +20,7 @@ on:
 
 jobs:
   sjekk:
-    runs-on: macos-26
+    runs-on: xcode-27   # macOS 27 med Xcode 27 (GitHub: Xcode 27-maskinen)
     timeout-minutes: 120
     permissions:
       contents: write

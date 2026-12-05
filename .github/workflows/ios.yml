@@ -9,7 +9,7 @@ on:
 
 jobs:
   bygg:
-    runs-on: macos-26
+    runs-on: xcode-27   # macOS 27 med Xcode 27 (GitHub: Xcode 27-maskinen)
     timeout-minutes: 45
     env:
       APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
