@@ -457,7 +457,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let pekModell = PekModell()
     private var lekVert: UIHostingController<PekelekenSkjerm>?
     private func visLek(_ d: [String: Any]?, over side: UIViewController, nett: WKWebView?) {
-        guard let d = d else { fjernOverlegg(&lekVert); return }
+        guard let d = d else { if lekVert != nil { pekModell.slipp() }; fjernOverlegg(&lekVert); return }
         pekModell.nett = nett
         pekModell.sett(d)
         if lekVert == nil { lekVert = leggOverlegg(UIHostingController(rootView: PekelekenSkjerm(m: pekModell)), over: side, nett: pekModell.nett) }
