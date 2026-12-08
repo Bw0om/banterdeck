@@ -796,7 +796,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let yzModell = YzModell()
     private var yzVert: UIHostingController<YatzySkjerm>?
     private func visYz(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&yzVert); return }
+        guard let d = d else { if yzVert != nil { yzModell.slipp() }; fjernOverlegg(&yzVert); return }
         yzModell.sett(d)
         if yzVert == nil { yzVert = leggOverlegg(UIHostingController(rootView: YatzySkjerm(m: yzModell)), over: side, nett: yzModell.nett) }
         fram(yzVert?.view.superview)

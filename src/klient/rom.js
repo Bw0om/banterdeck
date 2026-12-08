@@ -4532,6 +4532,7 @@ export function startRom(LEKNAVN, LANG) {
       vinner: fe ? fe[0].navn : '', vinnerTekst: fe ? fe[0].sum + T(' poeng · deler ut 5', ' points · hands out 5') : '', taper: fe ? fe[fe.length - 1].navn + T(' tapte og drikker opp.', ' lost and finishes their drink.') : '',
       slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
+    var plass = romPlass(); if (plass) ut.rom = plass;   // nyere app: leser rommet og sender kast, hold og føring selv
     if (!fe) return Promise.resolve(ut);
     return skjermBlokker(lekSlutt([['runde', T('Spill igjen', 'Play again'), T('Ny blokk – teller i kvelden', 'New scorecard – counts tonight')]])).then(function (b) { ut.slutt = b; return ut; });
   }
@@ -5571,6 +5572,8 @@ export function startRom(LEKNAVN, LANG) {
   /** Skålsprinten til den native skjermen (SkalSkjerm.swift): glasset som venter, SKÅL-øyeblikket (skjermen regner det ut selv fra servertiden),
       tiden din, lista etter hver skål og summen til slutt. Trykket går til nettsidens sk-trykk, som måler reaksjonstiden. */
   /** Nyere app: skjermen leser rommet og sender trykket selv (RomKlient.swift). Den trenger bare plassen i rommet og alles figurer herfra. */
+  /** Plassen i rommet til en native skjerm som leser rommet selv (uten figurene – se skjermRom) */
+  function romPlass() { return meg ? { kode: kode, id: meg.id, pollett: meg.pollett, lang: LANG } : null; }
   function skjermRom(d, jobber, ekstra) {
     if (meg) d.rom = { kode: kode, id: meg.id, pollett: meg.pollett, lang: LANG };
     d.hoder = {};
