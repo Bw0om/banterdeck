@@ -2482,6 +2482,8 @@ export function ekstraHandling(data: any, meg: any, h: any): any {
       return null;
     }
     case 'opus': {
+      // Verten kan trille for den som har terningen (erVert manglet her: serveren krasjet når noen andre enn holderen trykket)
+      const erVert = meg.id === data.vert;
       if (h.handling === 'kast') {
         if (meg.id !== s.holder && !erVert) return feilL('ikke-din-tur', 'Det er ikke du som har terningen.', "You don't have the die.");
         s.kast = 1 + tilfeldig(6); s.antall++; s.nr++;
