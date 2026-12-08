@@ -3,8 +3,10 @@ import UIKit
 import WebKit
 
 /// Hvem er jeg? (lappen i panna) som native skjerm: lappen du skriver til den du fikk, forslagene, hodene med lapper
-/// i panna mens dere gjetter, «Gjettet!»/«Angre», og runden som er over. Nettsiden under holder tilstanden
-/// (rom.js pkNativData) – denne tegner. Skrivingen går via iPhonens dialog (sosSkjema), trykkene til nettsidens knapper.
+/// i panna mens dere gjetter, «Gjettet!»/«Angre», og runden som er over.
+/// Fase 3: skjermen leser rommet selv (LekKobling/RomKlient), regner ut tekstene som rom.js pkNativData gjør, og sender
+/// «Gjettet!» og «Angre» rett til rommet. Nettsiden har fortsatt skrivingen (iPhonens dialog, sosSkjema), forslagene,
+/// spørsmålsarket og sluttknappene. Med eldre rom.js (eller før rommet er hentet) brukes skjermen nettsiden sendte, som før.
 struct PkHode: Identifiable { let id: String; let navn: String; let png: String; let oppe: Bool }
 struct PkForslag: Identifiable { let id: String; let t: String; let k: String; let kat: String }
 struct PkKort: Identifiable { let id: String; let navn: String; let png: String; let meg: Bool; let gjettet: Bool; let sist: Bool; let lapp: String; let skjult: Bool; let merke: String; let knapp: String; let angre: Bool }
@@ -33,23 +35,197 @@ struct PkData {
     }
 }
 
+extension PkData {
+    /// Kategorinavnet på lappen (PK_KAT i rom.js)
+    static func katNavn(_ id: String, en: Bool) -> String {
+        switch id {
+        case "kjendis": return en ? "Celebrity" : "Kjendis"
+        case "norsk": return en ? "Norwegian celebrity" : "Norsk kjendis"
+        case "figur": return en ? "Film & TV character" : "Film- og seriefigur"
+        case "tegne": return en ? "Cartoons & kids’ TV" : "Tegnefilm og barne-TV"
+        case "idrett": return en ? "Sports star" : "Idrettsstjerne"
+        case "musikk": return en ? "Musician" : "Musiker"
+        case "historisk": return en ? "Historical figure" : "Historisk person"
+        case "dyr": return en ? "Animal" : "Dyr"
+        case "ting": return en ? "Thing" : "Ting"
+        case "droyt": return en ? "Edgy (18+)" : "Drøyt (18+)"
+        case "rommet": return en ? "Someone in the room" : "Noen her i rommet"
+        default: return ""
+        }
+    }
+
+    /// Skjermen bygd rett fra rommet: `spill` er serverens visning av Hvem er jeg? (sosVisning i rom.ts).
+    /// Samme utregning som pkNativData i rom.js. `sist` er det nettsiden sendte sist: derfra kommer forslagene og
+    /// sluttknappene. `sett` er når hver «Gjettet!» først ble sett her (runde:id → ms) – «Angre» vises i fem sekunder.
+    /// Ingenting hvis rommet ikke viser Hvem er jeg?.
+    static func fraRom(_ t: RomTilstand, hoder: [String: [String: String]], sist: [String: Any], sett: [String: Double], naaMs: Double) -> [String: Any]? {
+        guard let s = t.spill, s["type"]?.tekst == "pannekort", let fase = s["fase"]?.tekst else { return nil }
+        let en = t.lang == "en"
+        func T(_ no: String, _ eng: String) -> String { en ? eng : no }
+        let meg = t.meg ?? ""
+        func tekster(_ v: JSONVerdi?) -> [String] { (v?.liste ?? []).compactMap { $0.tekst } }
+        let med: [String] = tekster(s["med"])
+        let alle: [RomSpiller] = t.spillere.filter { med.isEmpty || med.contains($0.id) }
+        let runde = Int(s["runde"]?.tall ?? 1)
+        func navn(_ id: String?) -> String { t.spiller(id)?.navn ?? "?" }
+        func hode(_ id: String, oi: Bool = false) -> [String: Any] {
+            var h: [String: Any] = [:]
+            h["id"] = id; h["navn"] = id == meg ? T("Du", "You") : navn(id); h["png"] = figurPng(hoder, id, oi: oi)
+            return h
+        }
+        func ord(_ id: String) -> String? { s["ord"]?[id]?["t"]?.tekst }
+
+        var d: [String: Any] = [:]
+        let chip: String = fase == "skriv" ? T("Skriv en lapp", "Write a note") : fase == "spill" ? T("Hvem er du?", "Who are you?") : T("Runden er over", "Round over")
+        d["fase"] = fase; d["runde"] = NSNumber(value: runde); d["naa"] = NSNumber(value: t.naa)
+        d["frist"] = NSNumber(value: fase == "skriv" ? (s["frist"]?.tall ?? 0) : 0)
+        d["tittel"] = T("Lappen i panna", "The forehead note"); d["chip"] = chip; d["gul"] = fase != "ferdig"
+        d["stua"] = T("Stua", "Lounge"); d["mer"] = T("Mer", "More")
+
+        if fase == "skriv" {
+            let mal: String? = s["mitMaal"]?.tekst
+            let mitt: String = mal.flatMap { ord($0) } ?? ""
+            let har: [String] = tekster(s["harSkrevet"])
+            let gammel = sist["skriv"] as? [String: Any] ?? [:]
+            let forslag: [[String: Any]] = mitt.isEmpty ? (gammel["forslag"] as? [[String: Any]] ?? []) : []
+            var folk: [[String: Any]] = []
+            for p in alle { var h = hode(p.id); h["oppe"] = har.contains(p.id); folk.append(h) }
+            var sk: [String: Any] = [:]
+            if let mal { sk["til"] = hode(mal) }
+            sk["lapp"] = mitt.isEmpty ? "…" : mitt; sk["skrevet"] = !mitt.isEmpty
+            sk["under"] = !mitt.isEmpty ? T("Klask! Den sitter.", "Slap! It’s on.") : T("Til ", "For ") + (mal.map { navn($0) } ?? "")
+            sk["forslag"] = forslag
+            let nyeForslag: String = !mitt.isEmpty ? "" : !forslag.isEmpty ? T("Nye forslag", "New ideas") : T("Tom i hodet? Få forslag", "Stuck? Get ideas")
+            sk["nyeForslag"] = nyeForslag
+            sk["skjemaId"] = "sosSkjema"; sk["knapp"] = !mitt.isEmpty ? T("Bytt ord", "Change word") : T("Klask den på", "Slap it on")
+            sk["etikett"] = T("Person, figur eller ting", "Person, character or thing"); sk["folk"] = folk
+            sk["status"] = "\(har.count)" + T(" av ", " of ") + "\(alle.count)" + T(" har skrevet", " wrote")
+            d["skriv"] = sk
+            return d
+        }
+
+        let spill = fase == "spill"
+        let gjettet: [String] = tekster(s["gjettet"])
+        let sistId: String? = s["sist"]?.tekst
+        let minKat: String = s["minKat"]?.tekst ?? ""
+        var kort: [[String: Any]] = []
+        for p in alle {
+            let id = p.id, erMeg = id == meg, gj = gjettet.contains(id)
+            let o: String? = ord(id)
+            let sett0: Double = sett["\(runde):" + id] ?? naaMs
+            let fersk: Bool = gj && naaMs - sett0 < 5000
+            let bleSist: Bool = !spill && sistId == id
+            var merke = ""
+            if fersk { merke = "" }
+            else if gj { merke = gjettet.first == id ? T("Først! Del ut 2", "First! Hand out 2") : T("Gjettet", "Guessed") }
+            else if erMeg && spill { merke = minKat.isEmpty ? T("Spør de andre", "Ask the others") : PkData.katNavn(minKat, en: en) }
+            var knapp = ""
+            if spill { if gj && fersk { knapp = T("Angre", "Undo") } else if !gj && !erMeg { knapp = T("Gjettet!", "Got it!") } }
+            let lapp: String = spill && erMeg && !gj ? "?" : (o ?? "–")
+            var k = hode(id, oi: bleSist)
+            k["meg"] = erMeg; k["gjettet"] = gj; k["sist"] = bleSist; k["lapp"] = lapp; k["skjult"] = spill && erMeg && !gj
+            k["merke"] = merke; k["knapp"] = knapp; k["angre"] = spill && gj && fersk
+            kort.append(k)
+        }
+        d["kort"] = kort
+        if spill {
+            d["hjelp"] = T("Still ja/nei-spørsmål på omgang. Nei = neste. Trykk «Gjettet!» når noen klarer det.", "Take turns asking yes/no questions. No = next. Tap “Got it!” when someone gets it.")
+            d["sporsmal"] = gjettet.contains(meg) ? "" : T("Trenger du spørsmål?", "Need questions?")
+            return d
+        }
+        d["dom"] = sistId.map { navn($0) + T(" ble sist – drikk 3", " came last – drink 3") } ?? ""
+        // Sluttknappen («Spill igjen») lager nettsiden
+        if (sist["fase"] as? String) == "ferdig", let slutt = sist["slutt"] { d["slutt"] = slutt }
+        return d
+    }
+}
+
+@MainActor
 @Observable
 final class PkModell: HarFigurer {
     var d: PkData? = nil
     let blokker = KortModell()
     @ObservationIgnored private(set) var avvik: Double = 0
-    @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett } }
+    private let kobling = LekKobling("pk")
+    /// Det nettsiden sendte sist – reserven til rommet er hentet, og kilden til forslagene og sluttknappene
+    @ObservationIgnored private var sist: [String: Any] = [:]
+    /// Når hver «Gjettet!» først ble sett her (runde:id → ms): «Angre» vises i fem sekunder
+    @ObservationIgnored private var settVed: [String: Double] = [:]
+    @ObservationIgnored private var angreTimer: Task<Void, Never>? = nil
+    /// Rommet klokka sist ble stilt etter: servertiden i et svar gjelder bare idet svaret kommer
+    @ObservationIgnored private var klokkeVersjon = -1
+    @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
+
+    init() { kobling.endret = { [weak self] in self?.bygg() } }
+
     func sett(_ dict: [String: Any]) {
+        sist = dict
+        // Nettsidens klokke er fersk akkurat nå
+        if let naa = (dict["naa"] as? NSNumber)?.doubleValue, naa > 0 { avvik = naa - Date().timeIntervalSince1970 * 1000 }
+        kobling.ta(dict) { d in
+            // Eldre rom.js: figurene ligger i selve skjermdataene
+            var ut: [(id: String, oi: Bool, png: String)] = []
+            for h in d["kort"] as? [[String: Any]] ?? [] { ut.append((id: h["id"] as? String ?? "", oi: h["sist"] as? Bool ?? false, png: h["png"] as? String ?? "")) }
+            let sk = d["skriv"] as? [String: Any] ?? [:]
+            for h in sk["folk"] as? [[String: Any]] ?? [] { ut.append((id: h["id"] as? String ?? "", oi: false, png: h["png"] as? String ?? "")) }
+            return ut
+        }
+        bygg()
+        // Nettsiden har nettopp sett noe nytt (f.eks. lappen du skrev): hent rommet med en gang
+        if kobling.direkte { Task { await kobling.rom.hent() } }
+    }
+
+    /// Leken er over på denne telefonen
+    func slipp() { kobling.slipp(); angreTimer?.cancel(); angreTimer = nil; d = nil; sist = [:]; settVed = [:]; klokkeVersjon = -1 }
+
+    /// Rommet når det er hentet og viser Hvem er jeg? – ellers skjermen nettsiden sendte
+    private func bygg() {
+        var dict: [String: Any]? = nil
+        if let t = kobling.tilstand("pannekort") {
+            if t.versjon != klokkeVersjon {
+                klokkeVersjon = t.versjon
+                if t.naa > 0 { avvik = t.naa - Date().timeIntervalSince1970 * 1000 }
+            }
+            merkGjettet(t)
+            dict = PkData.fraRom(t, hoder: kobling.hoder, sist: sist, sett: settVed, naaMs: naaMs())
+        }
+        if dict == nil, !sist.isEmpty { dict = sist }
+        guard let dict else { return }
         let ny = PkData(dict)
-        if ny.naa > 0 { avvik = ny.naa - Date().timeIntervalSince1970 * 1000 }
-        blokker.sett(["blokker": ny.slutt, "naa": dict["naa"] ?? 0])
+        blokker.sett(["blokker": ny.slutt, "naa": NSNumber(value: naaMs())])
         withAnimation(.spring(response: 0.45, dampingFraction: 0.78)) { d = ny }
     }
-    func igjen(_ frist: Double) -> Int { max(0, Int(ceil((frist - 1500 - (Date().timeIntervalSince1970 * 1000 + avvik)) / 1000))) }
+
+    /// Husker når hver «Gjettet!» først ble sett, og tegner på nytt når «Angre» går ut
+    private func merkGjettet(_ t: RomTilstand) {
+        guard let s = t.spill else { return }
+        let runde = Int(s["runde"]?.tall ?? 1), naa = naaMs()
+        let gjettet: [String] = (s["gjettet"]?.liste ?? []).compactMap { $0.tekst }
+        var nye: [String: Double] = [:]
+        for id in gjettet { let k = "\(runde):" + id; nye[k] = settVed[k] ?? naa }
+        settVed = nye
+        let ferske = nye.values.filter { naa - $0 < 5000 }
+        angreTimer?.cancel(); angreTimer = nil
+        guard s["fase"]?.tekst == "spill", let eldst = ferske.min() else { return }
+        let vent = max(0.2, (5000 - (naa - eldst)) / 1000 + 0.05)
+        angreTimer = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(vent * 1_000_000_000))
+            if Task.isCancelled { return }
+            self?.bygg()
+        }
+    }
+
+    func naaMs() -> Double { Date().timeIntervalSince1970 * 1000 + avvik }
+    func igjen(_ frist: Double) -> Int { max(0, Int(ceil((frist - 1500 - naaMs()) / 1000))) }
+
+    /// «Gjettet!» og «Angre» går rett til rommet. Resten er nettsidens knapper.
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk(g == "pk-riktig" ? .medium : .light)
-        guard let data = try? JSONSerialization.data(withJSONObject: [g, attrs]), let json = String(data: data, encoding: .utf8) else { return }
-        nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
+        guard g == "pk-riktig" || g == "pk-angre", let hvem = attrs["paa"], !hvem.isEmpty else { kobling.trykkNett(g, attrs); return }
+        Task {
+            let ok = await kobling.gjor(["handling": g, "hvem": hvem], ellers: g, attrs)
+            if !ok { Haptikk.melding(.error) }
+        }
     }
     func skjema(_ id: String) {
         Haptikk.trykk()
