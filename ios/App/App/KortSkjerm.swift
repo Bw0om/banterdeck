@@ -108,6 +108,7 @@ struct BlokkListe: View {
             }
             Spacer()
             if let f = (b["frist"] as? NSNumber)?.doubleValue, f > 0 { Nedtelling { m.igjen(f) } }
+            DelUtKnapp { m.trykk("del-ut") }
             liten(m.stua, "sofa.fill") { m.trykk("stua-ark") }
             liten(m.mer, "ellipsis") { m.trykk("mer-ark") }
         }
@@ -116,6 +117,7 @@ struct BlokkListe: View {
     private func kortet(_ b: [String: Any]) -> some View {
         let stil = s(b, "stil"), liten = b["liten"] as? Bool ?? false, tekst = s(b, "tekst")
         let bg: Color = stil == "nodt" ? oransje : stil == "sannhet" ? mint : stil == "rod" ? rosa : kort
+        let farget = stil == "nodt" || stil == "sannhet" || stil == "rod"   // ellers er kortet grått i mørk modus og trenger lys skrift
         return VStack(alignment: .leading, spacing: 8) {
             if !s(b, "tag").isEmpty {
                 Text(s(b, "tag").uppercased()).font(.archivo(11, vekt: 900)).padding(.horizontal, 9).padding(.vertical, 4)
@@ -126,9 +128,9 @@ struct BlokkListe: View {
             if !s(b, "under").isEmpty { Text(s(b, "under")).font(.archivo(14, vekt: 500)).opacity(0.75) }
         }
         .padding(liten ? 14 : 18).frame(maxWidth: .infinity, alignment: .leading)
-        .foregroundColor(stil.isEmpty ? blekk : morkBlekk)
+        .foregroundColor(farget ? morkBlekk : blekk)
         .background(RoundedRectangle(cornerRadius: 18).fill(bg))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(stil.isEmpty ? blekk : morkBlekk, lineWidth: 3))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(farget ? morkBlekk : blekk, lineWidth: 3))
         .background(RoundedRectangle(cornerRadius: 18).fill(Color.black).offset(x: 5, y: 5))
     }
 
@@ -147,11 +149,11 @@ struct BlokkListe: View {
                     if !under.isEmpty { Text(under).font(.archivo(12, vekt: 600)).opacity(0.8).lineLimit(2).multilineTextAlignment(.center) }
                 }
                 .frame(maxWidth: bred ? .infinity : nil).frame(minHeight: hoy).padding(.horizontal, 10)
-                .foregroundColor(morkBlekk)
+                .foregroundColor(av ? blekk.opacity(0.5) : morkBlekk)
                 .background(ZStack {
                     RoundedRectangle(cornerRadius: 14).fill(morkBlekk).offset(x: paa ? 1 : 4, y: paa ? 1 : 4)
-                    RoundedRectangle(cornerRadius: 14).fill(farge.opacity(av ? 0.5 : 1))
-                    RoundedRectangle(cornerRadius: 14).stroke(morkBlekk, lineWidth: paa ? 4 : 3)
+                    RoundedRectangle(cornerRadius: 14).fill(av ? kort : farge)
+                    RoundedRectangle(cornerRadius: 14).stroke(av ? blekk.opacity(0.35) : morkBlekk, lineWidth: paa ? 4 : 3)
                 })
                 .offset(x: paa ? 3 : 0, y: paa ? 3 : 0)
             }

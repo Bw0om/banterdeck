@@ -3,7 +3,7 @@ import type { APIRoute } from 'astro';
 import { rpc } from '../../../lib/spilt';
 import { json, innloggetBruker } from '../../../lib/konto';
 import { stemBort, vinnerValg, reglerForRom, startSaldo, settNavn, profilNavn, stemUtsatt } from '../../../lib/lovbok';
-import { lagRom, hentRom, endreRom, blimed, startSaldoFor, rensNavn as romNavn, lekeliste, varsle, loggRom } from '../../../lib/rom';
+import { lagRom, hentRom, endreRom, blimed, startSaldoFor, rensNavn as romNavn, lekeliste, lekelisteFor, varsle, loggRom } from '../../../lib/rom';
 import { sendTilGjeng, gyldigAbonnement } from '../../../lib/push';
 import { gammelKveld, avsluttKveldForGjeng } from '../../../lib/kveldslutt';
 export const prerender = false;
@@ -89,7 +89,7 @@ export const POST: APIRoute = async ({ request }) => {
         // Gårsdagens kveld ble aldri avsluttet: den avsluttes (og lagres i sesongen) før den nye starter
         const gm = await gammelKveld(id);
         if (gm) await avsluttKveldForGjeng(gm.kode);
-        const alle = lekeliste(lang), lov = new Set(alle.map((x: any) => x.id).concat(['bors']));
+        const alle = lekelisteFor(lang), lov = new Set(alle.map((x: any) => x.id).concat(['bors']));
         const leker = (Array.isArray(d.leker) ? d.leker : []).map(String).filter((x: string) => lov.has(x)).slice(0, 12);
         // Hurtigstart fra forsiden: ingen plan – verten velger lekene i rommet
         if (!leker.length && d.rask !== true) return json({ feil: 'leker', melding: en ? 'Pick at least one game.' : 'Velg minst én lek.' }, 400);

@@ -105,6 +105,16 @@ export function adminEposter() {
   return String(env.ADMIN_EPOSTER || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
 }
 
+/** Testere ser leker som ikke er sluppet ennå (lib/godkjente.ts): admin-kontoene, og simulatorsjekken på GitHub
+    som sender x-tester med den hemmelige TESTER_NOKKEL. */
+export async function erTester(request: Request) {
+  const env: any = (typeof process !== 'undefined' && process.env) || {};
+  const n = String(env.TESTER_NOKKEL || '');
+  if (n.length >= 16 && request.headers.get('x-tester') === n) return true;
+  if (!request.headers.get('authorization')) return false;
+  return !!(await adminBruker(request).catch(() => null));
+}
+
 /** Innlogget konto med e-post i ADMIN_EPOSTER, ellers null. */
 export async function adminBruker(request: Request) {
   const u = await innloggetBruker(request);

@@ -1021,6 +1021,7 @@ public class SkallPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "ark", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pluss", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "arkAapen", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "gi", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "toast", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stua", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "si", returnType: CAPPluginReturnPromise),
@@ -1060,7 +1061,9 @@ public class SkallPlugin: CAPPlugin, CAPBridgedPlugin {
             // rull: simulator-sjekken ber nettsiden bla nedover, så bildet viser linja i krympet stand
             let env = ProcessInfo.processInfo.environment
             var svar: [String: Any] = ["ok": true, "fane": i.map { s.faner[$0] } ?? s.valgtFane, "flere": true,
-                                       "rull": env["MV_RULL"] == "1", "sjekk": env["MV_SJEKK"] == "1", "moerk": env["MV_MORK"] == "1"]
+                                       "rull": env["MV_RULL"] == "1", "sjekk": env["MV_SJEKK"] == "1", "moerk": env["MV_MORK"] == "1",
+                                       // Simulator-sjekken: testnøkkelen, så rommene den lager ser lekene som ikke er sluppet ennå
+                                       "tester": env["MV_SJEKK"] == "1" ? (env["MV_TESTER"] ?? "") : ""]
             if let i = i, let u = s.hentVentende(i) { svar["gaaTil"] = u }
             call.resolve(svar)
             s.brukStartfane()
@@ -1149,6 +1152,16 @@ public class SkallPlugin: CAPPlugin, CAPBridgedPlugin {
         let aapen = call.getBool("aapen") ?? false
         DispatchQueue.main.async {
             SkallViewController.delt?.settOverleggSkjult(aapen)
+            call.resolve()
+        }
+    }
+
+    /// Slurkene du kan dele ut under en lek: {n, tekst}. Toppen i de native lekene viser «Del ut N» (DelUtKnapp).
+    @objc func gi(_ call: CAPPluginCall) {
+        let n = max(0, call.getInt("n") ?? 0), tekst = call.getString("tekst") ?? "Del ut"
+        DispatchQueue.main.async {
+            Utdeling.delt.tekst = tekst
+            Utdeling.delt.n = n
             call.resolve()
         }
     }

@@ -1,5 +1,6 @@
 // Hvilken lek i rommet hører til hvilken lekeside. Brukes til «Spill fra hver sin telefon»-knappene,
 // så rommet lages med riktig lek valgt på forhånd.
+import { romLekGodkjent } from './godkjente';
 export const ROMLEK: Record<string, string> = {
   'kategorikongen': 'quiz', 'nyhetsrunden': 'nyhetsrunden', 'bussruta': 'bussruta', 'drikke-yatzy': 'yatzy', 'over-eller-under': 'overunder',
   'veddelopet': 'veddelopet', 'pyramiden': 'pyramiden', 'president': 'president', 'gris': 'gris', 'fuck-the-dealer': 'dealer',
@@ -10,6 +11,8 @@ export const ROMLEK: Record<string, string> = {
   'tanken-bak-sangen': 'tanken-bak-sangen', 'hvem-skrev-det': 'hvemskrev', 'bloffquizen': 'bloff', 'samme-svar': 'samme',
   'spionen': 'spion', 'hvem-er-jeg': 'pannekort', 'skal-refleksen': 'skal',
 };
+/** Lekesiden har en lek i rom som er sluppet (lib/godkjente.ts) – ellers vises ingen «Spill i rommet»-knapp. */
+export function romLenkeGodkjent(slug: string) { const l = ROMLEK[slug]; return !!l && romLekGodkjent(l); }
 /** Lenke til rommet med leken valgt. Norsk: /no/rom, engelsk: /room – samme spørreparametre. */
 export function romLenke(slug: string, modus = '', lang: string = 'no') {
   const lek = ROMLEK[slug];

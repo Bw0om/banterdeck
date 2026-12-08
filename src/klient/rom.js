@@ -77,6 +77,8 @@ export function startRom(LEKNAVN, LANG) {
     // Innlogget? Da kan serveren sjekke Pluss når verten starter en pakke
     var sesjon = window.BDKonto && window.BDKonto.les();
     if (metode === 'POST' && sesjon && sesjon.access_token) h.Authorization = 'Bearer ' + sesjon.access_token;
+    // Simulator-sjekken: testnøkkelen fra skallet (app.js), så den ser lekene som ikke er sluppet ennå (lib/godkjente.ts)
+    try { var tn = metode === 'POST' && localStorage.getItem('bd_tester'); if (tn) h['x-tester'] = tn; } catch (e) {}
     // Trykk som venter på serveren: en tynn stripe øverst viser at noe skjer (vises først etter 150 ms, så raske svar ikke blinker)
     if (metode === 'POST') { sender++; clearTimeout(senderT); senderT = setTimeout(function () { if (sender > 0) document.documentElement.classList.add('rom-sender'); }, 150); }
     var ferdig = function () { if (metode === 'POST' && --sender <= 0) { sender = 0; clearTimeout(senderT); document.documentElement.classList.remove('rom-sender'); } };
@@ -459,7 +461,8 @@ export function startRom(LEKNAVN, LANG) {
     sisteFase = fase;
     if (d.versjon) versjon = d.versjon;
     // Lekelista sendes bare når telefonen ikke har den (første gang, eller nytt språk)
-    if (d.leker) { lekerHar = { lang: d.lang || (d.leker && tilstand && tilstand.lang) || '', kode: kode, liste: d.leker }; }
+    // Testere får også lekene som ikke er sluppet ennå (test: true) – de merkes i navnet, så det synes overalt
+    if (d.leker) { d.leker = d.leker.map(function (l) { return l.test && !/ · Test$/.test(l.navn) ? Object.assign({}, l, { navn: l.navn + ' · Test' }) : l; }); lekerHar = { lang: d.lang || (d.leker && tilstand && tilstand.lang) || '', kode: kode, liste: d.leker }; }
     else if (lekerHar.liste && lekerHar.kode === kode) d.leker = lekerHar.liste;
     sjekkSlurker(tilstand, d);
     try { sjekkHendelser(d); } catch (x) {}
@@ -480,7 +483,18 @@ export function startRom(LEKNAVN, LANG) {
     rtKobl();
     // Skjermen holdes våken under en lek, og for verten i lobbyen (koden/QR-en står på skjermen) – ikke for gjester som venter
     if (d.spill || d.vert === d.meg) holdVaaken(); else slippVaaken();
+    meldGi(d);
     tegn();
+  }
+  /* Appen: hvor mange slurker du kan dele ut, så toppen i de native lekene kan vise «Del ut N» (trykket går til «del-ut» her).
+     Bare under en lek – i lobbyen er det ingen native topp. */
+  var sisteGi = -1;
+  function meldGi(d) {
+    if (!harSkall()) return;
+    var p = (d.spillere || []).find(function (x) { return x.id === d.meg; }), n = d.spill && p ? (p.gi || 0) : 0;
+    if (n === sisteGi) return;
+    sisteGi = n;
+    try { document.dispatchEvent(new CustomEvent('mv-gi', { detail: { n: n, tekst: T('Del ut', 'Hand out') } })); } catch (x) {}
   }
   // Byttet til det andre språket midt i rommet? Serveren husker språket fra da man ble med, så si fra.
   var sprakSendt = false;
@@ -964,6 +978,14 @@ export function startRom(LEKNAVN, LANG) {
     ['ring-of-fire', 'rundt', T('Ring of Fire', 'Ring of Fire'), T('Trekk ditt eget kort, les regelen og gi telefonen videre.', 'Draw your own card, read the rule and pass the phone on.'), 'kort'],
   ];
   var EN_IKON = { kort: 'M6 3h12v18h-12zM9 8h6M9 12h6', pek: 'M12 21v-9M8 12l4-9 4 9', bombe: 'M11 21a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM15 8l3-3M18 5h2' };
+  /** Lekene på én telefon som er sluppet: serveren sender bare dem i lekelista (testere får alle). Ingen = ingen «Bare min telefon». */
+  function enLekerNaa() { var ider = ((tilstand && tilstand.leker) || []).map(function (l) { return l.id; }); return EN_LEKER.filter(function (l) { return ider.indexOf(l[0]) !== -1; }); }
+  /** Anbefalte leker: de faste først, så de som er sluppet, så det alltid er noe å foreslå. */
+  function anbefalteIder(n) {
+    var ider = ((tilstand && tilstand.leker) || []).filter(function (l) { return !l.skjult; }).map(function (l) { return l.id; });
+    return (n >= 3 ? ['hvemskrev', 'mest', 'spion', 'quiz', 'nyhetsrunden', 'skal'] : ['mest', 'ring-of-fire', 'skal', 'overunder', 'quiz'])
+      .filter(function (id) { return id === 'mest' ? ider.indexOf('pekeleken') !== -1 : ider.indexOf(id) !== -1; }).slice(0, 3);
+  }
   function sofaLobby() {
     var folk = sofaFolk(), n = folk.length;
     var ut = '<div class="sofa-lobby"><p class="nr-etikett">' + T('Bare din telefon', 'Just your phone') + '</p><h2 class="sofa-tittel">' + T('Hvem er her?', 'Who’s here?') + '</h2>' +
@@ -977,7 +999,7 @@ export function startRom(LEKNAVN, LANG) {
         '<div class="sofa-faner" role="group" aria-label="' + T('Hvordan spiller dere?', 'How do you play?') + '"><i class="' + (leser ? 'h' : '') + '"></i>' +
         '<button type="button" data-g="sofa-fane" data-v="rundt" aria-pressed="' + !leser + '">' + T('Send rundt', 'Pass it round') + '</button>' +
         '<button type="button" data-g="sofa-fane" data-v="leser" aria-pressed="' + leser + '">' + T('Verten leser', 'Host reads') + '</button></div>' +
-        '<div class="sofa-leker">' + EN_LEKER.filter(function (l) { return l[1] === sofaFane; }).map(function (l, i) {
+        '<div class="sofa-leker">' + enLekerNaa().filter(function (l) { return l[1] === sofaFane; }).map(function (l, i) {
           return '<button type="button" class="sofa-lek" data-g="en-start" data-lek="' + l[0] + '" style="--f:' + i * 40 + 'ms"><span class="sofa-lek-merke"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + EN_IKON[l[4]] + '"/></svg></span><b>' + l[2] + '</b><small>' + l[3] + '</small></button>';
         }).join('') + '</div>';
     } else ut += '<button class="linkbtn sofa-av" data-g="sofa-av" type="button">' + T('Tilbake – vent på telefoner', 'Back – wait for phones') + '</button>';
@@ -985,7 +1007,7 @@ export function startRom(LEKNAVN, LANG) {
   }
   function aleneArk() {
     var t = tilstand;
-    if (!erVert() || t.spill || sofaModus() || (t.spillere || []).length > 1) { aleneFra = 0; return ''; }
+    if (!erVert() || t.spill || sofaModus() || (t.spillere || []).length > 1 || !enLekerNaa().length) { aleneFra = 0; return ''; }
     if (!aleneFra) aleneFra = Date.now();
     if (aleneLukket === Infinity) return '';
     try { if (sessionStorage.getItem('bd_alene_vent_' + kode)) { aleneLukket = Infinity; return ''; } } catch (e) {}
@@ -1134,13 +1156,13 @@ export function startRom(LEKNAVN, LANG) {
       if (erApp) return venter + '</div>';
       return venter + romMerker() + '</div>' + kveldKort() + reglerKort();
     }
-    if (sofaModus()) return sofaLobby();
+    if (sofaModus() && enLekerNaa().length) return sofaLobby();
     if (erApp && !appMer) return appLobby();
     var borsFull = t.bors && t.bors.paa && !t.bors.fokus ? '<p><button class="btn ghost" data-g="bs-fokus" type="button">' + T('📈 Gjør Vorsbørsen til hovedspill', '📈 Make the Exchange the main game') + '</button></p>' : '';
     return (erApp ? '<p class="app-tilbake"><button type="button" class="linkbtn" data-g="app-tilbake">← ' + T('Tilbake til lekene', 'Back to the games') + '</button></p>' : '') + plassInfo() + planBoks() +
       (t.spillere.length > 1 ? '' : qrBoks()) +
       '<div class="rom-knapperad">' + (visSkjerm ? '' : '<button type="button" class="rom-knapp-stor" data-g="skjerm">📺 ' + T('Vis på TV', 'Show on TV') + '</button>') +
-        '<button type="button" class="rom-knapp-stor" data-g="sofa-start">🛋️ ' + T('Bare min telefon', 'Just my phone') + '</button></div>' +
+        (enLekerNaa().length ? '<button type="button" class="rom-knapp-stor" data-g="sofa-start">🛋️ ' + T('Bare min telefon', 'Just my phone') + '</button>' : '') + '</div>' +
       '<h2 class="rom-h2">' + T('Velg en lek', 'Pick a game') + '</h2>' + kveldKort() + reglerKort() + anbefalteLeker() +
       lekeGrupper(t.leker.filter(function (l) { return !l.pluss && !l.skjult; }), function (l) {
         var mod = l.moduser && (l.moduser.length > 1 || l.type === 'nyhetsrunden') ? l.moduser : [];
@@ -1231,7 +1253,7 @@ export function startRom(LEKNAVN, LANG) {
     var rest = leker.filter(function (x) { return !brukt[x.id] && !x.pluss; }), pluss = leker.filter(function (x) { return !brukt[x.id] && x.pluss; });
     if (rest.length) grupper.push({ navn: T('Kortstokker med spørsmål', 'Question decks'), leker: rest.map(en) });
     if (pluss.length) grupper.push({ navn: '✨ ' + T('Med Pluss', 'With Pluss'), leker: pluss.map(en) });
-    var n = t.spillere.length, anbefalt = (n >= 3 ? ['hvemskrev', 'mest', 'spion'] : ['mest', 'ring-of-fire', 'skal']);
+    var n = t.spillere.length, anbefalt = anbefalteIder(n);
     return { tittel: T('Velg lek', 'Pick a game'), anbefalt: anbefalt, spillere: n, grupper: grupper, senere: T('Når dere er flere', 'Once more of you are in'), anbefaltNavn: T('Anbefalt nå', 'Recommended now'), start: T('Start', 'Start'), minst: T('Minst', 'At least'), spillereOrd: T('spillere', 'players'), plussTekst: T('Krever Pluss', 'Needs Pluss') };
   }
   window.__mvLobby = {
@@ -1261,7 +1283,25 @@ export function startRom(LEKNAVN, LANG) {
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
     });
   }
-  var fvSt = null, fvLagreT = null;
+  /* Figuren endres i stua med en gang du trykker. Lagringen (kontoen, så rommet) går i bakgrunnen som før.
+     Til serveren har bekreftet, tegnes figuren din med det du nettopp valgte, så en henting i mellomtiden ikke tar valget tilbake. */
+  var pyntLokal = null, pyntLagreT = null;
+  function lagrePynt(valgt) {
+    var ren = {}; Object.keys(valgt || {}).forEach(function (k) { if (valgt[k] != null) ren[k] = valgt[k]; });
+    pyntLokal = ren;
+    if (meg && tilstand) tegnStua(tilstand.spill);
+    clearTimeout(pyntLagreT);
+    pyntLagreT = setTimeout(function () {
+      var denne = pyntLokal;
+      function ferdig() { if (pyntLokal === denne) pyntLokal = null; }
+      function feil() { ferdig(); toast(T('Fikk ikke lagret. Prøv igjen.', 'Could not save. Try again.')); if (meg && tilstand) tegnStua(tilstand.spill); }
+      kontoApi('/api/konto/pynt', { method: 'POST', body: JSON.stringify({ valgt: denne }) }).then(function (r) {
+        if (!r.ok) return feil();
+        gjorAlltid({ handling: 'min-pynt' }); ko = ko.then(ferdig);
+      }).catch(feil);
+    }, 350);
+  }
+  var fvSt = null;
   function fvStart() {
     if (fvSt) return Promise.resolve(fvSt);
     var megS = megSpiller();
@@ -1271,12 +1311,6 @@ export function startRom(LEKNAVN, LANG) {
       if (d) { fvSt.laast = d.laast || []; fvSt.valgt = Object.assign({}, d.valgt || {}); fvSt.kvelder = d.kvelder || 0; }
       return fvSt;
     }).catch(function () { return fvSt; });
-  }
-  function fvLagre() {
-    clearTimeout(fvLagreT);
-    fvLagreT = setTimeout(function () {
-      kontoApi('/api/konto/pynt', { method: 'POST', body: JSON.stringify({ valgt: fvSt.valgt }) }).then(function (r) { if (r.ok) gjorAlltid({ handling: 'min-pynt' }); else toast(T('Fikk ikke lagret. Prøv igjen.', 'Could not save. Try again.')); }).catch(function () {});
-    }, 350);
   }
   function fvData() {
     return fvStart().then(function (st) {
@@ -1316,7 +1350,7 @@ export function startRom(LEKNAVN, LANG) {
         else if (e.haar) st.valgt.haar = e.haar;
         else if (e.skjegg) { if (e.skjegg === 'ingen') delete st.valgt.skjegg; else st.valgt.skjegg = e.skjegg; }
         else if (e.slot) st.valgt[e.slot] = e.id ? (st.valgt[e.slot] === e.id && e.slot !== 'beveg' ? null : e.id) : null;
-        fvLagre();
+        lagrePynt(st.valgt);
         return fvData();
       });
     }
@@ -1475,7 +1509,7 @@ export function startRom(LEKNAVN, LANG) {
   /** Tre leker som er lette å starte med – ut fra hvor mange dere er. */
   function anbefalteLeker() {
     var t = tilstand, n = t.spillere.length;
-    var ider = n >= 3 ? ['hvemskrev', 'mest', 'spion'] : ['mest', 'ring-of-fire', 'skal'];
+    var ider = anbefalteIder(n);
     var liste = ider.map(function (id) { return (t.leker || []).find(function (x) { return x.id === id; }); }).filter(function (l) { return l && !l.pluss && !forFa(l); });
     if (!liste.length) return '';
     return '<div class="rom-anbefalt">' +
@@ -2276,7 +2310,9 @@ export function startRom(LEKNAVN, LANG) {
     lenke: function (href) { var a = root.querySelector('a[href="' + href + '"]'); if (a) a.click(); else location.href = href; }
   };
   // Delingsarket (BDDel) og andre ark som ikke går via lagArk: de native skjermene trekker seg til side mens arket er oppe
-  if (harSkall()) { try { var delArkOppe = false; new MutationObserver(function () { var oppe = !!document.querySelector('body > .del-ark'); if (oppe !== delArkOppe) { delArkOppe = oppe; document.dispatchEvent(new CustomEvent('mv-ark-aapen', { detail: { aapen: oppe } })); } }).observe(document.body, { childList: true }); } catch (e) {} }
+  // Del ut-arket (delUtArk) også: åpnes det fra «Del ut» i toppen av en native lek, må leken vike, ellers havner arket bak den.
+  // Lukkes det mens Mer-arket fortsatt er oppe, blir leken borte til Mer-arket lukkes.
+  if (harSkall()) { try { var delArkOppe = false; new MutationObserver(function () { var oppe = !!document.querySelector('body > .del-ark, body > .ut-ark'); if (oppe !== delArkOppe) { delArkOppe = oppe; if (oppe || !aapentArk) document.dispatchEvent(new CustomEvent('mv-ark-aapen', { detail: { aapen: oppe } })); } }).observe(document.body, { childList: true }); } catch (e) {} }
   function pkTid(pk) { return Date.now() + klokkeAvvik - (pk.start || 0); }
   function pkTrinn(pk) { var t = pkTid(pk); return t < 0 ? 3 : t < 800 ? 3 : t < 1600 ? 2 : t < pk.tell ? 1 : 0; }
   function pkTikk() {
@@ -4558,7 +4594,14 @@ export function startRom(LEKNAVN, LANG) {
      Valg og sant/tull: A–D-klistremerker. Tall: eget tastatur (mobiltastaturet dekker ikke spørsmålet),
      og en tallinje når svaret vises – nærmest deler ut to. Fritt: et tekstfelt. Bevegelse bare første gang
      noe vises (stempelet, resultatet, nålene, pallen), så nye tegninger ikke spiller det av igjen. */
-  var TYPER = EN ? { valg: 'Pick the right one', sant: 'True or nonsense?', tall: 'Which number? Closest wins', fritt: 'Free answer' } : { valg: 'Velg riktig', sant: 'Sant eller tull?', tall: 'Hvilket tall? Nærmest vinner', fritt: 'Svar fritt' };
+  var TYPER = EN ? { valg: 'Pick the right one', sant: 'True or nonsense?', tall: 'Which number? Closest wins', fritt: 'Free answer', naermest: 'Closest – furthest off drinks', hvemskalut: 'Odd one out', bloff: 'Bluff – which one is real?' }
+    : { valg: 'Velg riktig', sant: 'Sant eller tull?', tall: 'Hvilket tall? Nærmest vinner', fritt: 'Svar fritt', naermest: 'Nærmest – lengst unna drikker', hvemskalut: 'Hvem skal ut?', bloff: 'Bløff – hvilken er ekte?' };
+  /** Format 2: runden, finalen og vanskelighet (1–3 prikker). Tomt for gamle ukefiler. */
+  function nrRundeMerke(s) {
+    var r = s.runde, prikker = s.vansk ? '<span class="nr-vansk" title="' + T('Vanskelighet ', 'Difficulty ') + s.vansk + '/3" aria-label="' + T('Vanskelighet ', 'Difficulty ') + s.vansk + T(' av 3', ' of 3') + '">' + [1, 2, 3].map(function (n) { return '<i' + (n <= s.vansk ? ' class="på"' : '') + '></i>'; }).join('') + '</span>' : '';
+    if (!r) return prikker;
+    return '<span class="nr-runde' + (r.finale ? ' finale' : '') + '">' + esc(r.navn) + '</span>' + prikker;
+  }
   var NR_FARGER = ['#FF9CC2', '#63E2A8', '#FFD23F', '#7CC6FE', '#FF5B1F', '#C9B3FF', '#FFB38A', '#B8E986'];
   var nrTall = { k: '', v: '' }, nrVist = '';
   function nrFarge(id) { var i = (tilstand.spillere || []).findIndex(function (p) { return p.id === id; }); return NR_FARGER[(i < 0 ? 0 : i) % NR_FARGER.length]; }
@@ -4589,14 +4632,15 @@ export function startRom(LEKNAVN, LANG) {
     return '<div class="nr-topp nr-avis"><div class="nr-avis-tekst"><b>Nyhetsrunden</b><span>' + T('Uke ', 'Week ') + s.uke + ' · ' + tekst + '</span></div>' + (klokke ? nrKlokke() : '') + '</div>';
   }
   function nrSporsmal(s, liten) {
-    return '<div class="nr-kort' + (liten ? ' liten' : '') + '"><span class="nr-type">' + esc(TYPER[s.qtype] || '') + '</span>' + (erVert() && s.fase === 'spm' ? '<span class="nr-les">' + T('Les det høyt', 'Read it out loud') + '</span>' : '') +
-      '<p>' + esc(s.q) + '</p></div>';
+    var r = s.runde, regel = r && s.nyRunde && s.fase === 'spm' && r.regel ? '<p class="nr-regel">' + esc(r.regel) + '</p>' : '';
+    return '<div class="nr-kort' + (liten ? ' liten' : '') + (r && r.finale ? ' finale' : '') + '">' + nrRundeMerke(s) + '<span class="nr-type">' + esc(TYPER[s.spmType] || TYPER[s.qtype] || '') + '</span>' + (erVert() && s.fase === 'spm' ? '<span class="nr-les">' + T('Les det høyt', 'Read it out loud') + '</span>' : '') +
+      regel + '<p>' + esc(s.q) + '</p></div>';
   }
   function nrTastatur(s) {
     var nokkel = s.rid + ':' + s.i, mitt = s.mittSvar;
     if (nrTall.k !== nokkel) nrTall = { k: nokkel, v: mitt ? String(mitt).replace(/\D/g, '') : '' };
     var taster = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', '⌫'];
-    return '<div class="nr-tall"><label for="nrTallUt">' + T('Gjetningen din', 'Your guess') + '</label><output id="nrTallUt" class="nr-tall-ut">' + (nrFormat(nrTall.v) || '0') + '</output>' +
+    return '<div class="nr-tall"><label for="nrTallUt">' + T('Gjetningen din', 'Your guess') + (s.enhet ? ' (' + esc(s.enhet) + ')' : '') + '</label><output id="nrTallUt" class="nr-tall-ut">' + (nrFormat(nrTall.v) || '0') + '</output>' +
       '<div class="nr-taster">' + taster.map(function (k) { return '<button type="button" data-g="nr-tast" data-k="' + k + '"' + (k === '⌫' ? ' aria-label="' + T('Slett', 'Delete') + '" class="graa"' : k === '000' ? ' class="graa"' : '') + '>' + k + '</button>'; }).join('') + '</div>' +
       '<button type="button" class="nr-las" id="nrLas" data-g="nr-las">' + nrLasTekst(mitt) + '</button></div>';
   }
@@ -4634,6 +4678,7 @@ export function startRom(LEKNAVN, LANG) {
     var tittel = k === 2 ? T('Nærmest – del ut to', 'Closest – hand out two') : k === 1 ? (tall ? T('Innen 10 % – del ut én', 'Within 10% – hand out one') : T('Riktig – del ut én', 'Right – hand out one'))
       : k === 0 ? T('Midt på treet – ingenting', 'Somewhere in between – nothing') : !mitt ? T('Ingen svar – drikk én', 'No answer – drink one') : tall ? T('Lengst unna – drikk én', 'Furthest off – drink one') : T('Feil – drikk én', 'Wrong – drink one');
     return '<div class="nr-resultat ' + (k > 0 ? 'rett' : k === 0 ? 'null' : 'feil') + (nrVist !== s.rid + ':' + s.i ? ' inn' : '') + '"><b>' + tittel + '</b>' +
+      (s.runde && s.runde.finale && k !== 0 ? '<span>' + T('Finale: dobbelt opp.', 'Final: it counts double.') + '</span>' : '') +
       (s.info ? '<span>' + esc(s.info) + (s.url ? ' <a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + T('Les saken hos ', 'Read it at ') + esc(s.kilde) + '</a>' : '') + '</span>' : '') + '</div>';
   }
   /** Nyhetsrunden til den native skjermen (NyhetsrundenSkjerm.swift): avishodet, spørsmålet, svarmåten (A–D, talltastatur eller
@@ -4668,7 +4713,7 @@ export function startRom(LEKNAVN, LANG) {
     }
     var spm = s.fase === 'spm', har = s.harSvart || [], mitt = s.mittSvar;
     d.frist = spm ? s.frist || 0 : 0;
-    d.sporsmal = { type: TYPER[s.qtype] || '', les: vert && spm ? T('Les det høyt', 'Read it out loud') : '', q: String(s.q || '') };
+    d.sporsmal = { type: (s.runde ? s.runde.navn + ' · ' : '') + (TYPER[s.spmType] || TYPER[s.qtype] || ''), les: vert && spm ? T('Les det høyt', 'Read it out loud') : '', q: String(s.q || '') };
     if (spm) {
       d.spm = { qtype: s.qtype, mitt: mitt || '', mangler: alle.length - har.length,
         alt: s.alt ? s.alt.map(function (a, i) { return { bokstav: 'ABCD'.charAt(i), tekst: a, valgt: mitt === a }; }) : [],
@@ -4901,7 +4946,8 @@ export function startRom(LEKNAVN, LANG) {
       return '<div class="nr-a avslort' + (rett ? ' rett' : minn ? ' feil' : ' dempet') + '"><i>' + 'ABCD'.charAt(i) + '</i><span>' + esc(a) + '</span><span class="nr-hvem">' + hvem.map(function (p, j) { return '<span style="--i:' + (i * 2 + j) + '">' + nrHode(p.id, '', rett ? '' : 'flat') + '</span>'; }).join('') + '</span>' +
         (rett || minn ? '<em class="nr-stempel' + (inn ? ' inn' : '') + '">' + (rett ? T('Riktig', 'Right') : T('Feil', 'Wrong')) + '</em>' : '') + '</div>'; }).join('') + '</div>';
     else if (s.qtype === 'tall' && s.tall) midt = '<div class="nr-fasit-boks"><span>' + T('Svaret', 'The answer') + '</span><b>' + esc(s.fasit) + '</b></div>' + nrTallinje(s);
-    else midt = '<div class="nr-fasit-boks"><span>' + T('Svaret', 'The answer') + '</span><b>' + esc(s.fasit) + '</b></div>';
+    else midt = '<div class="nr-fasit-boks"><span>' + T('Svaret', 'The answer') + '</span><b>' + esc(s.fasit) + '</b></div>' +
+      (s.godtas && s.godtas.length ? '<p class="nr-godtas">' + T('Godtas også: ', 'Also accepted: ') + s.godtas.map(esc).join(', ') + '</p>' : '');
     // Fritt og tall: hva hver enkelt svarte (verten kan rette en vurdering)
     var liste = s.alt ? '' : '<ul class="nr-liste">' + alle.slice().sort(function (a, b) { return (res[b.id] || -1) - (res[a.id] || -1); }).map(function (p) {
       var k = res[p.id], merke = k === 2 ? T('Nærmest', 'Closest') : k === 1 ? (s.qtype === 'tall' ? T('Innen 10 %', 'Within 10%') : T('Riktig', 'Right')) : k === 0 ? '–' : T('Drikk', 'Drink');
@@ -6346,7 +6392,7 @@ export function startRom(LEKNAVN, LANG) {
     function fyll() {
       if (tilstand.spill) { lukkArk(); return; }
       kropp.innerHTML = '<div class="rom-knapperad">' + (visSkjerm ? '' : '<button type="button" class="rom-knapp-stor" data-g="skjerm">📺 ' + T('Vis på TV', 'Show on TV') + '</button>') +
-        '<button type="button" class="rom-knapp-stor" data-g="sofa-start">🛋️ ' + T('Bare min telefon', 'Just my phone') + '</button></div>' +
+        (enLekerNaa().length ? '<button type="button" class="rom-knapp-stor" data-g="sofa-start">🛋️ ' + T('Bare min telefon', 'Just my phone') + '</button>' : '') + '</div>' +
         (tilstand.spillere.length > 1 ? '' : qrBoks()) + vertVerktoy(null) +
         '<p class="rom-forlat"><button class="linkbtn" data-g="forlat" type="button">' + T('Forlat rommet', 'Leave the room') + '</button></p>';
     }
@@ -6370,14 +6416,9 @@ export function startRom(LEKNAVN, LANG) {
     if (harSkall()) { try { document.dispatchEvent(new CustomEvent('mv-ark', { detail: { type: 'figur' } })); } catch (x) {} return; }
     lukkArk();
     var m = lagArk('figur-ark', T('Figuren din', 'Your figure')), kropp = m.querySelector('.ark-kropp');
-    var megS = megSpiller(), timer = null, inne = innlogget();
-    var velger = lagFigurVelger(kropp, { lang: EN ? 'en' : 'no', nokkel: megS.figur || tilstand.meg, inne: inne, laast: [], valgt: Object.assign({}, megS.pynt || {}), kvelder: 0, kontoHref: RUTE.konto,
-      onEndre: function (valgt) {
-        clearTimeout(timer);
-        timer = setTimeout(function () {
-          kontoApi('/api/konto/pynt', { method: 'POST', body: JSON.stringify({ valgt: valgt }) }).then(function (r) { if (r.ok) gjorAlltid({ handling: 'min-pynt' }); else toast(T('Fikk ikke lagret. Prøv igjen.', 'Could not save. Try again.')); }).catch(function () { toast(T('Fikk ikke lagret. Prøv igjen.', 'Could not save. Try again.')); });
-        }, 350);
-      } });
+    var megS = megSpiller(), inne = innlogget();
+    var velger = lagFigurVelger(kropp, { lang: EN ? 'en' : 'no', nokkel: megS.figur || tilstand.meg, inne: inne, laast: [], valgt: Object.assign({}, pyntLokal || megS.pynt || {}), kvelder: 0, kontoHref: RUTE.konto,
+      onEndre: lagrePynt });
     if (inne) kontoApi('/api/konto/pynt').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (!d || !aapentArk || aapentArk.el !== m) return; velger.sett({ laast: d.laast || [], valgt: d.valgt || {}, kvelder: d.kvelder || 0 }); }).catch(function () {});
     aapentArk = { el: m, oppdater: function () {} };
   }
@@ -7028,7 +7069,7 @@ export function startRom(LEKNAVN, LANG) {
         onSlipp: function (id, x, y) { gjorAlltid({ handling: 'stua-flytt', hvem: id, x: x, y: y }); },
         onFerdig: function () { if (stuaVentTegn) { stuaVentTegn = false; tegn(); } },
         // Trykk på deg selv: figuren gjør «din» bevegelse (vink er gratis). Arket åpnes fra lenka under stua.
-        onTrykk: function (id) { if (id === meg.id) { var b = (megSpiller().pynt || {}).beveg || 'vink'; gjorAlltid({ handling: 'beveg', b: b }); } },
+        onTrykk: function (id) { if (id === meg.id) { var b = (pyntLokal || megSpiller().pynt || {}).beveg || 'vink'; gjorAlltid({ handling: 'beveg', b: b }); } },
         onDor: dorArk,
       });
       stuaEl.appendChild(Object.assign(document.createElement('p'), { className: 'rom-stua-tips' }));
@@ -7040,7 +7081,8 @@ export function startRom(LEKNAVN, LANG) {
         '<button type="button" class="linkbtn" data-g="si-aapne">💬 ' + T('Si noe', 'Say something') + '</button>';
     if (stuaEl.parentNode !== plass) plass.appendChild(stuaEl);
     stuaEl.classList.toggle('kompakt', !!s && !iArk);
-    var st = tilstand.stua || {}, ute = st.ute || [], jegUte = ute.indexOf(meg.id) !== -1, alle = (tilstand.spillere || []).concat(st.sofa || []);
+    var st = tilstand.stua || {}, ute = st.ute || [], jegUte = ute.indexOf(meg.id) !== -1;
+    var alle = (tilstand.spillere || []).map(function (p) { return pyntLokal && p.id === meg.id ? Object.assign({}, p, { pynt: pyntLokal }) : p; }).concat(st.sofa || []);
     // Går du ut eller inn, følger skjermen deg
     if (jegUte !== stuaJegUte) { stuaJegUte = jegUte; stuaVis = jegUte ? 'ute' : 'inne'; }
     if (stuaVis === 'ute' && !ute.length) stuaVis = 'inne';

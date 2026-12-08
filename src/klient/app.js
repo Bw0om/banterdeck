@@ -173,6 +173,8 @@ if (Capacitor.isNativePlatform() && !window.__mvApp) {
   document.addEventListener('mv-skjema', (e) => { if (harSkall) Skall.skjema(e.detail || {}).catch(() => {}); });
   // Et nettark (Mer, Stua, uke, regler …) er oppe: den native skjermen trekker seg til side så lenge
   document.addEventListener('mv-ark-aapen', (e) => { if (harSkall) Skall.arkAapen(e.detail || {}).catch(() => {}); });
+  // Slurkene du kan dele ut: toppen i de native lekene viser «Del ut N» (eldre app-bygg uten gi-metoden avviser bare)
+  document.addEventListener('mv-gi', (e) => { if (harSkall) Skall.gi(e.detail || {}).catch(() => {}); });
   // Beskjeder (toast) vises også native – nettsidens ligger ofte under en native skjerm
   document.addEventListener('mv-toast', (e) => { if (harSkall && Skall.toast) Skall.toast(e.detail || {}).catch(() => {}); });
   // «Si noe» i stua: iOS-dialog med tekstfelt (tastaturet håndteres av iOS)
@@ -189,6 +191,8 @@ if (Capacitor.isNativePlatform() && !window.__mvApp) {
       synkSkall(); sendSkjerm(); plussSide();
       if (r && r.rull) setTimeout(() => window.scrollTo({ top: 700, behavior: 'smooth' }), 1500);
       if (r && r.moerk) h.dataset.theme = 'dark';   // simulator-sjekken: bilde i mørk modus
+      // Simulator-sjekken: testnøkkelen (MV_TESTER) gjør rommene den lager til testrom, så den ser lekene som ikke er sluppet ennå
+      if (r && r.tester) { try { localStorage.setItem('bd_tester', String(r.tester)); } catch (e) {} }
       if (r && r.sjekk) {
         // Simulator-sjekken: feil og en kort tilstand går til Documents/sjekk.log, som jobben henter ut
         const logg = (t) => Skall.logg({ tekst: new Date().toISOString().slice(11, 19) + ' ' + t }).catch(() => {});

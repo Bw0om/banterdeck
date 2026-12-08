@@ -6,7 +6,7 @@ import AdSlot from '../AdSlot.astro';
 import GameTool from '../GameTool.astro';
 import DigitalLek from '../DigitalLek.astro';
 import DECKS from '../../data/decks.json';
-import { ROMLEK, romLenke } from '../../lib/romlenke';
+import { ROMLEK, romLenke, romLenkeGodkjent } from '../../lib/romlenke';
 import { PLUSS_SLUGS } from '../../lib/plussleker';
 import { lekebilde } from '../../lib/illustrasjon';
 import { niva, provIAppen, HOOK } from '../../lib/niva';
@@ -16,7 +16,7 @@ const { game, lang = 'en' } = Astro.props as { game: any; lang?: Lang };
 const L = ui(lang);
 // Verktøy, rom og Pluss finnes på norsk og engelsk – men ikke for rent norske leker på engelsk side.
 const verktoySprak = lang === 'no' || (lang === 'en' && !game.only && !(game.group && game.group.only));
-const iRom = verktoySprak && ['pekeleken','jeg-har-aldri','enten-eller','kategorier','nodt-eller-sannhet','rygg-mot-rygg','ring-of-fire','forraeder','drikke-bingo','regelfabrikken','to-sannheter-og-en-logn','sannhet-eller-drikk','tanken-bak-sangen','over-eller-under','veddelopet','pyramiden','president','gris','bussruta','drikke-yatzy','nyhetsrunden','hvem-skrev-det','bloffquizen','samme-svar','spionen','hvem-er-jeg','skal-refleksen','hemmelig-oppdrag'].includes(game.slug);
+const iRom = verktoySprak && ['pekeleken','jeg-har-aldri','enten-eller','kategorier','nodt-eller-sannhet','rygg-mot-rygg','ring-of-fire','forraeder','drikke-bingo','regelfabrikken','to-sannheter-og-en-logn','sannhet-eller-drikk','tanken-bak-sangen','over-eller-under','veddelopet','pyramiden','president','gris','bussruta','drikke-yatzy','nyhetsrunden','hvem-skrev-det','bloffquizen','samme-svar','spionen','hvem-er-jeg','skal-refleksen','hemmelig-oppdrag'].includes(game.slug) && romLenkeGodkjent(game.slug);   // bare leker som er sluppet (lib/godkjente.ts)
 const DIGITAL = ['power-hour','snurr-flasken','drikke-yatzy','to-sannheter-og-en-logn','over-eller-under','fuck-the-dealer','krig','veddelopet','bussruta','terningen-bestemmer','21-med-terninger','opus','regelfabrikken','pyramiden','president','gris'];
 const harVerktoy = verktoySprak && (!!(DECKS as any)[game.slug] || game.slug === 'drikke-bingo' || DIGITAL.includes(game.slug));
 const name = t(game.name, lang);
