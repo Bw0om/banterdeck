@@ -778,7 +778,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let brModell = BrModell()
     private var brVert: UIHostingController<BussrutaSkjerm>?
     private func visBr(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&brVert); return }
+        guard let d = d else { if brVert != nil { brModell.slipp() }; fjernOverlegg(&brVert); return }
         brModell.sett(d)
         if brVert == nil { brVert = leggOverlegg(UIHostingController(rootView: BussrutaSkjerm(m: brModell)), over: side, nett: brModell.nett) }
         fram(brVert?.view.superview)
