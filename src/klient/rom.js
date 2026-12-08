@@ -4126,6 +4126,7 @@ export function startRom(LEKNAVN, LANG) {
       kortet: '', kortUnder: '', mottakere: [], tilAlle: '', tilDeg: '', tilMeg: false, trekkNr: '', kast: null, neste: '', nesteVent: '', kastLink: '',
       stempel: '', skamIntro: '', skam: [], straff: '', videre: '',
       trukket: 0, trukketTekst: '', slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More') };
+    skjermRom(d, jobber);   // nyere app: leser rommet og sender klokka, stokkingen, «Trekk neste» og stemmene selv
     if (s.fase === 'klar') {
       d.chip = T('Klar?', 'Ready?');
       d.intro = T('Alle skriver drikkekort i ', 'Everyone writes drinking cards for ') + s.sek + T(' sekunder. Så stokkes de og trekkes – og noen er til deg.', ' seconds. Then they are shuffled and drawn – and some are for you.');

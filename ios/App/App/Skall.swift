@@ -695,7 +695,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let sdModell = SdModell()
     private var sdVert: UIHostingController<SkrivDrikkSkjerm>?
     private func visSd(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&sdVert); return }
+        guard let d = d else { if sdVert != nil { sdModell.slipp() }; fjernOverlegg(&sdVert); return }
         sdModell.sett(d)
         if sdVert == nil { sdVert = leggOverlegg(UIHostingController(rootView: SkrivDrikkSkjerm(m: sdModell)), over: side, nett: sdModell.nett) }
         fram(sdVert?.view.superview)
