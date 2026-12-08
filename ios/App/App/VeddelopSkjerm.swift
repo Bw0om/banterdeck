@@ -3,8 +3,8 @@ import UIKit
 import WebKit
 
 /// Veddeløpet som native skjerm: fire ess galopperer på grønn bane, sidekortene snus ett og ett, du vedder på en bane
-/// og setter innsats. Nettsiden under holder tilstanden, klokka, musikken og kommentatoren (rom.js vlData) –
-/// denne skjermen tegner, og trykkene går tilbake til nettsidens egne knapper (window.__mvLek.trykk).
+/// og setter innsats. Skjermen leser rommet selv (VlData.fraRom) og sender veddemålet rett til rommet.
+/// Nettsiden under driver løpet og holder musikken, kommentatoren og sluttknappene.
 struct VlSide: Identifiable { let id: Int; let snudd: Bool; let v: String; let f: String; let rod: Bool }
 struct VlHode: Identifiable { let id: String; let png: String; let oi: Bool }
 struct VlBane: Identifiable { let id: String; let navn: String; let pos: Int; let rod: Bool; let valgt: Bool; let vant: Bool; let hoder: [VlHode] }
@@ -39,25 +39,253 @@ struct VlData {
     }
 }
 
+/// Det skjermen husker fra trekk til trekk i et løp (vlTrukket, vlAntSnudd og vlFaltPaa i rom.js), med nøkkel «runde:trekk»
+struct VlMinne {
+    var trukket: [String: String] = [:]
+    var antSnudd: [String: Int] = [:]
+    var faltPaa: [String: String] = [:]
+}
+
+extension VlData {
+    static let farger: [String] = ["♥", "♠", "♦", "♣"]
+    static func navn(_ f: String, en: Bool) -> String {
+        let no: [String: String] = ["♥": "Hjerter", "♠": "Spar", "♦": "Ruter", "♣": "Kløver"]
+        let eng: [String: String] = ["♥": "Hearts", "♠": "Spades", "♦": "Diamonds", "♣": "Clubs"]
+        return (en ? eng : no)[f] ?? ""
+    }
+
+    /// Teksten under det siste kortet og stemningen som farger raden (vlSistTekst i rom.js)
+    static func sistTekst(_ s: JSONVerdi, en: Bool, minne: inout VlMinne) -> (tekst: String, stemning: String) {
+        func T(_ no: String, _ eng: String) -> String { en ? eng : no }
+        let f: String = s["sist"]?["f"]?.tekst ?? ""
+        func posAv(_ x: String) -> Int { Int(s["pos"]?[x]?.tall ?? 0) }
+        let p = min(8, posAv(f))
+        let n: String = VlData.navn(f, en: en)
+        let lite: String = n.lowercased()
+        let r = Int(s["runde"]?.tall ?? 1), nr = Int(s["n"]?.tall ?? 0)
+        let nok = "\(r):\(nr)", forr = "\(r):\(nr - 1)"
+        var ant = 0
+        for x in s["snudd"]?.liste ?? [] { if x.bool == true { ant += 1 } }
+        let k: JSONVerdi? = ant > 0 ? s["bane"]?[ant - 1] : nil
+        minne.trukket[nok] = f; minne.antSnudd[nok] = ant
+        if minne.faltPaa[nok] == nil {
+            var falt = ""
+            if let forrige = minne.antSnudd[forr], ant > forrige, let kf = k?["f"]?.tekst { falt = kf }
+            minne.faltPaa[nok] = falt
+        }
+        let falt: String = minne.faltPaa[nok] ?? ""
+        var maks = 0, minst = Int.max
+        for x in VlData.farger where x != f { maks = max(maks, posAv(x)); minst = min(minst, posAv(x)) }
+        let ferdig: Bool = s["fase"]?.tekst == "ferdig"
+        if ferdig && s["vinner"]?.tekst == f { return (n + T(" i mål!", " crosses the line!"), "maal") }
+        if falt == f { return (n + T(" fram – og rett tilbake!", " up – and straight back!"), "ned") }
+        if !falt.isEmpty {
+            let faltNavn: String = VlData.navn(falt, en: en).lowercased()
+            return (n + T(" fram – ", " up – ") + faltNavn + T(" faller tilbake!", " falls back!"), "ned")
+        }
+        if minne.faltPaa[forr] == f { return (n + T(" reiser seg igjen!", " bounces back!"), "opp") }
+        if p == 7 { return (n + T(" er ett steg fra mål!", " is one step from the finish!"), "opp") }
+        if p == maks + 1 { return (n + T(" tar ledelsen!", " takes the lead!"), "leder") }
+        if p - maks >= 2 { return (n + T(" drar ifra!", " pulls away!"), "leder") }
+        if minne.trukket[forr] == f {
+            let valg: [String] = [n + T(" igjen!", " again!"), T("Og igjen ", "And again, ") + lite + "!", n + T(" vil ikke stoppe!", " won’t stop!")]
+            return (valg[nr % 3], "opp")
+        }
+        if p - 1 < minst { return (n + T(" henter inn!", " is catching up!"), "opp") }
+        if p == maks { return (n + T(" er oppe på siden!", " draws level!"), "fram") }
+        let valg: [String] = [n + T(" rykker fram", " moves up"), T("Fart i " + lite, n + " speeds up"), n + T(" tar et steg", " takes a step"), T("Der kommer ", "Here comes ") + lite + "!"]
+        return (valg[nr % 4], "fram")
+    }
+
+    /// Skjermen bygd rett fra rommet: `spill` er serverens visning av Veddeløpet (ekstraVisning i rom.ts).
+    /// Samme utregning som vlData i rom.js. `sats` er innsatsen som står på skjermen, `sist` det nettsiden
+    /// sendte sist (sluttknappene). Ingenting hvis rommet ikke viser Veddeløpet.
+    static func fraRom(_ t: RomTilstand, hoder: [String: [String: String]], sist: [String: Any], sats: Int, minne: inout VlMinne) -> [String: Any]? {
+        guard let s = t.spill, s["type"]?.tekst == "veddelopet" else { return nil }
+        let en = t.lang == "en"
+        func T(_ no: String, _ eng: String) -> String { en ? eng : no }
+        let f: String = s["fase"]?.tekst ?? "vedd"
+        let vinner: String = s["vinner"]?.tekst ?? ""
+        let vm: [String: JSONVerdi] = s["veddemaal"]?.objekt ?? [:]
+        // De som har veddet, i samme rekkefølge som i rommet
+        var veddet: [String] = []
+        for sp in t.spillere where vm[sp.id] != nil { veddet.append(sp.id) }
+        for id in vm.keys.sorted() where !veddet.contains(id) { veddet.append(id) }
+        let antVeddet = veddet.count, alle = t.spillere.count
+        let mv: JSONVerdi? = s["mittVeddemaal"]?.objekt != nil ? s["mittVeddemaal"] : nil
+        let minFarge: String = mv?["farge"]?.tekst ?? ""
+        func hode(_ id: String, _ oi: Bool) -> [String: Any] {
+            var h: [String: Any] = [:]
+            h["id"] = id; h["png"] = figurPng(hoder, id, oi: oi); h["oi"] = oi
+            return h
+        }
+
+        var d: [String: Any] = [:]
+        d["fase"] = f; d["runde"] = NSNumber(value: Int(s["runde"]?.tall ?? 1)); d["n"] = NSNumber(value: Int(s["n"]?.tall ?? 0))
+        d["naa"] = NSNumber(value: t.naa)
+        d["tittel"] = T("Veddeløpet", "The horse race")
+        var chip: String, hjelp = ""
+        if f == "vedd" {
+            chip = antVeddet >= alle ? T("Klar … ferdig …", "Ready … set …") : T("Vedd på en hest", "Bet on a horse")
+            hjelp = T("Trykk på banen du tror vinner.", "Tap the lane you think wins.")
+        } else if f == "lop" {
+            chip = T("Løpet går!", "They’re off!")
+            hjelp = T("Ett kort i sekundet. Sidekortene sender en hest ett steg tilbake.", "One card a second. Side cards send a horse one step back.")
+        } else {
+            chip = VlData.navn(vinner, en: en) + T(" vant!", " won!")
+        }
+        d["chip"] = chip; d["hjelp"] = hjelp
+
+        var sider: [[String: Any]] = []
+        let snuddL: [JSONVerdi] = s["snudd"]?.liste ?? []
+        for (i, k) in (s["bane"]?.liste ?? []).enumerated() {
+            let kf: String = k["f"]?.tekst ?? ""
+            let harKort: Bool = !kf.isEmpty
+            let snudd: Bool = harKort || (i < snuddL.count && snuddL[i].bool == true)
+            var x: [String: Any] = [:]
+            x["snudd"] = snudd; x["f"] = kf; x["rod"] = harKort && rodFarge(kf)
+            x["v"] = harKort ? kortVerdi(Int(k["v"]?.tall ?? 0), en: en) : ""
+            sider.append(x)
+        }
+        d["sider"] = sider
+
+        var baner: [[String: Any]] = []
+        for x in VlData.farger {
+            let vant: Bool = vinner == x
+            var hodene: [[String: Any]] = []
+            for id in veddet where vm[id]?["farge"]?.tekst == x { hodene.append(hode(id, f == "ferdig" && !vant)) }
+            var bn: [String: Any] = [:]
+            bn["f"] = x; bn["navn"] = VlData.navn(x, en: en); bn["pos"] = NSNumber(value: min(8, Int(s["pos"]?[x]?.tall ?? 0)))
+            bn["rod"] = rodFarge(x); bn["valgt"] = minFarge == x; bn["vant"] = vant; bn["hoder"] = hodene
+            baner.append(bn)
+        }
+        d["baner"] = baner
+
+        d["sats"] = NSNumber(value: sats); d["satsTekst"] = T("Innsats", "Stake")
+        var status: String = T("Alle har veddet – løpet starter …", "Everyone’s in – the race starts …")
+        if antVeddet < alle {
+            let av: String = T(" av ", " of "), har: String = T(" har veddet", " have bet")
+            status = "\(antVeddet)" + av + "\(alle)" + har
+        }
+        d["status"] = status
+        var statusHoder: [[String: Any]] = []
+        if f == "vedd" { for id in veddet { statusHoder.append(hode(id, false)) } }
+        d["statusHoder"] = statusHoder
+        let frist: Double = f == "vedd" ? (s["frist"]?.tall ?? 0) : 0
+        d["frist"] = NSNumber(value: frist); d["fristTekst"] = T("sekunder til løpet starter", "seconds until the race starts")
+        let kanStarte: Bool = f == "vedd" && t.jegErVert && antVeddet > 0 && antVeddet < alle
+        d["start"] = kanStarte ? T("Start løpet nå", "Start the race now") : ""
+
+        if f != "vedd", let sk = s["sist"], sk.objekt != nil {
+            let sf: String = sk["f"]?.tekst ?? ""
+            let info = VlData.sistTekst(s, en: en, minne: &minne)
+            var x: [String: Any] = [:]
+            x["v"] = kortVerdi(Int(sk["v"]?.tall ?? 0), en: en); x["f"] = sf; x["rod"] = rodFarge(sf)
+            x["tekst"] = info.tekst; x["stemning"] = info.stemning
+            d["sist"] = x
+        }
+        if f == "ferdig", let mv {
+            let slurker = Int(mv["slurker"]?.tall ?? 0)
+            let rett: Bool = vinner == minFarge
+            let tekst: String = rett ? T("Du vant! Del ut ", "You won! Hand out ") + "\(slurker * 2)" : T("Du tapte – drikk ", "You lost – drink ") + "\(slurker)"
+            var x: [String: Any] = [:]
+            x["rett"] = rett; x["tekst"] = tekst
+            d["dom"] = x
+        }
+        // Sluttknappene («Spill igjen» og kvelden) bygger nettsiden
+        if f == "ferdig", (sist["fase"] as? String) == "ferdig", let slutt = sist["slutt"] { d["slutt"] = slutt }
+        d["stua"] = T("Stua", "Lounge"); d["mer"] = T("Mer", "More")
+        return d
+    }
+}
+
+@MainActor
 @Observable
 final class VlModell: HarFigurer {
     var d: VlData? = nil
     /// Knappene på slutten (Spill igjen, Velg en annen lek …) kommer som blokker og tegnes av BlokkListe
     let blokker = KortModell()
     @ObservationIgnored private(set) var avvik: Double = 0
-    @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett } }
+    private let kobling = LekKobling("vl")
+    /// Det nettsiden sendte sist – reserven til rommet er hentet, og kilden til sluttknappene
+    @ObservationIgnored private var sist: [String: Any] = [:]
+    /// Innsatsen som står på skjermen (1–10) – følger veddemålet ditt når du har veddet
+    @ObservationIgnored private var sats = 2
+    @ObservationIgnored private var minne = VlMinne()
+    /// Rommet klokka sist ble stilt etter: servertiden i et svar gjelder bare idet svaret kommer
+    @ObservationIgnored private var klokkeVersjon = -1
+    @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
+
+    init() { kobling.endret = { [weak self] in self?.bygg() } }
 
     func sett(_ dict: [String: Any]) {
+        sist = dict
+        // Nettsidens klokke er fersk akkurat nå
+        if let naa = (dict["naa"] as? NSNumber)?.doubleValue, naa > 0 { avvik = naa - Date().timeIntervalSince1970 * 1000 }
+        // Til rommet er hentet, er det nettsiden som holder innsatsen
+        if !kobling.direkte, let n = (dict["sats"] as? NSNumber)?.intValue { sats = max(1, min(10, n)) }
+        kobling.ta(dict) { d in
+            // Eldre rom.js: figurene ligger i selve skjermdataene
+            var ut: [(id: String, oi: Bool, png: String)] = []
+            var lister: [[[String: Any]]] = [d["statusHoder"] as? [[String: Any]] ?? []]
+            for b in d["baner"] as? [[String: Any]] ?? [] { lister.append(b["hoder"] as? [[String: Any]] ?? []) }
+            for l in lister {
+                for h in l { ut.append((id: h["id"] as? String ?? "", oi: h["oi"] as? Bool ?? false, png: h["png"] as? String ?? "")) }
+            }
+            return ut
+        }
+        bygg()
+    }
+
+    /// Leken er over på denne telefonen
+    func slipp() {
+        kobling.slipp()
+        d = nil; sist = [:]; sats = 2; minne = VlMinne(); klokkeVersjon = -1
+    }
+
+    /// Rommet når det er hentet og viser Veddeløpet – ellers skjermen nettsiden sendte
+    private func bygg() {
+        var dict: [String: Any]? = nil
+        if let t = kobling.tilstand("veddelopet") {
+            if t.versjon != klokkeVersjon {
+                klokkeVersjon = t.versjon
+                if t.naa > 0 { avvik = t.naa - Date().timeIntervalSince1970 * 1000 }
+            }
+            // Har du veddet, er det veddemålet som gjelder
+            if t.spill?["fase"]?.tekst == "vedd", let n = t.spill?["mittVeddemaal"]?["slurker"]?.tall { sats = max(1, min(10, Int(n))) }
+            dict = VlData.fraRom(t, hoder: kobling.hoder, sist: sist, sats: sats, minne: &minne)
+        }
+        if dict == nil, !sist.isEmpty { dict = sist }
+        guard let dict else { return }
         let ny = VlData(dict)
-        if ny.naa > 0 { avvik = ny.naa - Date().timeIntervalSince1970 * 1000 }
-        blokker.sett(["blokker": ny.slutt, "naa": dict["naa"] ?? 0])
+        blokker.sett(["blokker": ny.slutt, "naa": NSNumber(value: Date().timeIntervalSince1970 * 1000 + avvik)])
         d = ny
     }
+
     func igjen(_ frist: Double) -> Int { max(0, Int(ceil((frist - 1500 - (Date().timeIntervalSince1970 * 1000 + avvik)) / 1000))) }
+
+    /// Veddemålet, innsatsen og vertens «Start løpet nå» går rett til rommet. Stua, Mer og sluttknappene eier nettsiden.
+    /// (Nettsiden under driver fortsatt løpet – ett kort om gangen – og holder musikken og kommentatoren.)
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
-        guard let data = try? JSONSerialization.data(withJSONObject: [g, attrs]), let json = String(data: data, encoding: .utf8) else { return }
-        nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
+        guard kobling.direkte, let t = kobling.tilstand("veddelopet") else { kobling.trykkNett(g, attrs); return }
+        if g == "vl-vedd", let farge = attrs["farge"], !farge.isEmpty {
+            let handling: [String: Any] = ["handling": "vedd", "farge": farge, "slurker": sats]
+            Task { _ = await kobling.gjor(handling, ellers: g, attrs) }
+        } else if g == "vl-sats" {
+            sats = max(1, min(10, sats + (Int(attrs["d"] ?? "") ?? 0)))
+            if let farge = t.spill?["mittVeddemaal"]?["farge"]?.tekst {
+                let handling: [String: Any] = ["handling": "vedd", "farge": farge, "slurker": sats]
+                // Nettsidens knapp ville endret innsatsen én gang til: her er det bare rommet som får beskjed
+                Task { _ = try? await kobling.rom.gjor(handling) }
+            }
+            bygg()
+        } else if g == "vl-start" {
+            let handling: [String: Any] = ["handling": "vl-start"]
+            Task { _ = await kobling.gjor(handling, ellers: g, attrs) }
+        } else {
+            kobling.trykkNett(g, attrs)
+        }
     }
 }
 

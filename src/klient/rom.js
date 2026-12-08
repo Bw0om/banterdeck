@@ -3538,6 +3538,7 @@ export function startRom(LEKNAVN, LANG) {
       dom: f === 'ferdig' && mv ? { rett: s.vinner === mv.farge, tekst: s.vinner === mv.farge ? T('Du vant! Del ut ', 'You won! Hand out ') + mv.slurker * 2 : T('Du tapte – drikk ', 'You lost – drink ') + mv.slurker } : null,
       slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
+    skjermRom(d, jobber);   // nyere app: leser rommet og sender veddemålet selv
     var slutt = f === 'ferdig' ? skjermBlokker(lekSlutt([['runde', T('Spill igjen', 'Play again'), T('Nytt løp – teller i kvelden', 'New race – counts tonight')]])).then(function (b) { d.slutt = b; }) : Promise.resolve();
     return Promise.all(jobber.concat([slutt])).then(function () { return d; });
   }

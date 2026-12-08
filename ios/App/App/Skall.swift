@@ -852,7 +852,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let vlModell = VlModell()
     private var vlVert: UIHostingController<VeddelopSkjerm>?
     private func visVl(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&vlVert); return }
+        guard let d = d else { if vlVert != nil { vlModell.slipp() }; fjernOverlegg(&vlVert); return }
         vlModell.sett(d)
         if vlVert == nil { vlVert = leggOverlegg(UIHostingController(rootView: VeddelopSkjerm(m: vlModell)), over: side, nett: vlModell.nett) }
         fram(vlVert?.view.superview)
