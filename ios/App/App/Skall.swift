@@ -768,7 +768,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let enModell = EnModell()
     private var enVert: UIHostingController<SofaSkjerm>?
     private func visEn(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&enVert); return }
+        guard let d = d else { if enVert != nil { enModell.slipp() }; fjernOverlegg(&enVert); return }
         enModell.sett(d)
         if enVert == nil { enVert = leggOverlegg(UIHostingController(rootView: SofaSkjerm(m: enModell)), over: side, nett: enModell.nett) }
         fram(enVert?.view.superview)
