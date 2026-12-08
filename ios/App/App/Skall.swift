@@ -750,7 +750,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let pk2Modell = PkModell()
     private var pk2Vert: UIHostingController<PannekortSkjerm>?
     private func visPk2(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&pk2Vert); return }
+        guard let d = d else { if pk2Vert != nil { pk2Modell.slipp() }; fjernOverlegg(&pk2Vert); return }
         pk2Modell.sett(d)
         if pk2Vert == nil { pk2Vert = leggOverlegg(UIHostingController(rootView: PannekortSkjerm(m: pk2Modell)), over: side, nett: pk2Modell.nett) }
         fram(pk2Vert?.view.superview)
