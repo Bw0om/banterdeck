@@ -786,7 +786,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let prModell = PrModell()
     private var prVert: UIHostingController<PresidentSkjerm>?
     private func visPr(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&prVert); return }
+        guard let d = d else { if prVert != nil { prModell.slipp() }; fjernOverlegg(&prVert); return }
         prModell.sett(d)
         if prVert == nil { prVert = leggOverlegg(UIHostingController(rootView: PresidentSkjerm(m: prModell)), over: side, nett: prModell.nett) }
         fram(prVert?.view.superview)
