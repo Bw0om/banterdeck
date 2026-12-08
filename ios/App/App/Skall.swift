@@ -862,7 +862,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let rofModell = RofModell()
     private var rofVert: UIHostingController<RingSkjerm>?
     private func visRof(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&rofVert); return }
+        guard let d = d else { if rofVert != nil { rofModell.slippRom() }; fjernOverlegg(&rofVert); return }
         rofModell.sett(d)
         if rofVert == nil { rofVert = leggOverlegg(UIHostingController(rootView: RingSkjerm(m: rofModell)), over: side, nett: rofModell.nett) }
         fram(rofVert?.view.superview)
