@@ -2071,6 +2071,7 @@ export function startRom(LEKNAVN, LANG) {
       pek: pk.duo ? T('Pek på to!', 'Point at two!') : T('Pek!', 'Point!'),
       stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
+    if (meg) d.rom = { kode: kode, id: meg.id, pollett: meg.pollett, lang: LANG };   // nyere app: leser rommet og sender trykkene selv
     if (pk.fase === 'klar') {
       d.klar = { knapp: kan ? T('Tell ned – 3 · 2 · 1', 'Count down – 3 · 2 · 1') : '', vent: kan ? (jegLeser ? T('Les kortet høyt først. Alle telefonene teller ned samtidig.', 'Read the card out loud first. All the phones count down together.') : T('Du kan starte for ', 'You can start for ') + navn(pk.leser) + '.')
         : navn(pk.leser) + T(' leser høyt og starter nedtellingen. Gjør deg klar til å peke.', ' reads it out and starts the countdown. Get ready to point.') };
