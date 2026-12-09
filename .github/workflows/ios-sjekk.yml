@@ -56,7 +56,7 @@ jobs:
                   ios/App/App/SkalSkjerm.swift) F="$F skal";;
                   ios/App/App/QuizSkjerm.swift) F="$F quiz";;
                   ios/App/App/KortSkjerm.swift) F="$F kort mest flere2";;
-                  ios/App/App/KortLeker.swift|ios/App/App/KortKjerne.swift) F="$F kort mest flere2 skrona flokk logn muldvarp";;
+                  ios/App/App/KortLeker.swift|ios/App/App/KortKjerne.swift) F="$F kort mest flere2 flokk muldvarp";;
                   ios/App/App/RingSkjerm.swift) F="$F kort";;
                   ios/App/App/SofaSkjerm.swift) F="$F sofa";;
                   ios/App/App/LekerSkjerm.swift|ios/App/App/LekesideSkjerm.swift) F="$F leker";;
@@ -265,23 +265,11 @@ jobs:
             wait
             fi
             # Lekene kortkjernen bygger selv (KortLeker.swift): verten starter hver av dem, appen skriver eller stemmer
-            if med skrona; then
-            vert "{\"handling\":\"avslutt\",$V}"
-            vert "{\"handling\":\"start\",\"lek\":\"bloff\",\"modus\":\"*\",$V}"
-            flyt skrona
-            fi
             if med flokk; then
             vert "{\"handling\":\"avslutt\",$V}"
             vert "{\"handling\":\"start\",\"lek\":\"samme\",\"modus\":\"*\",$V}"
+            # Skrøna og Løgnhalsen er Pluss-leker: testverten har ikke Pluss og får ikke startet dem, så de har ingen flyt ennå
             flyt flokk
-            fi
-            if med logn; then
-            vert "{\"handling\":\"avslutt\",$V}"
-            vert "{\"handling\":\"start\",\"lek\":\"forraeder\",\"modus\":\"*\",$V}"
-            # Maestro bruker rundt et minutt på å starte: verten sender leken til stemming når flyten er i gang
-            (sleep 100; vert "{\"handling\":\"svart\",$V}") &
-            flyt logn
-            wait
             fi
             if med muldvarp; then
             vert "{\"handling\":\"avslutt\",$V}"
