@@ -1059,6 +1059,7 @@ export function startRom(LEKNAVN, LANG) {
       tittel: lek[2] + T(' · én telefon', ' · one phone'),
       chip: s.ferdig ? T('Bunken er tom', 'Deck done') : rundt ? enNavn(s.leser).replace(/^./, function (c) { return c.toUpperCase(); }) + T(' har telefonen', ' has the phone') : navn(s.leser) + T(' leser', ' reads'),
       gul: !s.ferdig, slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More') };
+    if (meg) d.rom = { kode: kode, id: meg.id, pollett: meg.pollett, lang: LANG };   // nyere app: leser rommet, teller ned og holder bomba selv
     if (s.ferdig) {
       d.regel = s.lek === 'ring-of-fire' && s.konger >= 4 ? T('Fjerde konge er trukket – leken er over.', 'The fourth king is drawn – the game is over.') : '';
       return skjermBlokker(lekSlutt([['runde', T('Spill igjen', 'Play again'), T('Ny bunke – teller i kvelden', 'New deck – counts tonight')]])).then(function (b) { d.slutt = b; return d; });
@@ -1888,7 +1889,7 @@ export function startRom(LEKNAVN, LANG) {
     if (s.velgMakker && (s.velgMakker === tilstand.meg || erVert())) makker = { tittel: '🤝 ' + (s.velgMakker === tilstand.meg ? T('Velg makkeren din', 'Pick your mate') : navn(s.velgMakker) + T(' velger makker', ' picks a mate')), valg: tilstand.spillere.filter(function (p) { return p.id !== s.velgMakker; }).map(function (p) { return { id: p.id, navn: p.navn }; }) };
     else if (s.velgMakker) makker = { tittel: '🤝 ' + navn(s.velgMakker) + T(' velger makker …', ' is picking a mate …'), valg: [] };
     var makkere = s.makkere && s.makkere.length ? '🤝 ' + s.makkere.map(function (m) { return navn(m[0]) + ' ↔ ' + navn(m[1]); }).join(' · ') : '';
-    return { lek: 'ring-of-fire', nr: s.nr, tatt: tatt, min: min, ferdig: !!s.ferdig, igjen: igjen, konger: konger, ringBrutt: !!s.ringBrutt, bruddPlass: s.bruddPlass == null ? -1 : s.bruddPlass, holder: holder, halv: rofHalv(s),
+    return { rom: meg ? { kode: kode, id: meg.id, pollett: meg.pollett, lang: LANG } : undefined, lek: 'ring-of-fire', nr: s.nr, tatt: tatt, min: min, ferdig: !!s.ferdig, igjen: igjen, konger: konger, ringBrutt: !!s.ringBrutt, bruddPlass: s.bruddPlass == null ? -1 : s.bruddPlass, holder: holder, halv: rofHalv(s),
       brudd: s.brudd ? { nr: s.brudd.nr || 0, navn: s.brudd.navn || '' } : null,
       tur: s.ferdig ? T('Siste kort', 'Last card') : min ? T('Din tur', 'Your turn') : navn(s.turId) + T(' trekker', ' draws'),
       igjenTekst: igjen + T(' igjen', ' left'), kongerTekst: T('Konger', 'Kings') + ' ' + konger + '/4', kortI: igjen + T(' kort i ringen', ' cards in the ring'),
@@ -1900,6 +1901,8 @@ export function startRom(LEKNAVN, LANG) {
   window.__mvRof = {
     holder: function (t, sp, nr) { gjorAlltid({ handling: 'rof-holder', t: Math.round(t * 100) / 100, sp: Math.round(sp * 100) / 100, nr: nr }); },
     trekk: function (plass, brutt, nr) { rofBruddSett = null; rofSkjult = -1; gjorAlltid({ handling: 'rof-trekk', plass: plass, brutt: !!brutt, nr: nr }); },
+    /** Nyere app sender trekket selv: nettsiden skal bare la være å rope «ringen røk» for ditt eget trekk */
+    trukket: function () { rofBruddSett = null; rofSkjult = -1; },
     lukk: function () { rofSkjult = tilstand && tilstand.spill ? tilstand.spill.nr : -1; tegn(); },
     lyd: function (n) { spillLyd(n); }
   };
@@ -2071,6 +2074,7 @@ export function startRom(LEKNAVN, LANG) {
       pek: pk.duo ? T('Pek på to!', 'Point at two!') : T('Pek!', 'Point!'),
       stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
+    if (meg) d.rom = { kode: kode, id: meg.id, pollett: meg.pollett, lang: LANG };   // nyere app: leser rommet og sender trykkene selv
     if (pk.fase === 'klar') {
       d.klar = { knapp: kan ? T('Tell ned – 3 · 2 · 1', 'Count down – 3 · 2 · 1') : '', vent: kan ? (jegLeser ? T('Les kortet høyt først. Alle telefonene teller ned samtidig.', 'Read the card out loud first. All the phones count down together.') : T('Du kan starte for ', 'You can start for ') + navn(pk.leser) + '.')
         : navn(pk.leser) + T(' leser høyt og starter nedtellingen. Gjør deg klar til å peke.', ' reads it out and starts the countdown. Get ready to point.') };
@@ -2305,7 +2309,7 @@ export function startRom(LEKNAVN, LANG) {
       root.appendChild(b); b.click(); b.remove();
     },
     // Nyere app: leken sender handlingen selv (RomKlient.swift), men lyden for egne, åpne handlinger spilles her som før
-    lyd: function (n) { spillLyd(String(n || '')); },
+    lyd: function (n, tall) { spillLyd(String(n || ''), tall); },
     // En lenke på nettsiden (gjengsiden, kontoen): klikkes der, så app.js åpner den i riktig fane
     lenke: function (href) { var a = root.querySelector('a[href="' + href + '"]'); if (a) a.click(); else location.href = href; }
   };
@@ -3177,6 +3181,7 @@ export function startRom(LEKNAVN, LANG) {
       bytt: !s.ferdig && !m.some(Boolean) ? T('Bytt brett', 'New board') : '', spotify: erVert() && s.spotify ? String(s.spotify) : '', spotifyTekst: T('Spilleliste', 'Playlist'),
       slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
+    var plass = romPlass(); if (plass) d.rom = plass;   // nyere app: leser rommet og sender klattene selv
     if (!s.ferdig) return Promise.resolve(d);
     return skjermBlokker(lekSlutt([['runde', T('Spill igjen', 'Play again'), T('Nye brett – teller i kvelden', 'New boards – counts tonight')]])).then(function (bl) { d.slutt = bl; return d; });
   }
@@ -3537,6 +3542,7 @@ export function startRom(LEKNAVN, LANG) {
       dom: f === 'ferdig' && mv ? { rett: s.vinner === mv.farge, tekst: s.vinner === mv.farge ? T('Du vant! Del ut ', 'You won! Hand out ') + mv.slurker * 2 : T('Du tapte – drikk ', 'You lost – drink ') + mv.slurker } : null,
       slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
+    skjermRom(d, jobber);   // nyere app: leser rommet og sender veddemålet selv
     var slutt = f === 'ferdig' ? skjermBlokker(lekSlutt([['runde', T('Spill igjen', 'Play again'), T('Nytt løp – teller i kvelden', 'New race – counts tonight')]])).then(function (b) { d.slutt = b; }) : Promise.resolve();
     return Promise.all(jobber.concat([slutt])).then(function () { return d; });
   }
@@ -3654,6 +3660,7 @@ export function startRom(LEKNAVN, LANG) {
         tekst: av.sant ? jaNavn(av.id) + T(' hadde den. ', ' had it. ') + pyDrikker(av.av, av.n) : jaNavn(av.id) + T(' bløffet! ', ' bluffed! ') + pyDrikker(av.id, av.n) } : null,
       best: '', bestNavn: '', bestTekst: '', hender: [], slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
+    skjermRom(d, jobber);   // nyere app: leser rommet og sender kortet og LØGN! selv
     var slutt = Promise.resolve();
     if (s.ferdig) {
       var lurt = s.lurt || {}, best = Object.keys(lurt).sort(function (a, b) { return lurt[b] - lurt[a]; })[0], hender = s.fasit || {};
@@ -3996,6 +4003,7 @@ export function startRom(LEKNAVN, LANG) {
       kanPasse: jeg && b.length > 0, vertPass: !jeg && !ferdig && vert && b.length ? T('Pass for ', 'Pass for ') + navn(s.tur) : '',
       titler: [], slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
+    skjermRom(d, jobber);   // nyere app: leser rommet og sender legg og pass selv
     var slutt = Promise.resolve();
     if (ferdig) {
       var dr = s.drikk || { drikker: [] }, nf = s.ferdige.length;
@@ -4126,6 +4134,7 @@ export function startRom(LEKNAVN, LANG) {
       kortet: '', kortUnder: '', mottakere: [], tilAlle: '', tilDeg: '', tilMeg: false, trekkNr: '', kast: null, neste: '', nesteVent: '', kastLink: '',
       stempel: '', skamIntro: '', skam: [], straff: '', videre: '',
       trukket: 0, trukketTekst: '', slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More') };
+    skjermRom(d, jobber);   // nyere app: leser rommet og sender klokka, stokkingen, «Trekk neste» og stemmene selv
     if (s.fase === 'klar') {
       d.chip = T('Klar?', 'Ready?');
       d.intro = T('Alle skriver drikkekort i ', 'Everyone writes drinking cards for ') + s.sek + T(' sekunder. Så stokkes de og trekkes – og noen er til deg.', ' seconds. Then they are shuffled and drawn – and some are for you.');
@@ -4531,6 +4540,7 @@ export function startRom(LEKNAVN, LANG) {
       vinner: fe ? fe[0].navn : '', vinnerTekst: fe ? fe[0].sum + T(' poeng · deler ut 5', ' points · hands out 5') : '', taper: fe ? fe[fe.length - 1].navn + T(' tapte og drikker opp.', ' lost and finishes their drink.') : '',
       slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
+    var plass = romPlass(); if (plass) ut.rom = plass;   // nyere app: leser rommet og sender kast, hold og føring selv
     if (!fe) return Promise.resolve(ut);
     return skjermBlokker(lekSlutt([['runde', T('Spill igjen', 'Play again'), T('Ny blokk – teller i kvelden', 'New scorecard – counts tonight')]])).then(function (b) { ut.slutt = b; return ut; });
   }
@@ -5476,6 +5486,7 @@ export function startRom(LEKNAVN, LANG) {
     var d = { fase: s.fase, runde: r, naa: Date.now() + klokkeAvvik, frist: s.fase === 'skriv' ? s.frist || 0 : 0, tittel: T('Lappen i panna', 'The forehead note'),
       chip: s.fase === 'skriv' ? T('Skriv en lapp', 'Write a note') : s.fase === 'spill' ? T('Hvem er du?', 'Who are you?') : T('Runden er over', 'Round over'), gul: s.fase !== 'ferdig',
       slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More') };
+    skjermRom(d, jobber);   // nyere app: leser rommet og sender «Gjettet!» og «Angre» selv
     if (s.fase === 'skriv') {
       var mal = s.mitMaal, mitt = mal && s.ord[mal] ? s.ord[mal].t : '', har = s.harSkrevet || [];
       d.skriv = { til: mal ? hode(mal) : null, lapp: mitt || '…', skrevet: !!mitt, under: mitt ? T('Klask! Den sitter.', 'Slap! It’s on.') : T('Til ', 'For ') + (mal ? navn(mal) : ''),

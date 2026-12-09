@@ -3,8 +3,11 @@ import UIKit
 import WebKit
 
 /// Skriv og drikk som native skjerm: klokka, kortet du skriver på (iPhonens dialog), bunken din som vokser,
-/// kortet som trekkes med «Til deg!»-stempel, Skammekroken og slutten. Nettsiden under holder tilstanden,
-/// klokka og hvem kortet er til (rom.js sdData) – denne tegner, og trykkene går til nettsidens egne knapper.
+/// kortet som trekkes med «Til deg!»-stempel, Skammekroken og slutten.
+/// Fase 3: skjermen leser rommet selv (LekKobling/RomKlient), regner ut tekstene som rom.js sdData gjør, og sender klokka,
+/// stokkingen, «Trekk neste» og Skammekrok-stemmene rett til rommet. Nettsiden har fortsatt skrivingen (skjemaet i iPhonens
+/// dialog, hvem kortet er til og forslagene), egne kortstokker, sluttknappene, lyden og vibrasjonen.
+/// Med eldre rom.js (eller før rommet er hentet) brukes skjermen nettsiden sendte, som før.
 struct SdHode: Identifiable { let id: String; let navn: String; let farge: String; let png: String }
 struct SdTil: Identifiable { var id: String { v }; let v: String; let tekst: String; let farge: String }
 struct SdSkam: Identifiable { let id: Int; let hode: SdHode; let fra: String; let tekst: String; let kommentar: String }
@@ -47,25 +50,211 @@ struct SdData {
     }
 }
 
+extension SdData {
+    private static let farger = ["#FF9CC2", "#63E2A8", "#FFD23F", "#7CC6FE", "#FF5B1F", "#C9B3FF", "#FFB38A", "#B8E986"]
+
+    /// Ledeteksten i skrivefeltet følger hvem kortet er til (sdPlass i rom.js)
+    static func plassTekst(_ til: String, en: Bool) -> String {
+        switch til {
+        case "alle": return en ? "Everyone wearing black drinks two" : "Alle som har på seg svart, drikker to"
+        case "trekker": return en ? "Whoever draws this has to …" : "Den som trekker dette, må …"
+        case "to": return en ? "These two cheers and tell …" : "Disse to skåler og forteller …"
+        default: return en ? "Say who you last texted, or drink three" : "Fortell hvem du sist sendte melding til, eller drikk tre"
+        }
+    }
+
+    /// Skjermen bygd rett fra rommet: `spill` er serverens visning av Skriv og drikk (ekstraVisning i rom.ts).
+    /// Samme utregning som sdData i rom.js. `sist` er det nettsiden sendte sist: derfra kommer det nettsiden eier
+    /// (hvem kortet er til, forslagene og sluttknappene). Ingenting hvis rommet ikke viser Skriv og drikk.
+    static func fraRom(_ t: RomTilstand, hoder: [String: [String: String]], sist: [String: Any], naaMs: Double) -> [String: Any]? {
+        guard let s = t.spill, s["type"]?.tekst == "regelfabrikken", let fase = s["fase"]?.tekst else { return nil }
+        let en = t.lang == "en"
+        func T(_ no: String, _ eng: String) -> String { en ? eng : no }
+        let meg = t.meg ?? "", vert = t.jegErVert, alle = t.spillere
+        func navn(_ id: String?) -> String { t.spiller(id)?.navn ?? "?" }
+        func farge(_ id: String) -> String {
+            let i = alle.firstIndex { $0.id == id } ?? 0
+            return SdData.farger[i % SdData.farger.count]
+        }
+        func hode(_ id: String) -> [String: Any] {
+            var h: [String: Any] = [:]
+            h["id"] = id; h["navn"] = id == meg ? T("Deg", "You") : navn(id); h["farge"] = farge(id); h["png"] = figurPng(hoder, id)
+            return h
+        }
+        func tall(_ k: String) -> Int { Int(s[k]?.tall ?? 0) }
+        func tekster(_ v: JSONVerdi?) -> [String] { (v?.liste ?? []).compactMap { $0.tekst } }
+
+        let pos = tall("pos"), totalt = tall("totalt"), sek = tall("sek"), mineMed = tall("mineMed")
+        let frist: Double = s["frist"]?.tall ?? 0
+        let egen: Bool = s["egen"]?.bool ?? false
+
+        var d: [String: Any] = [:]
+        var tittel: String = T("Skriv og drikk", "Write & Drink")
+        if fase == "trekk" { tittel += " · \(pos + 1)" + T(" av ", " of ") + "\(totalt)" }
+        d["fase"] = fase; d["naa"] = NSNumber(value: t.naa); d["frist"] = NSNumber(value: fase == "skriv" ? frist : 0)
+        d["egen"] = egen; d["pos"] = NSNumber(value: pos); d["sek"] = NSNumber(value: sek); d["tittel"] = tittel
+        d["tilEtikett"] = T("Til", "To"); d["skjemaId"] = "rfSkjema"; d["stua"] = T("Stua", "Lounge"); d["mer"] = T("Mer", "More")
+        let taMed: String = T("Ta med kort fra kortstokkene dine", "Bring cards from your decks")
+        let mineMedTekst: String = mineMed > 0 ? "\(mineMed)" + T(" tatt med", " brought") : ""
+
+        if fase == "klar" {
+            d["chip"] = T("Klar?", "Ready?")
+            d["intro"] = T("Alle skriver drikkekort i ", "Everyone writes drinking cards for ") + "\(sek)" + T(" sekunder. Så stokkes de og trekkes – og noen er til deg.", " seconds. Then they are shuffled and drawn – and some are for you.")
+            d["folk"] = alle.map { hode($0.id) }
+            d["med"] = "\(alle.count)" + T(" med", " in")
+            if vert { d["start"] = T("Start klokka", "Start the clock") }
+            else { d["vent"] = T("Venter på at ", "Waiting for ") + navn(t.vert) + T(" starter klokka …", " to start the clock …") }
+            d["taMed"] = taMed; d["mineMed"] = mineMedTekst
+        } else if fase == "skriv" {
+            d["taMed"] = taMed; d["mineMed"] = mineMedTekst
+            let igjen: Int = max(0, Int(((frist - 3000 - naaMs) / 1000).rounded(.up)))
+            let mine: [String] = tekster(s["mineKort"])
+            // Hvem kortet kan være til: alle, den som trekker, hver av de andre, og to tilfeldige
+            var valg: [[String: Any]] = []
+            func leggTil(_ v: String, _ tekst: String, _ f: String) { var x: [String: Any] = [:]; x["v"] = v; x["tekst"] = tekst; x["farge"] = f; valg.append(x) }
+            leggTil("alle", T("Alle", "Everyone"), "")
+            leggTil("trekker", T("Den som trekker", "Whoever draws"), "")
+            for p in alle where p.id != meg { leggTil(p.id, p.navn, farge(p.id)) }
+            leggTil("to", T("To tilfeldige", "Two at random"), "")
+            var tilValgt: String = sist["tilValgt"] as? String ?? ""
+            if !valg.contains(where: { ($0["v"] as? String) == tilValgt }) { tilValgt = "alle" }
+            d["chip"] = igjen > 0 ? T("Skriv!", "Write!") : T("Tiden er ute", "Time is up")
+            d["gul"] = igjen > 0; d["tidUte"] = T("Tiden er ute", "Time is up")
+            d["til"] = valg; d["tilValgt"] = tilValgt
+            d["skriv"] = T("Skriv et kort", "Write a card"); d["plass"] = SdData.plassTekst(tilValgt, en: en)
+            d["startere"] = sist["startere"] as? [String] ?? []
+            d["bunke"] = Array(mine.suffix(3)); d["mine"] = NSNumber(value: mine.count)
+            d["mineTekst"] = T("kort fra deg", "cards from you"); d["totaltTekst"] = "\(totalt)" + T(" i bunken", " in the pile")
+            d["stokk"] = T("Stokk ", "Shuffle ") + "\(totalt)" + T(" kort", " cards")
+            if vert { d["stokkLink"] = T("Stopp og stokk nå", "Stop and shuffle now") }
+        } else if fase == "skam" {
+            d["chip"] = T("Bunken er tom", "The pile is empty"); d["stempel"] = T("Skammekroken", "Corner of shame")
+            d["skamIntro"] = T("Disse kortene kom aldri med i bunken.", "These cards never made it into the pile.")
+            var skam: [[String: Any]] = []
+            for k in s["skam"]?.liste ?? [] {
+                let fra: String = k["fra"]?.tekst ?? ""
+                var x = hode(fra)
+                x["fra"] = (fra == meg ? T("Du", "You") : navn(fra)) + T(" skrev:", " wrote:")
+                x["tekst"] = k["t"]?.tekst ?? ""; x["kommentar"] = k["kommentar"]?.tekst ?? ""
+                skam.append(x)
+            }
+            d["skam"] = skam
+            d["straff"] = T("Straff: én slurk for hvert forsøk.", "Penalty: one sip per attempt."); d["videre"] = T("Stokk og spill videre", "Shuffle and play on")
+        } else if fase == "ferdig" {
+            d["chip"] = T("Bunken er tom", "The pile is empty"); d["gul"] = true
+            d["trukket"] = NSNumber(value: tall("trukket")); d["trukketTekst"] = T("kort trukket. Det var det.", "cards drawn. That was it.")
+            // Sluttknappene («Ny skriverunde», «Samme bunke igjen») lager nettsiden
+            if (sist["fase"] as? String) == "ferdig", let slutt = sist["slutt"] { d["slutt"] = slutt }
+        } else {
+            let mottakere: [String] = tekster(s["mottakere"])
+            let tilMeg: Bool = mottakere.contains(meg)
+            let kortet: String = s["kortet"]?.tekst ?? ""
+            let trekker: String? = s["trekker"]?.tekst
+            let chip: String
+            if let tr = trekker { chip = tr == meg ? T("Du trakk", "You drew") : navn(tr) + T(" trakk", " drew") } else { chip = T("Trekk!", "Draw!") }
+            d["chip"] = chip; d["kortet"] = kortet
+            d["kortUnder"] = egen ? "" : T("Skrevet av en av dere", "Written by one of you")
+            d["trekkNr"] = "\(pos):\(totalt):" + kortet
+            d["tilMeg"] = tilMeg; d["tilDeg"] = T("Til deg!", "For you!")
+            if !mottakere.isEmpty { d["mottakere"] = mottakere.map { hode($0) } }
+            else { d["tilAlle"] = s["til"]?.tekst == "trekker" ? T("Til den som trekker", "To whoever draws") : T("Til alle", "To everyone") }
+            let kk: JSONVerdi? = s["kast"]?.objekt == nil ? nil : s["kast"]
+            if let kk {
+                let ja = Int(kk["ja"]?.tall ?? 0), stemmere = Int(kk["stemmere"]?.tall ?? 0)
+                var k: [String: Any] = [:]
+                k["tittel"] = T("Kaste kortet i Skammekroken?", "Bin the card to the corner of shame?")
+                k["tekst"] = "\(ja)" + T(" av ", " of ") + "\(stemmere)" + T(" har sagt ja. Alle må si ja.", " said yes. Everyone has to say yes.")
+                k["kanStemme"] = kk["kanStemme"]?.bool ?? false; k["mitt"] = kk["mitt"]?.tekst ?? ""
+                k["ja"] = T("Ja, kast", "Yes, bin it"); k["nei"] = T("Nei, behold", "No, keep it")
+                k["ikke"] = T("Du kan ikke stemme på dette kortet.", "You can’t vote on this card."); k["avbryt"] = vert ? T("Avbryt", "Cancel") : ""
+                d["kast"] = k
+            }
+            // «Trekk neste»: verten og den som trakk sist – resten ser hvem som går videre
+            var videre: [String]? = nil
+            if let l = s["videre"]?.liste { videre = l.compactMap { $0.tekst } }
+            if videre?.contains(meg) ?? true { d["neste"] = T("Trekk neste", "Draw next") }
+            else {
+                var sett: [String] = []
+                for id in videre ?? [] where !sett.contains(id) { sett.append(id) }
+                d["nesteVent"] = sett.map { navn($0) }.joined(separator: T(" eller ", " or ")) + T(" går videre.", " moves on.")
+            }
+            if vert && !egen && kk == nil { d["kastLink"] = T("Kast i Skammekroken", "Bin to the corner of shame") }
+            if !egen && s["alleKort"]?.liste != nil { d["lagre"] = T("Lagre kortene", "Save the cards") }
+        }
+        return d
+    }
+}
+
+@MainActor
 @Observable
 final class SdModell: HarFigurer {
     var d: SdData? = nil
     let blokker = KortModell()
     @ObservationIgnored private(set) var avvik: Double = 0
-    @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett } }
+    private let kobling = LekKobling("sd")
+    /// Det nettsiden sendte sist – reserven til rommet er hentet, og kilden til det nettsiden eier (se SdData.fraRom)
+    @ObservationIgnored private var sist: [String: Any] = [:]
+    /// Rommet klokka sist ble stilt etter: servertiden i et svar gjelder bare idet svaret kommer
+    @ObservationIgnored private var klokkeVersjon = -1
+    @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
+
+    init() { kobling.endret = { [weak self] in self?.bygg() } }
+
     func sett(_ dict: [String: Any]) {
+        sist = dict
+        // Nettsidens klokke er fersk akkurat nå
+        if let naa = (dict["naa"] as? NSNumber)?.doubleValue, naa > 0 { avvik = naa - Date().timeIntervalSince1970 * 1000 }
+        kobling.ta(dict) { d in
+            // Eldre rom.js: figurene ligger i selve skjermdataene
+            var ut: [(id: String, oi: Bool, png: String)] = []
+            for k in ["folk", "mottakere", "skam"] {
+                for h in d[k] as? [[String: Any]] ?? [] { ut.append((id: h["id"] as? String ?? "", oi: false, png: h["png"] as? String ?? "")) }
+            }
+            return ut
+        }
+        bygg()
+        // Nettsiden har nettopp sett noe nytt (f.eks. kortet du skrev): hent rommet med en gang
+        if kobling.direkte { Task { await kobling.rom.hent() } }
+    }
+
+    /// Leken er over på denne telefonen
+    func slipp() { kobling.slipp(); d = nil; sist = [:]; klokkeVersjon = -1 }
+
+    /// Rommet når det er hentet og viser Skriv og drikk – ellers skjermen nettsiden sendte
+    private func bygg() {
+        var dict: [String: Any]? = nil
+        if let t = kobling.tilstand("regelfabrikken") {
+            if t.versjon != klokkeVersjon {
+                klokkeVersjon = t.versjon
+                if t.naa > 0 { avvik = t.naa - Date().timeIntervalSince1970 * 1000 }
+            }
+            dict = SdData.fraRom(t, hoder: kobling.hoder, sist: sist, naaMs: naaMs())
+        }
+        if dict == nil, !sist.isEmpty { dict = sist }
+        guard let dict else { return }
         let ny = SdData(dict)
-        if ny.naa > 0 { avvik = ny.naa - Date().timeIntervalSince1970 * 1000 }
-        blokker.sett(["blokker": ny.slutt, "naa": dict["naa"] ?? 0])
+        blokker.sett(["blokker": ny.slutt, "naa": NSNumber(value: naaMs())])
         withAnimation(.spring(response: 0.45, dampingFraction: 0.78)) { d = ny }
     }
+
     func naaMs() -> Double { Date().timeIntervalSince1970 * 1000 + avvik }
     /// Sekunder igjen å skrive (samme regning som nettsidens rfIgjen)
     func igjen(_ frist: Double) -> Int { max(0, Int(ceil((frist - 3000 - naaMs()) / 1000))) }
+
+    /// Klokka, stokkingen, «Trekk neste» og Skammekrok-stemmene går rett til rommet. Resten er nettsidens knapper.
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
-        guard let data = try? JSONSerialization.data(withJSONObject: [g, attrs]), let json = String(data: data, encoding: .utf8) else { return }
-        nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
+        var h: [String: Any] = ["handling": g]
+        switch g {
+        case "startklokke", "stokk", "rf-kast", "rf-kast-avbryt": break
+        case "neste": if let p = attrs["pos"], let pos = Int(p) { h["pos"] = pos }
+        case "rf-kast-stem": h["ja"] = attrs["ja"] == "1"
+        default: kobling.trykkNett(g, attrs); return
+        }
+        Task {
+            let ok = await kobling.gjor(h, ellers: g, attrs)
+            if !ok { Haptikk.melding(.error) }
+        }
     }
     /// Skrivingen: nettsidens skjema åpnes som iPhone-dialog
     func skjema(_ id: String) {

@@ -457,7 +457,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let pekModell = PekModell()
     private var lekVert: UIHostingController<PekelekenSkjerm>?
     private func visLek(_ d: [String: Any]?, over side: UIViewController, nett: WKWebView?) {
-        guard let d = d else { fjernOverlegg(&lekVert); return }
+        guard let d = d else { if lekVert != nil { pekModell.slipp() }; fjernOverlegg(&lekVert); return }
         pekModell.nett = nett
         pekModell.sett(d)
         if lekVert == nil { lekVert = leggOverlegg(UIHostingController(rootView: PekelekenSkjerm(m: pekModell)), over: side, nett: pekModell.nett) }
@@ -677,7 +677,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let bgModell = BgModell()
     private var bgVert: UIHostingController<BingoSkjerm>?
     private func visBg(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&bgVert); return }
+        guard let d = d else { if bgVert != nil { bgModell.slipp() }; fjernOverlegg(&bgVert); return }
         bgModell.sett(d)
         if bgVert == nil { bgVert = leggOverlegg(UIHostingController(rootView: BingoSkjerm(m: bgModell)), over: side, nett: bgModell.nett) }
         fram(bgVert?.view.superview)
@@ -695,7 +695,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let sdModell = SdModell()
     private var sdVert: UIHostingController<SkrivDrikkSkjerm>?
     private func visSd(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&sdVert); return }
+        guard let d = d else { if sdVert != nil { sdModell.slipp() }; fjernOverlegg(&sdVert); return }
         sdModell.sett(d)
         if sdVert == nil { sdVert = leggOverlegg(UIHostingController(rootView: SkrivDrikkSkjerm(m: sdModell)), over: side, nett: sdModell.nett) }
         fram(sdVert?.view.superview)
@@ -750,7 +750,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let pk2Modell = PkModell()
     private var pk2Vert: UIHostingController<PannekortSkjerm>?
     private func visPk2(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&pk2Vert); return }
+        guard let d = d else { if pk2Vert != nil { pk2Modell.slipp() }; fjernOverlegg(&pk2Vert); return }
         pk2Modell.sett(d)
         if pk2Vert == nil { pk2Vert = leggOverlegg(UIHostingController(rootView: PannekortSkjerm(m: pk2Modell)), over: side, nett: pk2Modell.nett) }
         fram(pk2Vert?.view.superview)
@@ -768,7 +768,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let enModell = EnModell()
     private var enVert: UIHostingController<SofaSkjerm>?
     private func visEn(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&enVert); return }
+        guard let d = d else { if enVert != nil { enModell.slipp() }; fjernOverlegg(&enVert); return }
         enModell.sett(d)
         if enVert == nil { enVert = leggOverlegg(UIHostingController(rootView: SofaSkjerm(m: enModell)), over: side, nett: enModell.nett) }
         fram(enVert?.view.superview)
@@ -786,7 +786,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let prModell = PrModell()
     private var prVert: UIHostingController<PresidentSkjerm>?
     private func visPr(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&prVert); return }
+        guard let d = d else { if prVert != nil { prModell.slipp() }; fjernOverlegg(&prVert); return }
         prModell.sett(d)
         if prVert == nil { prVert = leggOverlegg(UIHostingController(rootView: PresidentSkjerm(m: prModell)), over: side, nett: prModell.nett) }
         fram(prVert?.view.superview)
@@ -796,7 +796,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let yzModell = YzModell()
     private var yzVert: UIHostingController<YatzySkjerm>?
     private func visYz(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&yzVert); return }
+        guard let d = d else { if yzVert != nil { yzModell.slipp() }; fjernOverlegg(&yzVert); return }
         yzModell.sett(d)
         if yzVert == nil { yzVert = leggOverlegg(UIHostingController(rootView: YatzySkjerm(m: yzModell)), over: side, nett: yzModell.nett) }
         fram(yzVert?.view.superview)
@@ -804,7 +804,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let pyModell = PyModell()
     private var pyVert: UIHostingController<PyramidenSkjerm>?
     private func visPy(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&pyVert); return }
+        guard let d = d else { if pyVert != nil { pyModell.slipp() }; fjernOverlegg(&pyVert); return }
         pyModell.sett(d)
         if pyVert == nil { pyVert = leggOverlegg(UIHostingController(rootView: PyramidenSkjerm(m: pyModell)), over: side, nett: pyModell.nett) }
         fram(pyVert?.view.superview)
@@ -852,7 +852,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let vlModell = VlModell()
     private var vlVert: UIHostingController<VeddelopSkjerm>?
     private func visVl(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&vlVert); return }
+        guard let d = d else { if vlVert != nil { vlModell.slipp() }; fjernOverlegg(&vlVert); return }
         vlModell.sett(d)
         if vlVert == nil { vlVert = leggOverlegg(UIHostingController(rootView: VeddelopSkjerm(m: vlModell)), over: side, nett: vlModell.nett) }
         fram(vlVert?.view.superview)
@@ -862,7 +862,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let rofModell = RofModell()
     private var rofVert: UIHostingController<RingSkjerm>?
     private func visRof(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&rofVert); return }
+        guard let d = d else { if rofVert != nil { rofModell.slippRom() }; fjernOverlegg(&rofVert); return }
         rofModell.sett(d)
         if rofVert == nil { rofVert = leggOverlegg(UIHostingController(rootView: RingSkjerm(m: rofModell)), over: side, nett: rofModell.nett) }
         fram(rofVert?.view.superview)
