@@ -4,6 +4,9 @@
 // bare ser sine egne rader. Innloggingen ligger i nettleseren under 'bd_session'.
 // I iPhone-appen speiles den også i telefonens eget lager (Capacitor Preferences), fordi iOS kan tømme
 // nettleserlageret inne i appen. Da hentes den tilbake derfra ved oppstart, så ingen blir logget ut.
+// Logg inn med Apple (iPhone-appen) gir en innlogging hos romverten på Cloudflare i stedet: { access_token, sky: true }.
+// Da går alle kontokall (/api/konto, /api/pluss, /api/gjeng) dit. Det som bare finnes hos Supabase
+// (egne kortstokker og favoritter på kontoen), er ikke med for de kontoene.
 import { supabaseUrl, supabaseAnonKey } from '../config';
 const URL_ = supabaseUrl().replace(/\/$/, '');
 const KEY = supabaseAnonKey();
@@ -12,6 +15,7 @@ const KEY = supabaseAnonKey();
 (function () {
   if (window.BDKonto) return;
   var NOKKEL = 'bd_session', BRUKER_NOKKEL = 'bd_bruker';
+  var SKY = 'https://mittvors-rom.mittvors-sky.workers.dev';
   var C = window.Capacitor, NATIV = C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.Preferences || null;
   function les() { try { return JSON.parse(localStorage.getItem(NOKKEL) || 'null'); } catch (e) { return null; } }
   function nativSkriv(k, v) { if (!NATIV) return; try { (v == null ? NATIV.remove({ key: k }) : NATIV.set({ key: k, value: JSON.stringify(v) })).catch(function () {}); } catch (e) {} }
@@ -35,7 +39,7 @@ const KEY = supabaseAnonKey();
     klarLofte = Promise.all([NATIV.get({ key: NOKKEL }), NATIV.get({ key: BRUKER_NOKKEL })]).then(function (r) {
       var s = null, u = null;
       try { s = JSON.parse((r[0] && r[0].value) || 'null'); u = JSON.parse((r[1] && r[1].value) || 'null'); } catch (e) {}
-      if (!les() && s && s.refresh_token) {
+      if (!les() && s && (s.refresh_token || s.sky)) {
         try { localStorage.setItem(NOKKEL, JSON.stringify(s)); if (u) localStorage.setItem(BRUKER_NOKKEL, JSON.stringify(u)); } catch (e) {}
         lyttere.forEach(function (f) { try { f(s); } catch (e) {} });
         document.dispatchEvent(new CustomEvent('bd:konto'));
@@ -75,6 +79,7 @@ const KEY = supabaseAnonKey();
   function sb(sti, opts, igjen) {
     opts = Object.assign({}, opts || {});
     var s = les();
+    if (s && s.sky) return Promise.resolve(new Response('null', { status: 404 }));   // finnes ikke hos romverten
     opts.headers = Object.assign({ apikey: KEY, 'Content-Type': 'application/json' }, opts.headers || {});
     if (s && s.access_token) opts.headers.Authorization = 'Bearer ' + s.access_token;
     return fetch(URL_ + sti, opts).then(function (r) {
@@ -88,6 +93,7 @@ const KEY = supabaseAnonKey();
     var s = les();
     opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
     if (s && s.access_token) opts.headers.Authorization = 'Bearer ' + s.access_token;
+    if (s && s.sky) return fetch(SKY + sti, opts);
     return fetch(sti, opts).then(function (r) {
       if (r.status === 401 && s && !igjen) return oppfrisk().then(function (ok) { return ok ? api(sti, opts, true) : r; });
       return r;
@@ -98,6 +104,13 @@ const KEY = supabaseAnonKey();
       Er svaret husket fra sist, kommer det med én gang, og sjekkes mot serveren i bakgrunnen. Har noe endret seg
       (nytt brukernavn, eller innloggingen er ugyldig), sendes 'bd:bruker' så siden kan tegne på nytt. */
   function hentBruker() {
+    var s0 = les();
+    if (s0 && s0.sky) return api('/api/konto/meg').then(function (r) {
+      // Romverten kjenner ikke innloggingen (logget ut, eller kontoen er slettet): da er den over
+      if (r.status === 401) { lagre(null); return null; }
+      if (!r.ok) return undefined;
+      return r.json().then(function (u) { return { id: u.id, email: '', brukernavn: u.brukernavn || '' }; });
+    }).catch(function () { return undefined; });
     return sb('/auth/v1/user').then(function (r) {
       // 401 etter at fornyelsen ble avvist: innloggingen er død. 401 fordi nettet sviktet underveis: behold den, prøv igjen neste gang.
       if (!r.ok) { if ((r.status === 401 || r.status === 403) && avvist) { lagre(null); return null; } return undefined; }
@@ -124,7 +137,8 @@ const KEY = supabaseAnonKey();
     return sjekker;
   }
   function bruker(tving) {
-    if (!URL_ || !KEY || !les()) return Promise.resolve(null);
+    var s = les();
+    if (!s || (!s.sky && (!URL_ || !KEY))) return Promise.resolve(null);
     var husket = lesBruker();
     if (husket && husket.id) { if (tving || !brukerLagret) sjekkBruker(); brukerLagret = Promise.resolve(husket); return brukerLagret; }
     if (brukerLagret && !tving) return brukerLagret;
@@ -222,12 +236,13 @@ const KEY = supabaseAnonKey();
 
   window.BDKonto = {
     klar: Boolean(URL_ && KEY),
-    cfg: { url: URL_, anon: KEY },
+    cfg: { url: URL_, anon: KEY }, sky: SKY,
     les: les, lagre: function (s) { brukerLagret = null; lagreBruker(null); lagre(s); },
     naarKlar: naarKlar, brukerKjent: lesBruker,
     loggUt: function () {
       var s = les();
-      if (s && s.access_token) sb('/auth/v1/logout', { method: 'POST' }).catch(function () {});
+      if (s && s.sky) api('/api/konto/ut', { method: 'POST' }).catch(function () {});
+      else if (s && s.access_token) sb('/auth/v1/logout', { method: 'POST' }).catch(function () {});
       brukerLagret = null; lagre(null); lagreBruker(null);
       try { sessionStorage.removeItem('bd_favsynk'); localStorage.removeItem('bd_favs_tid'); } catch (e) {}
     },
