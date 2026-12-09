@@ -1,0 +1,23 @@
+// Prøve med to testtelefoner. Lokalt: «npm run dev -- --port 8791» og «node prov-lokalt.mjs». Mot skyen: «node prov-lokalt.mjs https://…workers.dev».
+const B = process.argv[2] || 'http://localhost:8791', W = B.replace(/^http/, 'ws');
+const r = await (await fetch(B + '/rom', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ navn: 'Vert', lang: 'no' }) })).json();
+console.log('rom', r.kode, 'leker', (r.leker || []).length, (r.leker || []).slice(0, 12).map((l) => l.id).join(','));
+const inn = { vert: [], gjest: [] };
+const aapne = (navn) => new Promise((ok) => { const ws = new WebSocket(W + '/rom/' + r.kode + '/linje'); ws.onmessage = (e) => inn[navn].push(JSON.parse(e.data)); ws.onopen = () => ok(ws); ws.onerror = (e) => { console.log('FEIL linje', navn, e.message); ok(ws); }; });
+const vent = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const vert = await aapne('vert'); vert.send(JSON.stringify({ handling: 'hei', id: r.id, pollett: r.pollett }));
+const gjest = await aapne('gjest'); gjest.send(JSON.stringify({ handling: 'bli-med', navn: 'Gjest', lang: 'en', _plussTil: 9e15 }));
+await vent(600);
+console.log('vert fikk', inn.vert.length, 'meldinger; spillere nå:', inn.vert.at(-1)?.spillere?.map((p) => p.navn));
+console.log('gjest fikk id+pollett:', !!inn.gjest.find((m) => m.pollett), '; visning lang:', inn.gjest.at(-1)?.lang);
+const lek = 'overunder';
+vert.send(JSON.stringify({ handling: 'start', lek })); await vent(600);
+const sv = inn.vert.at(-1), sg = inn.gjest.at(-1);
+console.log('startet', lek, '→ vert ser', sv?.spill?.navn, '| gjest ser', sg?.spill?.navn, '| versjon', sv?.versjon, sg?.versjon);
+gjest.send(JSON.stringify({ handling: 'start', lek })); await vent(400);
+console.log('gjest prøver vertshandling →', JSON.stringify(inn.gjest.at(-1)).slice(0, 120));
+const fremmed = await aapne('gjest'); fremmed.send(JSON.stringify({ handling: 'hei', id: r.id, pollett: 'feil' })); await vent(300);
+console.log('feil pollett →', JSON.stringify(inn.gjest.at(-1)));
+const ingen = await fetch(B + '/rom/ZZZZ/linje', { headers: { Upgrade: 'websocket' } }).catch((e) => ({ status: 'x ' + e.message }));
+console.log('ukjent rom →', ingen.status);
+process.exit(0);

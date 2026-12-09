@@ -183,13 +183,17 @@ export async function endreRom(kode: string, endring: (data: any) => any) {
   }
   return { feil: 'opptatt' as const };
 }
-export async function lagRom(navn: string, lek = '', modus = '', lang: Lang | string = 'no', tester = false) {
-  const vert = { id: nyId(), navn, pollett: nyPollett(), slurker: 0, lang: rensLang(lang) };
+/** Et nytt, tomt rom med verten som eneste spiller. Uten lagring – brukes også av romverten i sky/. */
+export function nyttRom(navn: string, lek = '', modus = '', lang: Lang | string = 'no', tester = false) {
+  const vert ={ id: nyId(), navn, pollett: nyPollett(), slurker: 0, lang: rensLang(lang) };
   // Kommer man fra en lekeside, er leken valgt på forhånd – men den starter først når alle er med
   const l = lek && (tester || romLekGodkjent(lek)) ? lekeliste().find((x: any) => x.id === lek) : null;
   const valgt = l ? { lek: l.id, modus: String(modus || '').slice(0, 20) } : null;
   // tester: verten ser og kan starte leker som ikke er sluppet ennå (lib/godkjente.ts)
-  const data = { laget: Date.now(), vert: vert.id, spillere: [vert], spill: null, hendelse: null, nr: 0, valgt, ...(tester ? { tester: true } : {}) };
+  return { vert, data: { laget: Date.now(), vert: vert.id, spillere: [vert], spill: null, hendelse: null, nr: 0, valgt, ...(tester ? { tester: true } : {}) } };
+}
+export async function lagRom(navn: string, lek = '', modus = '', lang: Lang | string = 'no', tester = false) {
+  const { vert, data } = nyttRom(navn, lek, modus, lang, tester);
   for (let i = 0; i < 6; i++) {
     const kode = nyKode();
     const ok = await rpc('rom_lag', { p_kode: kode, p_data: data });

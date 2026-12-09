@@ -3,6 +3,7 @@
 import type { APIRoute } from 'astro';
 import { kobleTv, hentRom, endreRom, visning, skjermVisning, skjermPinOk, handling, blimed, startSaldoFor, venteInn, finnVenter, finnSpiller, gyldigKode, rensNavn, lekelisteFor, varsle, loggRom, erPlussLek, rensLang } from '../../../lib/rom';
 import { rpc } from '../../../lib/spilt';
+import { melding } from '../../../lib/rommelding';
 import { etterpaa } from '../../../lib/etterpaa';
 import { innloggetBruker, laastFor, erTester } from '../../../lib/konto';
 import { romLekGodkjent } from '../../../lib/godkjente';
@@ -14,28 +15,9 @@ export const prerender = false;
 
 const json = (d: any, status = 200) =>
   new Response(JSON.stringify(d), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
-const MELDINGER: Record<string, string> = {
-  'finnes-ikke': 'Fant ikke rommet. Sjekk koden – rom forsvinner etter ett døgn.',
-  'fullt': 'Rommet er fullt.',
-  'bare-vert': 'Bare den som laget rommet kan gjøre det.',
-  'ikke-med': 'Du er ikke med i dette rommet lenger.',
-  'opptatt': 'Mange trykket samtidig. Prøv igjen.',
-};
-const MELDINGER_EN: Record<string, string> = {
-  'finnes-ikke': "Couldn't find the room. Check the code – rooms disappear after 24 hours.",
-  'fullt': 'The room is full.',
-  'bare-vert': 'Only the person who created the room can do that.',
-  'ikke-med': "You're no longer in this room.",
-  'opptatt': 'Lots of people tapped at once. Try again.',
-};
 type Sprak = 'no' | 'en';
 /** Lekelista er lik hele kvelden – telefonen sier fra hvilket språk den allerede har, så slipper vi å sende den hver gang. */
 const trengerLeker = (request: Request, lang: Sprak) => request.headers.get('x-leker') !== lang;
-/** Melding på riktig språk: engelsk variant fra rom.ts (res.en) eller fra kartet over. */
-function melding(kode: string, lang: Sprak, egen?: { melding?: string; en?: string }) {
-  if (lang === 'en') return (egen && egen.en) || MELDINGER_EN[kode] || (egen && egen.melding) || "That didn't work.";
-  return (egen && egen.melding) || MELDINGER[kode] || 'Det gikk ikke.';
-}
 /** Språket forespørselen ber om: x-lang-header eller ?lang= (brukes før vi vet hvem spilleren er). */
 function forespurtLang(request: Request): Sprak {
   const h = request.headers.get('x-lang');
