@@ -699,3 +699,220 @@ enum RingOfFire: KortLek {
         return ["handling": "rof-makker", "paa": paa, "_lyd": "pop"]
     }
 }
+
+/// Skriveknappen: nettsiden åpner iPhonens dialog for skjemaet «sosSkjema» og sender teksten selv
+private func skriveBlokk(_ tekst: String, _ knapp: String, liten: Bool = false) -> [String: Any] {
+    ["type": "skjema", "id": "sosSkjema", "tekst": tekst, "knapp": knapp, "liten": liten]
+}
+
+/// Ukjent avsender (Hvem skrev): alle svarer anonymt, så gjetter dere hvem som sendte hver melding (hvemskrevSpill i rom.js).
+/// Slutten («Alle avslørt») og «Endre svaret» tar nettsiden.
+enum UkjentAvsender: KortLek {
+    static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
+        guard k.s["type"]?.tekst == "hvemskrev" else { return nil }
+        let T = k.T
+        let s = k.s
+        let fase: String = s["fase"]?.tekst ?? ""
+        let n = k.t.spillere.count
+        let frist: Double = s["frist"]?.tall ?? 0
+        let i = Int(s["i"]?.tall ?? 0), antall = Int(s["antallSvar"]?.tall ?? 0)
+        let oppgave: String = s["oppgave"]?.tekst ?? ""
+        var ut: [[String: Any]] = []
+
+        if fase == "skriv" {
+            let har = k.ider(s["harSkrevet"])
+            let mitt: String = s["mittSvar"]?.tekst ?? ""
+            ut.append(Blokk.topp(T("Ukjent avsender · runde ", "Unknown sender · round ") + "\(Int(s["runde"]?.tall ?? 1))", T("Svar anonymt", "Answer anonymously"), gul: true, frist: frist))
+            ut.append(Blokk.kort(oppgave))
+            if mitt.isEmpty {
+                ut.append(skriveBlokk(T("Ingen får vite at det var deg", "Nobody will know it was you"), T("Send anonymt", "Send anonymously")))
+            } else {
+                ut.append(Blokk.tekst(T("Sendt anonymt", "Sent anonymously"), "dom"))
+                ut.append(Blokk.knapp("hs-endre", T("Endre svaret", "Edit your answer"), stil: "link"))
+            }
+            ut.append(Blokk.benk(k, status: "\(har.count)" + T(" av ", " of ") + "\(n)" + T(" har svart", " answered"), oppe: Set(har)))
+            return ut
+        }
+        guard fase == "gjett" || fase == "fasit" else { return nil }
+        let tittel: String = T("Ukjent avsender · melding ", "Unknown sender · message ") + "\(i + 1)" + T(" av ", " of ") + "\(antall)"
+        let under: String = T("Melding ", "Message ") + "\(i + 1)" + T(" av ", " of ") + "\(antall)"
+        let tekst: String = s["tekst"]?.tekst ?? ""
+
+        if fase == "gjett" {
+            let gjettet = k.ider(s["harStemt"])
+            let status = Blokk.tekst("\(gjettet.count)" + T(" av ", " of ") + "\(max(0, n - 1))" + T(" har gjettet", " guessed"))
+            ut.append(Blokk.topp(tittel, T("Hvem sendte den?", "Who sent it?"), gul: true, frist: frist))
+            ut.append(Blokk.kort(oppgave, liten: true))
+            ut.append(["type": "melding", "navn": T("Ukjent avsender", "Unknown sender"), "under": under, "tekst": tekst, "ukjent": true, "png": ""])
+            if s["erMitt"]?.bool == true {
+                ut.append(Blokk.tekst(T("Det er din. Hold masken.", "It’s yours. Keep a straight face."), "stor"))
+            } else {
+                let min: String = s["minStemme"]?.tekst ?? ""
+                var knapper: [[String: Any]] = []
+                for p in k.t.spillere where p.id != k.meg {
+                    var kn = Blokk.knapp("hs-stem", p.navn, attrs: ["paa": p.id], paa: min == p.id)
+                    kn["png"] = k.png(p.id)
+                    knapper.append(kn)
+                }
+                ut.append(["type": "hoder", "fasit": false, "knapper": knapper])
+            }
+            ut.append(status)
+            return ut
+        }
+
+        // Fasit: hvem som sendte den, og hvem som gjettet hva
+        let forfatter: String = s["forfatter"]?.tekst ?? ""
+        let erMin: Bool = forfatter == k.meg
+        var stemmer: [String: String] = [:]
+        for (id, v) in s["stemmer"]?.objekt ?? [:] { if let paa = v.tekst { stemmer[id] = paa } }
+        var rekke: [String] = []
+        for p in k.t.spillere where stemmer[p.id] != nil { rekke.append(p.id) }
+        var riktige = 0
+        for id in rekke where stemmer[id] == forfatter { riktige += 1 }
+        ut.append(Blokk.topp(tittel, T("Avslørt", "Revealed")))
+        ut.append(Blokk.kort(oppgave, liten: true))
+        ut.append(["type": "melding", "navn": erMin ? T("Deg", "You") : k.navn(forfatter), "under": under, "tekst": tekst, "ukjent": false, "png": k.png(forfatter)])
+        let mitt: String = stemmer[k.meg] ?? ""
+        if erMin {
+            if riktige > 0 { ut.append(Blokk.dom(T("Avslørt – ", "Caught – ") + "\(riktige)" + T(" gjettet deg", " guessed you"))) }
+            else { ut.append(Blokk.dom(T("Ingen gjettet deg – del ut 2", "Nobody guessed you – hand out 2"), stil: "tom")) }
+        } else if mitt.isEmpty {
+            ut.append(Blokk.dom(T("Du gjettet ikke", "You didn’t guess")))
+        } else if mitt == forfatter {
+            ut.append(Blokk.dom(T("Riktig gjettet", "Right guess")))
+        } else {
+            ut.append(Blokk.dom(T("Feil – drikk 1", "Wrong – drink 1"), stil: "feig"))
+        }
+        var rader: [[String: Any]] = []
+        for id in rekke {
+            let paa: String = stemmer[id] ?? ""
+            let rett: Bool = paa == forfatter
+            let hvem: String = paa == k.meg ? T("deg", "you") : k.navn(paa)
+            rader.append(["navn": k.duNavn(id), "mellom": T("gjettet", "guessed"), "tekst": hvem, "rett": rett, "feil": false, "png": k.png(id, rett ? "" : "flat")])
+        }
+        if !rader.isEmpty { ut.append(["type": "liste", "rader": rader]) }
+        if !erMin && riktige == 0 && !rekke.isEmpty { ut.append(Blokk.tekst(k.navn(forfatter) + T(" lurte alle – deler ut 2", " fooled everyone – hands out 2"))) }
+        let neste: String = i + 1 < antall ? T("Neste melding", "Next message") : T("Se hvem som gjemte seg best", "See who hid best")
+        ut.append(Blokk.knapp("hs-neste", neste, attrs: ["i": "\(i)"], stil: "stor"))
+        return ut
+    }
+
+    static func handling(_ g: String, _ attrs: [String: String], _ k: LekKontekst) -> [String: Any]? {
+        switch g {
+        case "hs-stem":
+            guard let paa = attrs["paa"], !paa.isEmpty else { return nil }
+            return ["handling": "hs-stem", "hvem": paa, "_lyd": "pop"]
+        case "hs-neste":
+            guard let i = Int(attrs["i"] ?? "") else { return nil }
+            return ["handling": "hs-neste", "i": i]
+        default: return nil   // «Endre svaret» åpner nettsidens skrivefelt
+        }
+    }
+}
+
+/// Skrøna (Bløff): alle dikter opp et svar, så gjelder det å finne det ekte blant skrønene (bloffSpill i rom.js).
+/// Kåringen til slutt («Beste skrønemaker») tar nettsiden.
+enum Skrona: KortLek {
+    static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
+        guard k.s["type"]?.tekst == "bloff" else { return nil }
+        let T = k.T
+        let s = k.s
+        let fase: String = s["fase"]?.tekst ?? ""
+        guard fase == "skriv" || fase == "stem" || fase == "fasit" else { return nil }
+        let n = k.t.spillere.count
+        let frist: Double = s["frist"]?.tall ?? 0
+        let nr = Int(s["nr"]?.tall ?? 0), antall = Int(s["antall"]?.tall ?? 5)
+        let navnet: String = T("Skrøna · leksikonet", "Tall tales · the encyclopedia")
+        let oppslag: String = T("LEKSIKON · OPPSLAG ", "ENCYCLOPEDIA · ENTRY ") + "\(min(antall, nr + 1))"
+        func siden(_ hint: String) -> [String: Any] { Blokk.kort(s["q"]?.tekst ?? "", pre: oppslag, under: hint) }
+        var ut: [[String: Any]] = []
+
+        if fase == "skriv" {
+            let har = k.ider(s["harSkrevet"])
+            let mitt: String = s["mittSvar"]?.tekst ?? ""
+            ut.append(Blokk.topp(navnet, T("Dikt opp", "Make it up"), gul: true, frist: frist))
+            ut.append(siden(T("Ett av forslagene blir det ekte. Dikt opp resten.", "One of the suggestions will be the real one. Make up the rest.")))
+            if mitt.isEmpty {
+                ut.append(skriveBlokk(T("Dikt opp et svar som høres ekte ut", "Make up an answer that sounds real"), T("Før det inn", "Write it in")))
+            } else {
+                ut.append(Blokk.tekst("1. " + mitt, "dom"))
+                ut.append(Blokk.tekst("← " + T("ditt falske oppslag", "your fake entry"), "merk"))
+                ut.append(skriveBlokk(T("Endre …", "Change …"), T("Endre", "Change"), liten: true))
+            }
+            ut.append(Blokk.benk(k, status: "\(har.count)" + T(" av ", " of ") + "\(n)" + T(" har skrevet", " have written"), oppe: Set(har)))
+            return ut
+        }
+
+        let valg: [JSONVerdi] = s["valg"]?.liste ?? []
+        let minStemme: Int? = s["minStemme"]?.tall.map { Int($0) }
+        let hint: String = T("Ett av forslagene er ekte.", "One of the suggestions is real.")
+        if fase == "stem" {
+            let stemt = k.ider(s["harStemt"])
+            ut.append(Blokk.topp(navnet, T("Hvilket er ekte?", "Which is real?"), gul: true, frist: frist))
+            ut.append(siden(hint))
+            for (i, v) in valg.enumerated() {
+                let tekst: String = "\(i + 1). " + (v["t"]?.tekst ?? "")
+                if v["min"]?.bool == true { ut.append(Blokk.knapp("", tekst, stil: "", av: true)) }
+                else { ut.append(Blokk.knapp("bf-stem", tekst, attrs: ["i": "\(i)"], stil: "kort", paa: minStemme == i)) }
+            }
+            ut.append(Blokk.tekst(minStemme == nil ? T("Trykk på betydningen du tror er ekte.", "Tap the meaning you think is real.") : T("Markert! Du kan bytte til alle har valgt.", "Marked! You can switch until everyone has picked.")))
+            ut.append(Blokk.benk(k, status: "\(stemt.count)" + T(" av ", " of ") + "\(n)" + T(" har valgt", " have picked"), oppe: Set(stemt)))
+            return ut
+        }
+
+        // Fasit: det ekte ringes rundt, og hver skrøne får navnet til den som diktet den opp
+        var stemmer: [String: Int] = [:]
+        for (id, v) in s["stemmer"]?.objekt ?? [:] { if let x = v.tall { stemmer[id] = Int(x) } }
+        func velgere(_ i: Int) -> [String] {
+            var ider: [String] = []
+            for p in k.t.spillere where stemmer[p.id] == i { ider.append(p.id) }
+            return ider
+        }
+        func navnene(_ ider: [String]) -> String {
+            var navn: [String] = []
+            for id in ider { navn.append(k.duNavn(id)) }
+            return navn.joined(separator: ", ")
+        }
+        var mittValg = -1
+        var jegRett = false
+        var linjer: [[String: Any]] = []
+        for (i, v) in valg.enumerated() {
+            let av = k.ider(v["av"])
+            let sann: Bool = av.first == "sant"
+            let vg = velgere(i)
+            if av.contains(k.meg) { mittValg = i }
+            if sann && minStemme == i { jegRett = true }
+            var notat: String
+            if sann {
+                notat = "✓ " + (vg.isEmpty ? T("ingen fant det", "nobody found it") : navnene(vg) + T(" fant det", " found it"))
+            } else {
+                var eiere: [String] = []
+                for id in av { eiere.append(id == k.meg ? T("din", "your") : k.navn(id) + T("s", "’s")) }
+                notat = eiere.joined(separator: " + ") + T(" skrøne", " fib")
+                if !vg.isEmpty { notat += T(" – lurte ", " – fooled ") + navnene(vg) }
+            }
+            linjer.append(Blokk.knapp("", "\(i + 1). " + (v["t"]?.tekst ?? ""), under: notat, stil: sann ? "ja" : "", av: true))
+        }
+        ut.append(Blokk.topp(navnet, jegRett ? T("Du fant det!", "You found it!") : T("Fasit", "Answer")))
+        ut.append(siden(hint))
+        ut.append(contentsOf: linjer)
+        if let fakta = s["fakta"]?.tekst, !fakta.isEmpty { ut.append(Blokk.tekst(T("Visste du at …", "Did you know …") + " " + fakta, "merk")) }
+        let lurte: Int = mittValg < 0 ? 0 : velgere(mittValg).count
+        var dom: String
+        if minStemme == nil { dom = T("Valgte ikke – drikk 1", "Didn’t pick – drink 1") }
+        else if jegRett { dom = T("Du fant fakta – del ut 1", "You found the fact – hand out 1") }
+        else { dom = T("Du ble lurt – drikk 1", "You got fooled – drink 1") }
+        var skrone: String = ""
+        if mittValg >= 0 {
+            skrone = lurte > 0 ? T("Skrøna di lurte ", "Your fib fooled ") + "\(lurte)" + T(" – del ut ", " – hand out ") + "\(lurte)" : T("Ingen falt for skrøna di", "Nobody fell for your fib")
+        }
+        ut.append(Blokk.dom(dom, stil: !jegRett ? "feig" : lurte > 0 ? "tom" : "enige", under: skrone))
+        ut.append(Blokk.tekst(nr + 1 >= antall ? T("Det var siste oppslag …", "That was the last entry …") : T("Neste oppslag kommer av seg selv.", "The next entry comes by itself.")))
+        return ut
+    }
+
+    static func handling(_ g: String, _ attrs: [String: String], _ k: LekKontekst) -> [String: Any]? {
+        guard g == "bf-stem", let i = Int(attrs["i"] ?? "") else { return nil }
+        return ["handling": "bf-stem", "i": i, "_lyd": "pop"]
+    }
+}
