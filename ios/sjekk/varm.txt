@@ -3,19 +3,67 @@
 + xcrun simctl boot 921B1E95-0D47-4899-B345-C38E20EC02B2
 + xcrun simctl bootstatus 921B1E95-0D47-4899-B345-C38E20EC02B2 -b
 Monitoring boot status for iPhone 17 (921B1E95-0D47-4899-B345-C38E20EC02B2).
-[2026-12-08 19:36:08 +0000] Status=4, isTerminal=NO, Elapsed=00:52.
+[2026-12-09 00:09:53 +0000] Status=2, isTerminal=NO, Elapsed=00:48.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:41 seconds
+
+[2026-12-09 00:09:54 +0000] Status=2, isTerminal=NO, Elapsed=00:49.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:42 seconds
+
+[2026-12-09 00:09:56 +0000] Status=2, isTerminal=NO, Elapsed=00:51.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:43 seconds
+
+[2026-12-09 00:10:00 +0000] Status=2, isTerminal=NO, Elapsed=00:55.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.securityd.KeychainMigrator (KeychainMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:45 seconds
+
+[2026-12-09 00:10:02 +0000] Status=2, isTerminal=NO, Elapsed=00:56.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.accounts.migrator (Accounts.migrator)
+		Migration Elapsed:00:49 seconds
+
+[2026-12-09 00:10:04 +0000] Status=2, isTerminal=NO, Elapsed=00:58.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.PreferencesMigrator (PreferencesMigrator.migrator)
+		Migration Elapsed:00:50 seconds
+
+[2026-12-09 00:10:05 +0000] Status=4, isTerminal=NO, Elapsed=01:00.
 	Waiting on System App
 
-[2026-12-08 19:36:08 +0000] Status=4, isTerminal=NO, Elapsed=00:53.
+[2026-12-09 00:10:05 +0000] Status=4, isTerminal=NO, Elapsed=01:00.
 	Waiting on System App
 
-[2026-12-08 19:36:09 +0000] Status=4, isTerminal=NO, Elapsed=00:54.
+[2026-12-09 00:10:07 +0000] Status=4, isTerminal=NO, Elapsed=01:01.
 	Waiting on System App
 
-[2026-12-08 19:36:11 +0000] Status=4, isTerminal=NO, Elapsed=00:55.
+[2026-12-09 00:10:07 +0000] Status=4, isTerminal=NO, Elapsed=01:02.
 	Waiting on System App
 
-[2026-12-08 19:36:15 +0000] Status=4294967295, isTerminal=YES, Elapsed=00:59.
+[2026-12-09 00:10:08 +0000] Status=4, isTerminal=NO, Elapsed=01:03.
+	Waiting on System App
+
+[2026-12-09 00:10:10 +0000] Status=4, isTerminal=NO, Elapsed=01:04.
+	Waiting on System App
+
+[2026-12-09 00:10:10 +0000] Status=4, isTerminal=NO, Elapsed=01:05.
+	Waiting on System App
+
+[2026-12-09 00:10:11 +0000] Status=4, isTerminal=NO, Elapsed=01:06.
+	Waiting on System App
+
+[2026-12-09 00:10:12 +0000] Status=4, isTerminal=NO, Elapsed=01:07.
+	Waiting on System App
+
+[2026-12-09 00:10:13 +0000] Status=4, isTerminal=NO, Elapsed=01:08.
+	Waiting on System App
+
+[2026-12-09 00:10:17 +0000] Status=4294967295, isTerminal=YES, Elapsed=01:12.
 	Finished
 
 + xcrun simctl spawn 921B1E95-0D47-4899-B345-C38E20EC02B2 defaults write 'Apple Global Domain' AppleLanguages -array nb-NO
@@ -27,8 +75,8 @@ Monitoring boot status for iPhone 17 (921B1E95-0D47-4899-B345-C38E20EC02B2).
 Device already booted, nothing to do.
 
 ++ date +%H:%M:%S
-+ echo 'simulatoren er oppe 19:37:50'
-simulatoren er oppe 19:37:50
++ echo 'simulatoren er oppe 00:12:03'
+simulatoren er oppe 00:12:03
 + export MAESTRO_DRIVER_STARTUP_TIMEOUT=600000 MAESTRO_CLI_NO_ANALYTICS=1
 + MAESTRO_DRIVER_STARTUP_TIMEOUT=600000
 + MAESTRO_CLI_NO_ANALYTICS=1
