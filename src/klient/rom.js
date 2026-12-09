@@ -2289,6 +2289,18 @@ export function startRom(LEKNAVN, LANG) {
     gaa(tmp);
     return Promise.all(jobber).then(function () { return ut; });
   }
+  /** Nyere app: kortlekene i KortLeker.swift leser rommet og bygger blokkene selv. De trenger plassen i rommet og
+      benkefigurene herfra (vanlig, «oi» og «flat») – de samme som blokkene ellers får ferdig tegnet. */
+  function kortRom(d) {
+    if (meg) d.rom = { kode: kode, id: meg.id, pollett: meg.pollett, lang: LANG };
+    d.hoder = {};
+    var jobber = [];
+    (tilstand.spillere || []).forEach(function (p) {
+      var h = d.hoder[p.id] = { n: '', oi: '', flat: '' }, u = utseende(p.figur || p.id, p.pynt);
+      [['n', 'vanlig'], ['oi', 'oi'], ['flat', 'flat']].forEach(function (x) { jobber.push(svgTilPng(hodeHtml(u, x[1]), '-30 -42 60 92', 96).then(function (b) { h[x[0]] = b; })); });
+    });
+    return Promise.all(jobber).then(function () { return d; });
+  }
   /** Kortstokkene uten egen topp (Pluss-pakkene, Ring of Fire enkel, alene i rommet): lekens navn og telleren øverst – der Stua- og Mer-knappene står */
   function medTopp(b, s) {
     if (!s || b.some(function (x) { return x.type === 'topp'; })) return b;
@@ -6970,7 +6982,7 @@ export function startRom(LEKNAVN, LANG) {
     else if (nativ === 'en') { var nE = [s.runde, s.pos, !!s.ferdig, enTell.k, enTell.fase, enTell.tall, enBombe.k, enBombe.fase, enBombe.holder].join('|'); enData(s).then(function (d) { var sp = tilstand && tilstand.spill; if (sp && sp.type === 'en' && [sp.runde, sp.pos, !!sp.ferdig, enTell.k, enTell.fase, enTell.tall, enBombe.k, enBombe.fase, enBombe.holder].join('|') === nE) meldSkjerm('en', d); }); }
     else if (nativ === 'op') { opData(s).then(function (d) { var sp = tilstand && tilstand.spill; if (sp && sp.type === 'opus') meldSkjerm('op', d); }); }
     else if (nativ === 'vl') { var rVl = s.runde, nVl = s.n, fVl = s.fase; vlData(s).then(function (d) { var sp = tilstand && tilstand.spill; if (sp && sp.type === 'veddelopet' && sp.runde === rVl && sp.n === nVl && sp.fase === fVl) meldSkjerm('vl', d); }); }
-    else if (nativ === 'kort') { var lekNaa = s.lek, posNaa = s.pos; skjermBlokker(innhold).then(function (b) { var sp = tilstand && tilstand.spill; if (sp && sp.lek === lekNaa && sp.pos === posNaa) meldSkjerm('kort', { lek: lekNaa, naa: Date.now() + klokkeAvvik, blokker: medTopp(b, sp), stua: T('Stua', 'Lounge'), mer: T('Mer', 'More') }); }); }
+    else if (nativ === 'kort') { var lekNaa = s.lek, posNaa = s.pos; skjermBlokker(innhold).then(function (b) { var sp = tilstand && tilstand.spill; if (sp && sp.lek === lekNaa && sp.pos === posNaa) kortRom({ lek: lekNaa, naa: Date.now() + klokkeAvvik, blokker: medTopp(b, sp), stua: T('Stua', 'Lounge'), mer: T('Mer', 'More') }).then(function (d) { var sp2 = tilstand && tilstand.spill; if (sp2 && sp2.lek === lekNaa && sp2.pos === posNaa) meldSkjerm('kort', d); }); }); }
     else if (nativ === 'slutt') { var fS = tilstand.ferdig; sluttData().then(function (d) { if (tilstand && tilstand.ferdig === fS && !tilstand.spill) meldSkjerm('slutt', d); }); }
     else meldSkjerm('rom');
     rotEl.classList.toggle('alene', erApp && !s && erVert() && (tilstand.spillere || []).length <= 1);   // app-lobby uten gjester: invitasjonen først

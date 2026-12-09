@@ -4,7 +4,8 @@ import WebKit
 
 /// Kortlekene («Jeg har aldri», «Nødt eller sannhet» …) som native skjerm. Nettsiden oversetter sin egen skjerm til
 /// enkle blokker (rom.js skjermBlokker): topp, kort, knapper, benk med hodene, dom, søyler, tekst – og denne tegner dem
-/// i appens stil. Trykkene går tilbake til nettsidens egne knapper (window.__mvLek.trykk), så all logikk bor ett sted.
+/// i appens stil. Lekene i KortLeker.swift leser rommet selv og bygger de samme blokkene (KortKjerne.swift);
+/// for resten går trykkene tilbake til nettsidens egne knapper (window.__mvLek.trykk).
 @Observable
 final class KortModell: HarFigurer {
     var blokker: [[String: Any]] = []
@@ -13,6 +14,8 @@ final class KortModell: HarFigurer {
     var mer = "Mer"
     @ObservationIgnored private(set) var avvik: Double = 0
     @ObservationIgnored weak var nett: WKWebView?
+    /// Kortlekene som leser rommet selv (KortRom): trykkene går dit i stedet for til nettsidens knapper
+    @ObservationIgnored var rom: ((String, [String: String]) -> Void)? = nil
 
     func sett(_ d: [String: Any]) {
         if let n = (d["naa"] as? NSNumber)?.doubleValue, n > 0 { avvik = n - Date().timeIntervalSince1970 * 1000 }
@@ -30,6 +33,7 @@ final class KortModell: HarFigurer {
         if g == "__skjema" { skjema(skjemaId); return }
         Haptikk.trykk()
         let attrs = k["attrs"] as? [String: String] ?? [:]
+        if let rom { rom(g, attrs); return }
         guard let data = try? JSONSerialization.data(withJSONObject: [g, attrs]), let json = String(data: data, encoding: .utf8) else { return }
         nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
     }
