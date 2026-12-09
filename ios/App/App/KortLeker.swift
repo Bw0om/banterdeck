@@ -503,7 +503,7 @@ enum Kategorier: KortLek {
 }
 
 /// Vanlige kort: ett kort om gangen, og den som kan, trekker neste (slutten av kortSpill i rom.js).
-/// Står sist i KortLeker.alle – lekene med egne regler får velge først. Ring of Fire og Låtbekjennelsen tegner nettsiden.
+/// Står sist i KortLeker.alle – lekene med egne regler får velge først. Ring of Fire tegner nettsiden.
 enum VanligKort: KortLek {
     static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
         if k.s["ring"]?.bool == true || k.s["lek"]?.tekst == "ring-of-fire" { return nil }
@@ -519,4 +519,135 @@ enum VanligKort: KortLek {
     }
 
     static func handling(_ g: String, _ attrs: [String: String], _ k: LekKontekst) -> [String: Any]? { nil }
+}
+
+/// Låttittel og artist fra «Låt – artist» (lbDel i rom.js)
+private func latDel(_ tekst: String) -> (tittel: String, artist: String) {
+    var forst: Range<String.Index>? = nil
+    for skille in [" – ", " - "] {
+        if let r = tekst.range(of: skille), forst == nil || r.lowerBound < forst!.lowerBound { forst = r }
+    }
+    guard let r = forst else { return (tekst, "") }
+    return (String(tekst[..<r.lowerBound]), String(tekst[r.upperBound...]))
+}
+
+/// Låtbekjennelsen: alle legger en låt i bunken, så gjetter dere hvem som valgte hver, og til slutt kåres beste historie
+/// (lbSpill i rom.js). Skrivefeltet åpnes av nettsiden (skjemaet «lbSkjema»), og Spotify-lenka til verten står bare der.
+enum Latbekjennelsen: KortLek {
+    static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
+        guard let b = k.s["lb"], b.objekt != nil else { return nil }
+        let T = k.T
+        let jeg: String = k.meg
+        let fase: String = b["fase"]?.tekst ?? "skriv"
+        let nr = Int(b["nr"]?.tall ?? 0), antall = Int(b["antall"]?.tall ?? 0)
+        let tittel: String = T("Låtbekjennelsen · kategori ", "Song confessions · category ") + "\(k.pos + 1)" + T(" av ", " of ") + "\(k.antall)"
+        let frist: Double = k.s["frist"]?.tall ?? 0
+        let kategori = Blokk.kort(k.s["kort"]?["t"]?.tekst ?? "")
+        var ut: [[String: Any]] = []
+
+        // Alle unntatt deg selv, som knapper med figuren på
+        func hoder(_ g: String, valgt: String) -> [String: Any] {
+            var knapper: [[String: Any]] = []
+            for p in k.t.spillere where p.id != jeg {
+                var kn = Blokk.knapp(g, p.navn, attrs: ["paa": p.id], paa: valgt == p.id)
+                kn["png"] = k.png(p.id)
+                knapper.append(kn)
+            }
+            return ["type": "hoder", "fasit": false, "knapper": knapper]
+        }
+
+        if fase == "skriv" {
+            let har = k.ider(b["harSkrevet"])
+            let min: String = b["min"]?.tekst ?? ""
+            ut.append(Blokk.topp(tittel, min.isEmpty ? T("Velg en låt", "Pick a song") : T("Valgt", "Picked"), gul: min.isEmpty, frist: frist))
+            ut.append(kategori)
+            if min.isEmpty {
+                ut.append(["type": "skjema", "id": "lbSkjema", "tekst": T("Din låt", "Your song"), "knapp": T("Legg i bunken", "Add it"), "liten": false])
+            } else {
+                ut.append(Blokk.tekst("«" + min + "»", "stor"))
+                ut.append(Blokk.tekst(T("Ligger i bunken.", "In the pile.")))
+            }
+            if k.vert && !har.isEmpty { ut.append(Blokk.knapp("avslor", T("Start nå", "Start now"), stil: "link")) }
+            ut.append(Blokk.benk(k, status: "\(har.count)" + T(" av ", " of ") + "\(k.t.spillere.count)" + T(" har valgt", " picked"), oppe: Set(har)))
+            return ut
+        }
+        if fase == "gjett" || fase == "avslort" {
+            let lat = latDel(b["lat"]?.tekst ?? "")
+            let avslort: Bool = fase == "avslort"
+            ut.append(Blokk.topp(tittel, T("Låt ", "Song ") + "\(nr + 1)" + T(" av ", " of ") + "\(antall)", gul: avslort, frist: avslort ? 0 : frist))
+            ut.append(kategori)
+            ut.append(Blokk.kort(lat.tittel, under: lat.artist, liten: true))
+            if !avslort {
+                let gjettet = k.ider(b["harGjettet"])
+                if b["minLat"]?.bool == true {
+                    ut.append(Blokk.tekst(T("Din låt! Hold maska.", "Your song! Keep a straight face."), "stor"))
+                } else {
+                    ut.append(Blokk.tekst(T("Hvem valgte den?", "Who picked it?")))
+                    ut.append(hoder("lb-gjett", valgt: b["mittGjett"]?.tekst ?? ""))
+                }
+                if k.vert && !gjettet.isEmpty { ut.append(Blokk.knapp("avslor", T("Vis hvem nå", "Reveal now"), stil: "link")) }
+                ut.append(Blokk.benk(k, status: "\(gjettet.count)" + T(" har gjettet", " guessed")))
+                return ut
+            }
+            let sv: JSONVerdi? = b["svar"]
+            let eier: String = sv?["eier"]?.tekst ?? ""
+            let rett = k.ider(sv?["rett"]), feil = k.ider(sv?["feil"])
+            var minDom: String = ""
+            if eier == jeg { minDom = T("Din låt – fortell!", "Your song – tell the story!") }
+            else if rett.contains(jeg) { minDom = T("Riktig!", "Right!") }
+            else if feil.contains(jeg) { minDom = T("Feil – drikk én", "Wrong – drink one") }
+            var bommet: [String] = []
+            for id in feil { bommet.append(k.duNavn(id)) }
+            ut.append(Blokk.dom(k.duNavn(eier) + T(" – fortell!", " – tell us!"), stil: eier == jeg ? "tom" : feil.contains(jeg) ? "uenige" : "enige",
+                                over: minDom, under: bommet.isEmpty ? "" : T("Bommet: ", "Missed: ") + bommet.joined(separator: ", ")))
+            ut.append(Blokk.knapp("lb-neste", nr + 1 >= antall ? T("Til avstemningen", "To the vote") : T("Neste låt", "Next song"), attrs: ["nr": "\(nr)"], stil: "stor"))
+            ut.append(Blokk.benk(k, stol: eier.isEmpty ? nil : eier))
+            return ut
+        }
+        if fase == "stem" {
+            let stemt = k.ider(b["harStemt"])
+            let min: String = b["minStemme"]?.tekst ?? ""
+            ut.append(Blokk.topp(tittel, min.isEmpty ? T("Beste historie?", "Best story?") : T("Stemt", "Voted"), gul: min.isEmpty, frist: frist))
+            ut.append(kategori)
+            ut.append(Blokk.tekst(T("Hvem hadde den beste historien?", "Who told the best story?")))
+            ut.append(hoder("lb-stem", valgt: min))
+            if k.vert && !stemt.isEmpty { ut.append(Blokk.knapp("avslor", T("Vis nå", "Show now"), stil: "link")) }
+            ut.append(Blokk.benk(k, status: "\(stemt.count)" + T(" av ", " of ") + "\(k.t.spillere.count)" + T(" har stemt", " voted"), oppe: Set(stemt)))
+            return ut
+        }
+
+        // Ferdig med kategorien: vinneren og alle låtene
+        let r: JSONVerdi? = b["resultat"]
+        let vinnere = k.ider(r?["vinnere"])
+        ut.append(Blokk.topp(tittel, vinnere.isEmpty ? T("Ferdig", "Done") : T("Vinner!", "Winner!"), gul: true))
+        ut.append(kategori)
+        if !vinnere.isEmpty {
+            let stemmer = Int(r?["stemmer"]?.tall ?? 0)
+            var navnene: [String] = []
+            for id in vinnere { navnene.append(k.duNavn(id)) }
+            ut.append(Blokk.dom(navnene.joined(separator: " & "), stil: "tom",
+                                over: T("Beste historie · ", "Best story · ") + "\(stemmer)" + (stemmer == 1 ? T(" stemme", " vote") : T(" stemmer", " votes")), under: T("Deler ut 3.", "Hands out 3.")))
+        }
+        var rader: [(navn: String, mellom: String, tekst: String, rett: Bool)] = []
+        for x in b["logg"]?.liste ?? [] {
+            let l = latDel(x["tekst"]?.tekst ?? "")
+            rader.append((l.tittel, l.artist, k.duNavn(x["eier"]?.tekst), true))
+        }
+        if !rader.isEmpty { ut.append(Blokk.liste(rader)) }
+        ut.append(Blokk.videre(k, k.pos + 1 >= k.antall ? T("Til oppsummeringen", "To the recap") : T("Neste kategori", "Next category")))
+        ut.append(Blokk.benk(k, stol: vinnere.count == 1 ? vinnere[0] : nil))
+        return ut
+    }
+
+    static func handling(_ g: String, _ attrs: [String: String], _ k: LekKontekst) -> [String: Any]? {
+        switch g {
+        case "lb-gjett", "lb-stem":
+            guard let paa = attrs["paa"], !paa.isEmpty else { return nil }
+            return ["handling": g, "v": paa, "_lyd": "pop"]
+        case "lb-neste":
+            guard let nr = Int(attrs["nr"] ?? "") else { return nil }
+            return ["handling": g, "nr": nr, "_lyd": "pop"]
+        default: return nil
+        }
+    }
 }
