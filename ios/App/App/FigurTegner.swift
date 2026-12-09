@@ -2,7 +2,7 @@ import UIKit
 
 /// Hodene tegnet i appen, uten nettsiden. Samme utregning som nettsidens `utseende` og `hodeHtml` (src/klient/stua.js):
 /// id-en bestemmer farger, frisyre og munn, og spillerens egne valg (pynt) legges oppå. Tabellene ligger i
-/// FigurData.swift, som lages av scripts/bygg-figur.mjs – så hodene er like på nettet, TV-en og i appen.
+/// HodeData.swift, som lages av scripts/bygg-figur.mjs – så hodene er like på nettet, TV-en og i appen.
 /// Hodene er bygd av noen få SVG-former (path, circle, ellipse, rect, g), og `SvgTegner` nederst tegner akkurat dem.
 struct FigurUtseende: Equatable {
     var topp: String
@@ -32,13 +32,13 @@ enum FigurTegner {
     static func utseende(_ id: String, pynt: JSONVerdi? = nil) -> FigurUtseende {
         let h: UInt32 = hash(id)
         func v(_ n: Int, _ s: UInt32) -> Int { Int((h >> s) % UInt32(n)) }
-        let topp: String = FigurData.topp[v(FigurData.topp.count, 0)]
-        var haarfarge: String = FigurData.haarfarge[v(FigurData.haarfarge.count, 5)]
-        if haarfarge == topp { haarfarge = FigurData.blekk }
-        var u = FigurUtseende(topp: topp, hud: FigurData.hud[v(FigurData.hud.count, 9)], haarfarge: haarfarge,
-                              frisyre: FigurData.haartype[v(FigurData.haartype.count, 13)], munn: FigurData.munntype[v(FigurData.munntype.count, 21)])
+        let topp: String = HodeData.topp[v(HodeData.topp.count, 0)]
+        var haarfarge: String = HodeData.haarfarge[v(HodeData.haarfarge.count, 5)]
+        if haarfarge == topp { haarfarge = HodeData.blekk }
+        var u = FigurUtseende(topp: topp, hud: HodeData.hud[v(HodeData.hud.count, 9)], haarfarge: haarfarge,
+                              frisyre: HodeData.haartype[v(HodeData.haartype.count, 13)], munn: HodeData.munntype[v(HodeData.munntype.count, 21)])
         if let p = pynt {
-            if let f = p["haar"]?.tekst, FigurData.valg.contains(f) { u.frisyre = f }
+            if let f = p["haar"]?.tekst, HodeData.valg.contains(f) { u.frisyre = f }
             if let f = p["fh"]?.tekst, !f.isEmpty { u.haarfarge = f }
             if let f = p["fhud"]?.tekst, !f.isEmpty { u.hud = f }
             if let f = p["ftopp"]?.tekst, !f.isEmpty { u.topp = f }
@@ -48,17 +48,17 @@ enum FigurTegner {
 
     /// SVG-innholdet i et hode. uttrykk: "" (vanlig), "oi" (store øyne, åpen munn, svettedråpe) eller "flat".
     static func hodeSvg(_ u: FigurUtseende, uttrykk: String = "") -> String {
-        let b: String = FigurData.blekk
+        let b: String = HodeData.blekk
         let oi: Bool = uttrykk == "oi"
-        let frisyre: String = FigurData.haar[u.frisyre] != nil ? u.frisyre : (FigurData.alias[u.frisyre] ?? "kort")
-        let munn: String = oi ? (FigurData.munn["oi"] ?? "") : uttrykk == "flat" ? (FigurData.munn["flat"] ?? "") : (FigurData.munn[u.munn] ?? FigurData.munn["smil"] ?? "")
+        let frisyre: String = HodeData.haar[u.frisyre] != nil ? u.frisyre : (HodeData.alias[u.frisyre] ?? "kort")
+        let munn: String = oi ? (HodeData.munn["oi"] ?? "") : uttrykk == "flat" ? (HodeData.munn["flat"] ?? "") : (HodeData.munn[u.munn] ?? HodeData.munn["smil"] ?? "")
         let ry: String = oi ? "8" : "6.5"
         let r: String = oi ? "2.2" : "3.2"
-        var s: String = (FigurData.bak[frisyre] ?? "").replacingOccurrences(of: "{h}", with: u.haarfarge)
+        var s: String = (HodeData.bak[frisyre] ?? "").replacingOccurrences(of: "{h}", with: u.haarfarge)
         s += "<path d=\"M-27 50q1-26 27-26t27 26z\" fill=\"\(u.topp)\" stroke=\"\(b)\" stroke-width=\"3\" stroke-linejoin=\"round\"/>"
         s += "<path d=\"M-7 25q7 6 14 0\" fill=\"none\" stroke=\"\(b)\" stroke-width=\"2.6\" stroke-linecap=\"round\"/>"
         s += "<circle cx=\"0\" cy=\"0\" r=\"22\" fill=\"\(u.hud)\" stroke=\"\(b)\" stroke-width=\"3\"/>"
-        s += (FigurData.haar[frisyre] ?? "").replacingOccurrences(of: "{h}", with: u.haarfarge)
+        s += (HodeData.haar[frisyre] ?? "").replacingOccurrences(of: "{h}", with: u.haarfarge)
         s += "<circle cx=\"-15\" cy=\"9\" r=\"4\" fill=\"#FF9CC2\" opacity=\".8\"/><circle cx=\"15\" cy=\"9\" r=\"4\" fill=\"#FF9CC2\" opacity=\".8\"/>"
         if oi { s += "<path d=\"M-14 -7q6-4 11-1M3 -8q5-3 11 1\" fill=\"none\" stroke=\"\(b)\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>" }
         s += "<ellipse cx=\"-8\" cy=\"4\" rx=\"6\" ry=\"\(ry)\" fill=\"#FFFFFF\" stroke=\"\(b)\" stroke-width=\"2.5\"/><ellipse cx=\"8\" cy=\"4\" rx=\"6\" ry=\"\(ry)\" fill=\"#FFFFFF\" stroke=\"\(b)\" stroke-width=\"2.5\"/>"
@@ -105,7 +105,7 @@ enum FigurTegner {
     static func selvtest() {
         guard SjekkLogg.paa else { return }
         var feil: [String] = []
-        for (id, fasit) in FigurData.prover {
+        for (id, fasit) in HodeData.prover {
             let u: FigurUtseende = utseende(id)
             let mitt: String = [u.topp, u.hud, u.haarfarge, u.frisyre, u.munn].joined(separator: "|")
             if mitt != fasit { feil.append("\(id): \(mitt) ≠ \(fasit)") }

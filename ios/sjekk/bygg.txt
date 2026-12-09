@@ -1,20 +1,29 @@
-** BUILD SUCCEEDED **
+/Users/runner/work/banterdeck/banterdeck/ios/App/App/FigurArk.swift:25:8: error: invalid redeclaration of 'FigurData'
+/Users/runner/work/banterdeck/banterdeck/ios/App/App/FigurArk.swift:65:12: error: 'FigurData' is ambiguous for type lookup in this context
+@__swiftmacro_3App11FigurModellC1d18ObservationTrackedfMp_.swift:2:18: error: 'FigurData' is ambiguous for type lookup in this context
+/Users/runner/work/banterdeck/banterdeck/ios/App/App/FigurArk.swift:159:29: error: 'FigurData' is ambiguous for type lookup in this context
+/Users/runner/work/banterdeck/banterdeck/ios/App/App/FigurArk.swift:176:33: error: 'FigurData' is ambiguous for type lookup in this context
+/Users/runner/work/banterdeck/banterdeck/ios/App/App/FigurArk.swift:191:44: error: 'FigurData' is ambiguous for type lookup in this context
+/Users/runner/work/banterdeck/banterdeck/ios/App/App/FigurArk.swift:229:44: error: 'FigurData' is ambiguous for type lookup in this context
+/Users/runner/work/banterdeck/banterdeck/ios/App/App/FigurArk.swift:283:31: error: 'FigurData' is ambiguous for type lookup in this context
+/Users/runner/work/banterdeck/banterdeck/ios/App/App/FigurArk.swift:298:40: error: 'FigurData' is ambiguous for type lookup in this context
+** BUILD FAILED **
 ----- siste linjer -----
+    
 
-AppIntentsSSUTraining (in target 'App' from project 'App')
-2026-12-09 22:14:14.443 appintentsnltrainingprocessor[14689:51956] Parsing options for appintentsnltrainingprocessor
-2026-12-09 22:14:14.447 appintentsnltrainingprocessor[14689:51956] Starting AppIntents SSU YAML Generation
-2026-12-09 22:14:14.454 appintentsnltrainingprocessor[14689:51956] No AppShortcuts found - Skipping.
+SwiftCompile normal arm64 /Users/runner/work/banterdeck/banterdeck/ios/App/App/VeddelopSkjerm.swift (in target 'App' from project 'App')
+    
 
-RegisterExecutionPolicyException /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
+SwiftCompile normal arm64 Compiling\ YatzySkjerm.swift,\ PyramidenSkjerm.swift,\ BussrutaSkjerm.swift,\ PresidentSkjerm.swift,\ GrisSkjerm.swift,\ TosannheterSkjerm.swift,\ SkrivDrikkSkjerm.swift,\ SluttSkjerm.swift,\ GjengSkjerm.swift,\ OverUnderSkjerm.swift,\ OpusSkjerm.swift,\ DealerSkjerm.swift,\ NyhetsrundenSkjerm.swift,\ QuizSkjerm.swift,\ Rekker.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/YatzySkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/PyramidenSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/BussrutaSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/PresidentSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/GrisSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/TosannheterSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/SkrivDrikkSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/SluttSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/GjengSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/OverUnderSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/OpusSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/DealerSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/NyhetsrundenSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/QuizSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/Rekker.swift (in target 'App' from project 'App')
 
-Validate /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
+** BUILD FAILED **
 
-Touch /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
-    /usr/bin/touch -c /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app
 
-** BUILD SUCCEEDED **
-
+The following build commands failed:
+	EmitSwiftModule normal arm64 (in target 'App' from project 'App')
+	SwiftEmitModule normal arm64 Emitting\ module\ for\ App (in target 'App' from project 'App')
+	Building project App with scheme App and configuration Debug
+(3 failures)
 ----- skjemaer -----
     Targets:
         App
