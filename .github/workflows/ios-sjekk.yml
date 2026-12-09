@@ -35,6 +35,10 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             F="${INN:-alle}"
+          elif ! git log -1 --format=%B | grep -qi '\[sjekk'; then
+            # Vanlig push: bare kompilering (rundt et kvarter). Trykktestene tas samlet senere – «[sjekk]» i commit-meldingen
+            # kjører dem for det greina har endret, «[sjekk alle]» kjører alt.
+            F=bygg
           else
             BASE=$(git merge-base origin/main HEAD 2>/dev/null || echo "")
             if [ -z "$BASE" ]; then F=alle; else
@@ -85,6 +89,7 @@ jobs:
           [ -n "$X" ] && sudo xcode-select -s "$X"
           xcodebuild -version
       - name: Maestro (trykker på knappene i simulatoren)
+        if: steps.utvalg.outputs.flyter != 'bygg'
         run: |
           curl -fsSL "https://get.maestro.mobile.dev" | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
@@ -100,6 +105,7 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           xcrun simctl list devices | grep "$UDID"
       - name: Starter simulatoren og varmer opp Maestro (i bakgrunnen, mens appen bygges)
+        if: steps.utvalg.outputs.flyter != 'bygg'
         run: |
           UDID=${{ steps.sim.outputs.udid }}
           mkdir -p skjermbilder
@@ -143,6 +149,7 @@ jobs:
             -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build/xcodebuild.log | grep -E "error:|warning: .*\.swift|BUILD|Compiling" || true
           grep -q "BUILD SUCCEEDED" build/xcodebuild.log
       - name: Starter appen og tar skjermbilder
+        if: steps.utvalg.outputs.flyter != 'bygg'
         env:
           # Testnøkkelen: rommene sjekken lager (curl-verten og appen) ser også lekene som ikke er sluppet ennå (src/lib/godkjente.ts)
           TESTER: ${{ secrets.TESTER_NOKKEL }}
@@ -349,7 +356,8 @@ jobs:
       - name: Legger skjermbildene og feilene tilbake på greinen (ios/sjekk/)
         if: always() && github.event_name == 'push'
         run: |
-          mkdir -p ios/sjekk && rm -f ios/sjekk/*
+          mkdir -p ios/sjekk
+          [ "${{ steps.utvalg.outputs.flyter }}" = "bygg" ] || rm -f ios/sjekk/*   # bare kompilering: skjermbildene fra forrige trykktest blir stående
           cp skjermbilder/*.png skjermbilder/sjekk.log skjermbilder/maestro.txt ios/sjekk/ 2>/dev/null || true
           { cat skjermbilder/varm.txt 2>/dev/null; echo "----- maestro.log -----"; find skjermbilder/maestro-logg/varm -name "maestro.log" -exec tail -150 {} ; 2>/dev/null; } > ios/sjekk/varm.txt || true
           { grep -E "error:|BUILD (SUCCEEDED|FAILED)" build/xcodebuild.log; echo "----- siste linjer -----"; grep -vE "^\s+(cd |builtin-|/Applications)" build/xcodebuild.log | tail -15; echo "----- skjemaer -----"; xcodebuild -list -project ios/App/App.xcodeproj 2>&1 | tail -20; } > ios/sjekk/bygg.txt 2>/dev/null || true
