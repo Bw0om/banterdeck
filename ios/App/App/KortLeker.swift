@@ -501,3 +501,22 @@ enum Kategorier: KortLek {
         }
     }
 }
+
+/// Vanlige kort: ett kort om gangen, og den som kan, trekker neste (slutten av kortSpill i rom.js).
+/// Står sist i KortLeker.alle – lekene med egne regler får velge først. Ring of Fire og Låtbekjennelsen tegner nettsiden.
+enum VanligKort: KortLek {
+    static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
+        if k.s["ring"]?.bool == true || k.s["lek"]?.tekst == "ring-of-fire" { return nil }
+        if k.s["lb"]?.objekt != nil { return nil }
+        if let pek = k.s["pek"], pek.objekt != nil, pek["fase"]?.tekst != "hendelse" { return nil }
+        guard let tekst = k.s["kort"]?["t"]?.tekst, !tekst.isEmpty else { return nil }
+        var ut: [[String: Any]] = []
+        ut.append(Blokk.topp(k.s["navn"]?.tekst ?? "", k.antall > 0 ? "\(k.pos + 1) / \(k.antall)" : ""))
+        ut.append(Blokk.kort(tekst, tag: k.s["kort"]?["k"]?.tekst ?? ""))
+        ut.append(Blokk.videre(k, k.T("Neste kort", "Next card")))
+        if let bryter = Blokk.bryter(k) { ut.append(bryter) }
+        return ut
+    }
+
+    static func handling(_ g: String, _ attrs: [String: String], _ k: LekKontekst) -> [String: Any]? { nil }
+}
