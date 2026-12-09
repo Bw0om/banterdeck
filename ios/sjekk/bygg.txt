@@ -1,20 +1,19 @@
-** BUILD SUCCEEDED **
 ----- siste linjer -----
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool --print-asset-tag-combinations --output-format xml1 /Users/runner/work/banterdeck/banterdeck/ios/App/App/Assets.xcassets
 
-AppIntentsSSUTraining (in target 'App' from project 'App')
-2026-12-09 22:14:14.443 appintentsnltrainingprocessor[14689:51956] Parsing options for appintentsnltrainingprocessor
-2026-12-09 22:14:14.447 appintentsnltrainingprocessor[14689:51956] Starting AppIntents SSU YAML Generation
-2026-12-09 22:14:14.454 appintentsnltrainingprocessor[14689:51956] No AppShortcuts found - Skipping.
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -x c -c /dev/null
 
-RegisterExecutionPolicyException /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
 
-Validate /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -arch arm64 -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -x c -c /dev/null
 
-Touch /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
-    /usr/bin/touch -c /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool --version --output-format xml1
 
-** BUILD SUCCEEDED **
+Build description signature: b12124056548ae128b97a6c22c262a22
+Build description path: /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Intermediates.noindex/XCBuildData/b12124056548ae128b97a6c22c262a22.xcbuilddata
+CreateBuildDirectory /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Intermediates.noindex
 
+ClangStatCache /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk /Users/runner/work/banterdeck/banterdeck/build/sim/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache
 ----- skjemaer -----
     Targets:
         App
