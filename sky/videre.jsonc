@@ -1,0 +1,13 @@
+{
+  // Videresending fra de andre domenene til mittvors.no. Rulles ut med «npx wrangler deploy -c videre.jsonc» fra sky/.
+  // Et nytt domene: legg det til hos Cloudflare (uten A/CNAME på @ og www), og før det opp her.
+  "name": "mittvors-videre",
+  "account_id": "59586ac3983c41b0a838efd64d0759ec",
+  "main": "src/videre.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "drikkeleke.no", "custom_domain": true },
+    { "pattern": "www.drikkeleke.no", "custom_domain": true }
+  ]
+}
