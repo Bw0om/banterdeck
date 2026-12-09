@@ -31,6 +31,7 @@ import * as plussKode from '../../src/pages/api/pluss/kode';
 import * as plussApple from '../../src/pages/api/pluss/apple';
 import * as stokker from '../../src/pages/api/konto/stokker';
 import * as kontodata from '../../src/pages/api/konto/data';
+import * as kontoSamlet from '../../src/pages/api/konto/samlet';
 import * as verv from '../../src/pages/api/verv/index';
 import * as vervFullfor from '../../src/pages/api/verv/fullfor';
 import * as statistikk from '../../src/pages/api/statistikk';
@@ -46,7 +47,7 @@ const DOGN = 24 * 60 * 60 * 1000;
 const MAKS_BODY = 512 * 1024;
 /** Nettsidens API-filer, på samme adresser som der */
 const RUTER: Record<string, any> = {
-  rom: romNytt, tv, gjeng, 'gjeng/vis': gjengVis, 'konto/pynt': pynt, 'konto/brukernavn': brukernavn, 'konto/stokker': stokker, 'konto/data': kontodata,
+  rom: romNytt, tv, gjeng, 'gjeng/vis': gjengVis, 'konto/pynt': pynt, 'konto/brukernavn': brukernavn, 'konto/stokker': stokker, 'konto/data': kontodata, 'konto/samlet': kontoSamlet,
   verv, 'verv/fullfor': vervFullfor, statistikk,
   'pluss/status': plussStatus, 'pluss/gratis': plussGratis, 'pluss/kode': plussKode, 'pluss/apple': plussApple,
 };
