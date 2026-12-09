@@ -99,11 +99,7 @@ extension HarFigurer {
 extension View {
     /// Den lille kapselknappen øverst i lekene (Stua, Mer)
     func liten(_ t: String, _ sym: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 5) { Image(systemName: sym).font(.system(size: 13, weight: .bold)); Text(t).font(.archivo(13, vekt: 800)) }
-                .padding(.horizontal, 11).frame(height: 34)
-                .background(Capsule().fill(Tema.kort)).overlay(Capsule().stroke(Tema.blekk, lineWidth: 2))
-        }.buttonStyle(.plain)
+        LitenKnapp(t: t, sym: sym, action: action)
     }
 }
 
@@ -112,6 +108,25 @@ extension View {
     static let delt = Utdeling()
     @Published var n = 0
     @Published var tekst = "Del ut"
+}
+
+/// Kapselknappen øverst i lekene. Når «Del ut» også står i toppen, viser den bare symbolet – ellers blir det så trangt
+/// at teksten brekkes («St ua») og lekenavnet kuttes.
+struct LitenKnapp: View {
+    @ObservedObject private var ut = Utdeling.delt
+    let t: String
+    let sym: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: sym).font(.system(size: 13, weight: .bold))
+                if ut.n == 0 { Text(t).font(.archivo(13, vekt: 800)).lineLimit(1).fixedSize() }
+            }
+            .padding(.horizontal, 11).frame(height: 34)
+            .background(Capsule().fill(Tema.kort)).overlay(Capsule().stroke(Tema.blekk, lineWidth: 2))
+        }.buttonStyle(.plain).accessibilityLabel(t)
+    }
 }
 
 /// «Del ut N» i toppen av en lek – gul, så den synes etter et riktig svar. Trykket åpner nettsidens del ut-ark («del-ut»),
