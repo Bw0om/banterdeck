@@ -264,9 +264,27 @@ final class SdModell: HarFigurer {
             if !ok { Haptikk.melding(.error) }
         }
     }
-    /// Skrivingen: nettsidens skjema åpnes som iPhone-dialog
+    /// Skrivingen: kortet i iPhonens dialog, og rett til rommet (skriv, med mottakeren som er valgt).
+    /// Uten plass i rommet: nettsidens skjema.
     func skjema(_ id: String) {
         Haptikk.trykk()
+        if kobling.direkte {
+            let en: Bool = kobling.rom.lang == "en"
+            let valgt: String = d?.tilValgt ?? ""
+            let til: String = valgt.isEmpty ? "alle" : valgt
+            let plass: String = (d?.plass ?? "").isEmpty ? (en ? "Write a card …" : "Skriv et kort …") : (d?.plass ?? "")
+            let felt = SkriveDialog.Felt(navn: "tekst", plass: plass, maks: 140, verdi: "")
+            SkriveDialog.vis(tittel: en ? "The card" : "Kortet", felter: [felt], knapp: en ? "Send" : "Send", avbryt: en ? "Cancel" : "Avbryt") { [weak self] svar in
+                let tekst: String = String((svar["tekst"] ?? "").prefix(140))
+                guard let self, !tekst.isEmpty else { return }
+                let h: [String: Any] = ["handling": "skriv", "tekst": tekst, "til": til]
+                Task { @MainActor in
+                    let ok: Bool = await self.kobling.gjor(h, ellers: "")
+                    if !ok { Haptikk.melding(.error) }
+                }
+            }
+            return
+        }
         guard let data = try? JSONSerialization.data(withJSONObject: [id]), let json = String(data: data, encoding: .utf8) else { return }
         nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.skjema(\(json)[0])", completionHandler: nil)
     }

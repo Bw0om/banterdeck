@@ -345,12 +345,26 @@ final class NrModell: HarFigurer {
     /// Stua, Mer og Del ut i topplinjen: rommets egne knapper, som nettsiden fortsatt eier
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
-        guard let data = try? JSONSerialization.data(withJSONObject: [g, attrs]), let json = String(data: data, encoding: .utf8) else { return }
-        nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
+        kobling.trykkNett(g, attrs)
     }
-    /// Fritt svar: nettsidens skjema åpnes som iPhone-dialog (til den felles native skrivedialogen er på plass)
+    /// Fritt svar: iPhonens dialog, og svaret rett til rommet (nr-svar). Uten plass i rommet: nettsidens skjema.
     func skjema(_ id: String) {
         Haptikk.trykk()
+        if kobling.direkte {
+            let en: Bool = kobling.rom.lang == "en"
+            let mitt: String = d?.spm?.mitt ?? ""
+            let felt = SkriveDialog.Felt(navn: "v", plass: en ? "Type your answer" : "Skriv svaret ditt", maks: 80, verdi: mitt)
+            SkriveDialog.vis(tittel: en ? "Your answer" : "Svaret ditt", felter: [felt], knapp: "Send", avbryt: en ? "Cancel" : "Avbryt") { [weak self] svar in
+                let v: String = String((svar["v"] ?? "").prefix(80))
+                guard let self, !v.isEmpty else { return }
+                let h: [String: Any] = ["handling": "nr-svar", "v": v]
+                Task { @MainActor in
+                    let ok: Bool = await self.kobling.gjor(h, ellers: "")
+                    if !ok { Haptikk.melding(.error) }
+                }
+            }
+            return
+        }
         guard let data = try? JSONSerialization.data(withJSONObject: [id]), let json = String(data: data, encoding: .utf8) else { return }
         nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.skjema(\(json)[0])", completionHandler: nil)
     }

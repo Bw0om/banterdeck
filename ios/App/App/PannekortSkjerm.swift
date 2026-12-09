@@ -249,8 +249,27 @@ final class PkModell: HarFigurer {
             if !ok { Haptikk.melding(.error) }
         }
     }
+    /// Ordet til den du har fått: iPhonens dialog, og svaret rett til rommet (pk-skriv). Uten plass i rommet: nettsidens skjema.
     func skjema(_ id: String) {
         Haptikk.trykk()
+        if kobling.direkte {
+            let en: Bool = kobling.rom.lang == "en"
+            let harOrd: Bool = d?.skriv?.skrevet ?? false
+            let tittel: String = en ? "Person, character or thing" : "Person, figur eller ting"
+            let plass: String = harOrd ? (en ? "Change word …" : "Bytt ord …") : (en ? "E.g. Elvis" : "F.eks. Elvis")
+            let knapp: String = harOrd ? (en ? "Change" : "Bytt") : (en ? "Slap it on" : "Klask den på")
+            let felt = SkriveDialog.Felt(navn: "tekst", plass: plass, maks: 40, verdi: "")
+            SkriveDialog.vis(tittel: tittel, felter: [felt], knapp: knapp, avbryt: en ? "Cancel" : "Avbryt") { [weak self] svar in
+                let tekst: String = String((svar["tekst"] ?? "").prefix(40))
+                guard let self, !tekst.isEmpty else { return }
+                let h: [String: Any] = ["handling": "pk-skriv", "tekst": tekst, "kat": ""]
+                Task { @MainActor in
+                    let ok: Bool = await self.kobling.gjor(h, ellers: "")
+                    if !ok { Haptikk.melding(.error) }
+                }
+            }
+            return
+        }
         guard let data = try? JSONSerialization.data(withJSONObject: [id]), let json = String(data: data, encoding: .utf8) else { return }
         nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.skjema(\(json)[0])", completionHandler: nil)
     }
