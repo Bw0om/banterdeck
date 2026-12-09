@@ -3999,6 +3999,7 @@ export function startRom(LEKNAVN, LANG) {
       kanPasse: jeg && b.length > 0, vertPass: !jeg && !ferdig && vert && b.length ? T('Pass for ', 'Pass for ') + navn(s.tur) : '',
       titler: [], slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
+    skjermRom(d, jobber);   // nyere app: leser rommet og sender legg og pass selv
     var slutt = Promise.resolve();
     if (ferdig) {
       var dr = s.drikk || { drikker: [] }, nf = s.ferdige.length;
