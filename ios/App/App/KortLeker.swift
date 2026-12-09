@@ -503,7 +503,7 @@ enum Kategorier: KortLek {
 }
 
 /// Vanlige kort: ett kort om gangen, og den som kan, trekker neste (slutten av kortSpill i rom.js).
-/// Står sist i KortLeker.alle – lekene med egne regler får velge først. Ring of Fire tegner nettsiden.
+/// Står sist i KortLeker.alle – lekene med egne regler får velge først.
 enum VanligKort: KortLek {
     static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
         if k.s["ring"]?.bool == true || k.s["lek"]?.tekst == "ring-of-fire" { return nil }
@@ -649,5 +649,53 @@ enum Latbekjennelsen: KortLek {
             return ["handling": g, "nr": nr, "_lyd": "pop"]
         default: return nil
         }
+    }
+}
+
+/// Ring of Fire uten ringen («Enkel – trykk for neste kort»): kortet med regelen, hvem som trakk, kongene og makkerne
+/// (kortSpill og makkerHtml i rom.js). Selve ringen har sin egen skjerm; vertens «Kortregler» ligger på nettsiden.
+enum RingOfFire: KortLek {
+    static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
+        guard k.s["lek"]?.tekst == "ring-of-fire", k.s["ring"]?.bool != true else { return nil }
+        guard let kort = k.s["kort"], let regel = kort["regel"]?.tekst, !regel.isEmpty else { return nil }
+        let T = k.T
+        let igjen: Int = max(0, k.antall - k.pos - 1)
+        let konger = Int(k.s["konger"]?.tall ?? 0)
+        var ut: [[String: Any]] = []
+        ut.append(Blokk.topp("Ring of Fire", "\(igjen)" + T(" kort igjen", " cards left")))
+        if let hvem = kort["hvem"]?.tekst, !hvem.isEmpty { ut.append(Blokk.tekst(T("Trekker", "Drawing") + ": " + hvem, "etikett")) }
+        let hjorne: String = ((kort["v"]?.tekst ?? "") + " " + (kort["s"]?.tekst ?? "")).trimmingCharacters(in: .whitespaces)
+        ut.append(Blokk.kort(regel, pre: hjorne, under: kort["tekst"]?.tekst ?? "", stil: kort["rod"]?.bool == true ? "rod" : ""))
+        ut.append(Blokk.tekst("\(konger)/4" + T(" konger", " kings")))
+
+        // Åtteren: den som trakk, velger makker (verten kan velge for hen)
+        if let velger = k.s["velgMakker"]?.tekst, !velger.isEmpty {
+            if velger == k.meg || k.vert {
+                let tittel: String = velger == k.meg ? T("Velg makkeren din", "Pick your mate") : k.navn(velger) + T(" velger makker", " picks a mate")
+                ut.append(Blokk.tekst("🤝 " + tittel, "etikett"))
+                var knapper: [[String: Any]] = []
+                for p in k.t.spillere where p.id != velger {
+                    var kn = Blokk.knapp("rof-makker", p.navn, attrs: ["paa": p.id])
+                    kn["png"] = k.png(p.id)
+                    knapper.append(kn)
+                }
+                ut.append(["type": "hoder", "fasit": false, "knapper": knapper])
+            } else {
+                ut.append(Blokk.tekst("🤝 " + k.navn(velger) + T(" velger makker …", " is picking a mate …")))
+            }
+        }
+        var par: [String] = []
+        for m in k.s["makkere"]?.liste ?? [] {
+            let to = k.ider(m)
+            if to.count == 2 { par.append(k.navn(to[0]) + " ↔ " + k.navn(to[1])) }
+        }
+        if !par.isEmpty { ut.append(Blokk.tekst("🤝 " + par.joined(separator: " · "))) }
+        ut.append(Blokk.videre(k, T("Neste kort", "Next card")))
+        return ut
+    }
+
+    static func handling(_ g: String, _ attrs: [String: String], _ k: LekKontekst) -> [String: Any]? {
+        guard g == "rof-makker", let paa = attrs["paa"], !paa.isEmpty else { return nil }
+        return ["handling": "rof-makker", "paa": paa, "_lyd": "pop"]
     }
 }
