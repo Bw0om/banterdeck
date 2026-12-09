@@ -9,6 +9,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Simulator-sjekken: RomKlient prøver seg mot serveren og sanntid (skriver til sjekk.log)
         RomKlientSjekk.kjor()
+        FigurTegner.selvtest()
         return true
     }
 

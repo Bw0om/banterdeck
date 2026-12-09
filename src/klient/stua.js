@@ -294,6 +294,8 @@ export function utseende(id, pynt) {
   if (har === topp) har = B;
   return medValg({ topp, hud: HUD[v(HUD.length, 9)], h: har, haar: HAARTYPE[v(HAARTYPE.length, 13)], oyne: OYETYPE[v(OYETYPE.length, 17)], munn: MUNNTYPE[v(MUNNTYPE.length, 21)] }, pynt);
 }
+/** Tabellene hodene bygges av – appen tegner de samme hodene selv (scripts/bygg-figur.mjs lager FigurData.swift av dem). */
+export const HODE_DATA = { blekk: B, bak: HODE_BAK, haar: HODE_HAAR, munn: HODE_MUNN, topp: TOPP, hud: HUD, haarfarge: HAARF, haartype: HAARTYPE, oyetype: OYETYPE, munntype: MUNNTYPE, valg: Object.keys(HAAR) };
 /** Frisyre og farger brukeren har valgt, oppå utseendet fra id-en. Trygt å kalle flere ganger. */
 export function medValg(p, pynt) {
   if (!pynt) return p;

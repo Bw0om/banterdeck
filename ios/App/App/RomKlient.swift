@@ -606,6 +606,16 @@ final class LekKobling {
         } else if !koblet {
             hentPlass()
         }
+        fyllHoder()
+    }
+
+    /// Hodene appen tegner selv (FigurTegner) for dem nettsiden ikke har sendt bilde av
+    private func fyllHoder() {
+        guard let t = rom.tilstand else { return }
+        var mangler: Bool = false
+        for p in t.spillere where (hoder[p.id]?["n"] ?? "").isEmpty { mangler = true }
+        guard mangler else { return }
+        for (id, h) in FigurTegner.hoder(t) where (hoder[id]?["n"] ?? "").isEmpty { hoder[id] = h }
     }
 
     /// Rommet når det er hentet og viser denne leken (`type` som i rom.ts)
@@ -644,7 +654,7 @@ final class LekKobling {
 
     private func koble(_ kode: String, _ meg: RomKlient.Meg, _ lang: String) {
         koblet = true
-        rom.endret = { [weak self] _ in MainActor.assumeIsolated { self?.endret() } }
+        rom.endret = { [weak self] _ in MainActor.assumeIsolated { self?.fyllHoder(); self?.endret() } }
         rom.bruk(kode: kode, meg: meg, lang: lang)
     }
 
