@@ -646,11 +646,8 @@ final class LekKobling {
         nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
     }
 
-    /// Nettsidens lyd for en egen, åpen handling (eldre rom.js har ikke __mvLek.lyd: da blir det stille)
-    func lyd(_ n: String) {
-        guard let data = try? JSONSerialization.data(withJSONObject: [n]), let json = String(data: data, encoding: .utf8) else { return }
-        nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.lyd && window.__mvLek.lyd.apply(null, \(json))", completionHandler: nil)
-    }
+    /// Lyden for en egen, åpen handling – appen spiller den selv (Lyd.swift)
+    func lyd(_ n: String, tall: Int? = nil) { Lyd.spill(n, tall: tall) }
 
     private func koble(_ kode: String, _ meg: RomKlient.Meg, _ lang: String) {
         koblet = true
