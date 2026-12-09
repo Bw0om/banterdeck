@@ -38,6 +38,14 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
     const r = await db.prepare('INSERT INTO profiler (user_id, brukernavn, laget) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(a.p_user, a.p_brukernavn, naa()).run();
     return r.meta.changes > 0;
   },
+  /** Velg eller bytt brukernavn. false hvis noen andre har det (store og små bokstaver teller likt). */
+  async endre_brukernavn(db, a) {
+    if (await db.prepare('SELECT 1 FROM profiler WHERE lower(brukernavn) = lower(?) AND user_id != ?').bind(a.p_brukernavn, a.p_user).first()) return false;
+    try {
+      await db.prepare('INSERT INTO profiler (user_id, brukernavn, laget) VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET brukernavn = excluded.brukernavn').bind(a.p_user, a.p_brukernavn, naa()).run();
+      return true;
+    } catch { return false; }   // noen andre rakk å ta det i samme øyeblikk
+  },
   async pynt_hent(db, a) {
     const [l, p] = await db.batch<any>([
       db.prepare('SELECT id FROM pynt WHERE user_id = ? ORDER BY tid').bind(a.p_user),
@@ -76,7 +84,9 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
   },
   async pluss_gratis(db, a) {
     const r = await db.prepare('SELECT gratis_brukt FROM pluss WHERE user_id = ?').bind(a.p_user).first<any>();
-    if (!(r && r.gratis_brukt)) await plussLegg(db, a.p_user, DOGN, ', gratis_brukt = 1');
+    // Brukt før: svaret sier nei (som hos Supabase), selv om Pluss ellers er aktiv
+    if (r && r.gratis_brukt) return { aktiv: false, grunn: 'brukt' };
+    await plussLegg(db, a.p_user, DOGN, ', gratis_brukt = 1');
     return plussStatus(db, a.p_user);
   },
   async kveldspass_bruk(db, a) {
@@ -185,7 +195,33 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
       .bind(a.p_kveld, a.p_gjeng, a.p_user).run()).meta.changes > 0;
   },
 
+  // ---------- kjøp (Apple): samme kjøp gir Pluss bare én gang ----------
+  async betaling_hent(db, a) {
+    return (await db.prepare('SELECT * FROM betalinger WHERE ref = ?').bind(a.p_ref).first<any>()) || null;
+  },
+  async betaling_lag(db, a) {
+    await db.prepare('INSERT INTO betalinger (ref, user_id, produkt, belop_ore, laget) VALUES (?, ?, ?, ?, ?)').bind(a.p_ref, a.p_user, a.p_produkt, a.p_belop, naa()).run();
+    return null;
+  },
+  async betaling_fullfor(db, a) {
+    const b = await db.prepare("UPDATE betalinger SET status = 'fullfort', fullfort = ? WHERE ref = ? AND status = 'startet' RETURNING *").bind(naa(), a.p_ref).first<any>();
+    if (b && b.user_id) await plussLegg(db, b.user_id, (b.produkt === 'aar' ? 365 : 1) * DOGN);
+    return (await db.prepare('SELECT * FROM betalinger WHERE ref = ?').bind(a.p_ref).first<any>()) || null;
+  },
+
+  // ---------- det romverten ikke har: varsler i nettleseren og børsstatistikk ----------
+  gjeng_varsel_mottakere: async () => [],
+  gjeng_varsel_lagre: async () => null,
+  gjeng_varsel_fjern: async () => null,
+  bors_stat_logg: async () => null,
+  bors_egen_logg: async () => null,
+
   // ---------- telling uten navn ----------
+  async registrer_spilt(db, a) {
+    await db.prepare('INSERT INTO spilt (dag, type, ref, antall) VALUES (?, ?, ?, 1) ON CONFLICT (dag, type, ref) DO UPDATE SET antall = antall + 1')
+      .bind(naa().slice(0, 10), String(a.p_type), String(a.p_ref)).run();
+    return null;
+  },
   async logg_rom(db, a) {
     await db.prepare('INSERT INTO rom_logg (dag, hva, ref, antall) VALUES (?, ?, ?, 1) ON CONFLICT (dag, hva, ref) DO UPDATE SET antall = antall + 1')
       .bind(naa().slice(0, 10), String(a.p_hva), String(a.p_ref).slice(0, 40)).run();

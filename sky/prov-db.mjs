@@ -28,7 +28,7 @@ x = await rpc('pluss_gratis', { p_user: A });
 const forste = Date.parse(x.til);
 sjekk('pluss_gratis: ett døgn', x.aktiv && x.gratisBrukt && Math.abs(forste - Date.now() - 864e5) < 5000, x);
 x = await rpc('pluss_gratis', { p_user: A });
-sjekk('pluss_gratis: bare én gang', Date.parse(x.til) === forste, x);
+sjekk('pluss_gratis: bare én gang', x.aktiv === false && x.grunn === 'brukt' && Date.parse((await rpc('pluss_status', { p_user: A })).til) === forste, x);
 x = await rpc('pluss_gi', { p_user: A, p_dager: 30 });
 sjekk('pluss_gi: legges oppå det som er', Math.abs(Date.parse(x.til) - forste - 30 * 864e5) < 5000, x);
 sjekk('kveldspass_bruk: ingen pass', (await rpc('kveldspass_bruk', { p_user: A })).ok === false);

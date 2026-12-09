@@ -41,9 +41,9 @@ await vent(400);
 sjekk('start over HTTP', st.status === 200 && st.d.spill?.type === 'overunder');
 sjekk('begge ser leken på linja', inn.vert.at(-1)?.spill?.navn === 'Over eller under' && inn.gjest.at(-1)?.spill?.navn === 'Higher or lower', inn.gjest.at(-1)?.spill?.navn);
 
-// Handling på linja, og avvisninger
-gjest.send(JSON.stringify({ handling: 'start', lek: 'overunder' })); await vent(300);
-sjekk('gjest kan ikke starte (linje)', inn.gjest.at(-1)?.feil === 'bare-vert', inn.gjest.at(-1)?.melding);
+// Avvisninger (handlinger går over HTTP – linja er bare for å få rommet)
+const gs = await http('POST', '/api/rom/' + r.kode, { handling: 'start', lek: 'overunder', id: g.id, pollett: g.pollett });
+sjekk('gjest kan ikke starte', gs.d?.feil === 'bare-vert', gs.d?.melding);
 const feilP = await http('POST', '/api/rom/' + r.kode, { handling: 'slurk', id: r.id, pollett: 'feil' });
 sjekk('feil pollett avvises (HTTP)', feilP.status === 403 && feilP.d.feil === 'ikke-med');
 const ukjent = await http('GET', '/api/rom/ZZZZZ?lang=en');
