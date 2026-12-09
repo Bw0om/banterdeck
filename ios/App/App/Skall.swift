@@ -561,6 +561,12 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         }
         fram(degVert?.view.superview)
     }
+    /// Ny side i Deg-fanen. Er det kontosidens forside som lastes (på nytt), blir Deg-skjermen stående til siden sier noe annet
+    func nySideIDeg(_ i: Int) {
+        let u = visninger[i]?.webView?.url
+        if !Self.erKontosti(u?.path ?? "", del: u?.fragment) { skjulDeg() }
+        skjulGjeng()
+    }
     /// Siden i Deg-fanen byttet (gjengene, statistikken …): nettsiden tar over til kontosiden sier «deg» igjen
     func skjulDeg() { fjernOverlegg(&degVert); if let j = faner.firstIndex(of: "deg") { settDekket(j, false) } }
 
@@ -1081,12 +1087,7 @@ public class SkallPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             if let l = call.getString("lang"), l == "no" || l == "en" { s.spraak = l }
             let i = s.fane(for: vc)
-            if let i = i, s.faner[i] == "deg" {
-                // Kontosidens forside lastes (på nytt): Deg-skjermen blir stående til siden sier noe annet
-                let u = s.visninger[i]?.webView?.url
-                if !SkallViewController.erKontosti(u?.path ?? "", del: u?.fragment) { s.skjulDeg() }
-                s.skjulGjeng()
-            }   // ny side i Deg-fanen: kontosiden sier «deg» igjen når den er tilbake
+            if let i = i, s.faner[i] == "deg" { s.nySideIDeg(i) }   // ny side i Deg-fanen: kontosiden sier «deg» igjen når den er tilbake
             if let i = i, s.faner[i] == "leker" { s.skjulLeker() }   // en lekeside: lista sier «leker» igjen når du er tilbake
             // rull: simulator-sjekken ber nettsiden bla nedover, så bildet viser linja i krympet stand
             let env = ProcessInfo.processInfo.environment
