@@ -5,8 +5,11 @@ import Base from '../../layouts/Base.astro';
 import Icon from '../Icon.astro';
 import { PAKKER } from '../../lib/rom';
 import type { Lang } from '../../lib/i18n';
+import { supabaseUrl } from '../../config';
 const { lang = 'no' } = Astro.props as { lang?: Lang };
 const no = lang === 'no';
+// Kjøp på nett (Vipps) finnes bare der den gamle databasen er koblet til. Hos Cloudflare kjøpes Pluss i appen.
+const nettkjop = Boolean(supabaseUrl());
 // Pakkene med navn og beskrivelse på riktig språk (kortene selv hentes fra serveren).
 const pakker = PAKKER.map((p) => ({
   id: p.pakke,
@@ -60,19 +63,19 @@ const antKort = pakker.reduce((sum, p) => sum + p.antall, 0);
   <section class="pluss-priser" id="priser">
     <article class="pluss-pris">
       <b>{no ? 'Kveldspass' : 'Night pass'}</b><span class="pluss-kr">{no ? '29 kr' : '29 NOK'}</span><small>{no ? '24 timer. Perfekt til én fest.' : '24 hours. Perfect for one party.'}</small>
-      <button class="btn gold" type="button" data-kjop="kveld">{no ? 'Kjøp med Vipps' : 'Buy with Vipps'}</button>
+      {nettkjop && <button class="btn gold" type="button" data-kjop="kveld">{no ? 'Kjøp med Vipps' : 'Buy with Vipps'}</button>}
     </article>
     <article class="pluss-pris beste">
       <span class="pluss-merke">{no ? 'Best verdi' : 'Best value'}</span>
       <b>{no ? 'Årspass' : 'Year pass'}</b><span class="pluss-kr">{no ? '199 kr' : '199 NOK'}</span><small>{no ? 'Et helt år – billigere enn 7 kvelder.' : 'A whole year – cheaper than 7 nights.'}</small>
-      <button class="btn gold" type="button" data-kjop="aar">{no ? 'Kjøp med Vipps' : 'Buy with Vipps'}</button>
+      {nettkjop && <button class="btn gold" type="button" data-kjop="aar">{no ? 'Kjøp med Vipps' : 'Buy with Vipps'}</button>}
     </article>
-    {no
+    {!nettkjop ? <p class="small bare-nett">{no ? 'Pluss kjøpes i Mittvors-appen. Har du en gavekode, kan du løse den inn der.' : 'Pluss is bought in the Mittvors app. If you have a gift code, you can redeem it there.'}</p> : no
       ? <label class="pluss-samtykke bare-nett"><input type="checkbox" id="samtykke"><span>Jeg vil at Pluss starter med en gang, og forstår at angreretten da faller bort. Jeg har lest <a href="/no/vilkar">salgsvilkårene</a>.</span></label>
       : <label class="pluss-samtykke bare-nett"><input type="checkbox" id="samtykke"><span>I want Pluss to start right away, and I understand that I then lose my right of withdrawal. I have read the <a href="/terms">terms of sale</a>.</span></label>}
     <p class="small bare-app">{no ? 'Kjøp av Pluss kommer i appen. Prøv gratis-kvelden virker som før.' : 'Buying Pluss is coming to the app. The free night works as before.'}</p>
-    <p class="small bare-nett">{no ? 'Engangskjøp – ingenting fornyes av seg selv. Tiden legges til hvis du allerede har Pluss.' : 'One-off purchase – nothing renews automatically. The time is added on if you already have Pluss.'}</p>
-    {!no && <p class="small">Payment is by Vipps, the Norwegian mobile payment app – it requires a Norwegian Vipps account. Gift codes and free nights from referrals work for everyone.</p>}
+    {nettkjop && <p class="small bare-nett">{no ? 'Engangskjøp – ingenting fornyes av seg selv. Tiden legges til hvis du allerede har Pluss.' : 'One-off purchase – nothing renews automatically. The time is added on if you already have Pluss.'}</p>}
+    {nettkjop && !no && <p class="small">Payment is by Vipps, the Norwegian mobile payment app – it requires a Norwegian Vipps account. Gift codes and free nights from referrals work for everyone.</p>}
     <p class="formmsg" id="kjopMsg" role="status" aria-live="polite"></p>
     <p><a class="btn ghost" id="kvLenke" href="#" hidden>{no ? 'Se kvitteringen (lagre som PDF)' : 'See the receipt (save as PDF)'}</a></p>
   </section>

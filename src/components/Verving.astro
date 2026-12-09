@@ -53,7 +53,8 @@
   /** Skjema for å invitere på e-post. Innlogget: siden sender fra post@mittvors.no. Ellers: åpner e-postappen. */
   function epostSkjema(url, tekst) {
     if (!ark) return;
-    var K = window.BDKonto, inne = !!(K && K.les && K.les());
+    // Apple-kontoer (hos Cloudflare) sender ikke e-post fra serveren: de får telefonens e-postapp, som gjester
+    var K = window.BDKonto, inne = !!(K && K.les && K.les() && !K.les().sky);
     var navn = ''; try { navn = JSON.parse(localStorage.getItem('bd_mittnavn') || '""') || ''; } catch (e) {}
     var inn = ark.querySelector('.del-ark-innhold');
     inn.innerHTML = '<div class="del-ark-topp"><h2>' + L('Inviter på e-post', 'Invite by email') + '</h2><button class="linkbtn" data-d="lukk" type="button">' + L('Lukk', 'Close') + '</button></div>' +
