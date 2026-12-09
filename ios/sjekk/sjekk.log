@@ -1,19 +1,69 @@
+22:55:45 swift romklient: laget rom DPGW v1, 1 spiller, vert=true, leker=5
+22:55:46 swift romklient: sanntid koblet
+22:55:47 swift romklient: gjest med, ser 2 spillere
+22:55:47 swift romklient: verten ser 2 spillere, sanntidsvarsler=1 – OK
+22:55:47 swift romklient: ukjent handling ga feil som ventet: ukjent-handling (400): Det gikk ikke.
+22:55:53 side /no/rom klasser=is-mobile is-ios is-app is-standalone har-skall
+22:55:54 swift startskjerm: W=0 H=0 safe=0/0 global=62 kort=true
+22:55:54 swift plass: topp=186 bredde=364
+22:55:59 skjermer: hendelse:start start>ok leker=- klasser=is-mobile is-ios is-app is-standalone har-skall start-nativ
+22:55:59 startstua: 186,19 364x300 pos=fixed topp-var=186px bredde-var=364px __mvStart=true sat=
+22:55:59 etter 6s: stue-svg=mangler main-topp=0 safe-top= main-padding=76px helt-topp=- body-bg=rgb(255, 91, 31) html-bg=rgb(255, 91, 31) vw=402x874 ressurser-feilet=[]
+22:56:07 etter 14s: skjermer: hendelse:start start>ok leker=-
+23:22:26 side /no/rom klasser=is-mobile is-ios is-app is-standalone har-skall
+23:22:26 side /no/rom klasser=is-mobile is-ios is-app is-standalone har-skall i-rom
+23:22:27 side /no/drinking-games klasser=is-mobile is-ios is-app is-standalone har-skall
+23:22:33 skjermer: leker> hendelse:leker leker>okok leker=meldt n=64 png=28 klasser=is-mobile is-ios is-app is-standalone har-skall
+23:22:33 startstua: mangler __mvStart=false sat=
+23:22:33 etter 6s: stue-svg=mangler main-topp=0 safe-top= main-padding=76px helt-topp=- body-bg=rgb(255, 248, 238) html-bg=rgba(0, 0, 0, 0) vw=402x874 ressurser-feilet=["/api/populaert"]
+23:22:41 etter 14s: skjermer: leker> hendelse:leker leker>okok leker=meldt n=64 png=28
+23:23:47 skjermer: hendelse:rom(venter) rom>ok hendelse:en en>ok leker=- klasser=is-mobile is-ios is-app is-standalone har-skall i-rom i-spill
+23:23:47 startstua: mangler __mvStart=false sat=
+23:23:47 etter 6s: stue-svg=mangler main-topp=0 safe-top= main-padding=62px helt-topp=- body-bg=rgb(255, 248, 238) html-bg=rgba(0, 0, 0, 0) vw=402x539 ressurser-feilet=["/api/rom/TCQB?v=0"]
+23:23:47 etter 14s: skjermer: hendelse:rom(venter) rom>ok hendelse:en en>ok leker=-
+23:24:15 side /no/drinking-games/gris klasser=is-mobile is-ios is-app is-standalone har-skall
+23:24:21 skjermer: lekeside>ok leker=- klasser=is-mobile is-ios is-app is-standalone har-skall
+23:24:21 startstua: mangler __mvStart=false sat=
+23:24:21 etter 6s: stue-svg=mangler main-topp=0 safe-top= main-padding=76px helt-topp=- body-bg=rgb(255, 248, 238) html-bg=rgba(0, 0, 0, 0) vw=402x874 ressurser-feilet=["/api/spilt"]
+23:24:29 etter 14s: skjermer: lekeside>ok leker=-
+23:24:50 AVVIST Skipping view transition because skipTransition() was called.
+23:25:10 side /no/drinking-games/over-eller-under klasser=is-mobile is-ios is-app is-standalone har-skall
+23:25:16 skjermer: lekeside>ok hendelse:verktoy verktoy>ok leker=- klasser=is-mobile is-ios is-app is-standalone har-skall lek-verktoy
+23:25:16 startstua: mangler __mvStart=false sat=
+23:25:16 etter 6s: stue-svg=mangler main-topp=0 safe-top= main-padding=76px helt-topp=- body-bg=rgb(255, 248, 238) html-bg=rgba(0, 0, 0, 0) vw=402x874 ressurser-feilet=["/api/spilt"]
+23:25:23 AVVIST Skipping view transition because skipTransition() was called.
+23:25:51 side /no/rom klasser=is-mobile is-ios is-app is-standalone har-skall
+23:25:51 side /no/rom klasser=is-mobile is-ios is-app is-standalone har-skall i-rom
+23:25:52 side /no/account klasser=is-mobile is-ios is-app is-standalone har-skall
+23:25:58 skjermer: hendelse:deg deg>ok leker=- klasser=is-mobile is-ios is-app is-standalone har-skall
+23:25:58 startstua: mangler __mvStart=false sat=
+23:25:58 etter 6s: stue-svg=mangler main-topp=0 safe-top= main-padding=76px helt-topp=- body-bg=rgb(255, 248, 238) html-bg=rgba(0, 0, 0, 0) vw=402x874 ressurser-feilet=[]
+23:26:04 skjermer: hendelse:rom(venter) rom>ok hendelse:en en>ok leker=- klasser=is-mobile is-ios is-app is-standalone har-skall i-rom i-spill
+23:26:04 startstua: mangler __mvStart=false sat=
+23:26:04 etter 6s: stue-svg=mangler main-topp=0 safe-top= main-padding=62px helt-topp=- body-bg=rgb(255, 248, 238) html-bg=rgba(0, 0, 0, 0) vw=402x874 ressurser-feilet=["/api/rom/TCQB?v=0"]
+23:26:05 etter 14s: skjermer: hendelse:rom(venter) rom>ok hendelse:en en>ok leker=-
+23:26:06 etter 14s: skjermer: hendelse:deg deg>ok leker=-
 ----- etter ny installasjon -----
-07:54:05 swift romklient: laget rom NLBM v1, 1 spiller, vert=true, leker=5
-07:54:07 swift romklient: sanntid koblet
-07:54:07 swift romklient: gjest med, ser 2 spillere
-07:54:08 swift romklient: verten ser 2 spillere, sanntidsvarsler=1 – OK
-07:54:08 swift romklient: ukjent handling ga feil som ventet: ukjent-handling (400): Det gikk ikke.
-07:54:10 side /no/rom klasser=is-mobile is-ios is-app is-standalone har-skall
-07:54:11 swift startskjerm: W=0 H=0 safe=0/0 global=62 kort=true
-07:54:11 swift plass: topp=186 bredde=364
-07:54:17 skjermer: hendelse:start start>ok leker=- klasser=is-mobile is-ios is-app is-standalone har-skall start-nativ
-07:54:17 startstua: 186,19 364x300 pos=fixed topp-var=186px bredde-var=364px __mvStart=true sat=
-07:54:17 etter 6s: stue-svg=mangler main-topp=0 safe-top= main-padding=76px helt-topp=- body-bg=rgb(255, 91, 31) html-bg=rgb(255, 91, 31) vw=402x874 ressurser-feilet=[]
-07:54:24 etter 14s: skjermer: hendelse:start start>ok leker=-
-08:05:31 side /no/rom klasser=is-mobile is-ios is-app is-standalone har-skall
-08:05:31 side /no/rom klasser=is-mobile is-ios is-app is-standalone har-skall i-rom
-08:05:37 skjermer: hendelse:rom(venter) rom>ok hendelse:lobby lobby> hendelse:lobby lobby>okok leker=- klasser=is-mobile is-ios is-app is-standalone har-skall i-rom lobby-nativ alene
-08:05:37 startstua: mangler __mvStart=false sat=
-08:05:37 etter 6s: stue-svg=mangler main-topp=0 safe-top= main-padding=76px helt-topp=- body-bg=rgb(28, 27, 31) html-bg=rgba(0, 0, 0, 0) vw=402x874 ressurser-feilet=["/api/rom/YSS6?v=0"]
-08:05:45 etter 14s: skjermer: hendelse:rom(venter) rom>ok hendelse:lobby lobby> hendelse:lobby lobby>okok leker=-
+23:27:24 swift romklient: laget rom QY75 v1, 1 spiller, vert=true, leker=5
+23:27:25 side /no/rom klasser=is-mobile is-ios is-app is-standalone har-skall start-nativ
+23:27:25 swift startskjerm: W=0 H=0 safe=0/0 global=62 kort=true
+23:27:25 swift plass: topp=186 bredde=364
+23:27:25 swift romklient: sanntid koblet
+23:27:26 swift romklient: gjest med, ser 2 spillere
+23:27:26 swift romklient: verten ser 2 spillere, sanntidsvarsler=1 – OK
+23:27:26 swift romklient: ukjent handling ga feil som ventet: ukjent-handling (400): Det gikk ikke.
+23:27:31 skjermer: hendelse:start(venter) start>ok leker=- klasser=is-mobile is-ios is-app is-standalone har-skall start-nativ
+23:27:31 startstua: 186,19 364x300 pos=fixed topp-var=186px bredde-var=364px __mvStart=true sat=
+23:27:31 etter 6s: stue-svg=mangler main-topp=0 safe-top= main-padding=76px helt-topp=- body-bg=rgb(255, 91, 31) html-bg=rgb(255, 91, 31) vw=402x874 ressurser-feilet=[]
+23:27:39 etter 14s: skjermer: hendelse:start(venter) start>ok leker=-
+23:40:40 swift ou: gjett sendt fra Swift
+23:43:18 swift opus: kast sendt fra Swift
+23:52:37 swift pk: pk-riktig sendt fra Swift
+23:54:37 swift skal: trykk sendt fra Swift – 1878 ms
+23:58:10 swift quiz: qz-sats sendt fra Swift
+23:58:33 swift quiz: qz-neste sendt fra Swift
+00:02:11 side /no/rom klasser=is-mobile is-ios is-app is-standalone har-skall
+00:02:11 side /no/rom klasser=is-mobile is-ios is-app is-standalone har-skall i-rom
+00:02:17 skjermer: hendelse:rom(venter) rom>ok hendelse:qz qz>ok leker=- klasser=is-mobile is-ios is-app is-standalone har-skall i-rom i-spill
+00:02:17 startstua: mangler __mvStart=false sat=
+00:02:17 etter 6s: stue-svg=mangler main-topp=0 safe-top= main-padding=62px helt-topp=- body-bg=rgb(28, 27, 31) html-bg=rgba(0, 0, 0, 0) vw=402x874 ressurser-feilet=["/api/rom/NSVH?v=0"]
