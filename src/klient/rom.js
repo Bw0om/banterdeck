@@ -957,7 +957,7 @@ export function startRom(LEKNAVN, LANG) {
       '<div class="rom-hode-v"><a class="rom-hjem" href="' + RUTE.hjem + '" aria-label="' + T('Til forsiden (du blir i rommet)', 'Home (you stay in the room)') + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg></a>' +
       '<div><span class="rom-etikett">' + (t.gjeng && t.gjeng.kveld ? esc(t.gjeng.navn) + ' · ' : '') + T('Rom', 'Room') + '</span><b class="rom-kode">' + esc(kode) + '</b> ' + sprakLenke('small') + '</div></div>' +
       '<span class="rom-hodeknapper">' +
-        [['hjul-aapne', klistremerke('hjul', 'rom-hk-merke'), T('Hjul', 'Wheel'), T('Straffehjulet', 'Penalty wheel')], ['tavle', klistremerke('pokal', 'rom-hk-merke'), T('Poeng', 'Score'), T('Poengtavla', 'Scoreboard')],
+        [['tavle', klistremerke('pokal', 'rom-hk-merke'), T('Poeng', 'Score'), T('Poengtavla', 'Scoreboard')],
          ['qr', ikon.qr, 'QR', T('Vis QR-kode', 'Show QR code')], ['del', ikon.del, T('Inviter', 'Invite'), T('Inviter flere', 'Invite more people')]]
          // Under leken på mobil ligger stua og resten (regler, slurker, vertens knapper) bak to knapper, så leken får hele skjermen
          .concat(t.spill ? [['stua-ark', ikon.stua, T('Stua', 'Room'), T('Stua', 'The living room')], ['mer-ark', ikon.mer, T('Mer', 'More'), T('Regler og mer', 'Rules and more')]] : []).map(function (k) {

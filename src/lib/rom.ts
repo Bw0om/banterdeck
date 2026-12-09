@@ -3427,6 +3427,8 @@ function hjulEffekt(data: any, hvem: string, tekst: string) {
   if ((m = /^drikk (\d+)/.exec(t))) giSlurker(data, hvem, +m[1]);
 }
 function spinnHjul(data: any, meg: any, h: any, erVert: boolean) {
+  // Hjulet er ikke noe man kan ta fram når som helst: det spinnes bare når Vorsbørsen er over og noen gikk konkurs
+  if (!(data.bors && data.bors.slutt && data.bors.slutt.konkurs)) return feilL('ikke-na', 'Straffehjulet kan bare spinnes når Vorsbørsen er over.', 'The penalty wheel can only be spun when the Market is over.');
   const naa = Date.now();
   if (data.hjul && naa - data.hjul.tid < 7000) return feilL('for-fort', 'Hjulet spinner allerede!', 'The wheel is already spinning!');
   const hvem = h.hvem && erVert ? String(h.hvem) : meg.id;
