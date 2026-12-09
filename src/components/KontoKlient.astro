@@ -149,24 +149,33 @@ const KEY = supabaseAnonKey();
   naarKlar(function () { var s = les(); if (s && s.refresh_token && utloper(s) - Date.now() < 10 * 60e3) oppfrisk(); });
 
   /* ---------- lagrede kortstokker ---------- */
+  /** Apple-kontoer har alt hos Cloudflare (egne /api-ruter); de gamle kontoene snakker rett med den gamle databasen. */
+  function erSky() { var s = les(); return !!(s && s.sky); }
+  function skyStokk(kropp, feil) {
+    return api('/api/konto/stokker', { method: 'POST', body: JSON.stringify(kropp) }).then(function (r) { if (!r.ok) throw new Error(feil); return r; });
+  }
   var stokker = {
     liste: function () {
+      if (erSky()) return api('/api/konto/stokker').then(function (r) { if (!r.ok) throw new Error('Fikk ikke hentet kortstokkene.'); return r.json(); });
       return sb('/rest/v1/kortstokker?select=id,navn,kort,oppdatert,delt&order=oppdatert.desc').then(function (r) {
         if (!r.ok) throw new Error('Fikk ikke hentet kortstokkene.'); return r.json();
       });
     },
     lagre: function (st) {
       var kropp = { navn: String(st.navn || 'Uten navn').slice(0, 40), kort: (st.kort || []).slice(0, 300).map(function (t) { return String(t).slice(0, 140); }), oppdatert: new Date().toISOString() };
+      if (erSky()) return skyStokk({ handling: 'lagre', id: st.id || '', navn: kropp.navn, kort: kropp.kort }, 'Fikk ikke lagret kortstokken.').then(function (r) { return r.json(); });
       var sti = '/rest/v1/kortstokker' + (st.id ? '?id=eq.' + encodeURIComponent(st.id) : '');
       return sb(sti, { method: st.id ? 'PATCH' : 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(kropp) })
         .then(function (r) { if (!r.ok) throw new Error('Fikk ikke lagret kortstokken.'); return r.json(); })
         .then(function (rader) { return rader[0]; });
     },
     del: function (id, delt) {
+      if (erSky()) return skyStokk({ handling: 'del', id: id, delt: !!delt }, 'Fikk ikke endret delingen.').then(function () {});
       return sb('/rest/v1/kortstokker?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ delt: !!delt }) })
         .then(function (r) { if (!r.ok) throw new Error('Fikk ikke endret delingen.'); });
     },
     slett: function (id) {
+      if (erSky()) return skyStokk({ handling: 'slett', id: id }, 'Fikk ikke slettet.').then(function () {});
       return sb('/rest/v1/kortstokker?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }).then(function (r) { if (!r.ok) throw new Error('Fikk ikke slettet.'); });
     }
   };
@@ -174,6 +183,7 @@ const KEY = supabaseAnonKey();
   /* ---------- kontodata: én rad i «decks» med replikker og favoritter ---------- */
   var data = {
     hent: function () {
+      if (erSky()) return api('/api/konto/data').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
       return sb('/rest/v1/decks?select=data').then(function (r) { return r.ok ? r.json() : null; })
         .then(function (rows) { return rows ? ((rows[0] && rows[0].data) || {}) : null; }).catch(function () { return null; });
     },
@@ -189,6 +199,7 @@ const KEY = supabaseAnonKey();
   function lagreNaa(endring) {
       return bruker().then(function (u) {
         if (!u) return false;
+        if (erSky()) return api('/api/konto/data', { method: 'POST', body: JSON.stringify(endring) }).then(function (r) { return r.ok; });
         return data.hent().then(function (naa) {
           if (naa === null) return false;
           var ny = Object.assign({}, naa, endring);

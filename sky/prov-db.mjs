@@ -73,6 +73,68 @@ sjekk('gjeng_slett: bare eieren, og alt ryddes', (await rpc('gjeng_slett', { p_u
 await rpc('logg_rom', { p_hva: 'lek', p_ref: 'prøve' }); await rpc('logg_rom', { p_hva: 'lek', p_ref: 'prøve' });
 x = await p.env.DB.prepare("SELECT antall FROM rom_logg WHERE ref = 'prøve' AND dag = ?").bind(new Date().toISOString().slice(0, 10)).first();
 sjekk('logg_rom teller', x && x.antall >= 2, x);
+// egne kortstokker og kontodata
+x = await rpc('kortstokk_lagre', { p_user: A, p_id: null, p_navn: 'Min stokk', p_kort: ['en', 'to'] });
+const stokk = x.id;
+sjekk('kortstokk_lagre: ny', /^[0-9a-f-]{36}$/.test(stokk) && x.kort.length === 2 && x.delt === false, x);
+x = await rpc('kortstokk_lagre', { p_user: A, p_id: stokk, p_navn: 'Nytt navn', p_kort: ['en'] });
+sjekk('kortstokk_lagre: endret', x.navn === 'Nytt navn' && x.kort.length === 1, x);
+sjekk('kortstokk_lagre: andres stokk avvises', (await rpc('kortstokk_lagre', { p_user: B, p_id: stokk, p_navn: 'Tyv', p_kort: [] })) === null);
+sjekk('delt_kortstokk: ikke delt', (await rpc('delt_kortstokk', { p_id: stokk })) === null);
+sjekk('kortstokk_del: bare eieren', (await rpc('kortstokk_del', { p_user: B, p_id: stokk, p_delt: true })) === false && (await rpc('kortstokk_del', { p_user: A, p_id: stokk, p_delt: true })) === true);
+x = await rpc('delt_kortstokk', { p_id: stokk });
+sjekk('delt_kortstokk: navn og kort, ikke eier', x.navn === 'Nytt navn' && x.kort[0] === 'en' && Object.keys(x).length === 2, x);
+x = await rpc('kortstokker_liste', { p_user: A });
+sjekk('kortstokker_liste', x.length === 1 && x[0].delt === true && (await rpc('kortstokker_liste', { p_user: B })).length === 0, x);
+sjekk('kortstokk_slett: bare eieren', (await rpc('kortstokk_slett', { p_user: B, p_id: stokk })) === false && (await rpc('kortstokk_slett', { p_user: A, p_id: stokk })) === true);
+sjekk('kontodata: tom', JSON.stringify(await rpc('kontodata_hent', { p_user: A })) === '{}');
+await rpc('kontodata_lagre', { p_user: A, p_endring: { favoritter: ['a'] } }); await rpc('kontodata_lagre', { p_user: A, p_endring: { replikker: { x: 1 } } });
+x = await rpc('kontodata_hent', { p_user: A });
+sjekk('kontodata: endringer slås sammen', x.favoritter[0] === 'a' && x.replikker.x === 1, x);
+
+// verving
+x = await rpc('verv_min', { p_user: A });
+const vervekode = x.kode;
+sjekk('verv_min: fast kode', /^[A-Z0-9]{6}$/.test(vervekode) && (await rpc('verv_min', { p_user: A })).kode === vervekode && x.antall === 0, x);
+sjekk('verv_fullfor: ukjent kode', (await rpc('verv_fullfor', { p_user: B, p_kode: 'ZZZZZ0' })).grunn === 'ukjent-kode');
+sjekk('verv_fullfor: seg selv', (await rpc('verv_fullfor', { p_user: A, p_kode: vervekode })).grunn === 'seg-selv');
+const C = 'bruker-' + crypto.randomUUID();
+sjekk('verv_fullfor: ikke spilt ennå', (await rpc('verv_fullfor', { p_user: C, p_kode: vervekode })).grunn === 'ikke-spilt');
+await p.env.DB.prepare('INSERT INTO rom_spilt (user_id, tid) VALUES (?, ?)').bind(C, new Date().toISOString()).run();
+const passFor = (await rpc('pluss_status', { p_user: A })).kveldspass;
+sjekk('verv_fullfor: ok', (await rpc('verv_fullfor', { p_user: C, p_kode: vervekode.toLowerCase() })).ok === true);
+sjekk('verv_fullfor: bare én gang', (await rpc('verv_fullfor', { p_user: C, p_kode: vervekode })).grunn === 'allerede');
+x = await rpc('verv_min', { p_user: A });
+sjekk('verving: begge fikk kveldspass', x.antall === 1 && x.kveldspass === passFor + 1 && (await rpc('pluss_status', { p_user: C })).kveldspass === 1, x);
+
+// admin, feillogg, telling
+const gk = 'BD-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+x = await rpc('gavekode_lag', { p_kode: gk.toLowerCase(), p_dager: 7, p_maks: 2, p_utloper: null, p_notat: 'prøve' });
+sjekk('gavekode_lag', x.kode === gk && x.dager === 7 && x.maks === 2, x);
+sjekk('gavekoder_liste', (await rpc('gavekoder_liste')).some((g) => g.kode === gk));
+await rpc('gavekode_slett', { p_kode: gk });
+sjekk('gavekode_slett', !(await rpc('gavekoder_liste')).some((g) => g.kode === gk));
+sjekk('admin_finn_bruker: brukernavn', (await rpc('admin_finn_bruker', { p_sok: navn.toUpperCase() })).length === 0);   // B finnes ikke i brukere-tabellen i denne prøven
+const fn = 'feil-' + crypto.randomUUID();
+await rpc('registrer_feil', { p_nokkel: fn, p_melding: 'Noe gikk galt', p_kilde: 'a.js', p_side: '/no/', p_stakk: 'x', p_nettleser: 'Chrome', p_versjon: '1', p_kontekst: '' });
+await rpc('registrer_feil', { p_nokkel: fn, p_melding: 'Noe gikk galt', p_side: '/en/' });
+x = (await rpc('feillogg_liste', { p_dager: 1 })).find((f) => f.nokkel === fn);
+sjekk('registrer_feil: telles, siste side huskes', x && x.antall === 2 && x.side === '/en/' && x.kilde === 'a.js', x);
+await rpc('feillogg_fjern', { p_nokkel: fn });
+sjekk('feillogg_fjern', !(await rpc('feillogg_liste', { p_dager: 1 })).some((f) => f.nokkel === fn));
+await rpc('registrer_spilt', { p_type: 'lek', p_ref: 'prove-pop' }); await rpc('registrer_spilt', { p_type: 'lek', p_ref: 'prove-pop' });
+x = await rpc('populaert', { p_dager: 7, p_antall: 50 });
+sjekk('populaert', x.some((r) => r.type === 'lek' && r.ref === 'prove-pop' && r.antall >= 2), x.slice(0, 3));
+x = await rpc('statistikk', { p_dager: 30 });
+sjekk('statistikk: alle feltene', Array.isArray(x.spilt) && Array.isArray(x.perDag) && Array.isArray(x.romPerDag) && Array.isArray(x.romLeker) && typeof x.kontoer === 'number' && typeof x.salgKr === 'number' && x.spilt.length > 0, Object.keys(x));
+await rpc('bors_stat_logg', { p_rader: [{ n: 'h7', q: 'Hvem?', kat: 'x', type: 'hvem', vist: 1, kjop: 3, kjopere: 2 }, { n: 'ugyldig', vist: 1 }] });
+await rpc('bors_stat_logg', { p_rader: [{ n: 'h7', vist: 1, skjedde: 1, vinnere: 2 }] });
+x = (await rpc('admin_bors_stat')).find((r) => r.nokkel === 'h7');
+sjekk('bors_stat_logg: legges sammen', x && x.vist >= 2 && x.kjop >= 3 && x.avgjort >= 1 && x.q === 'Hvem?' && !(await rpc('admin_bors_stat')).some((r) => r.nokkel === 'ugyldig'), x);
+const egen = 'Hvem prøver ' + Math.floor(Math.random() * 1e9);
+await rpc('bors_egen_logg', { p_tekst: egen, p_type: 'hvem' }); await rpc('bors_egen_logg', { p_tekst: egen.toUpperCase(), p_type: 'hvem' });
+x = (await rpc('admin_bors_egne')).filter((r) => r.tekst.toLowerCase() === egen.toLowerCase());
+sjekk('bors_egen_logg: samme tekst telles én rad', x.length === 1 && x[0].antall === 2, x);
 let kastet = false; try { await rpc('finnes_ikke', {}); } catch { kastet = true; }
 sjekk('ukjent funksjon gir feil', kastet);
 console.log(feilet ? feilet + ' FEILET' : 'Alt gikk.');

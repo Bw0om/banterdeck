@@ -108,6 +108,25 @@ if (x.d?.kobling) sjekk('storskjermen åpner rommet med PIN-en', (await http('GE
 // Rydd: gjengen slettes
 x = await http('POST', '/api/gjeng', { handling: 'slett', id: g.id }, A);
 sjekk('slette gjengen', x.status === 200 && x.d.ok, x);
+// egne kortstokker, kontodata, verving og statistikk
+sjekk('kortstokker krever innlogging', (await http('GET', '/api/konto/stokker')).status === 401);
+x = await http('POST', '/api/konto/stokker', { handling: 'lagre', navn: 'Prøvestokk', kort: ['Kort en', 'Kort to'] }, A);
+const stokkId = x.d && x.d.id;
+sjekk('lagre ny kortstokk', x.status === 200 && x.d.navn === 'Prøvestokk' && x.d.kort.length === 2 && x.cors === '*', x);
+x = await http('GET', '/api/konto/stokker', null, A);
+sjekk('lista viser stokken, ikke for andre', x.d.some((s) => s.id === stokkId) && !(await http('GET', '/api/konto/stokker', null, Bh)).d.some((s) => s.id === stokkId), x);
+sjekk('andre kan ikke endre stokken', (await http('POST', '/api/konto/stokker', { handling: 'lagre', id: stokkId, navn: 'Tyv', kort: [] }, Bh)).status === 404);
+x = await http('POST', '/api/konto/stokker', { handling: 'del', id: stokkId, delt: true }, A);
+sjekk('dele stokken', x.status === 200 && x.d.ok, x);
+x = await http('POST', '/api/konto/stokker', { handling: 'slett', id: stokkId }, A);
+sjekk('slette stokken', x.status === 200 && x.d.ok && !(await http('GET', '/api/konto/stokker', null, A)).d.some((s) => s.id === stokkId), x);
+await http('POST', '/api/konto/data', { favoritter: ['overunder'] }, A); await http('POST', '/api/konto/data', { replikker: { a: 1 } }, A);
+x = await http('GET', '/api/konto/data', null, A);
+sjekk('kontodata slås sammen', x.status === 200 && x.d.favoritter[0] === 'overunder' && x.d.replikker.a === 1, x);
+sjekk('kontodata: liste avvises', (await http('POST', '/api/konto/data', [1], A)).status === 400);
+x = await http('GET', '/api/verv', null, A);
+sjekk('min vervekode', x.status === 200 && /^[A-Z0-9]{6}$/.test(x.d.kode) && x.d.antall === 0, x);
+sjekk('statistikk: ikke for vanlige kontoer', [403].includes((await http('GET', '/api/statistikk', null, A)).status) && (await http('GET', '/api/statistikk?sjekk=1', null, A)).d.ok === false);
 sjekk('ukjent adresse gir 404', (await http('GET', '/api/finnes-ikke')).status === 404);
 await rydd();
 console.log(feilet ? feilet + ' FEILET' : 'Alt gikk.');
