@@ -1,4 +1,4 @@
-// Lager ios/App/App/FigurData.swift av hodetabellene i src/klient/stua.js, så appen tegner de samme hodene som
+// Lager ios/App/App/HodeData.swift av hodetabellene i src/klient/stua.js, så appen tegner de samme hodene som
 // nettsiden uten å ha nettsiden i seg. Kjør `node scripts/bygg-figur.mjs` når et hode, en frisyre eller en farge endres.
 import { writeFileSync } from 'node:fs';
 import { HODE_DATA as H, utseende, hodeHtml } from '../src/klient/stua.js';
@@ -12,7 +12,7 @@ const ALIAS = { sidebena: 'kort', quiff: 'kort', hanekam: 'kort', midtskill: 'ko
 const prover = ['a', 'Vert', '747210864d79', 'f4302b288e93', 'æøå', '0'].map((id) => { const u = utseende(id, null); return [id, [u.topp, u.hud, u.h, u.haar, u.munn].join('|')]; });
 
 const ut = `// LAGET AV scripts/bygg-figur.mjs – ikke rediger for hånd. Kilden er src/klient/stua.js.
-enum FigurData {
+enum HodeData {
     static let blekk: String = ${s(H.blekk)}
     /// Håret bak hodet, på hodet og munnene: SVG-biter med {h} der hårfargen skal inn
     static let bak: [String: String] = ${ordbok(H.bak)}
@@ -30,5 +30,5 @@ enum FigurData {
     static let prover: [String: String] = ${ordbok(Object.fromEntries(prover))}
 }
 `;
-writeFileSync(new URL('../ios/App/App/FigurData.swift', import.meta.url), ut);
-console.log('FigurData.swift skrevet:', Object.keys(H.haar).length, 'frisyrer,', Object.keys(H.munn).length, 'munner. Prøve:', hodeHtml(utseende('a', null), 'vanlig').length, 'tegn');
+writeFileSync(new URL('../ios/App/App/HodeData.swift', import.meta.url), ut);
+console.log('HodeData.swift skrevet:', Object.keys(H.haar).length, 'frisyrer,', Object.keys(H.munn).length, 'munner. Prøve:', hodeHtml(utseende('a', null), 'vanlig').length, 'tegn');

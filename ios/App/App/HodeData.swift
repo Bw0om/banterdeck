@@ -1,5 +1,5 @@
 // LAGET AV scripts/bygg-figur.mjs – ikke rediger for hånd. Kilden er src/klient/stua.js.
-enum FigurData {
+enum HodeData {
     static let blekk: String = "#16120F"
     /// Håret bak hodet, på hodet og munnene: SVG-biter med {h} der hårfargen skal inn
     static let bak: [String: String] = [
