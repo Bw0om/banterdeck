@@ -393,7 +393,7 @@ final class RomStyring {
         var d: [String: Any] = [:]
         d["etikett"] = T("Kvelden er over", "The night is over")
         d["tittel"] = T("Kveldens oppsummering", "Tonight’s recap")
-        d["dato"] = dag.prefix(1).uppercased() + dag.dropFirst()
+        d["dato"] = String(dag.prefix(1)).uppercased() + String(dag.dropFirst())
         d["erVert"] = t.jegErVert
         d["tall"] = tall
         d["kaaring"] = kaaring
