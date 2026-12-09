@@ -289,6 +289,12 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         (presentedViewController ?? self).present(h, animated: true)
     }
 
+    /// Pluss-tilbudet fra appens eget rom (verten prøvde å starte en Pluss-lek)
+    func visPlussFraRom() {
+        guard let i = faner.firstIndex(of: "spill"), let v = visninger[i] else { return }
+        visPluss([:], fra: v)
+    }
+
     // MARK: Inviter – iPhonens eget delingsark (AirDrop, Meldinger, Snap …)
     func del(tekst: String, url: String, png: String = "") {
         var ting: [Any] = [tekst]

@@ -162,8 +162,11 @@ final class RomLobbyModell {
                 _ = try await RomKlient.delt.gjor(handling)
                 Haptikk.melding(.success)
             } catch {
-                feil = (error as? RomFeil)?.melding ?? T("Fikk ikke startet leken.", "Couldn’t start the game.")
+                let f: RomFeil? = error as? RomFeil
+                feil = f?.melding ?? T("Fikk ikke startet leken.", "Couldn’t start the game.")
                 Haptikk.melding(.error)
+                // Leken krever Pluss hos verten: tilbudet kommer opp. Etter kjøpet starter neste trykk leken.
+                if f?.kode == "pluss" { SkallViewController.delt?.visPlussFraRom() }
             }
             travel = ""
         }
