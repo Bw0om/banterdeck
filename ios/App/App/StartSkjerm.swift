@@ -353,18 +353,21 @@ struct StartSkjerm: View {
                     Text(under).font(.archivo(14, vekt: 500)).opacity(0.75).lineLimit(1)
                 }
                 Spacer(minLength: 8)
+                // Mørk skrift på den gule lappen i begge moduser
                 ZStack {
                     Text(lapp).font(.archivo(14, vekt: 900)).opacity(venter ? 0 : 1)
-                    if venter { ProgressView().progressViewStyle(.circular).tint(blekk) }
+                    if venter { ProgressView().progressViewStyle(.circular).tint(morkBlekk) }
                 }
+                .foregroundColor(morkBlekk)
                 .padding(.horizontal, 12).frame(height: 36)
                 .background(RoundedRectangle(cornerRadius: 8).fill(gul))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(blekk, lineWidth: 2.5))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(morkBlekk, lineWidth: 2.5))
             }
             .padding(.horizontal, 14).frame(height: 72).foregroundColor(blekk)
-            .background(RoundedRectangle(cornerRadius: 14).fill(blekk).offset(x: 4, y: 4))
+            // Rekkefølgen teller: flaten først, så skyggen bak den – omvendt lå skyggen foran og gjorde kortet svart
             .background(RoundedRectangle(cornerRadius: 14).fill(papir))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(blekk, lineWidth: 3))
+            .background(RoundedRectangle(cornerRadius: 14).fill(blekk).offset(x: 4, y: 4))
         }
         .buttonStyle(TrykkStil())
         .disabled(m.travel != nil)
