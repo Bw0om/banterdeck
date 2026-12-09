@@ -339,6 +339,7 @@ const T = no ? {
         linkSent: L.linkSent, syncing: L.syncing, synced: L.synced, none: L.noLines,
         del: L.delete, generic: L.errGeneric, copyHint: L.copyHint, linkBad: L.linkBad, ...T } }}>
       (function () {
+        var degHentet = {};   // hvilke tall på Deg-fanen serveren har svart på i denne visningen
         var root = document.getElementById('signin');
         if (!root || root.dataset.bound || !window.BDKonto) return; root.dataset.bound = '1';
         var K = window.BDKonto, LOCAL = 'bd_mine', UTKAST = 'bd_stokk_utkast';
@@ -482,7 +483,7 @@ const T = no ? {
         function settFarge(id, f) { if (!id) return; var l = lesLS(FARGE_LS, {}); l[id] = f; skrivLS(FARGE_LS, l); }
         var SPILL_IK = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>';
         function tegnStokker() {
-          var st = $('stokkTall'); if (st) st.textContent = stokker.length ? String(stokker.length) : '';
+          var st = $('stokkTall'); if (st) st.textContent = stokker.length ? String(stokker.length) : ''; degHentet.stokker = true;
           $('stokker').innerHTML = stokker.map(function (s, i) {
             var f = fargeFor(s), n = (s.kort || []).length;
             return '<div class="sg-stokk" style="--f:' + f + ';--i:' + i + '"><i aria-hidden="true"></i><i aria-hidden="true"></i>' +
@@ -652,7 +653,7 @@ const T = no ? {
           K.data.lagre({ lines: mine }).then(function (ok) { say($('syncMsg'), ok ? T.synced : T.generic, ok ? 'ok' : 'err'); });
         }
         function render() {
-          var rt = $('replikkTall'); if (rt) rt.textContent = mine.length ? String(mine.length) : '';
+          var rt = $('replikkTall'); if (rt) rt.textContent = mine.length ? String(mine.length) : ''; degHentet.replikker = true;
           if (!mine.length) { $('mine').innerHTML = ''; return; }
           var F = ['#FFD23F', '#FFF', '#63E2A8', '#FF9CC2', '#FFF', '#5A8DEE'];
           $('mine').innerHTML = mine.map(function (it, i) {
@@ -717,6 +718,7 @@ const T = no ? {
           K.api('/api/gjeng', EN_HODE).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
             if (!d || !d.gjenger) return;
             var n = d.gjenger.length, navn = d.gjenger.slice(0, 3).map(function (g) { return g.navn; }).join(', ');
+            degHentet.gjeng = true;
             $('gjengTall').textContent = EN
               ? (n ? n + (n === 1 ? ' crew: ' : ' crews: ') + navn : 'Create a crew and get a season table across many nights')
               : (n ? n + (n === 1 ? ' gjeng: ' : ' gjenger: ') + navn : 'Lag en gjeng og få sesongtabell over flere kvelder');
@@ -849,6 +851,10 @@ const T = no ? {
         /* ---------- Appen med Swift-skall: Deg-fanen er native (ios/App/App/DegSkjerm.swift). Siden sier fra hva den vet
            (mv-skjerm «deg»: navn, konto, Pluss, tallene, figuren som PNG), og gjør jobben via window.__mvDeg. ---------- */
         var degPluss = null, degMeldT = null, degPng = '', degPngFor = '', degArkOppe = false;
+        // Det serveren svarte sist (Pluss og tallene) huskes på telefonen per konto, så skjermen er ferdig med en gang
+        // og bare rettes opp hvis noe har endret seg – i stedet for «Henter …» hver gang fanen åpnes.
+        var DEG_HUSK = 'mv_deg_husk';
+        function degHusket(id) { try { var h = JSON.parse(localStorage.getItem(DEG_HUSK) || 'null'); return h && h.id === id ? h : null; } catch (e) { return null; } }
         // Bildet av figuren huskes på telefonen, så den native skjermen har det med en gang neste gang
         try { var degHusk = JSON.parse(localStorage.getItem('mv_deg_png') || 'null'); if (degHusk && degHusk.png) { degPng = degHusk.png; degPngFor = degHusk.svg || ''; } } catch (e) {}
         var FIGUR_RO = '<style>.arm-h,.arm-v,.hender,.dekk,.horn,.gitar,.tlf,.zzz,.stjerner,.hjerter,.krone-v,.skum,.oyne-g,.oyne-h,.oyne-s,.munn-o,.munn-b,.munn-sur,.munn-kinn,.rodme,.svette,.gronn{display:none}</style>';
@@ -882,6 +888,12 @@ const T = no ? {
                 gjeng: ($('gjengTall') || {}).textContent || '', stokker: ($('stokkTall') || {}).textContent || '', replikker: ($('replikkTall') || {}).textContent || '',
                 stat: !!$('statLenke') && !$('statLenke').hidden, moerk: document.documentElement.dataset.theme === 'dark', png: degPng };
               if (degPluss) d.pluss = degPluss;
+              if (b && b.id) {
+                var h = degHusket(b.id) || { id: b.id };
+                ['gjeng', 'stokker', 'replikker'].forEach(function (k) { if (degHentet[k]) h[k] = d[k]; else if (!d[k] && h[k]) d[k] = h[k]; });
+                if (degPluss) h.pluss = degPluss; else if (h.pluss) d.pluss = h.pluss;
+                if (bruker) { try { localStorage.setItem(DEG_HUSK, JSON.stringify(h)); } catch (e) {} }
+              }
               window.__mvSisteSkjerm = d;   // app.js lytter kanskje ikke ennå (det lastes etter siden): det henter meldingen her når det starter
               try { document.dispatchEvent(new CustomEvent('mv-skjerm', { detail: d })); } catch (e) {}
             };

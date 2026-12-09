@@ -257,7 +257,7 @@ const KEY = supabaseAnonKey();
       if (s && s.sky) api('/api/konto/ut', { method: 'POST' }).catch(function () {});
       else if (s && s.access_token) sb('/auth/v1/logout', { method: 'POST' }).catch(function () {});
       brukerLagret = null; lagre(null); lagreBruker(null);
-      try { sessionStorage.removeItem('bd_favsynk'); localStorage.removeItem('bd_favs_tid'); } catch (e) {}
+      try { sessionStorage.removeItem('bd_favsynk'); localStorage.removeItem('bd_favs_tid'); localStorage.removeItem('mv_deg_husk'); } catch (e) {}
     },
     sb: sb, api: api, bruker: bruker, stokker: stokker, data: data, synkFav: synkFav, favEndret: favEndret,
     naarEndret: function (f) { lyttere.push(f); }
