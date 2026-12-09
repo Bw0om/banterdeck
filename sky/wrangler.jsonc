@@ -1,0 +1,9 @@
+{
+  // Romvertene til Mittvors: én liten vert per rom, med åpen linje til telefonene.
+  "name": "mittvors-rom",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "durable_objects": { "bindings": [{ "name": "ROM", "class_name": "Romvert" }] },
+  // SQLite-lagring: den eneste typen som er med i gratisnivået
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Romvert"] }]
+}
