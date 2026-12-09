@@ -193,6 +193,8 @@ final class RomStyring {
     @ObservationIgnored private var varMinTur = false
     @ObservationIgnored private var sisteFase = ""
     @ObservationIgnored private var sisteSlurker = -1
+    /// Ring of Fire: trekket der du la bort det siste kortet (rofSkjult i rom.js) – da vises kortskjermen med «Hva nå?»
+    @ObservationIgnored private var ringSkjult = -1
     private var rom: RomKlient { RomKlient.delt }
 
     /// Rommet du var i sist (koden), så forsiden kan tilby veien tilbake
@@ -288,7 +290,7 @@ final class RomStyring {
         aktiv = true
         Self.sistRom = rom.kode
         sistNokkel = ""
-        varMinTur = false; sisteFase = ""; sisteSlurker = -1
+        varMinTur = false; sisteFase = ""; sisteSlurker = -1; ringSkjult = -1
         oppdater(t)
         Task { await hentInnlogging() }
     }
@@ -313,7 +315,7 @@ final class RomStyring {
     // MARK: Hvilken skjerm rommet står på
 
     /// Samme valg som nettsiden gjorde (rom.js): lekens type avgjør skjermen, uten lek er det lobbyen
-    static func skjerm(for t: RomTilstand) -> String {
+    static func skjerm(for t: RomTilstand, ringSkjult: Int = -1) -> String {
         guard let s = t.spill, s != .null else {
             // Kvelden er avsluttet: oppsummeringen. I venterommet til en gjengkveld vises lobbyen (med beskjeden der).
             return (t.raa["ferdig"]?.tall ?? 0) > 0 && !t.venter ? "slutt" : "romlobby"
@@ -326,7 +328,11 @@ final class RomStyring {
             "nyhetsrunden": "nr", "pannekort": "pk2", "skal": "sk", "en": "en",
         ]
         if let e = egne[type] { return e }
-        if let ring = s["ring"], ring != .null, ring != .bool(false) { return "rof" }
+        if let ring = s["ring"], ring != .null, ring != .bool(false) {
+            // Ringen er ferdig og det siste kortet er lagt bort: kortskjermen tar over
+            let lagtBort: Bool = s["ferdig"]?.bool == true && Int(s["nr"]?.tall ?? 0) == ringSkjult
+            if !lagtBort { return "rof" }
+        }
         return "kort"
     }
 
@@ -387,7 +393,7 @@ final class RomStyring {
         if Utdeling.delt.n != gi { Utdeling.delt.n = gi }
         let iLek: Bool = t.spill != nil && t.spill != .null
         if UIApplication.shared.isIdleTimerDisabled != iLek { UIApplication.shared.isIdleTimerDisabled = iLek }
-        let hva: String = Self.skjerm(for: t)
+        let hva: String = Self.skjerm(for: t, ringSkjult: ringSkjult)
         let lek: String = t.spill?["lek"]?.tekst ?? t.spill?["type"]?.tekst ?? ""
         // Oppsummeringen tegnes på nytt når tallene endrer seg (noen går, kvelden avsluttes en gang til)
         let nokkel: String = hva == "slutt" ? "slutt|\(t.versjon)" : hva + "|" + lek
@@ -487,6 +493,12 @@ final class RomStyring {
         let leker: Int = t.raa["historikk"]?.liste?.count ?? 0
         let tekst: String = T("Vors med mittvors: \(leker) leker og \(sum) slurker 🍻", "Pre-drinks with mittvors: \(leker) games and \(sum) sips 🍻")
         SkallViewController.delt?.del(tekst: tekst, url: "https://mittvors.no")
+    }
+
+    /// Ring of Fire: kortet for trekk `nr` er lagt bort
+    func ringLukket(_ nr: Int) {
+        ringSkjult = nr
+        if let t = rom.tilstand { oppdater(t) }
     }
 
     // MARK: Rommets egne knapper

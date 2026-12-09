@@ -361,7 +361,10 @@ final class RofModell {
         sistMeld = naa
         holder(draT, sp, d.nr)
     }
-    func lukk() { guard let d = d else { return }; skjultNr = d.nr; ute = false; slag.impactOccurred(); js("window.__mvRof && window.__mvRof.lukk()") }
+    func lukk() { guard let d = d else { return }; skjultNr = d.nr; ute = false; slag.impactOccurred()
+        // Siste kort lagt bort når ringen er ferdig: rommet går videre til «Hva nå?» (appens eget rom), ellers sier nettsiden fra
+        if RomStyring.delt.aktiv { RomStyring.delt.ringLukket(d.nr) } else { js("window.__mvRof && window.__mvRof.lukk()") }
+    }
     /// Appen spiller lyden selv (Lyd.swift). «knirk» (ringen som tøyes) har ingen lydfil ennå og er stille i appen.
     func lyd(_ n: String) { Lyd.spill(n) }
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
