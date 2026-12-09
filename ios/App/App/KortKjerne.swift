@@ -128,7 +128,7 @@ enum Blokk {
 /// En kortlek: bare domenet. `blokker` gir skjermen når rommet viser denne leken (ellers nil),
 /// `handling` oversetter et knappetrykk til det rommet skal få (nil = nettsiden tar trykket).
 /// To nøkler i svaret er til skjermen, ikke rommet: «_lyd» (nettsidens lyd for et eget, åpent trykk) og
-/// «_merk» (noe skjermen skal huske for dette kortet – da sendes ingenting).
+/// «_merk» (noe skjermen skal huske for dette kortet – da sendes ingenting). «_glem» fjerner merkene som begynner slik.
 protocol KortLek {
     static func blokker(_ k: LekKontekst) -> [[String: Any]]?
     static func handling(_ g: String, _ attrs: [String: String], _ k: LekKontekst) -> [String: Any]?
@@ -136,9 +136,9 @@ protocol KortLek {
 
 enum KortLeker {
     /// Lekene som leser rommet selv. Resten av kortlekene tegnes fortsatt av blokkene nettsiden sender.
-    static let alle: [KortLek.Type] = [JegHarAldri.self, EntenEller.self, RyggMotRygg.self, NodtEllerSannhet.self, Kategorier.self, Latbekjennelsen.self, RingOfFire.self, VanligKort.self, UkjentAvsender.self, Skrona.self]
+    static let alle: [KortLek.Type] = [JegHarAldri.self, EntenEller.self, RyggMotRygg.self, NodtEllerSannhet.self, Kategorier.self, Latbekjennelsen.self, RingOfFire.self, VanligKort.self, UkjentAvsender.self, Skrona.self, Saueflokken.self, Muldvarpen.self]
     /// Romtypene fellesskjermen tegner (`type` i rom.ts)
-    static let typer: [String] = ["kort", "hvemskrev", "bloff"]
+    static let typer: [String] = ["kort", "hvemskrev", "bloff", "samme", "spion"]
 
     static func finn(_ k: LekKontekst) -> (lek: KortLek.Type, blokker: [[String: Any]])? {
         // Slutten på bunken (oppsummering og «Hva nå?») bygger nettsiden
@@ -173,7 +173,7 @@ final class KortRom {
     private var klokkeVersjon = -1
     /// Det skjermen husker for kortet som vises nå (LekKontekst.merker)
     private var merker: Set<String> = []
-    private var merkerPos = -1
+    private var merkerPos = ""
     weak var nett: WKWebView? { didSet { kort.nett = nett; kobling.nett = nett } }
 
     init() {
@@ -191,13 +191,14 @@ final class KortRom {
     }
 
     /// Leken er over på denne telefonen
-    func slipp() { kobling.slipp(); sist = [:]; klokkeVersjon = -1; merker = []; merkerPos = -1 }
+    func slipp() { kobling.slipp(); sist = [:]; klokkeVersjon = -1; merker = []; merkerPos = "" }
 
     private func kontekst() -> LekKontekst? {
         var funnet: RomTilstand? = nil
         for type in KortLeker.typer where funnet == nil { funnet = kobling.tilstand(type) }
         guard let t = funnet, let s = t.spill else { return nil }
-        let pos = Int(s["pos"]?.tall ?? 0)
+        // Nytt kort, ny runde eller sammenslåtte svar: det skjermen husket, gjelder ikke lenger
+        let pos: String = "\(Int(s["pos"]?.tall ?? 0)):\(Int(s["runde"]?.tall ?? 0)):\(Int(s["nr"]?.tall ?? 0)):\(Int(s["slaatt"]?.tall ?? 0)):" + (s["fase"]?.tekst ?? "")
         if pos != merkerPos { merkerPos = pos; merker = [] }
         return LekKontekst(t: t, s: s, hoder: kobling.hoder, merker: merker)
     }
@@ -222,6 +223,11 @@ final class KortRom {
     private func trykk(_ g: String, _ attrs: [String: String]) {
         if kobling.direkte, let k = kontekst(), let funn = KortLeker.finn(k),
            var h = KortLeker.felles(g, attrs) ?? funn.lek.handling(g, attrs, k) {
+            if let glem = h["_glem"] as? String {
+                merker = merker.filter { !$0.hasPrefix(glem) }
+                if let merk = h["_merk"] as? String { merker.insert(merk) }
+                bygg(fraNett: false); return
+            }
             if let merk = h["_merk"] as? String { merker.insert(merk); bygg(fraNett: false); return }
             if let lyd = h["_lyd"] as? String { kobling.lyd(lyd); h["_lyd"] = nil }
             let handling = h
