@@ -124,6 +124,10 @@ await http('POST', '/api/konto/data', { favoritter: ['overunder'] }, A); await h
 x = await http('GET', '/api/konto/data', null, A);
 sjekk('kontodata slås sammen', x.status === 200 && x.d.favoritter[0] === 'overunder' && x.d.replikker.a === 1, x);
 sjekk('kontodata: liste avvises', (await http('POST', '/api/konto/data', [1], A)).status === 400);
+x = await http('GET', '/api/konto/samlet', null, A);
+sjekk('samlet kontokall har alle delene', x.status === 200 && ['verv', 'gjeng', 'pynt', 'stat', 'pluss'].every((n) => x.d.deler[n] && x.d.deler[n].status === 200) && Array.isArray(x.d.deler.gjeng.data.gjenger) && typeof x.d.deler.pluss.data.aktiv === 'boolean', x);
+x = await http('GET', '/api/konto/samlet');
+sjekk('samlet uten innlogging: delene svarer 401', x.status === 200 && x.d.deler.verv.status === 401, x);
 x = await http('GET', '/api/verv', null, A);
 sjekk('min vervekode', x.status === 200 && /^[A-Z0-9]{6}$/.test(x.d.kode) && x.d.antall === 0, x);
 sjekk('statistikk: ikke for vanlige kontoer', [403].includes((await http('GET', '/api/statistikk', null, A)).status) && (await http('GET', '/api/statistikk?sjekk=1', null, A)).d.ok === false);
