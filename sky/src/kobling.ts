@@ -64,8 +64,8 @@ function skyRpc(env: Env) {
 const skyInnlogging = (env: Env) => async (request: Request) => {
   const u = await innlogget(env.DB, request);
   if (!u) return null;
-  const b = await env.DB.prepare('SELECT epost FROM brukere WHERE id = ?').bind(u.id).first<any>();
-  return { id: u.id, email: (b && b.epost) || '', email_confirmed_at: 'apple' };
+  const b = await env.DB.prepare('SELECT epost, laget FROM brukere WHERE id = ?').bind(u.id).first<any>();
+  return { id: u.id, email: (b && b.epost) || '', email_confirmed_at: 'apple', created_at: (b && b.laget) || '' };
 };
 
 /** src/lib kobles til Cloudflare: databasen, rommene, innloggingen og romkoder med fem tegn (fire tegn = de gamle rommene på Vercel). */

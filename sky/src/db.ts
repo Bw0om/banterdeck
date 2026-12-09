@@ -213,8 +213,159 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
   gjeng_varsel_mottakere: async () => [],
   gjeng_varsel_lagre: async () => null,
   gjeng_varsel_fjern: async () => null,
-  bors_stat_logg: async () => null,
-  bors_egen_logg: async () => null,
+
+  // ---------- egne kortstokker og kontodata (favoritter, replikker) ----------
+  async kortstokker_liste(db, a) {
+    const r = await db.prepare('SELECT id, navn, kort, oppdatert, delt FROM kortstokker WHERE user_id = ? ORDER BY oppdatert DESC LIMIT 100').bind(a.p_user).all<any>();
+    return r.results.map((s) => ({ id: s.id, navn: s.navn, kort: json(s.kort, []), oppdatert: s.oppdatert, delt: !!s.delt }));
+  },
+  async kortstokk_lagre(db, a) {
+    const t = naa(), kort = JSON.stringify(a.p_kort || []), navn = String(a.p_navn || 'Uten navn');
+    let id = a.p_id ? String(a.p_id) : '';
+    if (id) {
+      if (!(await db.prepare('UPDATE kortstokker SET navn = ?, kort = ?, oppdatert = ? WHERE id = ? AND user_id = ?').bind(navn, kort, t, id, a.p_user).run()).meta.changes) return null;
+    } else {
+      const n = await db.prepare('SELECT count(*) AS n FROM kortstokker WHERE user_id = ?').bind(a.p_user).first<any>();
+      if (n && n.n >= 100) return { feil: 'tak' };
+      id = crypto.randomUUID();
+      await db.prepare('INSERT INTO kortstokker (id, user_id, navn, kort, oppdatert) VALUES (?, ?, ?, ?, ?)').bind(id, a.p_user, navn, kort, t).run();
+    }
+    const s = await db.prepare('SELECT id, navn, kort, oppdatert, delt FROM kortstokker WHERE id = ?').bind(id).first<any>();
+    return s ? { id: s.id, navn: s.navn, kort: json(s.kort, []), oppdatert: s.oppdatert, delt: !!s.delt } : null;
+  },
+  async kortstokk_del(db, a) {
+    return (await db.prepare('UPDATE kortstokker SET delt = ? WHERE id = ? AND user_id = ?').bind(a.p_delt ? 1 : 0, a.p_id, a.p_user).run()).meta.changes > 0;
+  },
+  async kortstokk_slett(db, a) {
+    return (await db.prepare('DELETE FROM kortstokker WHERE id = ? AND user_id = ?').bind(a.p_id, a.p_user).run()).meta.changes > 0;
+  },
+  async delt_kortstokk(db, a) {
+    const s = await db.prepare('SELECT navn, kort FROM kortstokker WHERE id = ? AND delt = 1').bind(a.p_id).first<any>();
+    return s ? { navn: s.navn, kort: json(s.kort, []) } : null;
+  },
+  async kontodata_hent(db, a) {
+    const r = await db.prepare('SELECT data FROM kontodata WHERE user_id = ?').bind(a.p_user).first<any>();
+    return json(r && r.data, {});
+  },
+  /** Slår endringen sammen med det som ligger der, så replikker og favoritter ikke overskriver hverandre. */
+  async kontodata_lagre(db, a) {
+    const r = await db.prepare('SELECT data FROM kontodata WHERE user_id = ?').bind(a.p_user).first<any>();
+    const ny = JSON.stringify({ ...json(r && r.data, {}), ...(a.p_endring || {}) });
+    if (ny.length > 200_000) return false;
+    await db.prepare('INSERT INTO kontodata (user_id, data, oppdatert) VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET data = excluded.data, oppdatert = excluded.oppdatert').bind(a.p_user, ny, naa()).run();
+    return true;
+  },
+
+  // ---------- verving: begge får et kveldspass når den nye kontoen har spilt sitt første rom ----------
+  async verv_min(db, a) {
+    let k = (await db.prepare('SELECT kode FROM vervekoder WHERE user_id = ?').bind(a.p_user).first<any>())?.kode || null;
+    for (let forsok = 0; !k && forsok < 10; forsok++) {
+      const ny = nyKode(6);
+      if ((await db.prepare('INSERT INTO vervekoder (user_id, kode) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(a.p_user, ny).run()).meta.changes) k = ny;
+      else k = (await db.prepare('SELECT kode FROM vervekoder WHERE user_id = ?').bind(a.p_user).first<any>())?.kode || null;
+    }
+    const n = await db.prepare('SELECT count(*) AS n FROM vervinger WHERE verver = ?').bind(a.p_user).first<any>();
+    const p = await db.prepare('SELECT kveldspass FROM pluss WHERE user_id = ?').bind(a.p_user).first<any>();
+    return { kode: k, antall: n ? n.n : 0, kveldspass: p ? p.kveldspass : 0 };
+  },
+  async verv_fullfor(db, a) {
+    const v = (await db.prepare('SELECT user_id FROM vervekoder WHERE kode = ?').bind(rensKode(a.p_kode)).first<any>())?.user_id;
+    if (!v) return { ok: false, grunn: 'ukjent-kode' };
+    if (v === a.p_user) return { ok: false, grunn: 'seg-selv' };
+    if (!(await db.prepare('SELECT 1 FROM rom_spilt WHERE user_id = ?').bind(a.p_user).first())) return { ok: false, grunn: 'ikke-spilt' };
+    const n = await db.prepare('SELECT count(*) AS n FROM vervinger WHERE verver = ? AND tid > ?').bind(v, om(-365 * DOGN)).first<any>();
+    if (n && n.n >= 10) return { ok: false, grunn: 'tak' };
+    // Primærnøkkelen på «vervet» gjør at to samtidige kall ikke gir dobbel belønning
+    if (!(await db.prepare('INSERT INTO vervinger (vervet, verver, tid) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(a.p_user, v, naa()).run()).meta.changes) return { ok: false, grunn: 'allerede' };
+    const t = naa();
+    await db.batch([a.p_user, v].flatMap((u) => [
+      db.prepare('INSERT INTO pluss (user_id, oppdatert) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(u, t),
+      db.prepare('UPDATE pluss SET kveldspass = kveldspass + 1, oppdatert = ? WHERE user_id = ?').bind(t, u),
+    ]));
+    return { ok: true };
+  },
+
+  // ---------- admin: gavekoder, finn konto, feillogg, statistikk ----------
+  async gavekode_lag(db, a) {
+    await db.prepare('INSERT INTO gavekoder (kode, dager, maks, utloper, notat, laget) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(rensKode(a.p_kode), Number(a.p_dager), Number(a.p_maks) || 1, a.p_utloper || null, a.p_notat || null, naa()).run();
+    return db.prepare('SELECT * FROM gavekoder WHERE kode = ?').bind(rensKode(a.p_kode)).first<any>();
+  },
+  async gavekoder_liste(db) { return (await db.prepare('SELECT * FROM gavekoder ORDER BY laget DESC LIMIT 50').all<any>()).results; },
+  async gavekode_slett(db, a) { await db.prepare('DELETE FROM gavekoder WHERE kode = ?').bind(rensKode(a.p_kode)).run(); return null; },
+  async admin_finn_bruker(db, a) {
+    const s = String(a.p_sok || '').trim().toLowerCase();
+    return (await db.prepare(`SELECT b.id AS user_id, b.epost, p.brukernavn, pl.til FROM brukere b
+      LEFT JOIN profiler p ON p.user_id = b.id LEFT JOIN pluss pl ON pl.user_id = b.id
+      WHERE lower(b.epost) = ? OR lower(p.brukernavn) = ? LIMIT 5`).bind(s, s).all<any>()).results;
+  },
+  async registrer_feil(db, a) {
+    const k = (v: any, n: number) => String(v || '').slice(0, n), t = naa();
+    if (String(a.p_nokkel || '').length < 8 || !a.p_melding) return null;
+    const r = await db.prepare('UPDATE feillogg SET antall = antall + 1, sist = ?, side = ?, nettleser = ?, versjon = ?, kontekst = ? WHERE nokkel = ?')
+      .bind(t, k(a.p_side, 120), k(a.p_nettleser, 40), k(a.p_versjon, 20), k(a.p_kontekst, 120), a.p_nokkel).run();
+    if (r.meta.changes) return null;
+    await db.prepare('DELETE FROM feillogg WHERE sist < ?').bind(om(-60 * DOGN)).run();
+    await db.prepare('DELETE FROM feillogg WHERE (SELECT count(*) FROM feillogg) >= 2000 AND nokkel IN (SELECT nokkel FROM feillogg ORDER BY sist ASC LIMIT 100)').run();
+    await db.prepare(`INSERT INTO feillogg (nokkel, melding, kilde, side, stakk, nettleser, versjon, kontekst, forst, sist) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (nokkel) DO UPDATE SET antall = antall + 1, sist = excluded.sist`)
+      .bind(k(a.p_nokkel, 64), k(a.p_melding, 300), k(a.p_kilde, 200), k(a.p_side, 120), k(a.p_stakk, 1200), k(a.p_nettleser, 40), k(a.p_versjon, 20), k(a.p_kontekst, 120), t, t).run();
+    return null;
+  },
+  async feillogg_liste(db, a) {
+    const dager = Math.max(1, Math.min(Number(a.p_dager) || 30, 365));
+    return (await db.prepare('SELECT * FROM feillogg WHERE sist > ? ORDER BY sist DESC LIMIT 300').bind(om(-dager * DOGN)).all<any>()).results;
+  },
+  async feillogg_fjern(db, a) { await db.prepare('DELETE FROM feillogg WHERE nokkel = ?').bind(a.p_nokkel).run(); return null; },
+  async populaert(db, a) {
+    const fra = om(-(Number(a.p_dager) || 7) * DOGN).slice(0, 10), tak = Number(a.p_antall) || 8;
+    return (await db.prepare(`SELECT type, ref, antall FROM (
+        SELECT type, ref, sum(antall) AS antall, row_number() OVER (PARTITION BY type ORDER BY sum(antall) DESC) AS nr
+        FROM spilt WHERE dag > ? GROUP BY type, ref) WHERE nr <= ? ORDER BY type, antall DESC`).bind(fra, tak).all<any>()).results;
+  },
+  async statistikk(db, a) {
+    const dager = Number(a.p_dager) || 30, fra = om(-dager * DOGN).slice(0, 10), fraTid = om(-dager * DOGN), t = naa();
+    const alle = async (sql: string, ...b: any[]) => (await db.prepare(sql).bind(...b).all<any>()).results;
+    const tall = async (sql: string, ...b: any[]) => Number(((await db.prepare(sql).bind(...b).first<any>()) || {}).n || 0);
+    return {
+      spilt: await alle('SELECT type, ref, sum(antall) AS antall FROM spilt WHERE dag > ? GROUP BY type, ref ORDER BY antall DESC', fra),
+      perDag: await alle('SELECT dag, sum(antall) AS antall FROM spilt WHERE dag > ? GROUP BY dag ORDER BY dag', fra),
+      romPerDag: await alle("SELECT dag, sum(antall) AS antall FROM rom_logg WHERE hva = 'lag' AND dag > ? GROUP BY dag ORDER BY dag", fra),
+      romLeker: await alle("SELECT ref, sum(antall) AS antall FROM rom_logg WHERE hva = 'lek' AND dag > ? GROUP BY ref ORDER BY antall DESC", fra),
+      aktiveRom: null, // rommene bor hos hver sin vert og kan ikke telles herfra
+      kontoer: await tall('SELECT count(*) AS n FROM brukere'),
+      kortstokker: await tall('SELECT count(*) AS n FROM kortstokker'),
+      delteStokker: await tall('SELECT count(*) AS n FROM kortstokker WHERE delt = 1'),
+      varsler: 0,
+      plussAktive: await tall('SELECT count(*) AS n FROM pluss WHERE til > ?', t),
+      plussGratis: await tall('SELECT count(*) AS n FROM pluss WHERE gratis_brukt = 1'),
+      salg: await tall("SELECT count(*) AS n FROM betalinger WHERE status = 'fullfort' AND fullfort > ?", fraTid),
+      salgKr: (await tall("SELECT coalesce(sum(belop_ore), 0) AS n FROM betalinger WHERE status = 'fullfort' AND fullfort > ?", fraTid)) / 100,
+    };
+  },
+
+  // ---------- Vorsbørsen: hvilke spørsmål som brukes, uten navn ----------
+  async bors_stat_logg(db, a) {
+    const tall = (v: any, tak: number) => Math.max(0, Math.min(Number(v) || 0, tak)), t = naa();
+    const rader = (Array.isArray(a.p_rader) ? a.p_rader : []).slice(0, 60).filter((r: any) => r && /^[hj][0-9]{1,3}$/.test(String(r.n || '')));
+    if (!rader.length) return null;
+    await db.batch(rader.map((r: any) => db.prepare(`INSERT INTO bors_stat (nokkel, q, kat, type, vist, kjop, kjopere, meldt, avgjort, skjedde, vinnere, oppdatert) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (nokkel) DO UPDATE SET q = CASE WHEN excluded.q <> '' THEN excluded.q ELSE q END, kat = coalesce(excluded.kat, kat), type = coalesce(excluded.type, type),
+        vist = vist + excluded.vist, kjop = kjop + excluded.kjop, kjopere = kjopere + excluded.kjopere, meldt = meldt + excluded.meldt,
+        avgjort = avgjort + excluded.avgjort, skjedde = skjedde + excluded.skjedde, vinnere = vinnere + excluded.vinnere, oppdatert = excluded.oppdatert`)
+      .bind(String(r.n), String(r.q || '').slice(0, 200), r.kat == null ? null : String(r.kat).slice(0, 20), r.type == null ? null : String(r.type).slice(0, 10),
+        tall(r.vist, 1), tall(r.kjop, 500), tall(r.kjopere, 16), tall(r.meldt, 1), 'skjedde' in r ? 1 : 0, tall(r.skjedde, 1), tall(r.vinnere, 16), t)));
+    return null;
+  },
+  async bors_egen_logg(db, a) {
+    const tekst = String(a.p_tekst || '').trim().replace(/\s+/g, ' ').slice(0, 100);
+    if (tekst.length < 4) return null;
+    await db.prepare('INSERT INTO bors_egne (nokkel, tekst, type, sist) VALUES (?, ?, ?, ?) ON CONFLICT (nokkel) DO UPDATE SET antall = antall + 1, sist = excluded.sist')
+      .bind(tekst.toLowerCase(), tekst, a.p_type === 'janei' ? 'janei' : 'hvem', naa()).run();
+    return null;
+  },
+  async admin_bors_stat(db) { return (await db.prepare('SELECT * FROM bors_stat ORDER BY vist DESC, nokkel').all<any>()).results; },
+  async admin_bors_egne(db) { return (await db.prepare('SELECT tekst, type, antall, sist FROM bors_egne ORDER BY antall DESC, sist DESC LIMIT 500').all<any>()).results; },
 
   // ---------- telling uten navn ----------
   async registrer_spilt(db, a) {

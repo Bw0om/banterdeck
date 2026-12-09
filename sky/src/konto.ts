@@ -89,7 +89,8 @@ export async function slettKonto(db: Db, u: string) {
   const s: D1PreparedStatement[] = [];
   for (const g of egne.results) s.push(db.prepare('DELETE FROM gjeng_medlem WHERE gjeng_id = ?').bind(g.id), db.prepare('DELETE FROM gjeng_kvelder WHERE gjeng_id = ?').bind(g.id));
   s.push(db.prepare('DELETE FROM gjenger WHERE eier = ?').bind(u));
-  for (const t of ['gjeng_medlem', 'pynt', 'pluss', 'profiler', 'rom_spilt', 'gavekode_bruk', 'okter']) s.push(db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(u));
+  s.push(db.prepare('DELETE FROM vervinger WHERE vervet = ? OR verver = ?').bind(u, u));
+  for (const t of ['gjeng_medlem', 'pynt', 'pluss', 'profiler', 'rom_spilt', 'gavekode_bruk', 'kortstokker', 'kontodata', 'vervekoder', 'okter']) s.push(db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(u));
   s.push(db.prepare('DELETE FROM brukere WHERE id = ?').bind(u));
   await db.batch(s);
 }
