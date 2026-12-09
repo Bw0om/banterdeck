@@ -20,6 +20,36 @@ func romTrykk(_ nett: WKWebView?, _ g: String, _ attrs: [String: String] = [:]) 
     }
 }
 
+/// «Slik spiller dere»: reglene til leken som står på skjermen (ReglerData.swift, laget av scripts/bygg-regler.mjs)
+enum Regler {
+    private static func sann(_ v: JSONVerdi?) -> Bool {
+        guard let v else { return false }
+        return v != .null && v != .bool(false)
+    }
+
+    /// Nøkkelen i regeltabellen (reglerNokkel i rom.js)
+    static func nokkel(_ s: JSONVerdi) -> String {
+        let type: String = s["type"]?.tekst ?? ""
+        guard type == "kort" else { return type }
+        let lek: String = s["lek"]?.tekst ?? ""
+        if lek == "ring-of-fire" { return sann(s["ring"]) ? "ringr" : "ring" }
+        if sann(s["pek"]) { return "pekeleken" }
+        if sann(s["aldri"]) || sann(s["svarPaa"]) { return "aldri" }
+        if sann(s["ee"]) || lek == "enten-eller" { return "enten" }
+        if sann(s["rr"]) || lek == "rygg-mot-rygg" { return "rygg" }
+        if sann(s["ns"]) || lek == "nodt-eller-sannhet" { return "nodt" }
+        if sann(s["kb"]) || lek == "kategorier" { return "kategori" }
+        if sann(s["lb"]) || lek == "tanken-bak-sangen" { return "lat" }
+        return "kort"
+    }
+
+    static func liste(_ s: JSONVerdi, engelsk: Bool) -> [String] {
+        var ut: [String] = []
+        for par in ReglerData.regler[nokkel(s)] ?? [] where par.count == 2 { ut.append(engelsk ? par[1] : par[0]) }
+        return ut
+    }
+}
+
 /// En lek i lobbyens liste (lekelista fra serveren: id, navn, om, moduser, pluss, test)
 struct RomLek: Identifiable, Equatable {
     struct Modus: Identifiable, Equatable {
@@ -106,6 +136,8 @@ final class RomLobbyModell {
         Haptikk.trykk(.medium)
         let handling: [String: Any] = ["handling": "start", "lek": l.id, "modus": modus]
         Task {
+            // Pluss-lekene: serveren sjekker kontoen til verten når leken starter
+            await RomStyring.delt.hentInnlogging()
             do {
                 _ = try await RomKlient.delt.gjor(handling)
                 Haptikk.melding(.success)
@@ -233,6 +265,24 @@ final class RomStyring {
         Self.sistRom = rom.kode
         sistNokkel = ""
         oppdater(t)
+        Task { await hentInnlogging() }
+    }
+
+    /// Innloggingen fra kontoen, så serveren kan sjekke Pluss når verten starter en lek. Kontoen bor fortsatt i
+    /// nettvisningen i Spill-fanen (BDKonto) til den er flyttet inn i appen; uten konto sendes ingenting.
+    func hentInnlogging() async {
+        guard let w = SkallViewController.delt?.spillNett else { return }
+        let js: String = "var s = window.BDKonto && window.BDKonto.les(); return s && s.access_token ? { t: String(s.access_token), sky: !!s.sky } : null;"
+        let svar: (String, Bool)? = await withCheckedContinuation { (k: CheckedContinuation<(String, Bool)?, Never>) in
+            w.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { res in
+                if case .success(let v) = res, let d = v as? [String: Any], let t = d["t"] as? String, !t.isEmpty {
+                    k.resume(returning: (t, d["sky"] as? Bool ?? false))
+                } else {
+                    k.resume(returning: nil)
+                }
+            }
+        }
+        if let svar { rom.innlogging = (token: svar.0, sky: svar.1) } else { rom.innlogging = nil }
     }
 
     // MARK: Hvilken skjerm rommet står på
@@ -270,6 +320,19 @@ final class RomStyring {
         if let m = rom.meg {
             let plass: [String: Any] = ["kode": rom.kode, "id": m.id, "pollett": m.pollett, "lang": rom.lang]
             d["rom"] = plass
+        }
+        // «Slik spiller dere» når en lek starter (ReglerArk)
+        if let s = t.spill, s != .null {
+            let regler: [String] = Regler.liste(s, engelsk: rom.lang == "en")
+            if !regler.isEmpty {
+                var navn: String = s["navn"]?.tekst ?? ""
+                for x in rom.leker?.liste ?? [] where x["id"]?.tekst == lek { navn = x["navn"]?.tekst ?? navn }
+                d["regler"] = regler
+                d["lekNokkel"] = lek
+                d["lekNavn"] = navn
+                d["reglerTittel"] = T("Slik spiller dere", "How to play")
+                d["reglerKnapp"] = T("Vi er klare", "We’re ready")
+            }
         }
         SjekkLogg.skriv("romstyring: \(nokkel)")
         vis?(hva, d)

@@ -171,6 +171,9 @@ final class RomKlient {
 
     /// Innloggingen (Supabase access token), så serveren kan sjekke Pluss, pynt og gjeng
     @ObservationIgnored var token: (() -> String?)? = nil
+    /// Innloggingen når appen eier rommet (RomStyring): `sky` = kontoen bor hos romverten (Logg inn med Apple), og
+    /// innloggingen sendes bare dit den hører hjemme
+    @ObservationIgnored var innlogging: (token: String, sky: Bool)? = nil
     /// Kalles hver gang rommet er nytt
     @ObservationIgnored var endret: ((RomTilstand) -> Void)? = nil
     /// Appen eier rommet selv (RomStyring): får hvert nytt rom ved siden av leken som står på skjermen, og klienten
@@ -353,7 +356,8 @@ final class RomKlient {
         r.setValue(lang, forHTTPHeaderField: "x-lang")
         if !lekerLang.isEmpty && lekerKode == kode { r.setValue(lekerLang, forHTTPHeaderField: "x-leker") }
         if metode == "GET", let m = meg { r.setValue(m.id, forHTTPHeaderField: "x-spiller"); r.setValue(m.pollett, forHTTPHeaderField: "x-pollett") }
-        if metode == "POST", !hosSky, let t = token?(), !t.isEmpty { r.setValue("Bearer " + t, forHTTPHeaderField: "Authorization") }
+        if metode == "POST", let inn = innlogging, !inn.token.isEmpty, inn.sky == hosSky { r.setValue("Bearer " + inn.token, forHTTPHeaderField: "Authorization") }
+        else if metode == "POST", !hosSky, let t = token?(), !t.isEmpty { r.setValue("Bearer " + t, forHTTPHeaderField: "Authorization") }
         if let body { r.httpBody = try JSONSerialization.data(withJSONObject: body) }
         let data: Data, svar: URLResponse
         do { (data, svar) = try await okt.data(for: r) }

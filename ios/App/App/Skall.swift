@@ -405,6 +405,9 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         spillSkjerm(hva, d, i: i, side: side, v: v)
     }
 
+    /// Nettvisningen i Spill-fanen – kontoen (innloggingen) bor fortsatt der
+    var spillNett: WKWebView? { faner.firstIndex(of: "spill").flatMap { visninger[$0]?.webView } }
+
     /// Det nettsidens forside sendte sist (navnet, gjengene) – brukes når appen selv går tilbake til forsiden
     private var sisteStart: [String: Any] = [:]
 
@@ -442,7 +445,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     /// Bytter skjerm i Spill-fanen – fra nettsiden (mv-skjerm) eller fra RomStyring
     private func spillSkjerm(_ hva: String, _ d: [String: Any], i: Int, side: UIViewController, v: MittvorsViewController) {
         settDekket(i, SkallViewController.heleSkjermer.contains(hva))
-        if ["rom", "lobby", "start", "laster"].contains(hva) { sisteRegler = "" }
+        if ["rom", "lobby", "romlobby", "start", "laster"].contains(hva) { sisteRegler = "" }
         // Ut av rommet (start) eller inn i et nytt (laster): et ark som sto oppe – Pluss, regler, lekvelgeren – skal ikke ligge igjen
         if hva != sisteSpillSkjerm {
             if hva == "start" || hva == "laster", let p = presentedViewController, !(p is UIAlertController) { p.dismiss(animated: true) }
