@@ -1,21 +1,20 @@
-/Users/runner/work/banterdeck/banterdeck/ios/App/App/Skall.swift:1086:27: error: 'visninger' is inaccessible due to 'private' protection level
-** BUILD FAILED **
+** BUILD SUCCEEDED **
 ----- siste linjer -----
 
-Copy /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.swiftmodule/arm64-apple-ios-simulator.swiftdoc /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Intermediates.noindex/App.build/Debug-iphonesimulator/App.build/Objects-normal/arm64/App.swiftdoc (in target 'App' from project 'App')
+AppIntentsSSUTraining (in target 'App' from project 'App')
+2026-12-09 20:56:22.207 appintentsnltrainingprocessor[15348:52471] Parsing options for appintentsnltrainingprocessor
+2026-12-09 20:56:22.211 appintentsnltrainingprocessor[15348:52471] Starting AppIntents SSU YAML Generation
+2026-12-09 20:56:22.215 appintentsnltrainingprocessor[15348:52471] No AppShortcuts found - Skipping.
 
-Copy /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.swiftmodule/arm64-apple-ios-simulator.abi.json /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Intermediates.noindex/App.build/Debug-iphonesimulator/App.build/Objects-normal/arm64/App.abi.json (in target 'App' from project 'App')
+RegisterExecutionPolicyException /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
 
-Copy /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Intermediates.noindex/App.build/Debug-iphonesimulator/App.build/Objects-normal/arm64/App.swiftsourceinfo (in target 'App' from project 'App')
+Validate /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
 
-** BUILD FAILED **
+Touch /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
+    /usr/bin/touch -c /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app
 
+** BUILD SUCCEEDED **
 
-The following build commands failed:
-	SwiftCompile normal arm64 Compiling\ AppDelegate.swift,\ SceneDelegate.swift,\ TvSkjerm.swift,\ Skall.swift,\ StartSkjerm.swift,\ VelgerArk.swift,\ FigurArk.swift,\ RomArk.swift,\ Pluss.swift,\ PlussArk.swift,\ LoggInnArk.swift,\ PekelekenSkjerm.swift,\ KortSkjerm.swift,\ RingSkjerm.swift,\ LobbySkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/AppDelegate.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/SceneDelegate.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/TvSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/Skall.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/StartSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/VelgerArk.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/FigurArk.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/RomArk.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/Pluss.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/PlussArk.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/LoggInnArk.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/PekelekenSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/KortSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/RingSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/LobbySkjerm.swift (in target 'App' from project 'App')
-	SwiftCompile normal arm64 /Users/runner/work/banterdeck/banterdeck/ios/App/App/Skall.swift (in target 'App' from project 'App')
-	Building project App with scheme App and configuration Debug
-(3 failures)
 ----- skjemaer -----
     Targets:
         App
