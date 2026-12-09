@@ -677,7 +677,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let bgModell = BgModell()
     private var bgVert: UIHostingController<BingoSkjerm>?
     private func visBg(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&bgVert); return }
+        guard let d = d else { if bgVert != nil { bgModell.slipp() }; fjernOverlegg(&bgVert); return }
         bgModell.sett(d)
         if bgVert == nil { bgVert = leggOverlegg(UIHostingController(rootView: BingoSkjerm(m: bgModell)), over: side, nett: bgModell.nett) }
         fram(bgVert?.view.superview)
