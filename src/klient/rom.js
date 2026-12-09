@@ -1889,7 +1889,7 @@ export function startRom(LEKNAVN, LANG) {
     if (s.velgMakker && (s.velgMakker === tilstand.meg || erVert())) makker = { tittel: '🤝 ' + (s.velgMakker === tilstand.meg ? T('Velg makkeren din', 'Pick your mate') : navn(s.velgMakker) + T(' velger makker', ' picks a mate')), valg: tilstand.spillere.filter(function (p) { return p.id !== s.velgMakker; }).map(function (p) { return { id: p.id, navn: p.navn }; }) };
     else if (s.velgMakker) makker = { tittel: '🤝 ' + navn(s.velgMakker) + T(' velger makker …', ' is picking a mate …'), valg: [] };
     var makkere = s.makkere && s.makkere.length ? '🤝 ' + s.makkere.map(function (m) { return navn(m[0]) + ' ↔ ' + navn(m[1]); }).join(' · ') : '';
-    return { lek: 'ring-of-fire', nr: s.nr, tatt: tatt, min: min, ferdig: !!s.ferdig, igjen: igjen, konger: konger, ringBrutt: !!s.ringBrutt, bruddPlass: s.bruddPlass == null ? -1 : s.bruddPlass, holder: holder, halv: rofHalv(s),
+    return { rom: meg ? { kode: kode, id: meg.id, pollett: meg.pollett, lang: LANG } : undefined, lek: 'ring-of-fire', nr: s.nr, tatt: tatt, min: min, ferdig: !!s.ferdig, igjen: igjen, konger: konger, ringBrutt: !!s.ringBrutt, bruddPlass: s.bruddPlass == null ? -1 : s.bruddPlass, holder: holder, halv: rofHalv(s),
       brudd: s.brudd ? { nr: s.brudd.nr || 0, navn: s.brudd.navn || '' } : null,
       tur: s.ferdig ? T('Siste kort', 'Last card') : min ? T('Din tur', 'Your turn') : navn(s.turId) + T(' trekker', ' draws'),
       igjenTekst: igjen + T(' igjen', ' left'), kongerTekst: T('Konger', 'Kings') + ' ' + konger + '/4', kortI: igjen + T(' kort i ringen', ' cards in the ring'),
@@ -1901,6 +1901,8 @@ export function startRom(LEKNAVN, LANG) {
   window.__mvRof = {
     holder: function (t, sp, nr) { gjorAlltid({ handling: 'rof-holder', t: Math.round(t * 100) / 100, sp: Math.round(sp * 100) / 100, nr: nr }); },
     trekk: function (plass, brutt, nr) { rofBruddSett = null; rofSkjult = -1; gjorAlltid({ handling: 'rof-trekk', plass: plass, brutt: !!brutt, nr: nr }); },
+    /** Nyere app sender trekket selv: nettsiden skal bare la være å rope «ringen røk» for ditt eget trekk */
+    trukket: function () { rofBruddSett = null; rofSkjult = -1; },
     lukk: function () { rofSkjult = tilstand && tilstand.spill ? tilstand.spill.nr : -1; tegn(); },
     lyd: function (n) { spillLyd(n); }
   };
@@ -3179,6 +3181,7 @@ export function startRom(LEKNAVN, LANG) {
       bytt: !s.ferdig && !m.some(Boolean) ? T('Bytt brett', 'New board') : '', spotify: erVert() && s.spotify ? String(s.spotify) : '', spotifyTekst: T('Spilleliste', 'Playlist'),
       slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
+    var plass = romPlass(); if (plass) d.rom = plass;   // nyere app: leser rommet og sender klattene selv
     if (!s.ferdig) return Promise.resolve(d);
     return skjermBlokker(lekSlutt([['runde', T('Spill igjen', 'Play again'), T('Nye brett – teller i kvelden', 'New boards – counts tonight')]])).then(function (bl) { d.slutt = bl; return d; });
   }
@@ -3539,6 +3542,7 @@ export function startRom(LEKNAVN, LANG) {
       dom: f === 'ferdig' && mv ? { rett: s.vinner === mv.farge, tekst: s.vinner === mv.farge ? T('Du vant! Del ut ', 'You won! Hand out ') + mv.slurker * 2 : T('Du tapte – drikk ', 'You lost – drink ') + mv.slurker } : null,
       slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
+    skjermRom(d, jobber);   // nyere app: leser rommet og sender veddemålet selv
     var slutt = f === 'ferdig' ? skjermBlokker(lekSlutt([['runde', T('Spill igjen', 'Play again'), T('Nytt løp – teller i kvelden', 'New race – counts tonight')]])).then(function (b) { d.slutt = b; }) : Promise.resolve();
     return Promise.all(jobber.concat([slutt])).then(function () { return d; });
   }
@@ -3656,6 +3660,7 @@ export function startRom(LEKNAVN, LANG) {
         tekst: av.sant ? jaNavn(av.id) + T(' hadde den. ', ' had it. ') + pyDrikker(av.av, av.n) : jaNavn(av.id) + T(' bløffet! ', ' bluffed! ') + pyDrikker(av.id, av.n) } : null,
       best: '', bestNavn: '', bestTekst: '', hender: [], slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
+    skjermRom(d, jobber);   // nyere app: leser rommet og sender kortet og LØGN! selv
     var slutt = Promise.resolve();
     if (s.ferdig) {
       var lurt = s.lurt || {}, best = Object.keys(lurt).sort(function (a, b) { return lurt[b] - lurt[a]; })[0], hender = s.fasit || {};
@@ -3998,6 +4003,7 @@ export function startRom(LEKNAVN, LANG) {
       kanPasse: jeg && b.length > 0, vertPass: !jeg && !ferdig && vert && b.length ? T('Pass for ', 'Pass for ') + navn(s.tur) : '',
       titler: [], slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
+    skjermRom(d, jobber);   // nyere app: leser rommet og sender legg og pass selv
     var slutt = Promise.resolve();
     if (ferdig) {
       var dr = s.drikk || { drikker: [] }, nf = s.ferdige.length;
@@ -4533,6 +4539,7 @@ export function startRom(LEKNAVN, LANG) {
       vinner: fe ? fe[0].navn : '', vinnerTekst: fe ? fe[0].sum + T(' poeng · deler ut 5', ' points · hands out 5') : '', taper: fe ? fe[fe.length - 1].navn + T(' tapte og drikker opp.', ' lost and finishes their drink.') : '',
       slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
+    var plass = romPlass(); if (plass) ut.rom = plass;   // nyere app: leser rommet og sender kast, hold og føring selv
     if (!fe) return Promise.resolve(ut);
     return skjermBlokker(lekSlutt([['runde', T('Spill igjen', 'Play again'), T('Ny blokk – teller i kvelden', 'New scorecard – counts tonight')]])).then(function (b) { ut.slutt = b; return ut; });
   }
@@ -5572,6 +5579,8 @@ export function startRom(LEKNAVN, LANG) {
   /** Skålsprinten til den native skjermen (SkalSkjerm.swift): glasset som venter, SKÅL-øyeblikket (skjermen regner det ut selv fra servertiden),
       tiden din, lista etter hver skål og summen til slutt. Trykket går til nettsidens sk-trykk, som måler reaksjonstiden. */
   /** Nyere app: skjermen leser rommet og sender trykket selv (RomKlient.swift). Den trenger bare plassen i rommet og alles figurer herfra. */
+  /** Plassen i rommet til en native skjerm som leser rommet selv (uten figurene – se skjermRom) */
+  function romPlass() { return meg ? { kode: kode, id: meg.id, pollett: meg.pollett, lang: LANG } : null; }
   function skjermRom(d, jobber, ekstra) {
     if (meg) d.rom = { kode: kode, id: meg.id, pollett: meg.pollett, lang: LANG };
     d.hoder = {};
