@@ -11,7 +11,12 @@ export function supabaseServer() {
   const nokkel = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY || '';
   return { url: url.replace(/\/$/, ''), nokkel };
 }
+type Rpc = (navn: string, args: any) => Promise<any>;
+let egenRpc: Rpc | null = null;
+/** Romverten på Cloudflare (sky/) har sin egen database og setter inn sine databasefunksjoner her. */
+export function brukRpc(f: Rpc | null) { egenRpc = f; }
 export async function rpc(navn: string, args: any) {
+  if (egenRpc) return egenRpc(navn, args);
   const { url, nokkel } = supabaseServer();
   if (!url || !nokkel) throw new Error('Supabase mangler i miljøvariablene');
   const r = await fetch(`${url}/rest/v1/rpc/${navn}`, {

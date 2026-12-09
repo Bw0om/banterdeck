@@ -6,6 +6,8 @@
     "dev": "vite dev",
     "build": "vite build",
     "types": "wrangler types",
+    "db:lokal": "wrangler d1 migrations apply mittvors --local",
+    "db:sky": "wrangler d1 migrations apply mittvors --remote",
     "deploy": "vite build && wrangler deploy"
   },
   "devDependencies": {

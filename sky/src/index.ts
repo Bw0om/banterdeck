@@ -12,8 +12,10 @@
 import { DurableObject } from 'cloudflare:workers';
 import { nyttRom, nyKode, gyldigKode, rensNavn, rensLang, lekeliste, blimed, finnSpiller, handling, visning, skjermVisning, skjermPinOk } from '../../src/lib/rom';
 import { melding } from '../../src/lib/rommelding';
+import { brukRpc } from '../../src/lib/spilt';
+import { d1Rpc } from './db';
 
-type Env = { ROM: DurableObjectNamespace<Romvert> };
+type Env = { ROM: DurableObjectNamespace<Romvert>; DB: D1Database };
 type Rom = { kode: string; data: any; versjon: number };
 /** Det verten husker om en linje mens den sover: hvem som er i andre enden. */
 type Linje = { id: string };
@@ -38,6 +40,7 @@ export class Romvert extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    brukRpc(d1Rpc(env.DB));   // rpc(…) i src/lib går mot databasen her
     // Telefonen kan sjekke at linja lever uten å vekke verten
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
@@ -184,6 +187,7 @@ export class Romvert extends DurableObject<Env> {
 
 export default {
   async fetch(request: Request, env: Env) {
+    brukRpc(d1Rpc(env.DB));
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     const deler = new URL(request.url).pathname.split('/').filter(Boolean);
     if (deler[0] !== 'api' || deler[1] !== 'rom' || deler.length > 4) return json({ feil: 'finnes-ikke' }, 404);
