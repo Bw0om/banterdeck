@@ -3,8 +3,8 @@ import UIKit
 import WebKit
 
 /// President som native skjerm: trappa med titlene, folket rundt bordet med tur-ringen, bordet med bunken,
-/// og hånda di der du velger kort og legger. Nettsiden under holder tilstanden og klokka (rom.js prData) –
-/// denne skjermen tegner, velger kort selv, og sender «legg»/«pass» tilbake til nettsidens knapper.
+/// og hånda di der du velger kort og legger. Skjermen leser rommet selv (PrData.fraRom),
+/// velger kort og sender «legg»/«pass» rett til rommet. Nettsiden under holder turklokka og sluttknappene.
 struct PrKort: Identifiable { let id: Int; let v: String; let f: String; let rod: Bool; let rang: Int }
 struct PrTrinn: Identifiable { let id: Int; let navn: String; let farge: String; let png: String; let harNoen: Bool }
 struct PrFolk: Identifiable { let id: String; let navn: String; let png: String; let ute: Bool; let tur: Bool; let tekst: String }
@@ -35,23 +35,249 @@ struct PrData {
     }
 }
 
+extension PrData {
+    static let farger = ["#FFD23F", "#63E2A8", "#7CC6FE", "#C9B3FF", "#FF9CC2", "#FFB38A"]
+    /// Toeren er høyest (prRang i rom.js)
+    static func rang(_ v: Int) -> Int { v == 2 ? 15 : v }
+
+    /// Skjermen bygd rett fra rommet: `spill` er serverens visning av President (ekstraVisning i rom.ts).
+    /// Samme utregning som prData i rom.js. `sist` er det nettsiden sendte sist (sluttknappene).
+    /// Ingenting hvis rommet ikke viser President.
+    static func fraRom(_ t: RomTilstand, hoder: [String: [String: String]], sist: [String: Any]) -> [String: Any]? {
+        guard let s = t.spill, s["type"]?.tekst == "president" else { return nil }
+        let en = t.lang == "en"
+        func T(_ no: String, _ eng: String) -> String { en ? eng : no }
+        let meg = t.meg ?? ""
+        func navn(_ id: String?) -> String { t.spiller(id)?.navn ?? "?" }
+        func duNavn(_ id: String?) -> String { id == meg ? T("Du", "You") : navn(id) }
+        func plassNavn(_ i: Int, _ n: Int) -> String {
+            if i == 0 { return T("President", "President") }
+            if i == n - 1 { return T("Rævkjører", "Scumbag") }
+            if n > 3 && i == 1 { return T("Visepres.", "Vice pres.") }
+            if n > 3 && i == n - 2 { return T("Vise-ræv", "Vice scum") }
+            return T("Folket", "People")
+        }
+        func farge(_ i: Int) -> String { PrData.farger[max(0, min(i, PrData.farger.count - 1))] }
+        func kortet(_ k: JSONVerdi) -> [String: Any] {
+            let v = Int(k["v"]?.tall ?? 0)
+            let f: String = k["f"]?.tekst ?? ""
+            var x: [String: Any] = [:]
+            x["v"] = kortVerdi(v, en: en); x["f"] = f; x["rod"] = rodFarge(f); x["rang"] = NSNumber(value: PrData.rang(v))
+            return x
+        }
+
+        let ferdig: Bool = s["fase"]?.tekst == "ferdig"
+        let tur: String = s["tur"]?.tekst ?? ""
+        let jeg: Bool = tur == meg && !ferdig && !meg.isEmpty
+        var ider: [String] = []
+        for x in s["ider"]?.liste ?? [] { if let id = x.tekst { ider.append(id) } }
+        var ferdige: [String] = []
+        for x in s["ferdige"]?.liste ?? [] { if let id = x.tekst { ferdige.append(id) } }
+        var pass: Set<String> = []
+        for x in s["pass"]?.liste ?? [] { if let id = x.tekst { pass.insert(id) } }
+        let n = ider.count
+        let bord: [JSONVerdi] = s["bord"]?.liste ?? []
+        let bordN = bord.count
+        let bordV = Int(bord.first?["v"]?.tall ?? 0)
+        let bordVn: String = kortVerdi(bordV, en: en)
+        let runde = Int(s["runde"]?.tall ?? 1)
+
+        var d: [String: Any] = [:]
+        d["ferdig"] = ferdig; d["minTur"] = jeg
+        d["tittel"] = T("President · runde ", "President · round ") + "\(runde)"
+        d["naa"] = NSNumber(value: t.naa)
+        d["turVed"] = NSNumber(value: s["turVed"]?.tall ?? 0); d["turTid"] = NSNumber(value: s["turTid"]?.tall ?? 0)
+        var chip: String
+        if ferdig {
+            chip = duNavn(ferdige.first) + T(" er President!", " is President!")
+        } else if jeg {
+            if bordN > 0 { chip = T("Din tur – over ", "Your turn – beat ") + "\(bordN) × " + bordVn + "?" }
+            else { chip = T("Din tur – legg ut noe", "Your turn – play anything") }
+        } else {
+            chip = navn(tur) + T(" har tur", " to play")
+        }
+        d["chip"] = chip
+
+        // Trappa: Rævkjører nederst til venstre, President øverst til høyre
+        var trapp: [[String: Any]] = []
+        for i in 0..<n {
+            let plass = n - 1 - i
+            let hvem: String = plass < ferdige.count ? ferdige[plass] : ""
+            var x: [String: Any] = [:]
+            x["png"] = hvem.isEmpty ? "" : figurPng(hoder, hvem)
+            x["navn"] = plassNavn(plass, n); x["farge"] = farge(plass); x["harNoen"] = !hvem.isEmpty
+            trapp.append(x)
+        }
+        d["trapp"] = trapp
+
+        var folk: [[String: Any]] = []
+        for id in ider {
+            let ute: Bool = ferdige.contains(id)
+            let harTur: Bool = tur == id && !ferdig
+            var tekst: String
+            if ute { tekst = T("ute", "out") }
+            else if pass.contains(id) { tekst = "pass" }
+            else if harTur { tekst = T("har tur", "to play") }
+            else {
+                let antall = Int(s["antall"]?[id]?.tall ?? 0)
+                tekst = "\(antall)" + T(" kort", " cards")
+            }
+            var x: [String: Any] = [:]
+            x["id"] = id; x["png"] = figurPng(hoder, id); x["navn"] = duNavn(id)
+            x["ute"] = ute; x["tur"] = harTur; x["tekst"] = tekst
+            folk.append(x)
+        }
+        d["folk"] = folk
+
+        // Bordet: hva som sist skjedde (prBordTekst i rom.js)
+        let sx: JSONVerdi? = s["sist"]
+        let harSist: Bool = sx?.objekt != nil
+        var bordTekst = ""
+        if !ferdig {
+            let sistKort: [JSONVerdi] = sx?["kort"]?.liste ?? []
+            let sistId: String? = sx?["id"]?.tekst
+            if bordN == 0 {
+                let toer: Bool = harSist && Int(sistKort.first?["v"]?.tall ?? 0) == 2
+                if toer { bordTekst = duNavn(sistId) + T(" la toer – bordet er feid", " played a two – table cleared") }
+                else { bordTekst = T("Bordet er tomt – ", "The table is empty – ") + duNavn(tur) + T(" starter", " starts") }
+            } else if harSist {
+                if sx?["pass"]?.bool == true { bordTekst = duNavn(sistId) + T(" passer", " passes") }
+                else {
+                    let sv: String = kortVerdi(Int(sistKort.first?["v"]?.tall ?? 0), en: en)
+                    bordTekst = duNavn(sistId) + T(" la ", " played ") + "\(sistKort.count) × " + sv
+                }
+            }
+        }
+        d["bordTekst"] = bordTekst
+        var bordKort: [[String: Any]] = []
+        for k in bord { bordKort.append(kortet(k)) }
+        d["bord"] = bordKort; d["bordAntall"] = NSNumber(value: bordN)
+        d["bordRang"] = NSNumber(value: bordN > 0 ? PrData.rang(bordV) : 0)
+        var bytte = ""
+        if let by = s["bytte"], by.objekt != nil, !harSist {
+            let bv: String = kortVerdi(Int(by["kort"]?["v"]?.tall ?? 0), en: en)
+            let bf: String = by["kort"]?["f"]?.tekst ?? ""
+            bytte = duNavn(by["fra"]?.tekst) + T(" ga ", " gave ") + bv + bf + T(" til ", " to ") + duNavn(by["til"]?.tekst)
+        }
+        d["bytte"] = bytte
+
+        // Hånda di (bare din egen – serveren sender ikke de andres)
+        var handTekst = ""
+        if let hand = s["minHand"]?.liste {
+            var kort: [[String: Any]] = []
+            for k in hand { kort.append(kortet(k)) }
+            d["hand"] = kort
+            if !jeg { handTekst = T("Vent på ", "Wait for ") + navn(tur) + "." }
+        } else {
+            handTekst = T("Du er med fra neste runde.", "You’re in from the next round.")
+        }
+        d["handTekst"] = handTekst
+
+        var tekster: [String: String] = [:]
+        tekster["legg"] = T("Legg", "Play"); tekster["ugyldig"] = T("Ikke gyldig", "Not valid"); tekster["velgKort"] = T("Velg kort", "Pick cards")
+        tekster["velgOver"] = bordN > 0 ? T("Velg ", "Pick ") + "\(bordN)" + T(" like over ", " alike over ") + bordVn : ""
+        d["t"] = tekster
+        let kanPasse: Bool = jeg && bordN > 0
+        let vertPass: String = !jeg && !ferdig && t.jegErVert && bordN > 0 ? T("Pass for ", "Pass for ") + navn(tur) : ""
+        d["kanPasse"] = kanPasse; d["vertPass"] = vertPass
+
+        // Slutten: titlene i rekkefølge med hva hver skal drikke eller dele ut
+        var titler: [[String: Any]] = []
+        if ferdig {
+            let dr: JSONVerdi? = s["drikk"]
+            let deler = Int(dr?["deler"]?.tall ?? 0)
+            var drikker: [String: Int] = [:]
+            for x in dr?["drikker"]?.liste ?? [] { if let id = x["id"]?.tekst { drikker[id] = Int(x["n"]?.tall ?? 0) } }
+            let nf = ferdige.count
+            for (i, id) in ferdige.enumerated() {
+                var em = ""
+                if i == 0 { em = T("Deler ut ", "Hands out ") + "\(deler)" }
+                else if let antall = drikker[id] { em = T("Drikk ", "Drink ") + "\(antall)" }
+                var x: [String: Any] = [:]
+                x["id"] = id; x["png"] = figurPng(hoder, id); x["navn"] = duNavn(id)
+                x["plass"] = plassNavn(i, nf); x["farge"] = farge(i); x["em"] = em
+                titler.append(x)
+            }
+            // Sluttknappene («Neste runde» og kvelden) bygger nettsiden
+            if (sist["ferdig"] as? Bool) == true, let slutt = sist["slutt"] { d["slutt"] = slutt }
+        }
+        d["titler"] = titler
+        d["stua"] = T("Stua", "Lounge"); d["mer"] = T("Mer", "More")
+        return d
+    }
+}
+
+@MainActor
 @Observable
 final class PrModell: HarFigurer {
     var d: PrData? = nil
     let blokker = KortModell()
     @ObservationIgnored private(set) var avvik: Double = 0
-    @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett } }
+    private let kobling = LekKobling("pr")
+    /// Det nettsiden sendte sist – reserven til rommet er hentet, og kilden til sluttknappene
+    @ObservationIgnored private var sist: [String: Any] = [:]
+    /// Rommet klokka sist ble stilt etter: servertiden i et svar gjelder bare idet svaret kommer
+    @ObservationIgnored private var klokkeVersjon = -1
+    @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
+
+    init() { kobling.endret = { [weak self] in self?.bygg() } }
+
     func sett(_ dict: [String: Any]) {
+        sist = dict
+        // Nettsidens klokke er fersk akkurat nå
+        if let naa = (dict["naa"] as? NSNumber)?.doubleValue, naa > 0 { avvik = naa - Date().timeIntervalSince1970 * 1000 }
+        kobling.ta(dict) { d in
+            // Eldre rom.js: figurene ligger i selve skjermdataene
+            var ut: [(id: String, oi: Bool, png: String)] = []
+            for k in ["folk", "titler"] {
+                for h in d[k] as? [[String: Any]] ?? [] { ut.append((id: h["id"] as? String ?? "", oi: false, png: h["png"] as? String ?? "")) }
+            }
+            return ut
+        }
+        bygg()
+    }
+
+    /// Leken er over på denne telefonen
+    func slipp() {
+        kobling.slipp()
+        d = nil; sist = [:]; klokkeVersjon = -1
+    }
+
+    /// Rommet når det er hentet og viser President – ellers skjermen nettsiden sendte
+    private func bygg() {
+        var dict: [String: Any]? = nil
+        if let t = kobling.tilstand("president") {
+            if t.versjon != klokkeVersjon {
+                klokkeVersjon = t.versjon
+                if t.naa > 0 { avvik = t.naa - Date().timeIntervalSince1970 * 1000 }
+            }
+            dict = PrData.fraRom(t, hoder: kobling.hoder, sist: sist)
+        }
+        if dict == nil, !sist.isEmpty { dict = sist }
+        guard let dict else { return }
         let ny = PrData(dict)
-        if ny.naa > 0 { avvik = ny.naa - Date().timeIntervalSince1970 * 1000 }
-        blokker.sett(["blokker": ny.slutt, "naa": dict["naa"] ?? 0])
+        blokker.sett(["blokker": ny.slutt, "naa": NSNumber(value: naaMs())])
         d = ny
     }
+
     func naaMs() -> Double { Date().timeIntervalSince1970 * 1000 + avvik }
+
+    /// Legg og pass går rett til rommet. Stua, Mer og sluttknappene eier nettsiden.
+    /// (Nettsiden under holder fortsatt turklokka: vertens telefon passer for den som somler.)
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
-        guard let data = try? JSONSerialization.data(withJSONObject: [g, attrs]), let json = String(data: data, encoding: .utf8) else { return }
-        nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
+        if g == "pr-legg" {
+            var kort: [Int] = []
+            for del in (attrs["kort"] ?? "").split(separator: ",") { if let i = Int(del) { kort.append(i) } }
+            guard !kort.isEmpty else { return }
+            let handling: [String: Any] = ["handling": "legg", "kort": kort]
+            Task { _ = await kobling.gjor(handling, ellers: g, attrs) }
+        } else if g == "pass" {
+            let handling: [String: Any] = ["handling": "pass"]
+            Task { _ = await kobling.gjor(handling, ellers: g, attrs) }
+        } else {
+            kobling.trykkNett(g, attrs)
+        }
     }
 }
 
