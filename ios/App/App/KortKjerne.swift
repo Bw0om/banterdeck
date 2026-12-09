@@ -136,7 +136,7 @@ protocol KortLek {
 
 enum KortLeker {
     /// Lekene som leser rommet selv. Resten av kortlekene tegnes fortsatt av blokkene nettsiden sender.
-    static let alle: [KortLek.Type] = [JegHarAldri.self, EntenEller.self, RyggMotRygg.self, NodtEllerSannhet.self, Kategorier.self, Latbekjennelsen.self, VanligKort.self]
+    static let alle: [KortLek.Type] = [JegHarAldri.self, EntenEller.self, RyggMotRygg.self, NodtEllerSannhet.self, Kategorier.self, Latbekjennelsen.self, RingOfFire.self, VanligKort.self]
 
     static func finn(_ k: LekKontekst) -> (lek: KortLek.Type, blokker: [[String: Any]])? {
         // Slutten på bunken (oppsummering og «Hva nå?») bygger nettsiden
