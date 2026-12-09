@@ -3,8 +3,10 @@ import UIKit
 import WebKit
 
 /// Bussruta som native skjerm: billetten (fire spørsmål med store knapper), pyramiden som snus av seg selv,
-/// og bussen som kjører ett stopp per trygt kort. Nettsiden under holder tilstanden, klokka og lyden (rom.js brData) –
-/// denne skjermen tegner, og trykkene går tilbake til nettsidens egne knapper (window.__mvLek.trykk).
+/// og bussen som kjører ett stopp per trygt kort.
+/// Fase 3: skjermen leser rommet selv (LekKobling/RomKlient), regner ut tekstene som rom.js brData gjør, og sender svarene
+/// på billetten og «Snu» på bussen rett til rommet. Nettsiden snur fortsatt pyramiden (brDriv) og har lyden og sluttknappen.
+/// Med eldre rom.js (eller før rommet er hentet) brukes skjermen nettsiden sendte, som før.
 struct BrKort: Identifiable { let id: Int; let v: String; let f: String; let rod: Bool; let snudd: Bool; let naa: Bool }
 struct BrKnapp: Identifiable { let id: String; let tekst: String; let stil: String }
 
@@ -34,20 +36,174 @@ struct BrData {
     }
 }
 
+extension BrData {
+    /// Skjermen bygd rett fra rommet: `spill` er serverens visning av Bussruta (nyeVisning i rom.ts).
+    /// Samme utregning som brData i rom.js. `sist` er det nettsiden sendte sist (sluttknappen).
+    /// Ingenting hvis rommet ikke viser Bussruta.
+    static func fraRom(_ t: RomTilstand, sist: [String: Any]) -> [String: Any]? {
+        guard let s = t.spill, s["type"]?.tekst == "bussruta" else { return nil }
+        let en = t.lang == "en"
+        func T(_ no: String, _ eng: String) -> String { en ? eng : no }
+        let meg = t.meg ?? "", vert = t.jegErVert
+        func navn(_ id: String?) -> String { t.spiller(id)?.navn ?? "?" }
+        func duNavn(_ id: String?) -> String { id == meg ? T("Du", "You") : navn(id) }
+        func tall(_ k: String) -> Int { Int(s[k]?.tall ?? 0) }
+        /// Et kort med forsiden opp – eller baksiden når det ikke finnes ennå
+        func kortet(_ k: JSONVerdi?) -> [String: Any] {
+            var x: [String: Any] = [:]
+            if let k, let v = k["v"]?.tall, let f = k["f"]?.tekst {
+                x["v"] = kortVerdi(Int(v), en: en); x["f"] = f; x["rod"] = rodFarge(f); x["snudd"] = true
+            } else {
+                x["v"] = ""; x["f"] = ""; x["rod"] = false; x["snudd"] = false
+            }
+            return x
+        }
+        func hand(_ id: String?) -> [[String: Any]] {
+            guard let id else { return [] }
+            return (s["hender"]?[id]?.liste ?? []).map { kortet($0) }
+        }
+
+        let fase = tall("fase"), ferdig: Bool = s["ferdig"]?.bool ?? false
+        let aktiv: String? = s["aktiv"]?.tekst
+        let jeg: Bool = aktiv != nil && aktiv == meg
+        let maal: Int = s["maal"]?.tall.map { Int($0) } ?? 5
+        let rekke = tall("bussRekke")
+
+        var d: [String: Any] = [:]
+        d["fase"] = NSNumber(value: fase); d["ferdig"] = ferdig; d["tittel"] = T("Bussruta", "Ride the bus"); d["naa"] = NSNumber(value: t.naa)
+        d["linje"] = [T("Billetten", "The ticket"), T("Pyramiden", "The pyramid"), T("Bussen", "The bus")]
+        d["maal"] = NSNumber(value: maal); d["rekke"] = NSNumber(value: rekke)
+        d["stua"] = T("Stua", "Lounge"); d["mer"] = T("Mer", "More")
+
+        if fase == 1 {
+            let steg = tall("steg")
+            d["chip"] = jeg ? T("Din tur · kort ", "Your turn · card ") + "\(steg + 1)" : navn(aktiv) + T(" svarer", " is answering")
+            d["minTur"] = jeg
+            var sporsmal: String = s["sporsmal"]?.tekst ?? ""
+            if sporsmal.isEmpty, let o = s["sporsmal"] { sporsmal = o[en ? "en" : "no"]?.tekst ?? "" }
+            d["sporsmal"] = sporsmal; d["hand"] = hand(aktiv)
+            if let sv = s["sistSvar"], sv.objekt != nil {
+                let ok: Bool = sv["ok"]?.bool ?? false
+                let n = Int(sv["n"]?.tall ?? 0)
+                var x: [String: Any] = [:]
+                x["ok"] = ok
+                x["tittel"] = duNavn(sv["id"]?.tekst) + ": " + (ok ? T("riktig!", "right!") : T("feil!", "wrong!"))
+                x["tekst"] = (ok ? T("Del ut ", "Hand out ") : T("Drikk ", "Drink ")) + "\(n)."
+                d["svar"] = x
+            }
+            if jeg || vert {
+                let valg: [[(String, String, String)]] = [
+                    [("rod", T("Rød", "Red"), "rosa"), ("svart", T("Svart", "Black"), "svart")],
+                    [("over", T("Over", "Higher"), "mint"), ("under", T("Under", "Lower"), "rosa")],
+                    [("inn", T("Innenfor", "Inside"), "gul"), ("ut", T("Utenfor", "Outside"), "hvit")],
+                    [("♥", "♥", "hvit rod"), ("♦", "♦", "hvit rod"), ("♠", "♠", "hvit"), ("♣", "♣", "hvit")]
+                ]
+                var knapper: [[String: Any]] = []
+                if steg >= 0 && steg < valg.count {
+                    for v in valg[steg] { var k: [String: Any] = [:]; k["v"] = v.0; k["tekst"] = v.1; k["stil"] = v.2; knapper.append(k) }
+                }
+                d["knapper"] = knapper
+            } else {
+                d["vent"] = T("Vent på ", "Wait for ") + navn(aktiv) + "."
+            }
+        } else if fase == 2 {
+            let pyrPos = tall("pyrPos")
+            d["chip"] = pyrPos < 15 ? T("Pyramiden snus", "The pyramid flips") : T("Bussen kommer …", "The bus is coming …")
+            let rader: [(Int, Int)] = [(0, 5), (5, 9), (9, 12), (12, 14), (14, 15)]
+            var pyr: [[[String: Any]]] = []
+            for r in rader {
+                var rad: [[String: Any]] = []
+                for i in r.0..<r.1 {
+                    var k = kortet(i < pyrPos ? s["pyr"]?[i] : nil)
+                    k["naa"] = i == pyrPos - 1
+                    rad.append(k)
+                }
+                pyr.append(rad)
+            }
+            d["pyr"] = pyr
+            if let tr = s["treff"], Int(tr["pos"]?.tall ?? -1) == pyrPos - 1 {
+                let ider: [String] = (tr["ider"]?.liste ?? []).compactMap { $0.tekst }
+                if !ider.isEmpty {
+                    d["treff"] = ider.contains(meg) ? T("Du har den!", "You have it!") : ider.map { navn($0) }.joined(separator: ", ") + T(" har den!", " have it!")
+                }
+            }
+            let min = hand(meg)
+            d["etikett"] = T("Din hånd", "Your hand") + (min.isEmpty ? " · " + T("tom – fint!", "empty – nice!") : "")
+            d["hand"] = min
+        } else {
+            let buss: String? = s["buss"]?.tekst
+            let sjafor: Bool = buss != nil && buss == meg
+            let chip: String
+            if ferdig { chip = T("Bussen er i mål!", "The bus made it!") }
+            else if sjafor { chip = T("Du kjører bussen!", "You’re riding the bus!") }
+            else { chip = navn(buss) + T(" kjører bussen", " rides the bus") }
+            d["chip"] = chip; d["minTur"] = sjafor && !ferdig
+            d["hjelp"] = T("Fem kort uten bildekort eller ess. Bildekort eller ess = drikk og tilbake til start.", "Five cards without a face card or ace. Face card or ace = drink and back to the start.")
+            if let bs = s["bussSist"], bs.objekt != nil {
+                let straff = Int(bs["straff"]?.tall ?? 0)
+                var x: [String: Any] = [:]
+                x["ok"] = straff == 0; x["kort"] = kortet(bs["k"])
+                x["tittel"] = straff > 0 ? T("Au! Drikk ", "Ouch! Drink ") + "\(straff)" : T("Trygt!", "Safe!")
+                let tekst: String
+                if straff > 0 { tekst = T("Tilbake til start.", "Back to the start.") }
+                else if ferdig { tekst = T("Bussen er fri.", "The bus is free.") }
+                else { tekst = "\(maal - rekke)" + T(" stopp igjen.", " stops to go.") }
+                x["tekst"] = tekst
+                d["buss"] = x
+            }
+            if !ferdig {
+                if sjafor || vert { d["kjor"] = T("Snu", "Flip") } else { d["vent"] = navn(buss) + T(" snur kortene.", " flips the cards.") }
+            }
+        }
+        // Sluttknappen («Spill igjen») lager nettsiden
+        if ferdig, (sist["ferdig"] as? Bool) == true, let slutt = sist["slutt"] { d["slutt"] = slutt }
+        return d
+    }
+}
+
+@MainActor
 @Observable
 final class BrModell {
     var d: BrData? = nil
     let blokker = KortModell()
-    @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett } }
+    private let kobling = LekKobling("br")
+    /// Det nettsiden sendte sist – reserven til rommet er hentet, og kilden til sluttknappen
+    @ObservationIgnored private var sist: [String: Any] = [:]
+    @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
+
+    init() { kobling.endret = { [weak self] in self?.bygg() } }
+
     func sett(_ dict: [String: Any]) {
+        sist = dict
+        kobling.ta(dict) { _ in [] }
+        bygg()
+    }
+
+    /// Leken er over på denne telefonen
+    func slipp() { kobling.slipp(); d = nil; sist = [:] }
+
+    /// Rommet når det er hentet og viser Bussruta – ellers skjermen nettsiden sendte
+    private func bygg() {
+        var dict: [String: Any]? = nil
+        if let t = kobling.tilstand("bussruta") { dict = BrData.fraRom(t, sist: sist) }
+        if dict == nil, !sist.isEmpty { dict = sist }
+        guard let dict else { return }
         let ny = BrData(dict)
         blokker.sett(["blokker": ny.slutt, "naa": dict["naa"] ?? 0])
         d = ny
     }
+
+    /// Svarene på billetten og «Snu» på bussen går rett til rommet. Resten er nettsidens knapper.
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
-        guard let data = try? JSONSerialization.data(withJSONObject: [g, attrs]), let json = String(data: data, encoding: .utf8) else { return }
-        nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
+        let h: [String: Any]
+        if g == "br-svar", let v = attrs["v"] { h = ["handling": g, "v": v] }
+        else if g == "br-kjor" { h = ["handling": g] }
+        else { kobling.trykkNett(g, attrs); return }
+        Task {
+            let ok = await kobling.gjor(h, ellers: g, attrs)
+            if !ok { Haptikk.melding(.error) }
+        }
     }
 }
 

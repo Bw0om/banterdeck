@@ -4400,6 +4400,7 @@ export function startRom(LEKNAVN, LANG) {
     var d = { fase: s.fase, ferdig: !!s.ferdig, tittel: T('Bussruta', 'Ride the bus'), chip: '', minTur: false, naa: Date.now() + klokkeAvvik,
       linje: [T('Billetten', 'The ticket'), T('Pyramiden', 'The pyramid'), T('Bussen', 'The bus')], sporsmal: '', hand: [], svar: {}, knapper: [], vent: '', pyr: [], treff: '', etikett: '',
       hjelp: '', maal: s.maal || 5, rekke: s.bussRekke || 0, buss: {}, kjor: '', slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More') };
+    var plass = romPlass(); if (plass) d.rom = plass;   // nyere app: leser rommet og sender svarene og «Snu» selv
     if (s.fase === 1) {
       var hand = (s.hender || {})[s.aktiv] || [], sv = s.sistSvar;
       d.chip = jeg ? T('Din tur · kort ', 'Your turn · card ') + (s.steg + 1) : navn(s.aktiv) + T(' svarer', ' is answering'); d.minTur = jeg;
