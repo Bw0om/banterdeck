@@ -79,8 +79,18 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
                 v.view.bottomAnchor.constraint(equalTo: side.view.bottomAnchor)
             ])
             v.didMove(toParent: side)
+            // Deg-fanen: vis det skjermen viste sist med en gang; kontosiden retter det opp når den har lastet
+            if faner[i] == "deg", Self.erKontosti(sti, del: nil), let d = DegModell.husket() {
+                settDekket(i, true)
+                visDeg(d, over: side, nett: v.webView)
+            }
         }
         return v
+    }
+    /// Kontosidens forside (profilen) – den native Deg-skjermen ligger over den
+    static func erKontosti(_ sti: String, del: String?) -> Bool {
+        let s = sti.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        return (s == "no/account" || s == "account") && (del == nil || del == "" || del == "profil")
     }
 
     /// Hvilken fane en nettvisning hører til (pluginen spør med bridge.viewController)
@@ -136,8 +146,8 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         guard let i = fane(for: fra), let v = visninger[i] else { return nil }
         let type = d["type"] as? String ?? ""
         if type == "figur" {
-            let m = FigurModell()
-            m.nett = v.webView
+            let m = figurModell(for: v.webView)
+            if m.d != nil { m.frisk() }
             let h = UIHostingController(rootView: FigurArk(m: m))
             m.loggInn = { [weak self, weak h] _ in h?.dismiss(animated: true) { self?.visLoggInn([:], fra: nil) } }
             visArkHalvt(h)
@@ -526,6 +536,15 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let degModell = DegModell()
     private var degVert: UIHostingController<DegSkjerm>?
     private weak var degFigurArk: UIViewController?
+    /// Figurarkets modell lever mellom åpningene, så arket står klart med en gang (bildene lages bare første gang)
+    private var figurModellen: FigurModell?
+    private func figurModell(for nett: WKWebView?) -> FigurModell {
+        if let m = figurModellen, m.nett === nett { return m }
+        let m = FigurModell()
+        m.nett = nett
+        figurModellen = m
+        return m
+    }
     private func visDeg(_ d: [String: Any]?, over side: UIViewController, nett: WKWebView?) {
         guard let d = d else { skjulDeg(); return }
         degModell.nett = nett
@@ -534,8 +553,19 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         if degVert == nil {
             degModell.handling = { [weak self] h in self?.degHandling(h) }
             degVert = leggOverlegg(UIHostingController(rootView: DegSkjerm(m: degModell)), over: side, nett: nett)
+            // Figurarket varmes opp i bakgrunnen, så det ikke står og laster første gang du trykker på figuren
+            if let i = faner.firstIndex(of: "spill"), let spill = visninger[i] {
+                let fm = figurModell(for: spill.webView)
+                if fm.d == nil { fm.frisk() }
+            }
         }
         fram(degVert?.view.superview)
+    }
+    /// Ny side i Deg-fanen. Er det kontosidens forside som lastes (på nytt), blir Deg-skjermen stående til siden sier noe annet
+    func nySideIDeg(_ i: Int) {
+        let u = visninger[i]?.webView?.url
+        if !Self.erKontosti(u?.path ?? "", del: u?.fragment) { skjulDeg() }
+        skjulGjeng()
     }
     /// Siden i Deg-fanen byttet (gjengene, statistikken …): nettsiden tar over til kontosiden sier «deg» igjen
     func skjulDeg() { fjernOverlegg(&degVert); if let j = faner.firstIndex(of: "deg") { settDekket(j, false) } }
@@ -969,7 +999,8 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     // MARK: UIAdaptivePresentationControllerDelegate – figurarket åpnet fra Deg er lukket: kontosiden viser den nye figuren
     func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
         guard presentationController.presentedViewController === degFigurArk, let j = faner.firstIndex(of: "deg") else { return }
-        visninger[j]?.webView?.reload()
+        // Bare figuren hentes på nytt – ikke hele siden, da ville Deg-skjermen blinke bort og lastes inn igjen
+        visninger[j]?.webView?.evaluateJavaScript("window.__mvDeg && window.__mvDeg.figur ? window.__mvDeg.figur() : location.reload()", completionHandler: nil)
     }
 
     // MARK: UITabBarControllerDelegate
@@ -1056,7 +1087,7 @@ public class SkallPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             if let l = call.getString("lang"), l == "no" || l == "en" { s.spraak = l }
             let i = s.fane(for: vc)
-            if let i = i, s.faner[i] == "deg" { s.skjulDeg(); s.skjulGjeng() }   // ny side i Deg-fanen: kontosiden sier «deg» igjen når den er tilbake
+            if let i = i, s.faner[i] == "deg" { s.nySideIDeg(i) }   // ny side i Deg-fanen: kontosiden sier «deg» igjen når den er tilbake
             if let i = i, s.faner[i] == "leker" { s.skjulLeker() }   // en lekeside: lista sier «leker» igjen når du er tilbake
             // rull: simulator-sjekken ber nettsiden bla nedover, så bildet viser linja i krympet stand
             let env = ProcessInfo.processInfo.environment

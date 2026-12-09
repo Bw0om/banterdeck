@@ -33,7 +33,21 @@ final class DegModell {
 
     func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
 
+    /// Det skjermen viste sist ligger på telefonen, så Deg-fanen står klar før kontosiden har lastet
+    private static let huskNokkel = "mv_deg_sist"
+    @ObservationIgnored private var sistHusket: Data?
+    static func husket() -> [String: Any]? {
+        guard let data = UserDefaults.standard.data(forKey: huskNokkel) else { return nil }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+    private func husk(_ d: [String: Any]) {
+        guard JSONSerialization.isValidJSONObject(d), let data = try? JSONSerialization.data(withJSONObject: d, options: [.sortedKeys]), data != sistHusket else { return }
+        sistHusket = data
+        UserDefaults.standard.set(data, forKey: Self.huskNokkel)
+    }
+
     func sett(_ d: [String: Any]) {
+        husk(d)
         innlogget = d["innlogget"] as? Bool ?? false
         if !navnRedigeres { navn = d["navn"] as? String ?? "" }
         brukernavn = d["brukernavn"] as? String ?? ""

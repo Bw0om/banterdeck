@@ -934,6 +934,7 @@ const T = no ? {
             feil: function () { var b = document.querySelector('[data-feil]'); if (b) b.click(); },
             sprak: function () { location.href = EN ? '/no/rom' : '/room'; },
             visning: function (n) { if (bruker) visning(n); },
+            figur: function () { if (bruker) visFigur(); else meldDeg(); },
             gaa: function (u) { if (/^\/[a-z0-9/?=&%#-]*$/i.test(String(u || ''))) location.href = u; },
             loggUt: function () { K.loggUt(); location.reload(); }
           };

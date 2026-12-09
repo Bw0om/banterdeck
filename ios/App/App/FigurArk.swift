@@ -73,6 +73,8 @@ final class FigurModell {
     @ObservationIgnored private var nr = 0
 
     func last() { travel = true; kall("return await window.__mvFigur.data()", [:]) }
+    /// Henter på nytt uten å vise at det lastes: arket står allerede med det det viste sist
+    func frisk() { kall("return await window.__mvFigur.data()", [:]) }
     /// Valget vises med en gang (gul ramme, fargeprikk). Nettsiden lagrer i bakgrunnen og sender nye bilder etterpå.
     func velg(_ e: [String: Any]) {
         Haptikk.trykk()
