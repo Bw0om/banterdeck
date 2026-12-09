@@ -1,0 +1,95 @@
+// Kontoer hos romverten: Logg inn med Apple, og innlogginger (økter) i databasen.
+// Appen får Apples id-token fra iOS og sender den hit sammen med den rå noncen. Vi sjekker signaturen mot Apples
+// offentlige nøkler, at tokenen er laget for denne appen, at den ikke er utløpt og at noncen stemmer.
+
+type Db = D1Database;
+export type AppleNokkel = JsonWebKey & { kid?: string };
+const APPLE = 'https://appleid.apple.com';
+const naa = () => new Date().toISOString();
+
+const b64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')), (c) => c.charCodeAt(0));
+const hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
+const sha256 = async (s: string) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+function lesJson(del: string): any { try { return JSON.parse(new TextDecoder().decode(b64url(del))); } catch { return null; } }
+
+/** Sjekker Apples id-token. Gir Apples faste id for kontoen (sub), eller null hvis noe ikke stemmer. */
+export async function verifiserApple(idToken: string, raaNonce: string, o: { aud: string; nokler: () => Promise<AppleNokkel[]>; tid?: number }) {
+  const deler = String(idToken || '').split('.');
+  if (deler.length !== 3 || !raaNonce) return null;
+  const hode = lesJson(deler[0]), p = lesJson(deler[1]);
+  if (!hode || !p || hode.alg !== 'RS256' || !hode.kid) return null;
+  const jwk = (await o.nokler()).find((k) => k.kid === hode.kid);
+  if (!jwk) return null;
+  let ok = false;
+  try {
+    const nokkel = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', nokkel, b64url(deler[2]), new TextEncoder().encode(deler[0] + '.' + deler[1]));
+  } catch { ok = false; }
+  if (!ok) return null;
+  const sek = Math.floor((o.tid ?? Date.now()) / 1000);
+  const aud = Array.isArray(p.aud) ? p.aud : [p.aud];
+  if (p.iss !== APPLE || !aud.includes(o.aud)) return null;
+  if (typeof p.exp !== 'number' || p.exp <= sek || (typeof p.iat === 'number' && p.iat > sek + 300)) return null;
+  if (typeof p.sub !== 'string' || !p.sub) return null;
+  if (p.nonce !== (await sha256(raaNonce))) return null;   // Apple fikk SHA-256 av noncen, vi får den rå
+  return { sub: p.sub as string, epost: typeof p.email === 'string' ? (p.email as string).toLowerCase() : null };
+}
+
+let appleNokler: { tid: number; keys: AppleNokkel[] } | null = null;
+/** Apples offentlige nøkler (huskes en time). */
+export async function hentAppleNokler() {
+  if (appleNokler && Date.now() - appleNokler.tid < 3600_000) return appleNokler.keys;
+  const r = await fetch(APPLE + '/auth/keys');
+  if (!r.ok) throw new Error('Fikk ikke hentet Apples nøkler');
+  const d: any = await r.json();
+  appleNokler = { tid: Date.now(), keys: Array.isArray(d.keys) ? d.keys : [] };
+  return appleNokler.keys;
+}
+
+/** Kontoen for en Apple-id: den som finnes, eller en ny. */
+export async function appleBruker(db: Db, sub: string, epost: string | null) {
+  const fra = await db.prepare('SELECT id FROM brukere WHERE apple = ?').bind(sub).first<any>();
+  if (fra) return { id: fra.id as string, ny: false };
+  const id = crypto.randomUUID();
+  await db.prepare('INSERT INTO brukere (id, apple, epost, laget) VALUES (?, ?, ?, ?) ON CONFLICT (apple) DO NOTHING').bind(id, sub, epost, naa()).run();
+  // To innlogginger samtidig: den som kom først, gjelder
+  const r = await db.prepare('SELECT id FROM brukere WHERE apple = ?').bind(sub).first<any>();
+  return { id: r.id as string, ny: r.id === id };
+}
+
+/** Ny innlogging. Nøkkelen vises bare her – databasen lagrer fingeravtrykket. */
+export async function lagOkt(db: Db, userId: string) {
+  const a = new Uint8Array(32); crypto.getRandomValues(a);
+  const token = btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const t = naa();
+  await db.prepare('INSERT INTO okter (hash, user_id, laget, sist) VALUES (?, ?, ?, ?)').bind(await sha256(token), userId, t, t).run();
+  return token;
+}
+function bearer(request: Request) {
+  const h = request.headers.get('authorization') || '';
+  return h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+}
+/** Hvem er innlogget? Samme svar som innloggetBruker() i src/lib/konto.ts ({ id }), eller null. */
+export async function innlogget(db: Db, request: Request) {
+  const token = bearer(request);
+  if (token.length < 20) return null;
+  const r = await db.prepare('SELECT user_id, sist FROM okter WHERE hash = ?').bind(await sha256(token)).first<any>();
+  if (!r) return null;
+  // «Sist brukt» oppdateres høyst én gang i døgnet, så vanlig bruk ikke skriver til databasen
+  if (r.sist < new Date(Date.now() - 864e5).toISOString()) await db.prepare('UPDATE okter SET sist = ? WHERE hash = ?').bind(naa(), await sha256(token)).run();
+  return { id: r.user_id as string };
+}
+export async function loggUt(db: Db, request: Request) {
+  const token = bearer(request);
+  if (token) await db.prepare('DELETE FROM okter WHERE hash = ?').bind(await sha256(token)).run();
+}
+/** Sletter kontoen og alt som hører til den (Apple krever at det kan gjøres i appen). Gjenger kontoen eier, slettes med. */
+export async function slettKonto(db: Db, u: string) {
+  const egne = await db.prepare('SELECT id FROM gjenger WHERE eier = ?').bind(u).all<any>();
+  const s: D1PreparedStatement[] = [];
+  for (const g of egne.results) s.push(db.prepare('DELETE FROM gjeng_medlem WHERE gjeng_id = ?').bind(g.id), db.prepare('DELETE FROM gjeng_kvelder WHERE gjeng_id = ?').bind(g.id));
+  s.push(db.prepare('DELETE FROM gjenger WHERE eier = ?').bind(u));
+  for (const t of ['gjeng_medlem', 'pynt', 'pluss', 'profiler', 'rom_spilt', 'gavekode_bruk', 'okter']) s.push(db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(u));
+  s.push(db.prepare('DELETE FROM brukere WHERE id = ?').bind(u));
+  await db.batch(s);
+}

@@ -8,12 +8,17 @@
 //   POST /api/rom/KODE           bli-med, eller en handling med id + pollett
 //   GET  /api/rom/KODE/linje     åpen linje (WebSocket). Første melding: { handling: 'hei', id, pollett }.
 //                                Etterpå sender verten rommet hver gang noe endrer seg, og tar imot handlinger.
-// Ikke med i prøven: gjenger, Pluss, pynt og TV-kobling (trenger kontoer og database).
+//   POST /api/konto/apple        Logg inn med Apple: { id_token, nonce } → { access_token, user: { id }, ny, brukernavn }
+//   GET  /api/konto/meg          hvem er innlogget, med Pluss og pynt (Authorization: Bearer …)
+//   POST /api/konto/ut           logg ut denne telefonen
+//   POST /api/konto/slett        slett kontoen og alt som hører til
+// Ikke med ennå: gjenger, Pluss og pynt inne i rommene, og TV-kobling med QR.
 import { DurableObject } from 'cloudflare:workers';
 import { nyttRom, nyKode, gyldigKode, rensNavn, rensLang, lekeliste, blimed, finnSpiller, handling, visning, skjermVisning, skjermPinOk } from '../../src/lib/rom';
 import { melding } from '../../src/lib/rommelding';
 import { brukRpc } from '../../src/lib/spilt';
 import { d1Rpc } from './db';
+import { verifiserApple, hentAppleNokler, appleBruker, lagOkt, innlogget, loggUt, slettKonto } from './konto';
 
 type Env = { ROM: DurableObjectNamespace<Romvert>; DB: D1Database };
 type Rom = { kode: string; data: any; versjon: number };
@@ -33,6 +38,34 @@ const json = (d: unknown, status = 200) =>
   new Response(JSON.stringify(d), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS } });
 const uendret = () => new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store', ...CORS } });
 const feil = (kode: string, lang: string, status: number) => json({ feil: kode, melding: melding(kode, rensLang(lang)) }, status);
+/** Appen tokenen fra Apple må være laget for */
+const APP_ID = 'no.mittvors.app';
+
+/** /api/konto/… */
+async function kontoRute(request: Request, env: Env, hva: string, lang: string) {
+  const db = env.DB, rpc = d1Rpc(db), en = lang === 'en';
+  if (hva === 'apple' && request.method === 'POST') {
+    let d: any;
+    try { d = await request.json(); } catch { return json({ feil: 'ugyldig' }, 400); }
+    let a: Awaited<ReturnType<typeof verifiserApple>>;
+    try { a = await verifiserApple(String((d && d.id_token) || ''), String((d && d.nonce) || ''), { aud: APP_ID, nokler: hentAppleNokler }); }
+    catch { return json({ feil: 'server', melding: en ? "Couldn't reach Apple. Try again." : 'Fikk ikke kontakt med Apple. Prøv igjen.' }, 503); }
+    if (!a) return json({ feil: 'apple', melding: en ? "Apple sign-in didn't go through. Try again." : 'Innloggingen med Apple gikk ikke gjennom. Prøv igjen.' }, 401);
+    const b = await appleBruker(db, a.sub, a.epost);
+    const pr = await db.prepare('SELECT brukernavn FROM profiler WHERE user_id = ?').bind(b.id).first<any>();
+    return json({ access_token: await lagOkt(db, b.id), user: { id: b.id }, ny: b.ny, brukernavn: (pr && pr.brukernavn) || '' });
+  }
+  const u = await innlogget(db, request);
+  if (!u) return json({ feil: 'logg-inn', melding: en ? 'Log in first.' : 'Logg inn først.' }, 401);
+  if (hva === 'meg' && request.method === 'GET') {
+    const pr = await db.prepare('SELECT brukernavn FROM profiler WHERE user_id = ?').bind(u.id).first<any>();
+    return json({ id: u.id, brukernavn: (pr && pr.brukernavn) || '', pluss: await rpc('pluss_status', { p_user: u.id }), pynt: await rpc('pynt_hent', { p_user: u.id }) });
+  }
+  if (hva === 'ut' && request.method === 'POST') { await loggUt(db, request); return json({ ok: true }); }
+  if (hva === 'slett' && request.method === 'POST') { await slettKonto(db, u.id); return json({ ok: true }); }
+  return json({ feil: 'finnes-ikke' }, 404);
+}
+
 const STATUS: Record<string, number> = { 'finnes-ikke': 404, 'ikke-med': 403, 'opptatt': 409 };
 
 export class Romvert extends DurableObject<Env> {
@@ -190,8 +223,9 @@ export default {
     brukRpc(d1Rpc(env.DB));
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     const deler = new URL(request.url).pathname.split('/').filter(Boolean);
-    if (deler[0] !== 'api' || deler[1] !== 'rom' || deler.length > 4) return json({ feil: 'finnes-ikke' }, 404);
     const hLang = rensLang(request.headers.get('x-lang'));
+    if (deler[0] === 'api' && deler[1] === 'konto' && deler.length === 3) return kontoRute(request, env, deler[2], hLang);
+    if (deler[0] !== 'api' || deler[1] !== 'rom' || deler.length > 4) return json({ feil: 'finnes-ikke' }, 404);
     // POST /api/rom → nytt rom
     if (deler.length === 2) {
       if (request.method !== 'POST') return json({ feil: 'ugyldig' }, 400);
