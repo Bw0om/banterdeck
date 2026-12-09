@@ -132,7 +132,7 @@ final class SkModell: HarFigurer {
     /// «Hva nå?» til slutt: bygges av rommet og sendes rett dit (HvaNaa i OverUnderSkjerm.swift)
     private let hvaNaa = HvaNaa("skal", igjen: ("Spill igjen", "Play again"), under: ("Fem nye skåler – teller i kvelden", "Five new cheers – counts tonight"))
     /// Klokka er ute (ingen trykket, eller fasiten har stått lenge nok): sier fra til rommet selv
-    private let fristVakt = FristVakt()
+    private let fristVakt = RomVakt()
 
     /// Det nettsiden sendte sist – reserven til rommet er hentet (eller hvis plassen ikke finnes)
     @ObservationIgnored private var sist: [String: Any] = [:]
@@ -213,7 +213,7 @@ final class SkModell: HarFigurer {
             // Bare et nytt svar sier noe om klokka: et gammelt svar bygd på nytt ville flyttet SKÅL-øyeblikket
             if t.naa > 0 && t.naa != avvikFra { avvikFra = t.naa; avvik = t.naa - Date().timeIntervalSince1970 * 1000 }
             ny = SkData(rom: t, hoder: hoder, mitt: trykket)
-            fristVakt.pass(t.spill?["frist"]?.tall ?? 0, avvik: avvik)
+            fristVakt.frist(t.spill?["frist"]?.tall ?? 0, avvik: avvik)
         } else if !sist.isEmpty {
             ny = SkData(sist)
             if ny.naa > 0 { avvik = ny.naa - Date().timeIntervalSince1970 * 1000 }

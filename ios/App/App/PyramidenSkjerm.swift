@@ -213,42 +213,6 @@ extension PyData {
     }
 }
 
-/// Klokkene nettsiden drev for de native lekene (pyDriv, prDriv, brDriv, vlDriv og «tid ute» i rom.js): den telefonen
-/// som er våken, ber rommet gå videre. Serveren holder takten selv, så det gjør ingenting om flere telefoner spør.
-@MainActor
-final class LekKlokke {
-    private var jobb: Task<Void, Never>? = nil
-    private var fristSendt: Double = 0
-    private var fristSendtVed: Double = 0
-
-    /// nonisolated: lekemodellene lager den som standardverdi for en egenskap
-    nonisolated init() {}
-
-    /// Kaller `tikk` hvert `sek` sekund til `stopp()`. Går klokka allerede, skjer ingenting.
-    func start(hvert sek: Double, _ tikk: @escaping @MainActor () -> Void) {
-        guard jobb == nil else { return }
-        let nano: UInt64 = UInt64(sek * 1_000_000_000)
-        jobb = Task { @MainActor in
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: nano)
-                if Task.isCancelled { return }
-                tikk()
-            }
-        }
-    }
-
-    func stopp() { jobb?.cancel(); jobb = nil; fristSendt = 0; fristSendtVed = 0 }
-
-    /// «Tid ute» skal sendes nå: klokka viser 0 halvannet sekund før fristen, og serveren godtar spørsmålet fra 0,8 s før.
-    /// Står fristen fortsatt et par sekunder etterpå (spurte for tidlig, eller svaret kom ikke fram), spørres det igjen.
-    func fristUte(_ frist: Double, naaMs: Double) -> Bool {
-        guard frist > 0, naaMs >= frist - 600 else { return false }
-        if frist == fristSendt, naaMs - fristSendtVed < 2500 { return false }
-        fristSendt = frist; fristSendtVed = naaMs
-        return true
-    }
-}
-
 @MainActor
 @Observable
 final class PyModell: HarFigurer {

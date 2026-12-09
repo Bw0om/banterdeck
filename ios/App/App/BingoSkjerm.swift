@@ -171,15 +171,6 @@ final class BgModell {
     }
 }
 
-/// Sluttknappene («Hva nå?») som er lekens egne og går rett til rommet: «Spill igjen»/«Neste runde» og variantene
-/// («Ny skriverunde», «Samme bunke igjen»). nil = rommets valg (planen, «Velg en annen lek», «Avslutt kvelden»).
-func sluttHandling(_ g: String) -> [String: Any]? {
-    switch g {
-    case "runde", "nytt", "rf-igjen": return ["handling": g]
-    default: return nil
-    }
-}
-
 /// Bingoklatten: en ujevn flekk
 struct Klatt: Shape {
     func path(in r: CGRect) -> Path {

@@ -261,8 +261,8 @@ final class KortRom {
     /// Det skjermen husker for kortet som vises nå (LekKontekst.merker)
     private var merker: Set<String> = []
     private var merkerPos = ""
-    /// Klokkene som ber rommet gå videre når tiden er ute: handling → (tidspunktet den gjelder, jobben som venter)
-    private var vakter: [String: (maal: Double, jobb: Task<Void, Never>)] = [:]
+    /// Klokkene som ber rommet gå videre når tiden er ute
+    private let vakt = RomVakt()
     weak var nett: WKWebView? { didSet { kort.nett = nett; kobling.nett = nett } }
 
     init() {
@@ -300,28 +300,13 @@ final class KortRom {
 
     private func serverNaa() -> Double { Date().timeIntervalSince1970 * 1000 + kort.avvik }
 
-    /// Ber rommet gå videre når klokka er ute (serveren sjekker selv). Litt tilfeldig ventetid, så ikke alle telefonene
-    /// spør i samme øyeblikk – og bare én gang per frist. `maal` 0 = ingen klokke går.
-    private func vakt(_ handling: String, ved maal: Double, slingring: ClosedRange<Double>) {
-        if maal <= 0 { vakter[handling]?.jobb.cancel(); vakter[handling] = nil; return }
-        if vakter[handling]?.maal == maal { return }
-        vakter[handling]?.jobb.cancel()
-        let vent: Double = max(0, maal - serverNaa()) + Double.random(in: slingring)
-        let jobb: Task<Void, Never> = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(Int(vent)))
-            guard let rom = self, !Task.isCancelled, rom.kobling.direkte else { return }
-            _ = await rom.kobling.gjor(["handling": handling], ellers: "")
-        }
-        vakter[handling] = (maal, jobb)
-    }
-
     /// Fristen i leken (klokka viser 0 halvannet sekund før; serveren godtar «tid ute» fra 0,8 s før) og bomba i Kategorier
     private func stillVakter(_ k: LekKontekst?) {
         let frist: Double = k?.s["frist"]?.tall ?? 0
-        vakt("tid-ute", ved: frist > 0 ? frist - 600 : 0, slingring: 0...900)
+        vakt.frist(frist, naa: serverNaa())
         let kb: JSONVerdi? = k?.s["kb"]
         let smell: Double = kb?["fase"]?.tekst == "gaar" ? (kb?["smell"]?.tall ?? 0) : 0
-        vakt("kb-smell", ved: smell, slingring: 250...850)
+        vakt.pass("kb-smell", ved: smell, naa: serverNaa(), slingring: 250...850)
     }
 
     func sett(_ dict: [String: Any]) {
@@ -386,5 +371,174 @@ final class KortRom {
             // Rommets egne knapper (Stua, Mer, Del ut, Pluss-tilbudet) – og leker uten egen KortLek
             kobling.trykkNett(g, attrs)
         }
+    }
+}
+
+// MARK: - Delt av alle lekene som leser rommet selv
+
+/// Ber rommet gå videre når en klokke er ute («tid-ute», bomba i Kategorier …), slik nettsidens fristTikk gjorde.
+/// Serveren sjekker selv før den gjør noe, så det gjør ingenting om flere telefoner spør. Litt tilfeldig ventetid, så
+/// ikke alle spør i samme øyeblikk – og bare én gang per klokke.
+@MainActor
+final class RomVakt {
+    /// handling → (tidspunktet den gjelder, jobben som venter)
+    private var vakter: [String: (maal: Double, jobb: Task<Void, Never>)] = [:]
+
+    /// nonisolated: lekemodellene lager den som standardverdi for en egenskap
+    nonisolated init() {}
+
+    /// `maal`: servertid i millisekunder (0 = ingen klokke går). `naa`: servertiden nå.
+    func pass(_ handling: String, ved maal: Double, naa: Double, slingring: ClosedRange<Double>) {
+        if maal <= 0 { vakter[handling]?.jobb.cancel(); vakter[handling] = nil; return }
+        if vakter[handling]?.maal == maal { return }
+        vakter[handling]?.jobb.cancel()
+        let vent: Double = max(0, maal - naa) + Double.random(in: slingring)
+        let jobb: Task<Void, Never> = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(Int(vent)))
+            guard !Task.isCancelled, RomKlient.delt.meg != nil else { return }
+            SjekkLogg.skriv("vakt: \(handling) sendt fra Swift")
+            let h: [String: Any] = ["handling": handling]
+            _ = try? await RomKlient.delt.gjor(h)
+        }
+        vakter[handling] = (maal, jobb)
+    }
+
+    /// Fristen i en lek: klokka viser 0 halvannet sekund før, og serveren godtar «tid ute» fra 0,8 s før
+    func frist(_ frist: Double, naa: Double) { pass("tid-ute", ved: frist > 0 ? frist - 600 : 0, naa: naa, slingring: 0...900) }
+    /// Som over, med telefonens avvik fra servertiden
+    func frist(_ frist: Double, avvik: Double) { self.frist(frist, naa: Date().timeIntervalSince1970 * 1000 + avvik) }
+
+    func stopp() {
+        for (_, v) in vakter { v.jobb.cancel() }
+        vakter = [:]
+    }
+}
+
+/// «Hva nå?» for lekene med egen skjerm (Over eller under, Gris, Dealer, Quiz, Skålsprinten): de samme knappene og
+/// handlingene som kortlekene (Blokk.slutt og KortLeker.felles), vist i lekens egen blokkliste. De to avslutt-knappene
+/// må trykkes to ganger; det første trykket glemmes etter fire sekunder.
+@MainActor
+final class HvaNaa {
+    private let type: String
+    private let igjenNo: String, igjenEn: String, underNo: String, underEn: String
+    /// Blokklista leken viser sluttknappene i
+    weak var blokker: KortModell?
+    private var koblet: Bool = false
+    private var merker: Set<String> = []
+    private var merketVed: Date = .distantPast
+    private var glem: Task<Void, Never>? = nil
+    private var sender: Bool = false
+    private var rom: RomKlient { RomKlient.delt }
+
+    /// nonisolated: lekemodellene lager den som standardverdi for en egenskap
+    nonisolated init(_ type: String, igjen: (String, String), under: (String, String)) {
+        self.type = type
+        igjenNo = igjen.0; igjenEn = igjen.1; underNo = under.0; underEn = under.1
+    }
+
+    private func kontekst() -> LekKontekst? {
+        guard koblet, rom.meg != nil, let t = rom.tilstand, let s = t.spill, s["type"]?.tekst == type else { return nil }
+        return LekKontekst(t: t, s: s, hoder: [:], merker: merker, leker: rom.leker)
+    }
+
+    /// Kalles hver gang leken bygger skjermen. `koblet`: leken følger rommet selv (ellers står nettsidens knapper).
+    func oppdater(koblet: Bool) {
+        self.koblet = koblet
+        guard let b = blokker else { return }
+        guard let k = kontekst() else { b.rom = nil; return }
+        if b.rom == nil {
+            b.rom = { [weak self] g, attrs in
+                let h = self
+                Task { @MainActor in h?.trykk(g, attrs) }
+            }
+        }
+        let igjen: (g: String, tittel: String, under: String) = (g: "runde", tittel: k.T(igjenNo, igjenEn), under: k.T(underNo, underEn))
+        b.sett(["blokker": Blokk.slutt(k, igjen: igjen)])
+    }
+
+    func nullstill() { glem?.cancel(); glem = nil; merker = []; sender = false; koblet = false; blokker?.rom = nil }
+
+    /// Rommets egen knapp på nettsiden: bare for det som trenger noe nettsiden har (Pluss-tilbudet)
+    private func nettTrykk(_ g: String, _ attrs: [String: String]) {
+        let pakke: [Any] = [g, attrs]
+        guard let data = try? JSONSerialization.data(withJSONObject: pakke), let json = String(data: data, encoding: .utf8) else { return }
+        blokker?.nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
+    }
+
+    private func trykk(_ g: String, _ attrs: [String: String]) {
+        guard let k = kontekst(), var h = KortLeker.felles(g, attrs, k) else { nettTrykk(g, attrs); return }
+        if let merk = h["_merk"] as? String {
+            // Første trykk: knappen spør. Den glemmer det igjen etter fire sekunder.
+            merker = [merk]; merketVed = Date()
+            Haptikk.trykk(.medium)
+            glem?.cancel()
+            glem = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(4))
+                guard !Task.isCancelled, let hva = self else { return }
+                hva.merker = []
+                hva.oppdater(koblet: hva.koblet)
+            }
+            oppdater(koblet: koblet)
+            return
+        }
+        if !merker.isEmpty, Date().timeIntervalSince(merketVed) < 0.4 { return }   // et dobbelttrykk er ikke en bekreftelse
+        glem?.cancel(); glem = nil; merker = []
+        guard !sender else { return }
+        let forst: [String: Any]? = h["_forst"] as? [String: Any]
+        h["_forst"] = nil; h["_lyd"] = nil
+        let handling: [String: Any] = h
+        sender = true
+        SjekkLogg.skriv("\(type): \(handling["handling"] ?? "?") sendt fra Swift (hva nå)")
+        Task { @MainActor [weak self] in
+            if let forst { _ = try? await RomKlient.delt.gjor(forst) }
+            do { _ = try await RomKlient.delt.gjor(handling) }
+            catch { SjekkLogg.skriv("hva nå: \(handling["handling"] ?? "?") kom ikke fram – \(error)"); Haptikk.melding(.error) }
+            self?.sender = false
+        }
+    }
+}
+
+/// Klokkene nettsiden drev for de native lekene (pyDriv, prDriv, brDriv, vlDriv og «tid ute» i rom.js): den telefonen
+/// som er våken, ber rommet gå videre. Serveren holder takten selv, så det gjør ingenting om flere telefoner spør.
+@MainActor
+final class LekKlokke {
+    private var jobb: Task<Void, Never>? = nil
+    private var fristSendt: Double = 0
+    private var fristSendtVed: Double = 0
+
+    /// nonisolated: lekemodellene lager den som standardverdi for en egenskap
+    nonisolated init() {}
+
+    /// Kaller `tikk` hvert `sek` sekund til `stopp()`. Går klokka allerede, skjer ingenting.
+    func start(hvert sek: Double, _ tikk: @escaping @MainActor () -> Void) {
+        guard jobb == nil else { return }
+        let nano: UInt64 = UInt64(sek * 1_000_000_000)
+        jobb = Task { @MainActor in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: nano)
+                if Task.isCancelled { return }
+                tikk()
+            }
+        }
+    }
+
+    func stopp() { jobb?.cancel(); jobb = nil; fristSendt = 0; fristSendtVed = 0 }
+
+    /// «Tid ute» skal sendes nå: klokka viser 0 halvannet sekund før fristen, og serveren godtar spørsmålet fra 0,8 s før.
+    /// Står fristen fortsatt et par sekunder etterpå (spurte for tidlig, eller svaret kom ikke fram), spørres det igjen.
+    func fristUte(_ frist: Double, naaMs: Double) -> Bool {
+        guard frist > 0, naaMs >= frist - 600 else { return false }
+        if frist == fristSendt, naaMs - fristSendtVed < 2500 { return false }
+        fristSendt = frist; fristSendtVed = naaMs
+        return true
+    }
+}
+
+/// Sluttknappene («Hva nå?») som er lekens egne og går rett til rommet: «Spill igjen»/«Neste runde» og variantene
+/// («Ny skriverunde», «Samme bunke igjen»). nil = rommets valg (planen, «Velg en annen lek», «Avslutt kvelden»).
+func sluttHandling(_ g: String) -> [String: Any]? {
+    switch g {
+    case "runde", "nytt", "rf-igjen": return ["handling": g]
+    default: return nil
     }
 }

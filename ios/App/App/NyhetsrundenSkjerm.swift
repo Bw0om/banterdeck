@@ -274,7 +274,7 @@ final class NrModell: HarFigurer {
     @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
 
     /// Klokka er ute på et spørsmål: sier fra til rommet selv
-    private let fristVakt = FristVakt()
+    private let fristVakt = RomVakt()
     init() { kobling.endret = { [weak self] in self?.bygg() } }
 
     func sett(_ dict: [String: Any]) {
@@ -299,7 +299,7 @@ final class NrModell: HarFigurer {
         let ny: NrData
         if let t = kobling.tilstand("nyhetsrunden") {
             if t.naa > 0 && t.naa != avvikFra { avvikFra = t.naa; avvik = t.naa - Date().timeIntervalSince1970 * 1000 }
-            fristVakt.pass(t.spill?["fase"]?.tekst == "spm" ? (t.spill?["frist"]?.tall ?? 0) : 0, avvik: avvik)
+            fristVakt.frist(t.spill?["fase"]?.tekst == "spm" ? (t.spill?["frist"]?.tall ?? 0) : 0, avvik: avvik)
             ny = NrData(rom: t, hoder: kobling.hoder)
         } else if !sist.isEmpty {
             ny = NrData(sist)

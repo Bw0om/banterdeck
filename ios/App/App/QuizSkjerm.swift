@@ -207,7 +207,7 @@ final class QzModell: HarFigurer {
     /// «Hva nå?» til slutt: bygges av rommet og sendes rett dit (HvaNaa i OverUnderSkjerm.swift)
     private let hvaNaa = HvaNaa("quiz", igjen: ("Spill igjen", "Play again"), under: ("Nye kategorier – kongene beholder kronene", "New categories – the kings keep their crowns"))
     /// Klokka er ute (trekk og spørsmål): sier fra til rommet selv
-    private let fristVakt = FristVakt()
+    private let fristVakt = RomVakt()
     init() { kobling.endret = { [weak self] in self?.bygg() }; hvaNaa.blokker = blokker }
 
     func sett(_ dict: [String: Any]) {
@@ -234,7 +234,7 @@ final class QzModell: HarFigurer {
         if let t = kobling.tilstand("quiz") {
             if t.naa > 0 && t.naa != avvikFra { avvikFra = t.naa; avvik = t.naa - Date().timeIntervalSince1970 * 1000 }
             let fase: String = t.spill?["fase"]?.tekst ?? ""
-            fristVakt.pass(fase == "trekk" || fase == "spm" ? (t.spill?["frist"]?.tall ?? 0) : 0, avvik: avvik)
+            fristVakt.frist(fase == "trekk" || fase == "spm" ? (t.spill?["frist"]?.tall ?? 0) : 0, avvik: avvik)
             ny = QzData(rom: t, hoder: kobling.hoder)
         } else if !sist.isEmpty {
             ny = QzData(sist)
