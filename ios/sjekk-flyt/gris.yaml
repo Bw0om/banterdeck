@@ -1,0 +1,24 @@
+# Simulator-sjekken: verten (jobben) har startet Gris med testnøkkelen (Pluss-lek) – appen bygger fjøset og hånda selv (GrisSkjerm.swift). Kortene og trynet har ingen tekst Maestro kan treffe sikkert, så sjekken ser at skjermen står.
+appId: no.mittvors.app
+---
+- extendedWaitUntil:
+    visible:
+      text: "(?is)vi er klare.*"
+    timeout: 40000
+- waitForAnimationToEnd
+- tapOn:
+    text: "(?is)vi er klare.*"
+- waitForAnimationToEnd
+- tapOn:
+    text: "(?is)vi er klare.*"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      text: "(?is)gris · runde.*"
+    timeout: 90000
+- takeScreenshot: 48-gris
+- tapOn:
+    text: "(?i)nesa!?"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: 49-gris-nesa

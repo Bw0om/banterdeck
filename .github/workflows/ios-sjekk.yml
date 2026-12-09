@@ -63,7 +63,8 @@ jobs:
                   ios/App/App/DegSkjerm.swift|ios/App/App/GjengSkjerm.swift) F="$F deg";;
                   ios/App/App/StartSkjerm.swift|ios/App/App/LobbySkjerm.swift) F="$F flere";;
                   # Leker uten egen flyt (Pluss-leker verten i sjekken ikke kan starte, og TV-en): bare grunntesten
-                  ios/App/App/GrisSkjerm.swift|ios/App/App/BingoSkjerm.swift|ios/App/App/BussrutaSkjerm.swift|ios/App/App/PyramidenSkjerm.swift|ios/App/App/PresidentSkjerm.swift|ios/App/App/YatzySkjerm.swift|ios/App/App/VeddelopSkjerm.swift|ios/App/App/TvSkjerm.swift) ;;
+                  ios/App/App/GrisSkjerm.swift) F="$F gris";;
+                  ios/App/App/BingoSkjerm.swift|ios/App/App/BussrutaSkjerm.swift|ios/App/App/PyramidenSkjerm.swift|ios/App/App/PresidentSkjerm.swift|ios/App/App/YatzySkjerm.swift|ios/App/App/VeddelopSkjerm.swift|ios/App/App/TvSkjerm.swift) ;;
                   # rom.js endres sammen med lekene i fase 3: lekene greina rører testes (endrer den bare rom.js, testes alt)
                   src/klient/rom.js) ROMJS=1;;
                   *) ALLE=1;;
@@ -279,6 +280,11 @@ jobs:
             (sleep 100; vert "{\"handling\":\"svart\",$V}") &
             flyt logn
             wait
+            fi
+            if med gris; then
+            vert "{\"handling\":\"avslutt\",$V}"
+            pluss "{\"handling\":\"start\",\"lek\":\"gris\",\"modus\":\"*\",$V}"
+            flyt gris
             fi
             if med flokk; then
             vert "{\"handling\":\"avslutt\",$V}"
