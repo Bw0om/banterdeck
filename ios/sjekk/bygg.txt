@@ -1,19 +1,18 @@
-** BUILD SUCCEEDED **
 ----- siste linjer -----
+                            .onChange(of: d.nr) { nr in
+                             ^
 
-AppIntentsSSUTraining (in target 'App' from project 'App')
-2026-12-09 22:14:14.443 appintentsnltrainingprocessor[14689:51956] Parsing options for appintentsnltrainingprocessor
-2026-12-09 22:14:14.447 appintentsnltrainingprocessor[14689:51956] Starting AppIntents SSU YAML Generation
-2026-12-09 22:14:14.454 appintentsnltrainingprocessor[14689:51956] No AppShortcuts found - Skipping.
+SwiftCompile normal arm64 /Users/runner/work/banterdeck/banterdeck/ios/App/App/DealerSkjerm.swift (in target 'App' from project 'App')
+    
+/Users/runner/work/banterdeck/banterdeck/ios/App/App/DealerSkjerm.swift:396:22: warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead.
+                    .onChange(of: r.nr) { nr in snudd = 0; withAnimation(.spring(response: 0.5, dampingFraction: 0.8).delay(0.05)) { snudd = nr } }
+                     ^
 
-RegisterExecutionPolicyException /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
+SwiftCompile normal arm64 /Users/runner/work/banterdeck/banterdeck/ios/App/App/NyhetsrundenSkjerm.swift (in target 'App' from project 'App')
+    
 
-Validate /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
-
-Touch /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
-    /usr/bin/touch -c /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app
-
-** BUILD SUCCEEDED **
+SwiftCompile normal arm64 /Users/runner/work/banterdeck/banterdeck/ios/App/App/QuizSkjerm.swift (in target 'App' from project 'App')
+    
 
 ----- skjemaer -----
     Targets:
