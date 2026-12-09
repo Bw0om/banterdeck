@@ -169,6 +169,10 @@ final class RomStyring {
     @ObservationIgnored var vis: ((String, [String: Any]) -> Void)? = nil
     @ObservationIgnored private var sistNokkel = ""
     @ObservationIgnored private weak var ark: UIViewController?
+    /// Til lydene som følger rommet: var det min tur, hvilken fase, og hvor mange slurker hadde jeg sist
+    @ObservationIgnored private var varMinTur = false
+    @ObservationIgnored private var sisteFase = ""
+    @ObservationIgnored private var sisteSlurker = -1
     private var rom: RomKlient { RomKlient.delt }
 
     /// Rommet du var i sist (koden), så forsiden kan tilby veien tilbake
@@ -264,6 +268,7 @@ final class RomStyring {
         aktiv = true
         Self.sistRom = rom.kode
         sistNokkel = ""
+        varMinTur = false; sisteFase = ""; sisteSlurker = -1
         oppdater(t)
         Task { await hentInnlogging() }
     }
@@ -305,9 +310,55 @@ final class RomStyring {
         return "kort"
     }
 
+    /// Er det jeg som skal gjøre noe i en lek der turen går på rundgang (erMinTur i rom.js)
+    private static func minTur(_ t: RomTilstand) -> Bool {
+        guard let s = t.spill, s != .null, let m = t.meg else { return false }
+        switch s["type"]?.tekst ?? "" {
+        case "bussruta":
+            let fase: Int = Int(s["fase"]?.tall ?? 0)
+            let iBussen: Bool = fase == 3 && s["buss"]?.tekst == m && (s["bussRekke"]?.tall ?? 0) < (s["maal"]?.tall ?? 0)
+            return (fase == 1 && s["aktiv"]?.tekst == m) || iBussen
+        case "yatzy": return s["ferdig"]?.bool != true && s["aktiv"]?.tekst == m
+        case "overunder", "president": return s["tur"]?.tekst == m
+        case "opus": return s["holder"]?.tekst == m
+        case "tosannheter": return s["fase"]?.tekst == "skriv" && s["aktiv"]?.tekst == m
+        case "forraeder": return s["fase"]?.tekst == "svar" && s["aktiv"]?.tekst == m
+        default: return false
+        }
+    }
+
+    /// Lydene som følger rommet (ta() og sjekkSlurker() i rom.js): din tur, svaret avsløres, og «drikk!» når du får slurker.
+    /// Det første svaret etter at du kom inn gir ingen lyd – da er ingenting nytt.
+    private func lyder(_ t: RomTilstand) {
+        let forste: Bool = sisteSlurker < 0
+        let tur: Bool = Self.minTur(t)
+        if tur && !varMinTur && !forste { Lyd.spill("tur") }
+        varMinTur = tur
+        var fase: String = ""
+        var konge: Bool = false
+        if let s = t.spill, s != .null {
+            fase = (s["type"]?.tekst ?? "") + ":" + (s["fase"]?.tekst ?? "") + ":\(Int(s["i"]?.tall ?? 0))"
+            konge = s["type"]?.tekst == "quiz" && s["nyKonge"] != nil && s["nyKonge"] != .null && s["nyKonge"] != .bool(false)
+        }
+        let avslort: [String] = ["nyhetsrunden:svar", "quiz:svar", "mest:resultat", "forraeder:avslort", "tosannheter:avslort"]
+        if !forste, fase != sisteFase, avslort.contains(where: { fase.hasPrefix($0) }) { Lyd.spill(konge ? "fanfare" : "svar") }
+        sisteFase = fase
+        let slurker: Int = t.spiller(t.meg)?.slurker ?? 0
+        let nye: Int = slurker - sisteSlurker
+        if !forste, nye > 0, nye < 60 {
+            Lyd.spill("slurk")
+            Haptikk.melding(.warning)
+            let alkoholfri: Bool = t.raa["alkoholfri"]?.bool == true
+            let hva: String = alkoholfri ? (nye == 1 ? T("straffepoeng", "point") : T("straffepoeng", "points")) : (nye == 1 ? T("slurk", "sip") : T("slurker", "sips"))
+            SkallViewController.delt?.visToast((alkoholfri ? T("⚠️ STRAFFEPOENG! ", "⚠️ PENALTY! ") : T("🍺 DRIKK! ", "🍺 DRINK! ")) + "\(nye) " + hva)
+        }
+        sisteSlurker = slurker
+    }
+
     private func oppdater(_ t: RomTilstand) {
         guard aktiv else { return }
         lobby.sett(t, leker: rom.leker, lang: rom.lang)
+        lyder(t)
         // «Del ut N» i toppen av lekene, og skjermen holdes våken bare mens en lek pågår
         Utdeling.delt.tekst = T("Del ut", "Hand out")
         let gi: Int = t.spiller(t.meg)?.gi ?? 0
