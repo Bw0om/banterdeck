@@ -460,9 +460,7 @@ final class HvaNaa {
 
     /// Rommets egen knapp på nettsiden: bare for det som trenger noe nettsiden har (Pluss-tilbudet)
     private func nettTrykk(_ g: String, _ attrs: [String: String]) {
-        let pakke: [Any] = [g, attrs]
-        guard let data = try? JSONSerialization.data(withJSONObject: pakke), let json = String(data: data, encoding: .utf8) else { return }
-        blokker?.nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
+        romTrykk(blokker?.nett, g, attrs)
     }
 
     private func trykk(_ g: String, _ attrs: [String: String]) {

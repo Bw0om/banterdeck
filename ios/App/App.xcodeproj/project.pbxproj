@@ -48,6 +48,7 @@
 		A1B2C3D4E5F60718293A4C0B /* QuizSkjerm.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4C0A /* QuizSkjerm.swift */; };
 		A1B2C3D4E5F60718293A4D0B /* Rekker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4D0A /* Rekker.swift */; };
 		A1B2C3D4E5F60718293A4E0D /* KortLeker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4E0C /* KortLeker.swift */; };
+		A1B2C3D4E5F60718293A4F17 /* RomStyring.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F16 /* RomStyring.swift */; };
 		A1B2C3D4E5F60718293A4F15 /* Lyd.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F14 /* Lyd.swift */; };
 		A1B2C3D4E5F60718293A4F13 /* HodeData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F12 /* HodeData.swift */; };
 		A1B2C3D4E5F60718293A4F11 /* FigurTegner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F10 /* FigurTegner.swift */; };
@@ -108,6 +109,7 @@
 		A1B2C3D4E5F60718293A4C0A /* QuizSkjerm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuizSkjerm.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4D0A /* Rekker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rekker.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4E0C /* KortLeker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KortLeker.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4F16 /* RomStyring.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RomStyring.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4F14 /* Lyd.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lyd.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4F12 /* HodeData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HodeData.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4F10 /* FigurTegner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FigurTegner.swift; sourceTree = "<group>"; };
@@ -189,6 +191,7 @@
 				A1B2C3D4E5F60718293A4C0A /* QuizSkjerm.swift */,
 				A1B2C3D4E5F60718293A4D0A /* Rekker.swift */,
 				A1B2C3D4E5F60718293A4E0C /* KortLeker.swift */,
+				A1B2C3D4E5F60718293A4F16 /* RomStyring.swift */,
 				A1B2C3D4E5F60718293A4F14 /* Lyd.swift */,
 				A1B2C3D4E5F60718293A4F12 /* HodeData.swift */,
 				A1B2C3D4E5F60718293A4F10 /* FigurTegner.swift */,
@@ -333,6 +336,7 @@
 				A1B2C3D4E5F60718293A4C0B /* QuizSkjerm.swift in Sources */,
 				A1B2C3D4E5F60718293A4D0B /* Rekker.swift in Sources */,
 				A1B2C3D4E5F60718293A4E0D /* KortLeker.swift in Sources */,
+				A1B2C3D4E5F60718293A4F17 /* RomStyring.swift in Sources */,
 				A1B2C3D4E5F60718293A4F15 /* Lyd.swift in Sources */,
 				A1B2C3D4E5F60718293A4F13 /* HodeData.swift in Sources */,
 				A1B2C3D4E5F60718293A4F11 /* FigurTegner.swift in Sources */,

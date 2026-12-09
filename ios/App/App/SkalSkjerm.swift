@@ -245,8 +245,7 @@ final class SkModell: HarFigurer {
     /// Stua, Mer og Del ut i topplinjen: rommets egne knapper, som nettsiden fortsatt eier
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
-        guard let data = try? JSONSerialization.data(withJSONObject: [g, attrs]), let json = String(data: data, encoding: .utf8) else { return }
-        nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
+        romTrykk(nett, g, attrs)
     }
 
     /// Skål-trykket: reaksjonstiden måles her (fra SKÅL kom på skjermen) og sendes rett til rommet

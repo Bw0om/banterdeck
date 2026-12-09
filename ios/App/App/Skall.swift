@@ -56,6 +56,8 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         }
         selectedIndex = 0
         visning(0)
+        // Appen eier rommet selv (RomStyring.swift): den sier hvilken skjerm Spill-fanen skal vise
+        RomStyring.delt.vis = { [weak self] hva, d in self?.romSkjerm(hva, d) }
     }
 
     override var childForStatusBarStyle: UIViewController? { visninger[selectedIndex] }
@@ -309,10 +311,16 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         if sti.range(of: #"^/(room|crew|plan|deck|plus|home|null)/?$"#, options: [.regularExpression, .caseInsensitive]) == nil,
            let m = sti.range(of: #"^/([A-Za-z0-9]{4,6})/?$"#, options: .regularExpression) {
             let kode = String(sti[m]).trimmingCharacters(in: CharacterSet(charactersIn: "/")).uppercased()
+            if RomStyring.paa { aapneRomKode(kode); return true }
             sti = (spraak == "en" ? "/room?k=" : "/no/rom?k=") + kode
         } else if sti == "/" || sti.isEmpty {
             sti = spraak == "en" ? "/room" : "/no/rom"
         } else {
+            // /no/rom?k=KODE (delt lenke): appen går inn i rommet selv
+            if RomStyring.paa, sti.range(of: #"^/(no/rom|room)/?$"#, options: .regularExpression) != nil,
+               let k = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "k" })?.value, k.count >= 4 {
+                aapneRomKode(RomKlient.rensKode(k)); return true
+            }
             sti += (u.query.map { "?" + $0 } ?? "")
         }
         // Rommet (også «kvelden starter»-varselet, /no/rom?gjeng=…) → Spill; kontoen og gjengene → Deg; resten er lekesider
@@ -320,6 +328,15 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
             : sti.hasPrefix("/no/account") || sti.hasPrefix("/account") || sti.hasPrefix("/no/gjeng") || sti.hasPrefix("/crew") ? "deg" : "leker"
         aapne(fane: fane, url: sti)
         return true
+    }
+
+    /// En romkode fra en lenke eller QR-kode: med kjent navn går du rett inn, ellers står koden klar på forsiden
+    private func aapneRomKode(_ kode: String) {
+        velg(fane: "spill")
+        if RomStyring.delt.aktiv && RomKlient.delt.kode == kode { return }
+        startModell.engelsk = spraak == "en"
+        startModell.kode = kode
+        if !startModell.navn.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { startModell.bliMed() }
     }
 
     // MARK: Lekvelgeren – et iOS-ark over Spill-fanen (VelgerArk.swift)
@@ -353,13 +370,14 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private var arkOppe = false
     private func settDekket(_ i: Int, _ d: Bool) { dekket[i] = d; oppdaterDekket() }
     private func oppdaterDekket() { for (i, v) in visninger { v.webView?.accessibilityElementsHidden = (dekket[i] ?? false) && !arkOppe } }
-    private static let heleSkjermer = ["lek", "kort", "rof", "vl", "yz", "py", "br", "pr", "gr", "bg", "ts", "sd", "ou", "op", "ftd", "nr", "qz", "pk2", "sk", "en", "slutt"]
+    private static let heleSkjermer = ["lek", "kort", "rof", "vl", "yz", "py", "br", "pr", "gr", "bg", "ts", "sd", "ou", "op", "ftd", "nr", "qz", "pk2", "sk", "en", "slutt", "romlobby"]
 
     /// Siden i en skjerm sier hvilken skjerm den viser: «start» → vis den native startskjermen over Spill-fanen, ellers ta den bort
     func skjerm(_ d: [String: Any], fra: UIViewController?) {
         guard let i = fane(for: fra), let v = visninger[i], let side = viewControllers?[i] else { return }
         let hva = d["skjerm"] as? String ?? ""
-        if let l = d["lyd"] as? Bool { Lyd.paa = l }
+        // Lydbryteren er nettsidens så lenge den eier rommet; i appens egne rom ligger den i Mer-menyen
+        if let l = d["lyd"] as? Bool, !RomStyring.delt.aktiv { Lyd.paa = l }
         // Deg-fanen: den native skjermen ligger over kontosiden så lenge den står på forsiden sin (profil); dypere sider er nettsiden
         if faner[i] == "deg" {
             let vis = hva == "deg" && (d["visning"] as? String ?? "profil") == "profil"
@@ -378,6 +396,51 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
             return
         }
         guard faner[i] == "spill" else { return }
+        if hva == "start" { sisteStart = d }
+        // Appen eier rommet: nettsiden står på forsiden sin under og bestemmer ikke skjermen – bare navnet og gjengene tas imot
+        if RomStyring.delt.aktiv {
+            if hva == "start" { taStart(d, v) }
+            return
+        }
+        spillSkjerm(hva, d, i: i, side: side, v: v)
+    }
+
+    /// Det nettsidens forside sendte sist (navnet, gjengene) – brukes når appen selv går tilbake til forsiden
+    private var sisteStart: [String: Any] = [:]
+
+    /// RomStyring sier hvilken skjerm rommet står på («romlobby», en lek, eller «start» når du er ute av rommet)
+    func romSkjerm(_ hva: String, _ data: [String: Any]) {
+        guard let i = faner.firstIndex(of: "spill"), let side = viewControllers?[i] else { return }
+        let v = visning(i)
+        // I rommet er skjermen lekens: fanelinja gjemmes, som nettsiden ba om før
+        skjultPer[i] = hva != "start"
+        oppdaterSkjul()
+        var d: [String: Any] = data
+        if hva == "start" {
+            d = sisteStart.merging(data) { _, ny in ny }
+            d["fortsett"] = ""
+        }
+        spillSkjerm(hva, d, i: i, side: side, v: v)
+    }
+
+    /// Navnet, koden, gjengene og veien tilbake til rommet på den native forsiden
+    private func taStart(_ d: [String: Any], _ v: MittvorsViewController) {
+        startModell.nett = v.webView
+        startModell.engelsk = spraak == "en"
+        if let n = d["navn"] as? String, !n.isEmpty { startModell.navn = n; startModell.navnKjent = true; RomStyring.navn = n }
+        if let k = d["kode"] as? String, !k.isEmpty { startModell.kode = k }
+        let gjenger = (d["gjenger"] as? [[String: Any]] ?? []).compactMap(StartGjeng.init)
+        if gjenger != startModell.gjenger { startModell.gjenger = gjenger }
+        // Veien tilbake: rommet appen selv var i sist, ellers det nettsiden husker
+        let sist: String = RomStyring.sistRom
+        let egen: Bool = RomStyring.paa && !sist.isEmpty && RomKlient.lagretPlass(sist) != nil
+        startModell.fortsett = egen ? sist : (d["fortsett"] as? String ?? "")
+        startModell.feil = d["melding"] as? String ?? ""
+        startModell.travel = nil
+    }
+
+    /// Bytter skjerm i Spill-fanen – fra nettsiden (mv-skjerm) eller fra RomStyring
+    private func spillSkjerm(_ hva: String, _ d: [String: Any], i: Int, side: UIViewController, v: MittvorsViewController) {
         settDekket(i, SkallViewController.heleSkjermer.contains(hva))
         if ["rom", "lobby", "start", "laster"].contains(hva) { sisteRegler = "" }
         // Ut av rommet (start) eller inn i et nytt (laster): et ark som sto oppe – Pluss, regler, lekvelgeren – skal ikke ligge igjen
@@ -409,6 +472,8 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         if hva != "sk" { visSk(nil, over: side) }
         if hva != "en" { visEn(nil, over: side) }
         if hva != "slutt" { visSlutt(nil, over: side) }
+        if hva != "romlobby" { visRomLobby(false, over: side) }
+        if hva == "romlobby" { visStart(i: side, false); visRomLobby(true, over: side); return }
         // Lekene som tegnes native (Pekeleken): skjermen ligger over nettsiden så lenge leken pågår
         if hva == "lek" { visStart(i: side, false); visKort(nil, over: side); visLek(d, over: side, nett: v.webView); return } else { visLek(nil, over: side, nett: nil) }
         if hva == "kort" { visStart(i: side, false); visRof(nil, over: side); kortRom.nett = v.webView; visKort(d, over: side); return } else { visKort(nil, over: side) }
@@ -434,15 +499,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         // Kvelden er over: oppsummeringen native (SluttSkjerm.swift)
         if hva == "slutt" { visStart(i: side, false); sluttModell.nett = v.webView; visSlutt(d, over: side); return } else { visSlutt(nil, over: side) }
         if hva == "start" {
-            startModell.nett = v.webView
-            startModell.engelsk = spraak == "en"
-            if let n = d["navn"] as? String, !n.isEmpty { startModell.navn = n; startModell.navnKjent = true }
-            if let k = d["kode"] as? String, !k.isEmpty { startModell.kode = k }
-            let gjenger = (d["gjenger"] as? [[String: Any]] ?? []).compactMap(StartGjeng.init)
-            if gjenger != startModell.gjenger { startModell.gjenger = gjenger }
-            startModell.fortsett = d["fortsett"] as? String ?? ""
-            startModell.feil = d["melding"] as? String ?? ""
-            startModell.travel = nil
+            taStart(d, v)
             visStart(i: side, true)
         } else {
             startModell.travel = nil
@@ -473,6 +530,14 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         pekModell.sett(d)
         if lekVert == nil { lekVert = leggOverlegg(UIHostingController(rootView: PekelekenSkjerm(m: pekModell)), over: side, nett: pekModell.nett) }
         fram(lekVert?.view.superview)
+    }
+
+    // Lobbyen når appen eier rommet (RomStyring.swift): helt native, uten nettsidens stue
+    private var romLobbyVert: UIHostingController<RomLobbySkjerm>?
+    private func visRomLobby(_ vis: Bool, over side: UIViewController) {
+        guard vis else { fjernOverlegg(&romLobbyVert); return }
+        if romLobbyVert == nil { romLobbyVert = leggOverlegg(UIHostingController(rootView: RomLobbySkjerm(m: RomStyring.delt.lobby)), over: side, nett: nil) }
+        fram(romLobbyVert?.view.superview)
     }
 
     // Lobbyen (LobbySkjerm.swift): native skjerm med et hull der nettsidens stue vises – fingeren går gjennom hullet
@@ -691,7 +756,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
 
     func settOverleggSkjult(_ skjult: Bool) {
         arkOppe = skjult; oppdaterDekket()
-        let hoster: [UIView?] = [lekVert?.view, kortVert?.view, rofVert?.view, vlVert?.view, yzVert?.view, pyVert?.view, brVert?.view, prVert?.view, grVert?.view, bgVert?.view, tsVert?.view, sdVert?.view, ouVert?.view, opVert?.view, ftdVert?.view, nrVert?.view, pk2Vert?.view, skVert?.view, enVert?.view, sluttVert?.view, degVert?.view, gjengVert?.view, lekerVert?.view]
+        let hoster: [UIView?] = [lekVert?.view, kortVert?.view, rofVert?.view, vlVert?.view, yzVert?.view, pyVert?.view, brVert?.view, prVert?.view, grVert?.view, bgVert?.view, tsVert?.view, sdVert?.view, ouVert?.view, opVert?.view, ftdVert?.view, nrVert?.view, pk2Vert?.view, skVert?.view, enVert?.view, sluttVert?.view, romLobbyVert?.view, degVert?.view, gjengVert?.view, lekerVert?.view]
         for v in hoster { ((v?.superview as? HullVisning) ?? v)?.isHidden = skjult }
         lobbyHull?.isHidden = skjult; startHull?.isHidden = skjult
     }
@@ -950,6 +1015,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     /// Gjem linja under en lek (skjermen er lekens), vis den igjen etterpå. Husker ønsket per fane.
     func skjul(_ skal: Bool, fra: UIViewController?) {
         let i = fane(for: fra) ?? selectedIndex
+        if faner[i] == "spill" && RomStyring.delt.aktiv { return }   // appens eget rom: RomStyring holder linja gjemt
         skjultPer[i] = skal
         oppdaterSkjul()
     }
