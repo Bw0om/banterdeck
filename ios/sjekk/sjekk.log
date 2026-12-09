@@ -1,0 +1,33 @@
+22:14:35 swift romklient: laget rom XBHML v1, 1 spiller, vert=true, leker=5
+22:14:35 swift romklient: sanntid koblet
+22:14:35 swift romklient: gjest med, ser 2 spillere
+22:14:35 swift romklient: verten ser 2 spillere, sanntidsvarsler=2 – OK
+22:14:35 swift romklient: ukjent handling ga feil som ventet: ukjent-handling (400): Det gikk ikke.
+22:15:37 side /no/rom klasser=is-mobile is-ios is-app is-standalone har-skall start-nativ
+22:16:06 skjermer: start> leker=- klasser=is-mobile is-ios is-app is-standalone har-skall start-nativ
+22:16:06 startstua: 186,12 378x311 pos=fixed topp-var= bredde-var= __mvStart=true sat=
+22:16:32 swift startskjerm: W=0 H=0 safe=0/0 global=62 kort=true
+22:16:33 swift plass: topp=186 bredde=364
+22:16:06 etter 6s: stue-svg=mangler main-topp=0 safe-top= main-padding=76px helt-topp=- body-bg=rgb(255, 91, 31) html-bg=rgb(255, 91, 31) vw=402x874 ressurser-feilet=[]
+22:16:34 etter 14s: skjermer: start> leker=-
+22:19:31 swift plass: topp=-14 bredde=364
+22:20:07 swift plass: topp=186 bredde=364
+----- etter ny installasjon -----
+22:25:16 swift romklient: laget rom 4BYD9 v1, 1 spiller, vert=true, leker=5
+22:25:17 swift romklient: sanntid koblet
+22:25:17 swift romklient: gjest med, ser 2 spillere
+22:25:17 swift romklient: verten ser 2 spillere, sanntidsvarsler=2 – OK
+22:25:17 side /no/rom klasser=is-mobile is-ios is-app is-standalone har-skall start-nativ
+22:25:17 swift startskjerm: W=0 H=0 safe=0/0 global=62 kort=true
+22:25:17 swift romklient: ukjent handling ga feil som ventet: ukjent-handling (400): Det gikk ikke.
+22:25:17 swift plass: topp=186 bredde=364
+22:25:23 skjermer: hendelse:start(venter) start>ok leker=- klasser=is-mobile is-ios is-app is-standalone har-skall start-nativ
+22:25:23 startstua: 186,19 364x300 pos=fixed topp-var=186px bredde-var=364px __mvStart=true sat=
+22:25:23 etter 6s: stue-svg=mangler main-topp=0 safe-top= main-padding=76px helt-topp=- body-bg=rgb(255, 91, 31) html-bg=rgb(255, 91, 31) vw=402x874 ressurser-feilet=[]
+22:25:31 etter 14s: skjermer: hendelse:start(venter) start>ok leker=-
+22:34:34 swift kort: sp-stem sendt fra Swift
+22:35:10 side /no/rom klasser=is-mobile is-ios is-app is-standalone har-skall
+22:35:10 side /no/rom klasser=is-mobile is-ios is-app is-standalone har-skall i-rom
+22:35:16 skjermer: hendelse:rom(venter) rom>ok hendelse:kort kort> hendelse:kort kort>okok leker=- klasser=is-mobile is-ios is-app is-standalone har-skall i-rom i-spill
+22:35:16 startstua: mangler __mvStart=false sat=
+22:35:16 etter 6s: stue-svg=mangler main-topp=0 safe-top= main-padding=62px helt-topp=- body-bg=rgb(28, 27, 31) html-bg=rgba(0, 0, 0, 0) vw=402x874 ressurser-feilet=["/api/rom/QQB7V?v=0"]

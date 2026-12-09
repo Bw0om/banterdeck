@@ -1,0 +1,19 @@
+# Simulator-sjekken: verten (jobben) har startet Saueflokken – appen bygger skjermen selv (Saueflokken i KortLeker.swift), og sjekken ser at den står der. Skrivefristen er 30 sekunder, og Maestro rekker ikke å skrive på den tiden.
+appId: no.mittvors.app
+---
+- extendedWaitUntil:
+    visible:
+      text: "(?is)vi er klare.*"
+    timeout: 40000
+- waitForAnimationToEnd
+- tapOn:
+    text: "(?is)vi er klare.*"
+- waitForAnimationToEnd
+- tapOn:
+    text: "(?is)vi er klare.*"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      text: "(?is).*(tenk som flokken|flokkene).*"
+    timeout: 90000
+- takeScreenshot: 68-saueflokken
