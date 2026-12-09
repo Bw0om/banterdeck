@@ -5,8 +5,8 @@
 // I iPhone-appen speiles den også i telefonens eget lager (Capacitor Preferences), fordi iOS kan tømme
 // nettleserlageret inne i appen. Da hentes den tilbake derfra ved oppstart, så ingen blir logget ut.
 // Logg inn med Apple (iPhone-appen) gir en innlogging hos romverten på Cloudflare i stedet: { access_token, sky: true }.
-// Da går alle kontokall (/api/konto, /api/pluss, /api/gjeng) dit. Det som bare finnes hos Supabase
-// (egne kortstokker og favoritter på kontoen), er ikke med for de kontoene.
+// Da går alle kontokall (/api/konto, /api/pluss, /api/gjeng) dit, også egne kortstokker og favoritter.
+// Bygges siden uten Supabase-adresse (nettsiden hos Cloudflare), finnes bare de kontoene.
 import { supabaseUrl, supabaseAnonKey } from '../config';
 const URL_ = supabaseUrl().replace(/\/$/, '');
 const KEY = supabaseAnonKey();
@@ -32,6 +32,8 @@ const KEY = supabaseAnonKey();
     nativSkriv(BRUKER_NOKKEL, u);
   }
   var lyttere = [], brukerLagret = null, oppfrisker = null, avvist = false;   // avvist: serveren sa klart nei til fornyelsen
+  // Uten den gamle databasen (nettsiden hos Cloudflare) finnes bare Apple-kontoene: en gammel e-postinnlogging er over
+  if (!URL_) { var gammel = les(); if (gammel && !gammel.sky) lagre(null); }
 
   /* Appen: er nettleserlageret tømt, hentes innloggingen tilbake fra telefonens lager før noe annet spør etter den. */
   var klarLofte = Promise.resolve();
@@ -39,7 +41,7 @@ const KEY = supabaseAnonKey();
     klarLofte = Promise.all([NATIV.get({ key: NOKKEL }), NATIV.get({ key: BRUKER_NOKKEL })]).then(function (r) {
       var s = null, u = null;
       try { s = JSON.parse((r[0] && r[0].value) || 'null'); u = JSON.parse((r[1] && r[1].value) || 'null'); } catch (e) {}
-      if (!les() && s && (s.refresh_token || s.sky)) {
+      if (!les() && s && (s.sky || (URL_ && s.refresh_token))) {
         try { localStorage.setItem(NOKKEL, JSON.stringify(s)); if (u) localStorage.setItem(BRUKER_NOKKEL, JSON.stringify(u)); } catch (e) {}
         lyttere.forEach(function (f) { try { f(s); } catch (e) {} });
         document.dispatchEvent(new CustomEvent('bd:konto'));
@@ -56,7 +58,7 @@ const KEY = supabaseAnonKey();
 
   function oppfrisk() {
     var s = les();
-    if (!s || !s.refresh_token) return Promise.resolve(false);
+    if (!URL_ || !s || !s.refresh_token) return Promise.resolve(false);
     if (oppfrisker) return oppfrisker;
     oppfrisker = fetch(URL_ + '/auth/v1/token?grant_type=refresh_token', {
       method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' },
@@ -79,7 +81,7 @@ const KEY = supabaseAnonKey();
   function sb(sti, opts, igjen) {
     opts = Object.assign({}, opts || {});
     var s = les();
-    if (s && s.sky) return Promise.resolve(new Response('null', { status: 404 }));   // finnes ikke hos romverten
+    if (!URL_ || (s && s.sky)) return Promise.resolve(new Response('null', { status: 404 }));   // finnes ikke hos Cloudflare
     opts.headers = Object.assign({ apikey: KEY, 'Content-Type': 'application/json' }, opts.headers || {});
     if (s && s.access_token) opts.headers.Authorization = 'Bearer ' + s.access_token;
     return fetch(URL_ + sti, opts).then(function (r) {

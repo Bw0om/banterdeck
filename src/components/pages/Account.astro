@@ -1,6 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { supabaseUrl, supabaseAnonKey, supabaseDebug } from '../../config';
+import { supabaseUrl, supabaseAnonKey } from '../../config';
 import { ui, type Lang } from '../../lib/i18n';
 import { PYNT } from '../../lib/pynt.js';
 import '../../styles/profil.css';
@@ -11,7 +11,6 @@ const L = ui(lang);
 const SUPABASE_URL = supabaseUrl();
 const SUPABASE_ANON_KEY = supabaseAnonKey();
 const configured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
-const dbg = configured ? null : supabaseDebug();
 const no = lang === 'no';
 const T = no ? {
   tabLogin: 'Logg inn', tabNew: 'Ny konto', tabLink: 'E-postlenke',
@@ -100,19 +99,14 @@ const T = no ? {
     })();
   </script>
 
-  {!configured && (
-    <div class="notice">
-      <p>{L.notConfigured}</p>
-      <p class="small" style="margin-top:10px">
-        Diagnose · kjører på server: {dbg.runtime} · variabler synlige: {dbg.antall} ·
-        Supabase-navn funnet: {dbg.funnet}
-      </p>
-    </div>
-  )}
-
-  {configured && (
+  {(
     <>
-      <section id="signin" class="konto">
+      <section id="signin" class={configured ? 'konto' : 'konto uten-epost'}>
+        {!configured && (
+          <div class="notice uten-epost-tekst">
+            <p>{no ? 'Kontoer hører til i Mittvors-appen, der du logger inn med Apple. På nettsiden spiller du som gjest.' : 'Accounts live in the Mittvors app, where you sign in with Apple. On the website you play as a guest.'}</p>
+          </div>
+        )}
         <div class="konto-faner" role="tablist">
           <button type="button" role="tab" data-fane="inn" aria-selected="true">{T.tabLogin}</button>
           <button type="button" role="tab" data-fane="ny" aria-selected="false">{T.tabNew}</button>

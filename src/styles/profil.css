@@ -135,3 +135,6 @@
 #stokkEdit .se-navn,#stokkEdit .se-navn:focus{border:0!important;border-bottom:3px solid var(--ink)!important;border-radius:0!important;box-shadow:none!important;background:none!important}
 #stokkEdit .se-navn:focus{border-bottom-color:var(--oransje)!important}
 #stokkEdit .se-kort textarea,#stokkEdit .se-kort textarea:focus{border:0!important;border-radius:0!important;box-shadow:none!important;background:none!important;outline:none!important}
+
+/* Nettsiden uten e-postkontoer (Cloudflare): innloggingsskjemaene skjules, bare forklaringen står igjen */
+#signin.uten-epost > :not(.uten-epost-tekst) { display: none !important; }
