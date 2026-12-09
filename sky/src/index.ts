@@ -16,10 +16,8 @@
 //   POST /api/konto/slett        slett kontoen og alt som hører til
 // Ikke med: Vipps, e-post og passord, verving, varsler i nettleseren og egne kortstokker.
 import { DurableObject } from 'cloudflare:workers';
-import { brukKodelengde, gyldigKode, rensLang, lekelisteFor, finnSpiller, finnVenter, visning } from '../../src/lib/rom';
+import { gyldigKode, rensLang, lekelisteFor, finnSpiller, finnVenter, visning } from '../../src/lib/rom';
 import { melding } from '../../src/lib/rommelding';
-import { brukRpc } from '../../src/lib/spilt';
-import { brukInnlogging } from '../../src/lib/konto';
 import * as romNytt from '../../src/pages/api/rom/index';
 import * as romEtt from '../../src/pages/api/rom/[kode]';
 import * as tv from '../../src/pages/api/tv';
@@ -31,9 +29,8 @@ import * as plussStatus from '../../src/pages/api/pluss/status';
 import * as plussGratis from '../../src/pages/api/pluss/gratis';
 import * as plussKode from '../../src/pages/api/pluss/kode';
 import * as plussApple from '../../src/pages/api/pluss/apple';
-import { d1Rpc } from './db';
+import { CORS, json, feil, kontoRute, kobleTil } from './kobling';
 import { denne } from './erstatt/vercel';
-import { verifiserApple, hentAppleNokler, appleBruker, lagOkt, innlogget, loggUt, slettKonto } from './konto';
 
 type Env = { ROM: DurableObjectNamespace<Romvert>; DB: D1Database };
 type Rom = { kode: string; data: any; versjon: number };
@@ -42,47 +39,11 @@ type Linje = { id: string };
 
 const DOGN = 24 * 60 * 60 * 1000;
 const MAKS_BODY = 512 * 1024;
-const CORS: Record<string, string> = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-lang, x-leker, x-spiller, x-pollett, x-skjerm, x-tester',
-  'Access-Control-Max-Age': '86400',
-};
-const json = (d: unknown, status = 200) =>
-  new Response(JSON.stringify(d), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS } });
-const feil = (kode: string, lang: string, status: number) => json({ feil: kode, melding: melding(kode, rensLang(lang)) }, status);
-/** Appen tokenen fra Apple må være laget for */
-const APP_ID = 'no.mittvors.app';
 /** Nettsidens API-filer, på samme adresser som der */
 const RUTER: Record<string, any> = {
   rom: romNytt, tv, gjeng, 'gjeng/vis': gjengVis, 'konto/pynt': pynt, 'konto/brukernavn': brukernavn,
   'pluss/status': plussStatus, 'pluss/gratis': plussGratis, 'pluss/kode': plussKode, 'pluss/apple': plussApple,
 };
-
-/** /api/konto/… */
-async function kontoRute(request: Request, env: Env, hva: string, lang: string) {
-  const db = env.DB, rpc = d1Rpc(db), en = lang === 'en';
-  if (hva === 'apple' && request.method === 'POST') {
-    let d: any;
-    try { d = await request.json(); } catch { return json({ feil: 'ugyldig' }, 400); }
-    let a: Awaited<ReturnType<typeof verifiserApple>>;
-    try { a = await verifiserApple(String((d && d.id_token) || ''), String((d && d.nonce) || ''), { aud: APP_ID, nokler: hentAppleNokler }); }
-    catch { return json({ feil: 'server', melding: en ? "Couldn't reach Apple. Try again." : 'Fikk ikke kontakt med Apple. Prøv igjen.' }, 503); }
-    if (!a) return json({ feil: 'apple', melding: en ? "Apple sign-in didn't go through. Try again." : 'Innloggingen med Apple gikk ikke gjennom. Prøv igjen.' }, 401);
-    const b = await appleBruker(db, a.sub, a.epost);
-    const pr = await db.prepare('SELECT brukernavn FROM profiler WHERE user_id = ?').bind(b.id).first<any>();
-    return json({ access_token: await lagOkt(db, b.id), user: { id: b.id }, ny: b.ny, brukernavn: (pr && pr.brukernavn) || '' });
-  }
-  const u = await innlogget(db, request);
-  if (!u) return json({ feil: 'logg-inn', melding: en ? 'Log in first.' : 'Logg inn først.' }, 401);
-  if (hva === 'meg' && request.method === 'GET') {
-    const pr = await db.prepare('SELECT brukernavn FROM profiler WHERE user_id = ?').bind(u.id).first<any>();
-    return json({ id: u.id, brukernavn: (pr && pr.brukernavn) || '', pluss: await rpc('pluss_status', { p_user: u.id }), pynt: await rpc('pynt_hent', { p_user: u.id }) });
-  }
-  if (hva === 'ut' && request.method === 'POST') { await loggUt(db, request); return json({ ok: true }); }
-  if (hva === 'slett' && request.method === 'POST') { await slettKonto(db, u.id); return json({ ok: true }); }
-  return json({ feil: 'finnes-ikke' }, 404);
-}
 
 /** Ett rom (eller én TV-kobling): stillingen og de åpne linjene. Reglene kjøres av API-filene, ikke her. */
 export class Romvert extends DurableObject<Env> {
@@ -172,25 +133,6 @@ export class Romvert extends DurableObject<Env> {
   }
 }
 
-/** Databasen slik src/lib ser den: rommene bor hos hver sin vert, resten i D1. */
-function skyRpc(env: Env) {
-  const db = d1Rpc(env.DB);
-  const vert = (kode: any) => env.ROM.get(env.ROM.idFromName(String(kode)));
-  return async (navn: string, a: any = {}) => {
-    if (navn === 'rom_hent') return vert(a.p_kode).hent();
-    if (navn === 'rom_lag') return vert(a.p_kode).lag(String(a.p_kode), a.p_data);
-    if (navn === 'rom_lagre') return vert(a.p_kode).lagre(Number(a.p_versjon), a.p_data);
-    return db(navn, a);
-  };
-}
-/** Innlogget konto slik src/lib venter den. E-posten kommer fra Apple og er bekreftet der. */
-const skyInnlogging = (env: Env) => async (request: Request) => {
-  const u = await innlogget(env.DB, request);
-  if (!u) return null;
-  const b = await env.DB.prepare('SELECT epost FROM brukere WHERE id = ?').bind(u.id).first<any>();
-  return { id: u.id, email: (b && b.epost) || '', email_confirmed_at: 'apple' };
-};
-
 async function svar(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const deler = url.pathname.split('/').filter(Boolean);
@@ -198,7 +140,7 @@ async function svar(request: Request, env: Env): Promise<Response> {
   if (deler[0] !== 'api' || deler.length < 2 || deler.length > 4) return json({ feil: 'finnes-ikke' }, 404);
   if (Number(request.headers.get('content-length') || 0) > MAKS_BODY) return json({ feil: 'for-stor' }, 413);
   const sti = deler.slice(1).join('/');
-  if (deler[1] === 'konto' && deler.length === 3 && !RUTER[sti]) return kontoRute(request, env, deler[2], hLang);
+  if (deler[1] === 'konto' && deler.length === 3 && !RUTER[sti]) return kontoRute(request, env as any, deler[2], hLang);
   let rute = RUTER[sti], params: Record<string, string> = {};
   if (!rute && deler[1] === 'rom') {
     const kode = deler[2].toUpperCase();
@@ -217,9 +159,7 @@ async function svar(request: Request, env: Env): Promise<Response> {
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-    brukRpc(skyRpc(env));
-    brukInnlogging(skyInnlogging(env));
-    brukKodelengde(5);   // fem tegn: rommet bor hos romverten (fire tegn = nettsidens gamle rom)
+    kobleTil(env as any);
     // etterpaa() i src/lib får gjøre seg ferdig etter at svaret er sendt
     return denne.run(ctx, () => svar(request, env));
   },

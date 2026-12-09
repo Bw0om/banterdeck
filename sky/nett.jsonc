@@ -1,0 +1,11 @@
+{
+  // Nettsiden til Mittvors på Cloudflare: sidene + API-et. Bygges fra rota med «npm run build:sky».
+  // Rommene bor hos romverten (wrangler.jsonc) – nettsiden bruker de samme rommene og den samme databasen.
+  "name": "mittvors-nett",
+  "account_id": "59586ac3983c41b0a838efd64d0759ec",
+  "main": "src/nett.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [{ "binding": "DB", "database_name": "mittvors", "database_id": "c39d8b1e-9f0f-4270-b709-ec68be75f096" }],
+  "durable_objects": { "bindings": [{ "name": "ROM", "class_name": "Romvert", "script_name": "mittvors-rom" }] }
+}

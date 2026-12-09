@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
+    "build:sky": "node scripts/bygg-sky.mjs",
     "preview": "astro preview",
     "build:app": "node scripts/bygg-app.mjs"
   },
@@ -37,6 +38,7 @@
     }
   },
   "devDependencies": {
+    "@astrojs/cloudflare": "~14.3.0",
     "@capacitor/assets": "^3.0.5",
     "@capacitor/cli": "^8.5.3"
   }
