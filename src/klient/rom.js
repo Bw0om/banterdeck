@@ -74,7 +74,9 @@ export function startRom(LEKNAVN, LANG) {
   var SKY = 'https://mittvors-rom.mittvors-sky.workers.dev';
   try { var skyValg = new URLSearchParams(location.search).get('sky'); if (skyValg === '1') localStorage.setItem('bd_sky', '1'); if (skyValg === '0') localStorage.removeItem('bd_sky'); } catch (e) {}
   function iSky(k) { return String(k || '').length === 5; }
-  function nyttISky() { try { return localStorage.getItem('bd_sky') === '1'; } catch (e) { return false; } }
+  function skyKonto() { var s = window.BDKonto && window.BDKonto.les(); return !!(s && s.sky); }
+  // Kontoer fra Logg inn med Apple bor hos romverten – da må rommene også lages der, ellers følger ikke Pluss og pynt med inn
+  function nyttISky() { if (skyKonto()) return true; try { return localStorage.getItem('bd_sky') === '1'; } catch (e) { return false; } }
   /** Adressen til rommet. Uten kode: der nye rom lages. */
   function romSti(k) { return ((k ? iSky(k) : nyttISky()) ? SKY : '') + '/api/rom' + (k ? '/' + k : ''); }
 
@@ -86,7 +88,8 @@ export function startRom(LEKNAVN, LANG) {
     if (meg && metode === 'GET') { h['x-spiller'] = meg.id; h['x-pollett'] = meg.pollett; }
     // Innlogget? Da kan serveren sjekke Pluss når verten starter en pakke
     var sesjon = window.BDKonto && window.BDKonto.les();
-    if (metode === 'POST' && sesjon && sesjon.access_token && sti.indexOf(SKY) !== 0) h.Authorization = 'Bearer ' + sesjon.access_token;
+    // Innloggingen sendes bare dit den hører hjemme: romverten for Apple-kontoer, nettsiden for de gamle
+    if (metode === 'POST' && sesjon && sesjon.access_token && !!sesjon.sky === (sti.indexOf(SKY) === 0)) h.Authorization = 'Bearer ' + sesjon.access_token;
     // Simulator-sjekken: testnøkkelen fra skallet (app.js), så den ser lekene som ikke er sluppet ennå (lib/godkjente.ts)
     try { var tn = metode === 'POST' && localStorage.getItem('bd_tester'); if (tn) h['x-tester'] = tn; } catch (e) {}
     // Trykk som venter på serveren: en tynn stripe øverst viser at noe skjer (vises først etter 150 ms, så raske svar ikke blinker)
