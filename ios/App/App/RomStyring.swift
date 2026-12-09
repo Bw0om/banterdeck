@@ -409,18 +409,7 @@ final class RomStyring {
             d["rom"] = plass
         }
         // «Slik spiller dere» når en lek starter (ReglerArk)
-        if let s = t.spill, s != .null {
-            let regler: [String] = Regler.liste(s, engelsk: rom.lang == "en")
-            if !regler.isEmpty {
-                var navn: String = s["navn"]?.tekst ?? ""
-                for x in rom.leker?.liste ?? [] where x["id"]?.tekst == lek { navn = x["navn"]?.tekst ?? navn }
-                d["regler"] = regler
-                d["lekNokkel"] = lek
-                d["lekNavn"] = navn
-                d["reglerTittel"] = T("Slik spiller dere", "How to play")
-                d["reglerKnapp"] = T("Vi er klare", "We’re ready")
-            }
-        }
+        for (k, v) in reglerData(t) { d[k] = v }
         SjekkLogg.skriv("romstyring: \(nokkel)")
         vis?(hva, d)
     }
@@ -498,6 +487,19 @@ final class RomStyring {
         SkallViewController.delt?.del(tekst: tekst, url: "https://mittvors.no")
     }
 
+    /// Reglene til leken som pågår, slik ReglerArk vil ha dem (tom uten lek eller uten regler)
+    private func reglerData(_ t: RomTilstand) -> [String: Any] {
+        guard let s = t.spill, s != .null else { return [:] }
+        let regler: [String] = Regler.liste(s, engelsk: rom.lang == "en")
+        guard !regler.isEmpty else { return [:] }
+        let lek: String = s["lek"]?.tekst ?? s["type"]?.tekst ?? ""
+        var navn: String = s["navn"]?.tekst ?? ""
+        for x in rom.leker?.liste ?? [] where x["id"]?.tekst == lek { navn = x["navn"]?.tekst ?? navn }
+        let d: [String: Any] = ["regler": regler, "lekNokkel": lek, "lekNavn": navn,
+                                "reglerTittel": T("Slik spiller dere", "How to play"), "reglerKnapp": T("Vi er klare", "We’re ready")]
+        return d
+    }
+
     /// Ring of Fire: kortet for trekk `nr` er lagt bort
     func ringLukket(_ nr: Int) {
         ringSkjult = nr
@@ -547,6 +549,12 @@ final class RomStyring {
         a.addAction(UIAlertAction(title: lydTekst, style: .default) { _ in Lyd.paa.toggle() })
         a.addAction(UIAlertAction(title: T("Inviter", "Invite"), style: .default) { [weak self] _ in self?.inviter() })
         let iLek: Bool = t.spill != nil && t.spill != .null
+        let regler: [String: Any] = reglerData(t)
+        if !regler.isEmpty {
+            a.addAction(UIAlertAction(title: T("Slik spiller dere", "How to play"), style: .default) { _ in
+                SkallViewController.delt?.visReglerFraRom(regler)
+            })
+        }
         if t.jegErVert {
             if iLek {
                 a.addAction(UIAlertAction(title: T("Avslutt leken", "End the game"), style: .default) { [weak self] _ in

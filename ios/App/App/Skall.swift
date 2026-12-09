@@ -520,6 +520,10 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private var sisteRegler = ""
     /// Skjermen Spill-fanen sto på sist (start, laster, lobby, lek …) – for å rydde når den bytter
     private var sisteSpillSkjerm = ""
+    /// Reglene på nytt fra Mer-menyen i appens eget rom
+    func visReglerFraRom(_ d: [String: Any]) {
+        if let r = d["regler"] as? [String], !r.isEmpty { visRegler(d, r) }
+    }
     private func visRegler(_ d: [String: Any], _ regler: [String]) {
         guard presentedViewController == nil else { return }
         var h: UIHostingController<ReglerArk>?
