@@ -50,6 +50,26 @@ enum Regler {
     }
 }
 
+/// Kortene denne telefonen har sett (bd_sett i rom.js), så neste kveld gir nye kort først. Sendes med når verten
+/// starter en lek eller deler ut kortene på nytt.
+enum SetteKort {
+    private static let nokkel: String = "mv_sett"
+    private static func alle() -> [String: [String]] { UserDefaults.standard.dictionary(forKey: nokkel) as? [String: [String]] ?? [:] }
+
+    static func liste(_ lek: String) -> [String] { Array((alle()[lek] ?? []).suffix(1500)) }
+
+    static func merk(_ lek: String, _ id: String) {
+        guard !lek.isEmpty, !id.isEmpty else { return }
+        var x: [String: [String]] = alle()
+        var l: [String] = x[lek] ?? []
+        guard !l.contains(id) else { return }
+        l.append(id)
+        if l.count > 1500 { l.removeFirst(l.count - 1500) }
+        x[lek] = l
+        UserDefaults.standard.set(x, forKey: nokkel)
+    }
+}
+
 /// En lek i lobbyens liste (lekelista fra serveren: id, navn, om, moduser, pluss, test)
 struct RomLek: Identifiable, Equatable {
     struct Modus: Identifiable, Equatable {
@@ -134,7 +154,7 @@ final class RomLobbyModell {
         travel = l.id
         feil = ""
         Haptikk.trykk(.medium)
-        let handling: [String: Any] = ["handling": "start", "lek": l.id, "modus": modus]
+        let handling: [String: Any] = ["handling": "start", "lek": l.id, "modus": modus, "sett": SetteKort.liste(l.id)]
         Task {
             // Pluss-lekene: serveren sjekker kontoen til verten når leken starter
             await RomStyring.delt.hentInnlogging()
@@ -359,6 +379,8 @@ final class RomStyring {
         guard aktiv else { return }
         lobby.sett(t, leker: rom.leker, lang: rom.lang)
         lyder(t)
+        // Kortet som står på skjermen er sett
+        if let s = t.spill, s["type"]?.tekst == "kort", let lek = s["lek"]?.tekst, let id = s["kort"]?["id"]?.tekst { SetteKort.merk(lek, id) }
         // «Del ut N» i toppen av lekene, og skjermen holdes våken bare mens en lek pågår
         Utdeling.delt.tekst = T("Del ut", "Hand out")
         let gi: Int = t.spiller(t.meg)?.gi ?? 0

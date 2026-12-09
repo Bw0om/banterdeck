@@ -211,7 +211,10 @@ enum KortLeker {
     static func felles(_ g: String, _ attrs: [String: String], _ k: LekKontekst) -> [String: Any]? {
         switch g {
         case "runde": return k.vert ? ["handling": "runde"] : nil
-        case "kort-igjen", "aldri-igjen": return k.vert ? ["handling": "kort-igjen"] : nil
+        case "kort-igjen", "aldri-igjen":
+            // Kortene telefonen har sett følger med, så de nye kortene er nye
+            let sett: [String] = SetteKort.liste(k.s["lek"]?.tekst ?? "")
+            return k.vert ? ["handling": "kort-igjen", "sett": sett] : nil
         case "avslutt", "avslutt-kvelden":
             guard k.vert else { return nil }
             // Trykk to ganger: det første spør, det andre gjør det
