@@ -112,10 +112,14 @@ export function adminEposter() {
 
 /** Testere ser leker som ikke er sluppet ennå (lib/godkjente.ts): admin-kontoene, og simulatorsjekken på GitHub
     som sender x-tester med den hemmelige TESTER_NOKKEL. */
-export async function erTester(request: Request) {
+/** Forespørselen har testnøkkelen (TESTER_NOKKEL) – den automatiske iPhone-sjekken, ikke en konto. */
+export function harTesterNokkel(request: Request) {
   const env: any = (typeof process !== 'undefined' && process.env) || {};
   const n = String(env.TESTER_NOKKEL || '');
-  if (n.length >= 16 && request.headers.get('x-tester') === n) return true;
+  return n.length >= 16 && request.headers.get('x-tester') === n;
+}
+export async function erTester(request: Request) {
+  if (harTesterNokkel(request)) return true;
   if (!request.headers.get('authorization')) return false;
   return !!(await adminBruker(request).catch(() => null));
 }

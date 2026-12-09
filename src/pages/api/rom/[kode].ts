@@ -5,7 +5,7 @@ import { kobleTv, hentRom, endreRom, visning, skjermVisning, skjermPinOk, handli
 import { rpc } from '../../../lib/spilt';
 import { melding } from '../../../lib/rommelding';
 import { etterpaa } from '../../../lib/etterpaa';
-import { innloggetBruker, laastFor, erTester } from '../../../lib/konto';
+import { innloggetBruker, laastFor, erTester, harTesterNokkel } from '../../../lib/konto';
 import { romLekGodkjent } from '../../../lib/godkjente';
 import { plussStatus } from '../../../lib/pluss';
 import { rensPynt } from '../../../lib/pynt.js';
@@ -142,6 +142,8 @@ export const POST: APIRoute = async ({ params, request }) => {
       const u = await innloggetBruker(request);
       if (u) { const st = await plussStatus(u.id); if (st.aktiv && st.til) d._plussTil = Date.parse(st.til); }
     } catch { /* uten Pluss */ }
+    // Den automatiske iPhone-sjekken har ingen konto: testnøkkelen låser opp Pluss-lekene i testrommet i to timer
+    if (!d._plussTil && d.handling === 'start' && harTesterNokkel(request)) d._plussTil = Date.now() + 2 * 3600 * 1000;
   }
   try {
     let meg: any = null, ny: any = null, vent: any = null;
