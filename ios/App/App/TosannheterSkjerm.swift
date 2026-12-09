@@ -142,9 +142,18 @@ final class TsModell: HarFigurer {
     @ObservationIgnored private var avvikFra: Double = 0
     /// Det nettsiden sendte sist – reserven til rommet er hentet (eller hvis plassen ikke finnes)
     @ObservationIgnored private var sist: [String: Any] = [:]
+    /// «Tid ute» når stemmefristen er gått (nettsidens fristTikk)
+    private let klokke = LekKlokke()
     @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
 
-    init() { kobling.endret = { [weak self] in self?.bygg() } }
+    init() {
+        kobling.endret = { [weak self] in self?.bygg() }
+        // Sluttknappene («Spill igjen») tegnes som blokker: trykkene skal hit, ikke til nettsidens knapper
+        blokker.rom = { [weak self] g, attrs in
+            let m = self
+            Task { @MainActor in m?.trykk(g, attrs) }
+        }
+    }
 
     func sett(_ dict: [String: Any]) {
         sist = dict
@@ -160,12 +169,13 @@ final class TsModell: HarFigurer {
     }
 
     /// Leken er over på denne telefonen
-    func slipp() { kobling.slipp(); d = nil; sist = [:]; avvikFra = 0 }
+    func slipp() { kobling.slipp(); klokke.stopp(); d = nil; sist = [:]; avvikFra = 0 }
 
     /// Rommet når det er hentet og viser To sannheter og en løgn – ellers skjermen nettsiden sendte
     private func bygg() {
         let ny: TsData
         if let t = kobling.tilstand("tosannheter") {
+            klokke.start(hvert: 0.5) { [weak self] in self?.tikk() }
             if t.naa > 0 && t.naa != avvikFra { avvikFra = t.naa; avvik = t.naa - Date().timeIntervalSince1970 * 1000 }
             ny = TsData(rom: t, hoder: kobling.hoder)
         } else if !sist.isEmpty {
@@ -185,10 +195,21 @@ final class TsModell: HarFigurer {
     }
     /// Sekunder igjen til fristen (servertid, samme regning som nettsiden)
     func igjen(_ frist: Double) -> Int { max(0, Int(ceil((frist - 1500 - (Date().timeIntervalSince1970 * 1000 + avvik)) / 1000))) }
+    /// Stemmefristen er ute: be rommet snu kortene (serveren sjekker selv)
+    private func tikk() {
+        guard let t = kobling.tilstand("tosannheter"), let s = t.spill, s["fase"]?.tekst == "stem" else { return }
+        guard klokke.fristUte(s["frist"]?.tall ?? 0, naaMs: Date().timeIntervalSince1970 * 1000 + avvik) else { return }
+        let handling: [String: Any] = ["handling": "tid-ute"]
+        Task { _ = try? await kobling.rom.gjor(handling) }
+    }
+    /// «Spill igjen» går rett til rommet. Stua, Mer og rommets sluttvalg eier nettsiden.
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
-        guard let data = try? JSONSerialization.data(withJSONObject: [g, attrs]), let json = String(data: data, encoding: .utf8) else { return }
-        nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
+        guard let h = sluttHandling(g) else { kobling.trykkNett(g, attrs); return }
+        Task {
+            let ok = await kobling.gjor(h, ellers: g, attrs)
+            if !ok { Haptikk.melding(.error) }
+        }
     }
     /// Skrivingen: nettsidens skjema (tre felt + løgnen) åpnes som iPhone-dialog
     func skjema(_ id: String) {

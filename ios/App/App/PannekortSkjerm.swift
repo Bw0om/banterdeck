@@ -154,9 +154,18 @@ final class PkModell: HarFigurer {
     @ObservationIgnored private var angreTimer: Task<Void, Never>? = nil
     /// Rommet klokka sist ble stilt etter: servertiden i et svar gjelder bare idet svaret kommer
     @ObservationIgnored private var klokkeVersjon = -1
+    /// «Tid ute» når skrivefristen er gått (nettsidens fristTikk)
+    private let klokke = LekKlokke()
     @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
 
-    init() { kobling.endret = { [weak self] in self?.bygg() } }
+    init() {
+        kobling.endret = { [weak self] in self?.bygg() }
+        // Sluttknappene («Spill igjen») tegnes som blokker: trykkene skal hit, ikke til nettsidens knapper
+        blokker.rom = { [weak self] g, attrs in
+            let m = self
+            Task { @MainActor in m?.trykk(g, attrs) }
+        }
+    }
 
     func sett(_ dict: [String: Any]) {
         sist = dict
@@ -176,12 +185,13 @@ final class PkModell: HarFigurer {
     }
 
     /// Leken er over på denne telefonen
-    func slipp() { kobling.slipp(); angreTimer?.cancel(); angreTimer = nil; d = nil; sist = [:]; settVed = [:]; klokkeVersjon = -1 }
+    func slipp() { kobling.slipp(); klokke.stopp(); angreTimer?.cancel(); angreTimer = nil; d = nil; sist = [:]; settVed = [:]; klokkeVersjon = -1 }
 
     /// Rommet når det er hentet og viser Hvem er jeg? – ellers skjermen nettsiden sendte
     private func bygg() {
         var dict: [String: Any]? = nil
         if let t = kobling.tilstand("pannekort") {
+            klokke.start(hvert: 0.5) { [weak self] in self?.tikk() }
             if t.versjon != klokkeVersjon {
                 klokkeVersjon = t.versjon
                 if t.naa > 0 { avvik = t.naa - Date().timeIntervalSince1970 * 1000 }
@@ -218,12 +228,24 @@ final class PkModell: HarFigurer {
     func naaMs() -> Double { Date().timeIntervalSince1970 * 1000 + avvik }
     func igjen(_ frist: Double) -> Int { max(0, Int(ceil((frist - 1500 - naaMs()) / 1000))) }
 
-    /// «Gjettet!» og «Angre» går rett til rommet. Resten er nettsidens knapper.
+    /// Skrivefristen er ute: be rommet gå videre (serveren sjekker selv)
+    private func tikk() {
+        guard let t = kobling.tilstand("pannekort"), let s = t.spill, s["fase"]?.tekst == "skriv" else { return }
+        guard klokke.fristUte(s["frist"]?.tall ?? 0, naaMs: naaMs()) else { return }
+        let handling: [String: Any] = ["handling": "tid-ute"]
+        Task { _ = try? await kobling.rom.gjor(handling) }
+    }
+
+    /// «Gjettet!», «Angre» og «Spill igjen» går rett til rommet. Forslagene og spørsmålsarket hører til nettsidens
+    /// skrivefelt, og Stua, Mer og rommets sluttvalg eier nettsiden.
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk(g == "pk-riktig" ? .medium : .light)
-        guard g == "pk-riktig" || g == "pk-angre", let hvem = attrs["paa"], !hvem.isEmpty else { kobling.trykkNett(g, attrs); return }
+        let h: [String: Any]
+        if g == "pk-riktig" || g == "pk-angre", let hvem = attrs["paa"], !hvem.isEmpty { h = ["handling": g, "hvem": hvem] }
+        else if let s = sluttHandling(g) { h = s }
+        else { kobling.trykkNett(g, attrs); return }
         Task {
-            let ok = await kobling.gjor(["handling": g, "hvem": hvem], ellers: g, attrs)
+            let ok = await kobling.gjor(h, ellers: g, attrs)
             if !ok { Haptikk.melding(.error) }
         }
     }
