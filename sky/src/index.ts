@@ -1,27 +1,37 @@
 // Romvertene til Mittvors på Cloudflare (prøve).
 // Hvert rom er én liten vert (Durable Object) som holder stillingen og har en åpen linje til hver telefon.
-// Spillereglene er de samme som nettsiden bruker i dag: ../../src/lib/rom.ts. Her ligger bare det som er nytt:
-// lagringen og linjene.
+// Spillereglene er de samme som nettsiden bruker: ../../src/lib/rom.ts. Her ligger bare lagringen og linjene.
 //
-// Linja (WebSocket) – alt er JSON:
-//   telefon → vert   { handling: 'hei', id, pollett }          «det er meg» (polletten sendes aldri i adressen)
-//                    { handling: 'bli-med', navn, lang }        ny spiller
-//                    { handling: <alt annet>, … }               samme handlinger som POST /api/rom/KODE i dag
-//   vert → telefon   samme svar som GET /api/rom/KODE i dag, hver gang noe endrer seg
-//                    { feil, melding }                          når et trykk ikke gikk
+// Romverten snakker samme språk som /api/rom på nettsiden, så appen og nettsiden bare bytter adresse:
+//   POST /api/rom                nytt rom (koden har fem tegn – slik ser telefonene at rommet bor her)
+//   GET  /api/rom/KODE           rommet slik denne telefonen ser det (x-spiller + x-pollett, ?v= gir 204 uten nytt)
+//   POST /api/rom/KODE           bli-med, eller en handling med id + pollett
+//   GET  /api/rom/KODE/linje     åpen linje (WebSocket). Første melding: { handling: 'hei', id, pollett }.
+//                                Etterpå sender verten rommet hver gang noe endrer seg, og tar imot handlinger.
 // Ikke med i prøven: gjenger, Pluss, pynt og TV-kobling (trenger kontoer og database).
 import { DurableObject } from 'cloudflare:workers';
-import { nyttRom, nyKode, gyldigKode, rensNavn, rensLang, lekeliste, blimed, finnSpiller, handling, visning } from '../../src/lib/rom';
+import { nyttRom, nyKode, gyldigKode, rensNavn, rensLang, lekeliste, blimed, finnSpiller, handling, visning, skjermVisning, skjermPinOk } from '../../src/lib/rom';
 import { melding } from '../../src/lib/rommelding';
 
 type Env = { ROM: DurableObjectNamespace<Romvert> };
 type Rom = { kode: string; data: any; versjon: number };
 /** Det verten husker om en linje mens den sover: hvem som er i andre enden. */
 type Linje = { id: string };
+/** Svaret på en handling: rommet etterpå, eller en feil. */
+type Utfall = { feil: string; melding: string; status: number } | { rom: Rom; meg: any; ny: boolean };
 
 const DOGN = 24 * 60 * 60 * 1000;
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-lang, x-leker, x-spiller, x-pollett, x-skjerm, x-tester',
+  'Access-Control-Max-Age': '86400',
+};
 const json = (d: unknown, status = 200) =>
-  new Response(JSON.stringify(d), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } });
+  new Response(JSON.stringify(d), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS } });
+const uendret = () => new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store', ...CORS } });
+const feil = (kode: string, lang: string, status: number) => json({ feil: kode, melding: melding(kode, rensLang(lang)) }, status);
+const STATUS: Record<string, number> = { 'finnes-ikke': 404, 'ikke-med': 403, 'opptatt': 409 };
 
 export class Romvert extends DurableObject<Env> {
   private rom: Rom | null | undefined;
@@ -47,13 +57,52 @@ export class Romvert extends DurableObject<Env> {
     return { id: vert.id, pollett: vert.pollett };
   }
 
-  /** Åpner linja. Hvem det er, sier telefonen i første melding. */
   async fetch(request: Request) {
-    if (request.headers.get('Upgrade') !== 'websocket') return json({ feil: 'ugyldig' }, 400);
-    if (!(await this.les())) return json({ feil: 'finnes-ikke' }, 404);
-    const par = new WebSocketPair();
-    this.ctx.acceptWebSocket(par[1]);   // sovende linje: koster ingenting mellom trekkene
-    return new Response(null, { status: 101, webSocket: par[0] });
+    const url = new URL(request.url);
+    const lang = rensLang(request.headers.get('x-lang') || url.searchParams.get('lang'));
+    const rom = await this.les();
+    if (!rom) return feil('finnes-ikke', lang, 404);
+
+    // Åpen linje. Hvem det er, sier telefonen i første melding (polletten sendes aldri i adressen).
+    if (request.headers.get('Upgrade') === 'websocket') {
+      const par = new WebSocketPair();
+      this.ctx.acceptWebSocket(par[1]);   // sovende linje: koster ingenting mellom trekkene
+      return new Response(null, { status: 101, webSocket: par[0] });
+    }
+
+    if (request.method === 'GET') {
+      const v = Number(url.searchParams.get('v') || 0);
+      // Storskjerm (TV/PC): ser bare det alle i rommet skal se
+      const pin = request.headers.get('x-skjerm');
+      if (pin) {
+        if (!skjermPinOk(rom.data, pin)) return json({ feil: 'skjerm-pin', melding: lang === 'en' ? 'Wrong code or PIN. The host finds the PIN under “Big screen”.' : 'Feil kode eller PIN. Verten finner PIN-en under «Storskjerm».' }, 403);
+        if (v && v === rom.versjon) return uendret();
+        return json({ ...skjermVisning(rom.data, rom.versjon, lang), kode: rom.kode });
+      }
+      const meg = finnSpiller(rom.data, request.headers.get('x-spiller') || '', request.headers.get('x-pollett') || '');
+      if (meg && v && v === rom.versjon) return uendret();
+      const vis: any = visning(rom.data, rom.versjon, meg, lang);
+      // Den som ikke er med i rommet, får bare se lobbyen – aldri hemmeligheter fra spillet
+      if (!meg) {
+        const kikk = url.searchParams.get('kikk') === '1';
+        return json({ versjon: vis.versjon, vert: vis.vert, meg: null, spillere: kikk ? vis.spillere.map((p: any) => ({ id: p.id, navn: p.navn })) : vis.spillere,
+          spill: vis.spill ? { type: vis.spill.type, navn: vis.spill.navn } : null, lang, kode: rom.kode, ...(kikk ? {} : { leker: lekeliste(lang) }) });
+      }
+      return json(this.svar(rom, meg, request.headers.get('x-leker') !== rensLang(meg.lang)));
+    }
+
+    if (request.method === 'POST') {
+      let d: any;
+      try { d = await request.json(); } catch { return json({ feil: 'ugyldig' }, 400); }
+      if (!d || typeof d !== 'object') return json({ feil: 'ugyldig' }, 400);
+      if (d.lang !== 'en' && d.lang !== 'no' && d.handling === 'bli-med') d.lang = lang;
+      const u = await this.utfor(d, null);
+      if ('feil' in u) return json({ feil: u.feil, melding: u.melding }, u.status);
+      const ut: any = this.svar(u.rom, u.meg, request.headers.get('x-leker') !== rensLang(u.meg.lang));
+      if (u.ny) { ut.id = u.meg.id; ut.pollett = u.meg.pollett; }
+      return json(ut);
+    }
+    return json({ feil: 'ugyldig' }, 400);
   }
 
   async webSocketMessage(ws: WebSocket, raa: string | ArrayBuffer) {
@@ -62,42 +111,21 @@ export class Romvert extends DurableObject<Env> {
     if (!d || typeof d !== 'object') return;
     const rom = await this.les();
     if (!rom) { ws.send(JSON.stringify({ feil: 'finnes-ikke' })); return; }
-    // Felt som begynner med _ settes bare av serveren (Pluss, gjeng, pynt) – aldri av telefonen
-    for (const k of Object.keys(d)) if (k.startsWith('_')) delete d[k];
 
     if (d.handling === 'hei') {
       const meg = finnSpiller(rom.data, String(d.id || ''), String(d.pollett || ''));
-      if (!meg) { ws.send(JSON.stringify({ feil: 'ikke-med' })); return; }
+      if (!meg) { ws.send(JSON.stringify({ feil: 'ikke-med', melding: melding('ikke-med', rensLang(d.lang)) })); return; }
       ws.serializeAttachment({ id: meg.id } satisfies Linje);
-      this.send(ws, rom, meg, true);
+      ws.send(JSON.stringify(this.svar(rom, meg, true)));
       return;
     }
-
-    const data = structuredClone(rom.data);
-    let meg: any, ny = false, svar: any;
-    if (d.handling === 'bli-med') {
-      const navn = rensNavn(d.navn);
-      if (!navn) { ws.send(JSON.stringify({ feil: 'navn' })); return; }
-      svar = blimed(data, navn, rensLang(d.lang));
-      meg = svar.spiller; ny = !svar.feil;
-    } else {
-      const linje = ws.deserializeAttachment() as Linje | null;
-      meg = linje && data.spillere.find((p: any) => p.id === linje.id);
-      if (!meg) { ws.send(JSON.stringify({ feil: 'ikke-med' })); return; }
-      svar = handling(data, meg, d);
+    const linje = ws.deserializeAttachment() as Linje | null;
+    const u = await this.utfor(d, linje ? linje.id : null);
+    if ('feil' in u) { ws.send(JSON.stringify({ feil: u.feil, melding: u.melding })); return; }
+    if (u.ny) {
+      ws.serializeAttachment({ id: u.meg.id } satisfies Linje);
+      ws.send(JSON.stringify({ ...this.svar(u.rom, u.meg, true), id: u.meg.id, pollett: u.meg.pollett }));
     }
-    // Noen feil skal likevel lagres (f.eks. at noen prøvde å bli med i et fullt rom, så verten ser det)
-    if (svar && svar.feil) {
-      ws.send(JSON.stringify({ feil: svar.feil, melding: melding(svar.feil, rensLang(meg ? meg.lang : d.lang), svar) }));
-      if (!svar.lagre) return;
-    }
-    const nytt: Rom = { kode: rom.kode, data, versjon: rom.versjon + 1 };
-    await this.lagre(nytt);
-    if (ny && meg) {
-      ws.serializeAttachment({ id: meg.id } satisfies Linje);
-      ws.send(JSON.stringify({ id: meg.id, pollett: meg.pollett }));
-    }
-    this.kringkast(nytt);
   }
 
   webSocketClose(ws: WebSocket) { try { ws.close(); } catch { /* alt lukket */ } }
@@ -109,44 +137,74 @@ export class Romvert extends DurableObject<Env> {
     await this.ctx.storage.deleteAll();
   }
 
+  /** Én handling i rommet: bli-med, eller noe en spiller gjør. `linjeId` er spilleren på en åpen linje (da trengs ikke polletten på nytt). */
+  private async utfor(d: any, linjeId: string | null): Promise<Utfall> {
+    const rom = (await this.les())!;
+    // Felt som begynner med _ settes bare av serveren (Pluss, gjeng, pynt) – aldri av telefonen
+    for (const k of Object.keys(d)) if (k.startsWith('_')) delete d[k];
+    const data = structuredClone(rom.data);
+    let meg: any, ny = false, svar: any;
+    const bLang = rensLang(d.lang);
+    if (d.handling === 'bli-med') {
+      const navn = rensNavn(d.navn);
+      if (!navn) return { feil: 'navn', melding: bLang === 'en' ? 'Enter a name.' : 'Skriv inn et navn.', status: 400 };
+      svar = blimed(data, navn, bLang);
+      meg = svar.spiller; ny = !svar.feil;
+    } else {
+      meg = linjeId ? data.spillere.find((p: any) => p.id === linjeId) : finnSpiller(data, String(d.id || ''), String(d.pollett || ''));
+      if (!meg) return { feil: 'ikke-med', melding: melding('ikke-med', bLang), status: 403 };
+      svar = handling(data, meg, d);
+    }
+    const harFeil = svar && svar.feil;
+    // Noen feil skal likevel lagres (f.eks. at noen prøvde å bli med i et fullt rom, så verten ser det)
+    if (!harFeil || svar.lagre) {
+      const nytt: Rom = { kode: rom.kode, data, versjon: rom.versjon + 1 };
+      await this.lagre(nytt);
+      this.kringkast(nytt);
+      if (!harFeil) return { rom: nytt, meg, ny };
+    }
+    return { feil: svar.feil, melding: melding(svar.feil, meg ? rensLang(meg.lang) : bLang, svar), status: STATUS[svar.feil] || 400 };
+  }
+
   /** Hver telefon får sin egen visning – hemmelighetene blir på verten. */
   private kringkast(rom: Rom) {
     for (const ws of this.ctx.getWebSockets()) {
       const linje = ws.deserializeAttachment() as Linje | null;
       const meg = linje && rom.data.spillere.find((p: any) => p.id === linje.id);
-      if (meg) this.send(ws, rom, meg, false);
+      if (!meg) continue;
+      try { ws.send(JSON.stringify(this.svar(rom, meg, false))); } catch { /* linja er borte – telefonen kobler til på nytt */ }
     }
   }
-  private send(ws: WebSocket, rom: Rom, meg: any, medLeker: boolean) {
+  private svar(rom: Rom, meg: any, medLeker: boolean) {
     const ut: any = { ...visning(rom.data, rom.versjon, meg), kode: rom.kode };
     if (medLeker) ut.leker = lekeliste(rensLang(meg.lang));
-    try { ws.send(JSON.stringify(ut)); } catch { /* linja er borte – telefonen kobler til på nytt */ }
+    return ut;
   }
 }
 
 export default {
   async fetch(request: Request, env: Env) {
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     const deler = new URL(request.url).pathname.split('/').filter(Boolean);
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'POST, GET' } });
-    // POST /rom → nytt rom
-    if (deler.length === 1 && deler[0] === 'rom' && request.method === 'POST') {
+    if (deler[0] !== 'api' || deler[1] !== 'rom' || deler.length > 4) return json({ feil: 'finnes-ikke' }, 404);
+    const hLang = rensLang(request.headers.get('x-lang'));
+    // POST /api/rom → nytt rom
+    if (deler.length === 2) {
+      if (request.method !== 'POST') return json({ feil: 'ugyldig' }, 400);
       let d: any;
       try { d = await request.json(); } catch { return json({ feil: 'ugyldig' }, 400); }
-      const lang = rensLang(d && d.lang), navn = rensNavn(d && d.navn);
-      if (!navn) return json({ feil: 'navn' }, 400);
+      const lang = d && (d.lang === 'en' || d.lang === 'no') ? d.lang : hLang, navn = rensNavn(d && d.navn);
+      if (!navn) return json({ feil: 'navn', melding: lang === 'en' ? 'Enter a name.' : 'Skriv inn et navn.' }, 400);
       for (let i = 0; i < 6; i++) {
-        const kode = nyKode();
+        const kode = nyKode() + nyKode()[0];   // fem tegn: rommet bor hos romverten (fire tegn = nettsidens gamle rom)
         const r = await env.ROM.get(env.ROM.idFromName(kode)).lag(kode, navn, String(d.lek || '').slice(0, 30), String(d.modus || ''), lang);
         if (r) return json({ kode, ...r, lang, leker: lekeliste(lang) });
       }
-      return json({ feil: 'server' }, 503);
+      return json({ feil: 'server', melding: lang === 'en' ? "Couldn't create the room right now. Try again in a bit." : 'Fikk ikke laget rommet akkurat nå. Prøv igjen om litt.' }, 503);
     }
-    // GET /rom/KODE/linje → åpen linje til rommet
-    if (deler.length === 3 && deler[0] === 'rom' && deler[2] === 'linje') {
-      const kode = deler[1].toUpperCase();
-      if (!gyldigKode(kode)) return json({ feil: 'finnes-ikke' }, 404);
-      return env.ROM.get(env.ROM.idFromName(kode)).fetch(request);
-    }
-    return json({ feil: 'finnes-ikke' }, 404);
+    // /api/rom/KODE og /api/rom/KODE/linje → romverten for den koden
+    const kode = deler[2].toUpperCase();
+    if (!gyldigKode(kode) || kode.length !== 5 || (deler.length === 4 && deler[3] !== 'linje')) return feil('finnes-ikke', hLang, 404);
+    return env.ROM.get(env.ROM.idFromName(kode)).fetch(request);
   },
 } satisfies ExportedHandler<Env>;
