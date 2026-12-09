@@ -31,8 +31,13 @@ export async function auth(sti: string, init: { method?: string; body?: any; tok
   return { ok: r.ok, status: r.status, data };
 }
 
+type Innlogging = (request: Request) => Promise<any>;
+let egenInnlogging: Innlogging | null = null;
+/** Romverten på Cloudflare (sky/) har egne innlogginger (Logg inn med Apple) og setter inn sin sjekk her. */
+export function brukInnlogging(f: Innlogging | null) { egenInnlogging = f; }
 /** Hvem er innlogget? Leser Bearer-tokenen fra forespørselen og spør Supabase. */
 export async function innloggetBruker(request: Request) {
+  if (egenInnlogging) return egenInnlogging(request);
   const h = request.headers.get('authorization') || '';
   const token = h.startsWith('Bearer ') ? h.slice(7) : '';
   if (!token) return null;

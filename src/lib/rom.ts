@@ -66,7 +66,10 @@ const KODETEGN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 /* ---------- hjelpere ---------- */
 function tilfeldig(n: number) { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
 function stokk<T>(xs: T[]): T[] { const a = xs.slice(); for (let i = a.length - 1; i > 0; i--) { const j = tilfeldig(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-export function nyKode() { let s = ''; for (let i = 0; i < 4; i++) s += KODETEGN[tilfeldig(KODETEGN.length)]; return s; }
+let kodelengde = 4;
+/** Romverten på Cloudflare (sky/) lager koder med fem tegn – slik ser telefonene hvor rommet bor. */
+export function brukKodelengde(n: number) { kodelengde = n; }
+export function nyKode() { let s = ''; for (let i = 0; i < kodelengde; i++) s += KODETEGN[tilfeldig(KODETEGN.length)]; return s; }
 function nyId() { const a = new Uint8Array(6); crypto.getRandomValues(a); return Array.from(a, (x) => x.toString(16).padStart(2, '0')).join(''); }
 function nyPollett() { const a = new Uint8Array(18); crypto.getRandomValues(a); return Array.from(a, (x) => x.toString(16).padStart(2, '0')).join(''); }
 export function rensNavn(n: any) { return String(n || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20); }

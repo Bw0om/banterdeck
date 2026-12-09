@@ -5,6 +5,8 @@
   "account_id": "59586ac3983c41b0a838efd64d0759ec",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
+  // src/lib bruker node:crypto (Apple-kvitteringer) og romverten node:async_hooks
+  "compatibility_flags": ["nodejs_compat"],
   // Kontoer, gjenger, Pluss og pynt (det som skal overleve at et rom forsvinner)
   "d1_databases": [{ "binding": "DB", "database_name": "mittvors", "database_id": "c39d8b1e-9f0f-4270-b709-ec68be75f096", "migrations_dir": "migrations" }],
   "durable_objects": { "bindings": [{ "name": "ROM", "class_name": "Romvert" }] },
