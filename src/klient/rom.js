@@ -3656,6 +3656,7 @@ export function startRom(LEKNAVN, LANG) {
         tekst: av.sant ? jaNavn(av.id) + T(' hadde den. ', ' had it. ') + pyDrikker(av.av, av.n) : jaNavn(av.id) + T(' bløffet! ', ' bluffed! ') + pyDrikker(av.id, av.n) } : null,
       best: '', bestNavn: '', bestTekst: '', hender: [], slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
+    skjermRom(d, jobber);   // nyere app: leser rommet og sender kortet og LØGN! selv
     var slutt = Promise.resolve();
     if (s.ferdig) {
       var lurt = s.lurt || {}, best = Object.keys(lurt).sort(function (a, b) { return lurt[b] - lurt[a]; })[0], hender = s.fasit || {};
