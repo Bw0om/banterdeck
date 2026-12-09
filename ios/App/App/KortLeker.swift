@@ -11,6 +11,75 @@ private func delStart(_ tekst: String, _ starter: [String], ellers: String) -> (
     return (ellers, tekst)
 }
 
+/// «Spill igjen» slik den står under de fleste kåringene
+private func spillIgjen(_ k: LekKontekst, _ no: String, _ en: String) -> (g: String, tittel: String, under: String) {
+    (g: "runde", tittel: k.T("Spill igjen", "Play again"), under: k.T(no, en))
+}
+
+/// Bunken er tom: oppsummeringen og «Hva nå?» (kortFerdig, aldriFerdig og rofSlutt i rom.js).
+/// Står først i KortLeker.alle, så ingen av kortlekene tegner et kort som ikke finnes.
+enum KortFerdig: KortLek {
+    /// Kåringen: den øverste stort, resten som søyler
+    private static func tavle(_ k: LekKontekst, _ liste: JSONVerdi?, etikett: String) -> [[String: Any]] {
+        var rader: [(id: String, n: Int)] = []
+        for x in liste?.liste ?? [] { rader.append((id: x["id"]?.tekst ?? "", n: Int(x["n"]?.tall ?? 0))) }
+        guard let forste = rader.first, forste.n > 0 else { return [] }
+        var ut: [[String: Any]] = [Blokk.tekst(etikett, "etikett")]
+        ut.append(["type": "vinner", "png": k.png(forste.id), "navn": k.duNavn(forste.id), "n": "\(forste.n)"])
+        if rader.count > 1 { ut.append(Blokk.soyler(k, Array(rader.dropFirst()), maks: forste.n)) }
+        return ut
+    }
+
+    static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
+        guard k.s["type"]?.tekst == "kort", k.s["ferdig"]?.bool == true else { return nil }
+        let T = k.T
+        let s = k.s
+        let lek: String = s["lek"]?.tekst ?? ""
+        let brukt: String = T("Kortene er brukt opp", "The cards are used up")
+        var ut: [[String: Any]] = []
+
+        if lek == "ring-of-fire" {
+            let ring: Bool = s["ring"]?.bool == true
+            var hvordan: String = T("Alle kortene er trukket.", "Every card has been drawn.")
+            if ring {
+                let brutt: Bool = s["ringBrutt"]?.bool == true && s["brudd"]?.objekt != nil
+                hvordan = brutt ? (s["brudd"]?["navn"]?.tekst ?? "") + T(" brøt ringen.", " broke the ring.") : T("Ringen holdt hele veien!", "The ring held all the way!")
+            }
+            ut.append(Blokk.topp("Ring of Fire · 52 " + T("kort", "cards"), ring ? T("Ringen er tom", "The ring is empty") : brukt, gul: true))
+            ut.append(Blokk.kort("\(Int(s["konger"]?.tall ?? 0))/4", under: T("konger. ", "kings. ") + hvordan))
+            let ny: (g: String, tittel: String, under: String) = (g: "kort-igjen", tittel: ring ? T("Ny ring", "New ring") : T("Ny kortstokk", "New deck"), under: T("Alle 52 kortene ut igjen", "All 52 cards out again"))
+            ut.append(contentsOf: Blokk.slutt(k, igjen: ny))
+            return ut
+        }
+
+        let nye: (g: String, tittel: String, under: String) = (g: "kort-igjen", tittel: T("Nye kort", "New cards"), under: T("Kort dere ikke har hatt", "Cards you haven’t had"))
+        if lek == "jeg-har-aldri" {
+            ut.append(Blokk.topp(T("Jeg har aldri · ", "Never have I ever · ") + "\(k.antall)" + T(" kort", " cards"), brukt, gul: true))
+            let tavla: [[String: Any]] = tavle(k, s["jaTavle"], etikett: T("Mest erfaren", "Most experienced"))
+            if tavla.isEmpty {
+                ut.append(Blokk.tekst(T("Ingen har gjort noe av det. Et uskyldig rom – eller en gjeng gode løgnere.", "Nobody has done any of it. An innocent room – or a bunch of good liars.")))
+            } else {
+                ut.append(contentsOf: tavla)
+                let l: [JSONVerdi] = s["jaTavle"]?.liste ?? []
+                if l.count > 2, let sist = l.last, Int(sist["n"]?.tall ?? 0) < Int(l[0]["n"]?.tall ?? 0) {
+                    ut.append(Blokk.tekst(k.duNavn(sist["id"]?.tekst) + T(": «Et uskyldig liv.» Eller en god løgner.", ": “An innocent life.” Or a good liar."), "merk"))
+                }
+            }
+            ut.append(contentsOf: Blokk.slutt(k, igjen: nye))
+            return ut
+        }
+
+        ut.append(Blokk.topp((s["navn"]?.tekst ?? "") + " · \(k.antall)" + T(" kort", " cards"), brukt, gul: true))
+        let pekt: [[String: Any]] = lek == "pekeleken" ? tavle(k, s["pekSlutt"], etikett: T("Mest utpekt i kveld", "Most pointed at tonight")) : []
+        if pekt.isEmpty { ut.append(Blokk.kort("\(k.antall)", under: T("kort spilt. Det var det.", "cards played. That was it."))) }
+        else { ut.append(contentsOf: pekt) }
+        ut.append(contentsOf: Blokk.slutt(k, igjen: nye))
+        return ut
+    }
+
+    static func handling(_ g: String, _ attrs: [String: String], _ k: LekKontekst) -> [String: Any]? { nil }
+}
+
 /// Jeg har aldri: alle svarer i hemmelighet, så snus svarene samtidig (aldriSpill i rom.js)
 enum JegHarAldri: KortLek {
     static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
@@ -445,7 +514,7 @@ enum NodtEllerSannhet: KortLek {
 }
 
 /// Kategorier: bomba går rundt til den smeller – den som sitter med den, drikker (kbSpill i rom.js).
-/// Selve smellet meldes fortsatt av nettsiden (klokka der), her vises og sendes bare bomba.
+/// Smellet meldes av klokka i KortRom («kb-smell» når tiden er ute).
 enum Kategorier: KortLek {
     static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
         guard let b = k.s["kb"], b.objekt != nil else { return nil }
@@ -532,7 +601,7 @@ private func latDel(_ tekst: String) -> (tittel: String, artist: String) {
 }
 
 /// Låtbekjennelsen: alle legger en låt i bunken, så gjetter dere hvem som valgte hver, og til slutt kåres beste historie
-/// (lbSpill i rom.js). Skrivefeltet åpnes av nettsiden (skjemaet «lbSkjema»), og Spotify-lenka til verten står bare der.
+/// (lbSpill i rom.js). Spotify-lenka til verten står bare på nettsiden.
 enum Latbekjennelsen: KortLek {
     static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
         guard let b = k.s["lb"], b.objekt != nil else { return nil }
@@ -562,7 +631,7 @@ enum Latbekjennelsen: KortLek {
             ut.append(Blokk.topp(tittel, min.isEmpty ? T("Velg en låt", "Pick a song") : T("Valgt", "Picked"), gul: min.isEmpty, frist: frist))
             ut.append(kategori)
             if min.isEmpty {
-                ut.append(["type": "skjema", "id": "lbSkjema", "tekst": T("Din låt", "Your song"), "knapp": T("Legg i bunken", "Add it"), "liten": false])
+                ut.append(Blokk.skriv("lb-lat", felt: "v", tekst: T("Din låt", "Your song"), knapp: T("Legg i bunken", "Add it"), plass: T("Låt – artist", "Song – artist"), maks: 80))
             } else {
                 ut.append(Blokk.tekst("«" + min + "»", "stor"))
                 ut.append(Blokk.tekst(T("Ligger i bunken.", "In the pile.")))
@@ -653,8 +722,49 @@ enum Latbekjennelsen: KortLek {
 }
 
 /// Ring of Fire uten ringen («Enkel – trykk for neste kort»): kortet med regelen, hvem som trakk, kongene og makkerne
-/// (kortSpill og makkerHtml i rom.js). Selve ringen har sin egen skjerm; vertens «Kortregler» ligger på nettsiden.
+/// (kortSpill og makkerHtml i rom.js). Selve ringen har sin egen skjerm. Verten bytter kortregler nederst.
 enum RingOfFire: KortLek {
+    /// Vertens «Kortregler»: bytt regelen på ett kort (rofReglerArk i rom.js). Merkene «rr» (åpen) og «rr:<kort>» (kortet som velges).
+    private static func kortregler(_ k: LekKontekst) -> [[String: Any]] {
+        let T = k.T
+        let egne: [String: JSONVerdi] = k.t.raa["rofRegler"]?.objekt ?? [:]
+        let teller: String = egne.isEmpty ? "" : " · \(egne.count)"
+        guard k.merker.contains("rr") else { return [Blokk.knapp("rof-regler", "🃏 " + T("Kortregler", "Card rules") + teller, stil: "link")] }
+        var ut: [[String: Any]] = [Blokk.knapp("rof-regler", T("Lukk kortreglene", "Close the card rules"), stil: "link")]
+        var funnet: JSONVerdi? = nil
+        for l in k.leker?.liste ?? [] where l["id"]?.tekst == "ring-of-fire" { funnet = l["kortregler"] }
+        guard let kr = funnet, kr.objekt != nil else {
+            ut.append(Blokk.tekst(T("Reglene er ikke lastet ennå.", "The rules have not loaded yet.")))
+            return ut
+        }
+        ut.append(Blokk.tekst(T("Trykk på et kort for å bytte regelen. Standard er alltid ett trykk unna.", "Tap a card to change its rule. Standard is always one tap away.")))
+        let vis: [String: String] = ["A": T("Ess", "Ace"), "J": T("Knekt", "Jack"), "Q": T("Dronning", "Queen")]
+        for x in kr["rekke"]?.liste ?? [] {
+            guard let v = x.tekst else { continue }
+            let std: [JSONVerdi] = kr["std"]?[v]?.liste ?? []
+            let egen: [JSONVerdi]? = egne[v]?.liste
+            let naa: [JSONVerdi] = egen ?? std
+            let apen: Bool = k.merker.contains("rr:" + v)
+            let kortet: String = vis[v] ?? v
+            let navn: String = naa.first?.tekst ?? ""
+            let regel: String = naa.count > 1 ? (naa[1].tekst ?? "") : ""
+            ut.append(Blokk.knapp("rr-apne", kortet + " · " + navn + (egen == nil ? "" : " ✎"), under: regel, attrs: ["v": v], stil: "kort", paa: apen))
+            guard apen else { continue }
+            ut.append(Blokk.knapp("rr-std", (std.first?.tekst ?? "") + " · " + T("standard", "standard"), attrs: ["v": v], stil: "ja", paa: egen == nil))
+            for a in kr["alt"]?[v]?.liste ?? [] {
+                let par: [JSONVerdi] = a.liste ?? []
+                let an: String = par.first?.tekst ?? ""
+                let at: String = par.count > 1 ? (par[1].tekst ?? "") : ""
+                ut.append(Blokk.knapp("rr-alt", an, under: at, attrs: ["v": v, "navn": an, "tekst": at], stil: "kort", paa: egen?.first?.tekst == an))
+            }
+            let regelFelt: [String: Any] = ["felt": "tekst", "plass": T("Regelen", "The rule"), "maks": 160]
+            ut.append(Blokk.skriv("rof-regel", felt: "navn", tekst: T("Egen regel for ", "Custom rule for ") + kortet, knapp: T("Bruk", "Use"), plass: T("Navn, f.eks. Hopp", "Name, e.g. Jump"), maks: 30,
+                                  liten: true, lenke: T("Egen …", "Custom …"), fast: ["v": v], ekstra: [regelFelt]))
+        }
+        ut.append(Blokk.tekst(T("Kongen kan ikke byttes: første konge drikker 5, så 10, 15 og 20.", "The king cannot be changed: first king drinks 5, then 10, 15 and 20.")))
+        return ut
+    }
+
     static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
         guard k.s["lek"]?.tekst == "ring-of-fire", k.s["ring"]?.bool != true else { return nil }
         guard let kort = k.s["kort"], let regel = kort["regel"]?.tekst, !regel.isEmpty else { return nil }
@@ -691,22 +801,33 @@ enum RingOfFire: KortLek {
         }
         if !par.isEmpty { ut.append(Blokk.tekst("🤝 " + par.joined(separator: " · "))) }
         ut.append(Blokk.videre(k, T("Neste kort", "Next card")))
+        if k.vert { ut.append(contentsOf: kortregler(k)) }
         return ut
     }
 
     static func handling(_ g: String, _ attrs: [String: String], _ k: LekKontekst) -> [String: Any]? {
-        guard g == "rof-makker", let paa = attrs["paa"], !paa.isEmpty else { return nil }
-        return ["handling": "rof-makker", "paa": paa, "_lyd": "pop"]
+        switch g {
+        case "rof-makker":
+            guard let paa = attrs["paa"], !paa.isEmpty else { return nil }
+            return ["handling": "rof-makker", "paa": paa, "_lyd": "pop"]
+        case "rof-regler":
+            guard k.vert else { return nil }
+            return k.merker.contains("rr") ? ["_glem": "rr"] : ["_merk": "rr"]
+        case "rr-apne":
+            guard let v = attrs["v"], !v.isEmpty else { return nil }
+            return k.merker.contains("rr:" + v) ? ["_glem": "rr:"] : ["_glem": "rr:", "_merk": "rr:" + v]
+        case "rr-std":
+            guard k.vert, let v = attrs["v"], !v.isEmpty else { return nil }
+            return ["handling": "rof-regel", "v": v, "std": true]
+        case "rr-alt":
+            guard k.vert, let v = attrs["v"], let navn = attrs["navn"], let tekst = attrs["tekst"], !v.isEmpty else { return nil }
+            return ["handling": "rof-regel", "v": v, "navn": navn, "tekst": tekst]
+        default: return nil
+        }
     }
 }
 
-/// Skriveknappen: nettsiden åpner iPhonens dialog for skjemaet «sosSkjema» og sender teksten selv
-private func skriveBlokk(_ tekst: String, _ knapp: String, liten: Bool = false) -> [String: Any] {
-    ["type": "skjema", "id": "sosSkjema", "tekst": tekst, "knapp": knapp, "liten": liten]
-}
-
 /// Ukjent avsender (Hvem skrev): alle svarer anonymt, så gjetter dere hvem som sendte hver melding (hvemskrevSpill i rom.js).
-/// Slutten («Alle avslørt») og «Endre svaret» tar nettsiden.
 enum UkjentAvsender: KortLek {
     static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
         guard k.s["type"]?.tekst == "hvemskrev" else { return nil }
@@ -725,12 +846,25 @@ enum UkjentAvsender: KortLek {
             ut.append(Blokk.topp(T("Ukjent avsender · runde ", "Unknown sender · round ") + "\(Int(s["runde"]?.tall ?? 1))", T("Svar anonymt", "Answer anonymously"), gul: true, frist: frist))
             ut.append(Blokk.kort(oppgave))
             if mitt.isEmpty {
-                ut.append(skriveBlokk(T("Ingen får vite at det var deg", "Nobody will know it was you"), T("Send anonymt", "Send anonymously")))
+                ut.append(Blokk.skriv("hs-skriv", tekst: T("Ingen får vite at det var deg", "Nobody will know it was you"), knapp: T("Send anonymt", "Send anonymously"), plass: T("Svaret ditt …", "Your answer …"), maks: 160))
             } else {
                 ut.append(Blokk.tekst(T("Sendt anonymt", "Sent anonymously"), "dom"))
-                ut.append(Blokk.knapp("hs-endre", T("Endre svaret", "Edit your answer"), stil: "link"))
+                ut.append(Blokk.skriv("hs-skriv", tekst: T("Endre svaret", "Edit your answer"), knapp: T("Send anonymt", "Send anonymously"), plass: T("Svaret ditt …", "Your answer …"), maks: 160,
+                                      verdi: mitt, liten: true, lenke: T("Endre svaret", "Edit your answer")))
             }
             ut.append(Blokk.benk(k, status: "\(har.count)" + T(" av ", " of ") + "\(n)" + T(" har svart", " answered"), oppe: Set(har)))
+            return ut
+        }
+        if fase == "ferdig" {
+            // Alle avslørt: hvem som gjemte seg best, og alle meldingene med navn
+            var logg: [(av: String, t: String, lurte: Int)] = []
+            for x in s["logg"]?.liste ?? [] { logg.append((av: x["av"]?.tekst ?? "", t: x["t"]?.tekst ?? "", lurte: Int(x["lurte"]?.tall ?? 0))) }
+            var best: (av: String, t: String, lurte: Int)? = nil
+            for x in logg where x.lurte > (best?.lurte ?? 0) { best = x }
+            ut.append(Blokk.topp(T("Ukjent avsender · runde ", "Unknown sender · round ") + "\(Int(s["runde"]?.tall ?? 1))", T("Alle avslørt", "All revealed")))
+            if let best { ut.append(Blokk.dom(k.duNavn(best.av), stil: "tom", over: T("Best gjemt", "Hid best"), under: T("lurte ", "fooled ") + "\(best.lurte)")) }
+            for x in logg { ut.append(["type": "melding", "navn": k.duNavn(x.av), "under": "", "tekst": x.t, "ukjent": false, "png": k.png(x.av)]) }
+            ut.append(contentsOf: Blokk.slutt(k, igjen: spillIgjen(k, "Nytt spørsmål – teller i kvelden", "New question – counts tonight")))
             return ut
         }
         guard fase == "gjett" || fase == "fasit" else { return nil }
@@ -805,20 +939,19 @@ enum UkjentAvsender: KortLek {
         case "hs-neste":
             guard let i = Int(attrs["i"] ?? "") else { return nil }
             return ["handling": "hs-neste", "i": i]
-        default: return nil   // «Endre svaret» åpner nettsidens skrivefelt
+        default: return nil
         }
     }
 }
 
 /// Skrøna (Bløff): alle dikter opp et svar, så gjelder det å finne det ekte blant skrønene (bloffSpill i rom.js).
-/// Kåringen til slutt («Beste skrønemaker») tar nettsiden.
 enum Skrona: KortLek {
     static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
         guard k.s["type"]?.tekst == "bloff" else { return nil }
         let T = k.T
         let s = k.s
         let fase: String = s["fase"]?.tekst ?? ""
-        guard fase == "skriv" || fase == "stem" || fase == "fasit" else { return nil }
+        guard fase == "skriv" || fase == "stem" || fase == "fasit" || fase == "ferdig" else { return nil }
         let n = k.t.spillere.count
         let frist: Double = s["frist"]?.tall ?? 0
         let nr = Int(s["nr"]?.tall ?? 0), antall = Int(s["antall"]?.tall ?? 5)
@@ -827,17 +960,30 @@ enum Skrona: KortLek {
         func siden(_ hint: String) -> [String: Any] { Blokk.kort(s["q"]?.tekst ?? "", pre: oppslag, under: hint) }
         var ut: [[String: Any]] = []
 
+        if fase == "ferdig" {
+            // Beste skrønemaker: de tre som lurte flest
+            ut.append(Blokk.topp(navnet, T("Beste skrønemaker", "Best fibber")))
+            var beste: [[String: Any]] = []
+            for x in (s["lurt"]?.liste ?? []).prefix(3) {
+                let id: String = x["id"]?.tekst ?? ""
+                beste.append(["navn": k.duNavn(id), "mellom": "", "tekst": T("lurte ", "fooled ") + "\(Int(x["n"]?.tall ?? 0))", "rett": false, "feil": false, "png": k.png(id)])
+            }
+            if beste.isEmpty { ut.append(Blokk.tekst(T("Ingen ble lurt – for et ærlig lag!", "Nobody got fooled – what an honest crew!"), "dom")) }
+            else { ut.append(["type": "liste", "rader": beste]) }
+            ut.append(contentsOf: Blokk.slutt(k, igjen: spillIgjen(k, "Fem nye oppslag – teller i kvelden", "Five new entries – counts tonight")))
+            return ut
+        }
         if fase == "skriv" {
             let har = k.ider(s["harSkrevet"])
             let mitt: String = s["mittSvar"]?.tekst ?? ""
             ut.append(Blokk.topp(navnet, T("Dikt opp", "Make it up"), gul: true, frist: frist))
             ut.append(siden(T("Ett av forslagene blir det ekte. Dikt opp resten.", "One of the suggestions will be the real one. Make up the rest.")))
             if mitt.isEmpty {
-                ut.append(skriveBlokk(T("Dikt opp et svar som høres ekte ut", "Make up an answer that sounds real"), T("Før det inn", "Write it in")))
+                ut.append(Blokk.skriv("bf-skriv", tekst: T("Dikt opp et svar som høres ekte ut", "Make up an answer that sounds real"), knapp: T("Før det inn", "Write it in"), maks: 80))
             } else {
                 ut.append(Blokk.tekst("1. " + mitt, "dom"))
                 ut.append(Blokk.tekst("← " + T("ditt falske oppslag", "your fake entry"), "merk"))
-                ut.append(skriveBlokk(T("Endre …", "Change …"), T("Endre", "Change"), liten: true))
+                ut.append(Blokk.skriv("bf-skriv", tekst: T("Endre skrøna", "Change your fib"), knapp: T("Endre", "Change"), maks: 80, liten: true))
             }
             ut.append(Blokk.benk(k, status: "\(har.count)" + T(" av ", " of ") + "\(n)" + T(" har skrevet", " have written"), oppe: Set(har)))
             return ut
@@ -918,18 +1064,44 @@ enum Skrona: KortLek {
 }
 
 /// Saueflokken: alle skriver ett ord, og det gjelder å tenke som flokken (sammeSpill i rom.js).
-/// Verten kan slå sammen to svar som egentlig er like. Sluttstillingen («Flokken er samlet») tar nettsiden.
+/// Verten kan slå sammen to svar som egentlig er like.
 enum Saueflokken: KortLek {
     static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
         guard k.s["type"]?.tekst == "samme" else { return nil }
         let T = k.T
         let s = k.s
         let fase: String = s["fase"]?.tekst ?? ""
-        guard fase == "skriv" || fase == "fasit" else { return nil }
+        guard fase == "skriv" || fase == "fasit" || fase == "slutt" else { return nil }
         let n = k.t.spillere.count
         let navnet: String = T("Saueflokken", "The herd")
         let oppgave: String = s["oppgave"]?.tekst ?? ""
         var ut: [[String: Any]] = []
+
+        if fase == "slutt" {
+            // Flokken er samlet: hvem som tenkte mest som flokken, og stillingen
+            let vinnere: [String] = k.ider(s["vinnere"])
+            let sauen: String = s["svartSau"]?.tekst ?? ""
+            var sluttPoeng: [String: Int] = [:]
+            for (id, v) in s["poeng"]?.objekt ?? [:] { sluttPoeng[id] = Int(v.tall ?? 0) }
+            var navnene: [String] = []
+            for id in vinnere { navnene.append(k.navn(id)) }
+            let tittel: String = vinnere.isEmpty ? T("Ferdig for denne gang!", "That’s it for now!") : navnene.joined(separator: T(" og ", " and ")) + T(" tenkte mest som flokken!", " thought most like the herd!")
+            var under: [String] = []
+            if !vinnere.isEmpty { under.append(T("Deler ut 3 hver.", "Hand out 3 each.")) }
+            if !sauen.isEmpty { under.append(k.navn(sauen) + T(" satt igjen med den svarte sauen – drikk 2.", " got stuck with the black sheep – drink 2.")) }
+            ut.append(Blokk.topp(navnet, T("Flokken er samlet", "The herd is home"), gul: true))
+            ut.append(Blokk.dom(tittel, stil: "enige", over: "\(Int(s["antall"]?.tall ?? Double(n)))" + T(" spørsmål", " questions"), under: under.joined(separator: " ")))
+            var rekke: [(id: String, n: Int)] = []
+            for p in k.t.spillere { rekke.append((id: p.id, n: sluttPoeng[p.id] ?? 0)) }
+            rekke.sort { $0.n > $1.n }
+            var stilling: [[String: Any]] = []
+            for x in rekke {
+                stilling.append(["navn": k.duNavn(x.id) + (sauen == x.id ? " 🐑" : ""), "mellom": "", "tekst": "\(x.n)", "rett": vinnere.contains(x.id), "feil": false, "png": k.png(x.id, sauen == x.id ? "oi" : "")])
+            }
+            ut.append(["type": "liste", "rader": stilling])
+            ut.append(contentsOf: Blokk.slutt(k, igjen: spillIgjen(k, "Nye spørsmål – teller i kvelden", "New questions – counts tonight")))
+            return ut
+        }
 
         if fase == "skriv" {
             let har = k.ider(s["harSkrevet"])
@@ -937,10 +1109,10 @@ enum Saueflokken: KortLek {
             ut.append(Blokk.topp(navnet, T("Tenk som flokken", "Think like the herd"), gul: true, frist: s["frist"]?.tall ?? 0))
             ut.append(Blokk.kort(oppgave))
             if mitt.isEmpty {
-                ut.append(skriveBlokk(T("Ett ord", "One word"), "Send"))
+                ut.append(Blokk.skriv("sm-skriv", tekst: T("Ett ord", "One word"), knapp: "Send", plass: T("Det flokken tenker", "What the herd thinks"), maks: 40))
             } else {
                 ut.append(Blokk.tekst("«" + mitt + "» " + T("ligger i flokken", "is in the herd"), "dom"))
-                ut.append(skriveBlokk(T("Bytt ord …", "Change word …"), T("Bytt", "Change"), liten: true))
+                ut.append(Blokk.skriv("sm-skriv", tekst: T("Bytt ord", "Change word"), knapp: T("Bytt", "Change"), maks: 40, liten: true))
             }
             ut.append(Blokk.benk(k, status: "\(har.count)" + T(" av ", " of ") + "\(n)" + T(" har skrevet", " wrote"), oppe: Set(har)))
             return ut
@@ -1037,26 +1209,59 @@ enum Saueflokken: KortLek {
             guard let fra = valgt else { return ["_merk": "slaa:\(i)"] }
             if fra == i { return ["_glem": "slaa:"] }
             return ["handling": "sm-slaa", "fra": fra, "til": i]
-        case "runde": return k.vert ? ["handling": "runde"] : nil
         default: return nil
         }
     }
 }
 
 /// Muldvarpen (Spion): alle har samme ord, én har et nesten likt. Snakk, stem, og la den som blir tatt gjette ordet
-/// (spionSpill i rom.js). Fasiten med «Spill igjen» tar nettsiden, og verten teller opp når tiden er ute derfra.
+/// (spionSpill i rom.js). Når stemmetiden er ute, teller rommet opp selv (klokka i KortRom).
 enum Muldvarpen: KortLek {
     static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
         guard k.s["type"]?.tekst == "spion" else { return nil }
         let T = k.T
         let s = k.s
         let fase: String = s["fase"]?.tekst ?? ""
-        guard fase == "snakk" || fase == "stem" || fase == "gjett" else { return nil }
+        guard fase == "snakk" || fase == "stem" || fase == "gjett" || fase == "fasit" else { return nil }
         let frist: Double = s["frist"]?.tall ?? 0
         let vertNavn: String = k.navn(k.t.vert)
-        let chip: String = fase == "snakk" ? T("Snakk sammen", "Talk it out") : fase == "stem" ? T("Stem", "Vote") : T("Tatt!", "Caught!")
+        let chip: String = fase == "snakk" ? T("Snakk sammen", "Talk it out") : fase == "stem" ? T("Stem", "Vote") : fase == "fasit" ? T("Fasit", "Answer") : T("Tatt!", "Caught!")
         var ut: [[String: Any]] = []
-        ut.append(Blokk.topp(T("Muldvarpen", "The mole"), chip, gul: fase != "gjett", frist: fase == "snakk" ? 0 : frist))
+        ut.append(Blokk.topp(T("Muldvarpen", "The mole"), chip, gul: fase == "snakk" || fase == "stem", frist: fase == "snakk" || fase == "fasit" ? 0 : frist))
+
+        if fase == "fasit" {
+            // Fasit: ordene, hvem som var muldvarpen, hva det kostet – og hvem som stemte på hvem
+            let muldvarp: String = s["spion"]?.tekst ?? ""
+            let hen: String = k.navn(muldvarp)
+            var stemmer: [String: String] = [:]
+            for (id, v) in s["stemmer"]?.objekt ?? [:] { if let paa = v.tekst { stemmer[id] = paa } }
+            var rett: [String] = []
+            for p in k.t.spillere where p.id != muldvarp && stemmer[p.id] == muldvarp { rett.append(p.navn) }
+            var fasit: String = T("Ordet var ", "The word was ") + "«" + (s["ordA"]?.tekst ?? "") + "». " + hen + T(" var muldvarpen og hadde ", " was the mole and had ") + "«" + (s["ordB"]?.tekst ?? "") + "»."
+            if let gjett = s["gjett"]?.tekst, !gjett.isEmpty { fasit += " " + T("Hen gjettet ", "They guessed ") + "«" + gjett + "»." }
+            ut.append(Blokk.tekst(fasit, "merk"))
+            let utfall: String = s["utfall"]?.tekst ?? ""
+            var dom: String
+            if utfall == "fanget" {
+                dom = hen + T(" drikker 3", " drinks 3")
+                if !rett.isEmpty { dom += " · " + rett.joined(separator: T(" og ", " and ")) + T(" deler ut 1", " hand out 1") }
+            } else if utfall == "spion-gjettet" {
+                dom = hen + T(" gjettet ordet – alle andre drikker 2", " guessed the word – everyone else drinks 2")
+            } else {
+                dom = hen + T(" slapp unna – alle andre drikker 2", " got away – everyone else drinks 2")
+            }
+            ut.append(Blokk.dom(dom, stil: utfall == "fanget" ? "enige" : "feig"))
+            var hoder: [[String: Any]] = []
+            for p in k.t.spillere {
+                let til: String = stemmer[p.id] ?? ""
+                var kn = Blokk.knapp("", p.navn, under: til.isEmpty ? T("stemte ikke", "didn’t vote") : "→ " + k.navn(til), paa: p.id == muldvarp)
+                kn["png"] = k.png(p.id, p.id == muldvarp ? "oi" : "")
+                hoder.append(kn)
+            }
+            ut.append(["type": "hoder", "fasit": true, "knapper": hoder])
+            ut.append(contentsOf: Blokk.slutt(k, igjen: spillIgjen(k, "Nytt ord og ny muldvarp – teller i kvelden", "New word and new mole – counts tonight")))
+            return ut
+        }
 
         if fase == "snakk" || fase == "stem" {
             var tema: String = ""
@@ -1116,8 +1321,7 @@ enum Muldvarpen: KortLek {
 }
 
 /// Løgnhalsen (Forræder): den i stolen fullfører setningen – sant eller løgn – og resten griller og stemmer
-/// (forraederSpill og lhBenk i rom.js). Stemmen med «hold = helt sikker» sender nettsiden (holdstem-blokka),
-/// og kåringen til slutt («Beste løgnhals») tar nettsiden.
+/// (forraederSpill og lhBenk i rom.js). Trykk = stemme, hold = helt sikker (holdstem-blokka sender «lh-stem»).
 enum Lognhalsen: KortLek {
     private static let grill: [(String, String)] = [
         ("Hvem var med?", "Who was there?"), ("Hvor skjedde det?", "Where was it?"), ("Hva sa du da?", "What did you say?"), ("Hvor gammel var du?", "How old were you?"),
@@ -1141,7 +1345,7 @@ enum Lognhalsen: KortLek {
         let T = k.T
         let s = k.s
         let fase: String = s["fase"]?.tekst ?? ""
-        guard fase == "svar" || fase == "stem" || fase == "avslort" else { return nil }
+        guard fase == "svar" || fase == "stem" || fase == "avslort" || fase == "ferdig" else { return nil }
         let aktiv: String = s["aktiv"]?.tekst ?? ""
         let jeg: Bool = aktiv == k.meg
         let han: String = k.navn(aktiv)
@@ -1151,6 +1355,19 @@ enum Lognhalsen: KortLek {
         let runde = Int(s["runde"]?.tall ?? 1)
         let iRommet: Bool = k.t.spiller(aktiv) != nil
         var ut: [[String: Any]] = []
+
+        if fase == "ferdig" {
+            // Alle har sittet i stolen: beste løgnhals
+            var tavle: [(id: String, n: Int)] = []
+            for x in s["lurtTavle"]?.liste ?? [] { tavle.append((id: x["id"]?.tekst ?? "", n: Int(x["n"]?.tall ?? 0))) }
+            var linjer: [String] = []
+            for x in tavle { linjer.append(k.duNavn(x.id) + T(" lurte ", " fooled ") + "\(x.n)") }
+            let best: String = tavle.first.map { k.duNavn($0.id) } ?? T("Ingen lurte noen", "Nobody fooled anyone")
+            ut.append(Blokk.topp(navnet, T("Alle har sittet i stolen", "Everyone has been in the chair"), gul: true))
+            ut.append(Blokk.dom(best, stil: "uenige", over: T("Beste løgnhals", "Best liar"), under: linjer.joined(separator: " · ")))
+            ut.append(contentsOf: Blokk.slutt(k, igjen: spillIgjen(k, "En ny runde i stolen – teller i kvelden", "Another round in the chair – counts tonight")))
+            return ut
+        }
 
         // Grillspørsmål: ett om gangen – trykk for et nytt
         var grillNr = runde
@@ -1252,24 +1469,44 @@ enum Lognhalsen: KortLek {
         case "lh-grill": return ["_merk": "grill\(k.merker.count)"]
         case "lh-ide": return ["_glem": "ide:", "_merk": "ide:" + ide(k.en)]
         case "lh-bytt", "svart", "runde": return ["handling": g]
+        case "lh-stem":
+            guard let paa = attrs["paa"], paa == "sannhet" || paa == "lyv" else { return nil }
+            return ["handling": "stem", "paa": paa, "sikker": attrs["sikker"] == "1"]
         default: return nil
         }
     }
 }
 
 /// Mest sannsynlig (Pekeleken på mobilen): trykk på den det passer best på – hver stemme er én slurk (mestSpill i rom.js).
-/// Kåringen til slutt tar nettsiden.
 enum MestSannsynlig: KortLek {
     static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
         guard k.s["type"]?.tekst == "mest" else { return nil }
         let T = k.T
         let s = k.s
         let fase: String = s["fase"]?.tekst ?? ""
-        guard fase == "stem" || fase == "resultat" else { return nil }
+        guard fase == "stem" || fase == "resultat" || fase == "ferdig" else { return nil }
         let del = delStart(s["tekst"]?.tekst ?? "", ["Hvem er mest sannsynlig til å", "Who's most likely to", "Who is most likely to"], ellers: "")
         let kortet = Blokk.kort(del.rest, pre: del.pre.isEmpty ? "" : del.pre + " …")
         let runde = Int(s["runde"]?.tall ?? 1)
         var ut: [[String: Any]] = []
+
+        if fase == "ferdig" {
+            // Kåringen: flest stemmer i kveld
+            var rang: [(id: String, n: Int)] = []
+            for p in k.t.spillere { rang.append((id: p.id, n: Int(s["tot"]?[p.id]?.tall ?? 0))) }
+            rang.sort { $0.n > $1.n }
+            var vinner: String? = nil
+            if let forste = rang.first, forste.n > 0 { vinner = forste.id }
+            var linjer: [String] = []
+            var tot: [String: String] = [:]
+            for x in rang { linjer.append(k.duNavn(x.id) + " \(x.n)"); tot[x.id] = "\(x.n)" }
+            let vinnerNavn: String = vinner.map { k.duNavn($0) } ?? T("Ingen", "Nobody")
+            ut.append(Blokk.topp(T("Pekeleken · på mobilen", "Most likely to"), T("Kåringen", "The verdict"), gul: true))
+            ut.append(Blokk.dom(vinnerNavn, stil: "uenige", over: T("Flest stemmer i kveld", "Most votes tonight"), under: linjer.joined(separator: " · ")))
+            ut.append(Blokk.benk(k, flat: true, tall: tot, oier: vinner.map { [$0] } ?? []))
+            ut.append(contentsOf: Blokk.slutt(k, igjen: spillIgjen(k, "Nye spørsmål – teller i kvelden", "New questions – counts tonight")))
+            return ut
+        }
 
         if fase == "stem" {
             let stemt = k.ider(s["harStemt"])

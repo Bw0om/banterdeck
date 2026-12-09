@@ -15,6 +15,8 @@ struct LekKontekst {
     let hoder: [String: [String: String]]
     /// Det skjermen selv husker for dette kortet (f.eks. «velger hvem som byttet side») – nullstilles på neste kort
     var merker: Set<String> = []
+    /// Lekelista rommet sendte (navn, moduser, kortregler) – til kveldsplanen og Kortregler
+    var leker: JSONVerdi? = nil
 
     var en: Bool { t.lang == "en" }
     var meg: String { t.meg ?? "" }
@@ -116,6 +118,65 @@ enum Blokk {
         return Blokk.tekst(navnene.joined(separator: k.T(" eller ", " or ")) + k.T(" går videre.", " moves on."))
     }
 
+    /// Skriveknappen: åpner iPhonens dialog, og svaret går rett til rommet som `g` med teksten i `felt`.
+    /// `liten`: bare en lenke (teksten i `lenke`, ellers knappeteksten). `fast`: faste felt som følger med. `ekstra`: flere felt i samme dialog ([{felt, plass, maks}]).
+    static func skriv(_ g: String, felt: String = "tekst", tekst: String, knapp: String, plass: String = "", maks: Int = 120, verdi: String = "", liten: Bool = false,
+                      lenke: String = "", fast: [String: String] = [:], ekstra: [[String: Any]] = []) -> [String: Any] {
+        ["type": "skjema", "id": "", "g": g, "felt": felt, "tekst": tekst, "knapp": knapp, "plass": plass, "maks": maks, "verdi": verdi, "liten": liten, "lenke": lenke, "fast": fast, "ekstra": ekstra]
+    }
+
+    /// Neste lek i kveldsplanen: den første som ikke er spilt ennå (nestePlan i rom.js)
+    static func nestePlan(_ k: LekKontekst) -> (id: String, navn: String, modus: String, pluss: Bool)? {
+        let plan: [String] = k.ider(k.t.raa["plan"])
+        guard !plan.isEmpty else { return nil }
+        var leker: [(id: String, navn: String, modus: String, pluss: Bool)] = []
+        for id in plan where id != "bors" {
+            for l in k.leker?.liste ?? [] where l["id"]?.tekst == id {
+                var modus: String = "*"
+                if l["type"]?.tekst == "nyhetsrunden", let forste = l["moduser"]?.liste?.first?["v"]?.tekst { modus = forste }
+                leker.append((id, l["navn"]?.tekst ?? "", modus, l["pluss"]?.bool == true))
+            }
+        }
+        var spilt: [String] = []
+        for x in k.t.raa["historikk"]?.liste ?? [] { if let n = x.tekst { spilt.append(n) } }
+        let naa: String = k.s["navn"]?.tekst ?? ""
+        for l in leker where !spilt.contains(l.navn) && l.navn != naa { return l }
+        // Alt er spilt: start runden på nytt, men ikke samme lek som nå
+        for l in leker where l.navn != naa { return l }
+        return nil
+    }
+
+    /// «Hva nå?» når leken er over (lekSlutt i rom.js): verten velger spill igjen, neste i planen, en annen lek eller å avslutte kvelden.
+    /// `igjen`: (trykk, tittel, undertekst) for «Spill igjen»/«Nye kort». De to avslutt-knappene må trykkes to ganger.
+    static func slutt(_ k: LekKontekst, igjen: (g: String, tittel: String, under: String)?) -> [[String: Any]] {
+        let T = k.T
+        guard k.vert else { return [tekst(k.navn(k.t.vert) + T(" velger hva dere gjør nå …", " is choosing what to do next …"))] }
+        var ut: [[String: Any]] = [tekst(T("Hva nå?", "What now?"), "etikett")]
+        let neste = nestePlan(k)
+        if let neste { ut.append(knapp("plan-start", T("Neste i planen", "Next in the plan"), under: neste.navn, stil: "stor")) }
+        if let igjen { ut.append(knapp(igjen.g, igjen.tittel, under: igjen.under, stil: neste == nil ? "stor" : "kort")) }
+        let gjeng: Bool = k.t.raa["gjeng"]?.objekt != nil
+        let sikkerLek: Bool = k.merker.contains("sikker:avslutt"), sikkerKveld: Bool = k.merker.contains("sikker:avslutt-kvelden")
+        let lekTekst: String = sikkerLek ? T("Trykk igjen – avslutt leken", "Tap again – end the game") : T("Velg en annen lek", "Pick another game")
+        let lekUnder: String = neste != nil ? T("Utenom planen", "Outside the plan") : T("Tilbake til lekene", "Back to the games")
+        ut.append(knapp("avslutt", lekTekst, under: lekUnder, stil: sikkerLek ? "nei" : "kort"))
+        var kveldTekst: String = gjeng ? T("Avslutt gjengkvelden", "End the crew night") : T("Avslutt kvelden", "End the night")
+        if sikkerKveld { kveldTekst = T("Trykk igjen – avslutt kvelden", "Tap again – end the night") }
+        let kveldUnder: String = gjeng ? T("Lagres i gjengens sesong", "Saved to the crew’s season") : T("Kåringer og oppsummering", "Awards and recap")
+        ut.append(knapp("avslutt-kvelden", kveldTekst, under: kveldUnder, stil: sikkerKveld ? "nei" : "kort"))
+        return ut
+    }
+
+    /// Søylene i en kåring, med fargen til hver (pk-soyler i rom.js)
+    static func soyler(_ k: LekKontekst, _ rader: [(id: String, n: Int)], maks: Int) -> [String: Any] {
+        var ut: [[String: Any]] = []
+        for x in rader {
+            let andel: Double = Double(x.n) / Double(max(1, maks))
+            ut.append(["navn": k.duNavn(x.id), "farge": k.farge(x.id), "andel": NSNumber(value: andel), "n": "\(x.n)"])
+        }
+        return ["type": "stolper", "rader": ut]
+    }
+
     /// Vertens bryter mellom «alle svarer på telefonen» og «bare trekk kort» (aldriBryter i rom.js)
     static func bryter(_ k: LekKontekst) -> [String: Any]? {
         guard k.vert, k.s["kanSvar"]?.bool == true, k.s["ferdig"]?.bool != true else { return nil }
@@ -126,9 +187,10 @@ enum Blokk {
 }
 
 /// En kortlek: bare domenet. `blokker` gir skjermen når rommet viser denne leken (ellers nil),
-/// `handling` oversetter et knappetrykk til det rommet skal få (nil = nettsiden tar trykket).
-/// To nøkler i svaret er til skjermen, ikke rommet: «_lyd» (nettsidens lyd for et eget, åpent trykk) og
-/// «_merk» (noe skjermen skal huske for dette kortet – da sendes ingenting). «_glem» fjerner merkene som begynner slik.
+/// `handling` oversetter et knappetrykk til det rommet skal få (nil = fellestrykkene, og til slutt rommets egne knapper).
+/// Noen nøkler i svaret er til skjermen, ikke rommet: «_lyd» (nettsidens lyd for et eget, åpent trykk),
+/// «_merk» (noe skjermen skal huske for dette kortet – da sendes ingenting), «_glem» (fjerner merkene som begynner slik)
+/// og «_forst» (en handling som sendes rett før denne).
 protocol KortLek {
     static func blokker(_ k: LekKontekst) -> [[String: Any]]?
     static func handling(_ g: String, _ attrs: [String: String], _ k: LekKontekst) -> [String: Any]?
@@ -136,20 +198,45 @@ protocol KortLek {
 
 enum KortLeker {
     /// Lekene som leser rommet selv. Resten av kortlekene tegnes fortsatt av blokkene nettsiden sender.
-    static let alle: [KortLek.Type] = [JegHarAldri.self, EntenEller.self, RyggMotRygg.self, NodtEllerSannhet.self, Kategorier.self, Latbekjennelsen.self, RingOfFire.self, VanligKort.self, UkjentAvsender.self, Skrona.self, Saueflokken.self, Muldvarpen.self, Lognhalsen.self, MestSannsynlig.self]
+    static let alle: [KortLek.Type] = [KortFerdig.self, JegHarAldri.self, EntenEller.self, RyggMotRygg.self, NodtEllerSannhet.self, Kategorier.self, Latbekjennelsen.self, RingOfFire.self, VanligKort.self, UkjentAvsender.self, Skrona.self, Saueflokken.self, Muldvarpen.self, Lognhalsen.self, MestSannsynlig.self]
     /// Romtypene fellesskjermen tegner (`type` i rom.ts)
     static let typer: [String] = ["kort", "hvemskrev", "bloff", "samme", "spion", "forraeder", "mest"]
 
     static func finn(_ k: LekKontekst) -> (lek: KortLek.Type, blokker: [[String: Any]])? {
-        // Slutten på bunken (oppsummering og «Hva nå?») bygger nettsiden
-        if k.s["ferdig"]?.bool == true { return nil }
         for lek in alle { if let b = lek.blokker(k) { return (lek, b) } }
         return nil
     }
 
-    /// Trykkene alle kortlekene deler
-    static func felles(_ g: String, _ attrs: [String: String]) -> [String: Any]? {
+    /// Trykkene alle kortlekene deler: neste kort, vis svarene, skrivedialogen og vertens valg når leken er over
+    static func felles(_ g: String, _ attrs: [String: String], _ k: LekKontekst) -> [String: Any]? {
         switch g {
+        case "runde": return k.vert ? ["handling": "runde"] : nil
+        case "kort-igjen", "aldri-igjen": return k.vert ? ["handling": "kort-igjen"] : nil
+        case "avslutt", "avslutt-kvelden":
+            guard k.vert else { return nil }
+            // Trykk to ganger: det første spør, det andre gjør det
+            if !k.merker.contains("sikker:" + g) { return ["_glem": "sikker:", "_merk": "sikker:" + g] }
+            return ["handling": g]
+        case "plan-start":
+            guard k.vert, let neste = Blokk.nestePlan(k) else { return nil }
+            // Pluss-lek uten Pluss: rommets Pluss-tilbud ligger på nettsiden
+            let harPluss: Bool = k.t.raa["pluss"]?.bool == true || k.t.raa["pluss"]?.objekt != nil
+            if neste.pluss && !harPluss { return nil }
+            var h: [String: Any] = ["handling": "start", "lek": neste.id, "modus": neste.modus]
+            // Vorsbørsen i bakgrunnen første gang, hvis den er med i planen
+            let harBors: Bool = k.t.raa["bors"]?.bool == true || k.t.raa["bors"]?.objekt != nil
+            if k.ider(k.t.raa["plan"]).contains("bors"), !harBors, k.t.spillere.count >= 3 {
+                let bors: [String: Any] = ["handling": "bs-start", "fokus": false]
+                h["_forst"] = bors
+            }
+            return h
+        case "skriv":
+            // Svaret fra skrivedialogen: «g» er handlingen, «felt:<navn>» feltene og «fast:<navn>» det som alltid følger med
+            guard let hd = attrs["g"], !hd.isEmpty else { return nil }
+            var h: [String: Any] = ["handling": hd, "_lyd": "pop"]
+            for (n, v) in attrs where n.hasPrefix("felt:") { h[String(n.dropFirst(5))] = v }
+            for (n, v) in attrs where n.hasPrefix("fast:") { h[String(n.dropFirst(5))] = v }
+            return h
         case "neste":
             guard let pos = Int(attrs["pos"] ?? "") else { return nil }
             return ["handling": "neste", "pos": pos]
@@ -174,6 +261,8 @@ final class KortRom {
     /// Det skjermen husker for kortet som vises nå (LekKontekst.merker)
     private var merker: Set<String> = []
     private var merkerPos = ""
+    /// Klokkene som ber rommet gå videre når tiden er ute: handling → (tidspunktet den gjelder, jobben som venter)
+    private var vakter: [String: (maal: Double, jobb: Task<Void, Never>)] = [:]
     weak var nett: WKWebView? { didSet { kort.nett = nett; kobling.nett = nett } }
 
     init() {
@@ -182,6 +271,57 @@ final class KortRom {
             let rom = self
             Task { @MainActor in rom?.trykk(g, attrs) }
         }
+        kort.skriv = { [weak self] b in
+            let rom = self
+            Task { @MainActor in rom?.skriv(b) }
+        }
+    }
+
+    /// Skriving: iPhonens dialog, og svaret går rett til rommet (ingen skjema på nettsiden)
+    private func skriv(_ b: [String: Any]) {
+        guard let g = b["g"] as? String, !g.isEmpty, let k = kontekst() else { return }
+        var felter: [SkriveDialog.Felt] = [SkriveDialog.Felt(navn: b["felt"] as? String ?? "tekst", plass: b["plass"] as? String ?? "", maks: b["maks"] as? Int ?? 120, verdi: b["verdi"] as? String ?? "")]
+        for e in b["ekstra"] as? [[String: Any]] ?? [] {
+            felter.append(SkriveDialog.Felt(navn: e["felt"] as? String ?? "", plass: e["plass"] as? String ?? "", maks: e["maks"] as? Int ?? 120, verdi: ""))
+        }
+        let fast: [String: String] = b["fast"] as? [String: String] ?? [:]
+        let alle: [SkriveDialog.Felt] = felter
+        SkriveDialog.vis(tittel: b["tekst"] as? String ?? "", felter: alle, knapp: b["knapp"] as? String ?? "Send", avbryt: k.T("Avbryt", "Cancel")) { [weak self] svar in
+            var attrs: [String: String] = ["g": g]
+            for f in alle {
+                let v: String = svar[f.navn] ?? ""
+                if v.isEmpty { return }   // tomt felt: ingenting sendes
+                attrs["felt:" + f.navn] = v
+            }
+            for (n, v) in fast { attrs["fast:" + n] = v }
+            self?.trykk("skriv", attrs)
+        }
+    }
+
+    private func serverNaa() -> Double { Date().timeIntervalSince1970 * 1000 + kort.avvik }
+
+    /// Ber rommet gå videre når klokka er ute (serveren sjekker selv). Litt tilfeldig ventetid, så ikke alle telefonene
+    /// spør i samme øyeblikk – og bare én gang per frist. `maal` 0 = ingen klokke går.
+    private func vakt(_ handling: String, ved maal: Double, slingring: ClosedRange<Double>) {
+        if maal <= 0 { vakter[handling]?.jobb.cancel(); vakter[handling] = nil; return }
+        if vakter[handling]?.maal == maal { return }
+        vakter[handling]?.jobb.cancel()
+        let vent: Double = max(0, maal - serverNaa()) + Double.random(in: slingring)
+        let jobb: Task<Void, Never> = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(Int(vent)))
+            guard let rom = self, !Task.isCancelled, rom.kobling.direkte else { return }
+            _ = await rom.kobling.gjor(["handling": handling], ellers: "")
+        }
+        vakter[handling] = (maal, jobb)
+    }
+
+    /// Fristen i leken (klokka viser 0 halvannet sekund før; serveren godtar «tid ute» fra 0,8 s før) og bomba i Kategorier
+    private func stillVakter(_ k: LekKontekst?) {
+        let frist: Double = k?.s["frist"]?.tall ?? 0
+        vakt("tid-ute", ved: frist > 0 ? frist - 600 : 0, slingring: 0...900)
+        let kb: JSONVerdi? = k?.s["kb"]
+        let smell: Double = kb?["fase"]?.tekst == "gaar" ? (kb?["smell"]?.tall ?? 0) : 0
+        vakt("kb-smell", ved: smell, slingring: 250...850)
     }
 
     func sett(_ dict: [String: Any]) {
@@ -191,7 +331,7 @@ final class KortRom {
     }
 
     /// Leken er over på denne telefonen
-    func slipp() { kobling.slipp(); sist = [:]; klokkeVersjon = -1; merker = []; merkerPos = "" }
+    func slipp() { kobling.slipp(); sist = [:]; klokkeVersjon = -1; merker = []; merkerPos = ""; stillVakter(nil) }
 
     private func kontekst() -> LekKontekst? {
         var funnet: RomTilstand? = nil
@@ -200,7 +340,7 @@ final class KortRom {
         // Nytt kort, ny runde eller sammenslåtte svar: det skjermen husket, gjelder ikke lenger
         let pos: String = "\(Int(s["pos"]?.tall ?? 0)):\(Int(s["runde"]?.tall ?? 0)):\(Int(s["nr"]?.tall ?? 0)):\(Int(s["slaatt"]?.tall ?? 0)):" + (s["fase"]?.tekst ?? "")
         if pos != merkerPos { merkerPos = pos; merker = [] }
-        return LekKontekst(t: t, s: s, hoder: kobling.hoder, merker: merker)
+        return LekKontekst(t: t, s: s, hoder: kobling.hoder, merker: merker, leker: kobling.rom.leker)
     }
 
     private func bygg(fraNett: Bool) {
@@ -208,21 +348,24 @@ final class KortRom {
         var d = sist
         // Klokka stilles bare med fersk tid: nettsidens idet den sender, rommets idet et nytt svar kommer
         if !fraNett { d["naa"] = nil }
-        if let k = kontekst(), let funn = KortLeker.finn(k) {
+        let k: LekKontekst? = kontekst()
+        if let k, let funn = KortLeker.finn(k) {
             d["blokker"] = funn.blokker
             if k.t.versjon != klokkeVersjon {
                 klokkeVersjon = k.t.versjon
                 if !fraNett, k.t.naa > 0 { d["naa"] = NSNumber(value: k.t.naa) }
             }
         } else if !fraNett {
+            stillVakter(nil)
             return   // ingenting nytt å vise: nettsidens blokker står
         }
         kort.sett(d)
+        stillVakter(kobling.direkte ? k : nil)
     }
 
     private func trykk(_ g: String, _ attrs: [String: String]) {
         if kobling.direkte, let k = kontekst(), let funn = KortLeker.finn(k),
-           var h = KortLeker.felles(g, attrs) ?? funn.lek.handling(g, attrs, k) {
+           var h = funn.lek.handling(g, attrs, k) ?? KortLeker.felles(g, attrs, k) {
             if let glem = h["_glem"] as? String {
                 merker = merker.filter { !$0.hasPrefix(glem) }
                 if let merk = h["_merk"] as? String { merker.insert(merk) }
@@ -230,9 +373,17 @@ final class KortRom {
             }
             if let merk = h["_merk"] as? String { merker.insert(merk); bygg(fraNett: false); return }
             if let lyd = h["_lyd"] as? String { kobling.lyd(lyd); h["_lyd"] = nil }
+            let forst: [String: Any]? = h["_forst"] as? [String: Any]
+            h["_forst"] = nil
+            // Et trykk som sendes, rydder «trykk igjen»-spørsmålene
+            merker = merker.filter { !$0.hasPrefix("sikker:") }
             let handling = h
-            Task { _ = await kobling.gjor(handling, ellers: g, attrs) }
+            Task {
+                if let forst { _ = await kobling.gjor(forst, ellers: "") }
+                _ = await kobling.gjor(handling, ellers: g, attrs)
+            }
         } else {
+            // Rommets egne knapper (Stua, Mer, Del ut, Pluss-tilbudet) – og leker uten egen KortLek
             kobling.trykkNett(g, attrs)
         }
     }
