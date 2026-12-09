@@ -136,7 +136,9 @@ protocol KortLek {
 
 enum KortLeker {
     /// Lekene som leser rommet selv. Resten av kortlekene tegnes fortsatt av blokkene nettsiden sender.
-    static let alle: [KortLek.Type] = [JegHarAldri.self, EntenEller.self, RyggMotRygg.self, NodtEllerSannhet.self, Kategorier.self, Latbekjennelsen.self, RingOfFire.self, VanligKort.self]
+    static let alle: [KortLek.Type] = [JegHarAldri.self, EntenEller.self, RyggMotRygg.self, NodtEllerSannhet.self, Kategorier.self, Latbekjennelsen.self, RingOfFire.self, VanligKort.self, UkjentAvsender.self, Skrona.self]
+    /// Romtypene fellesskjermen tegner (`type` i rom.ts)
+    static let typer: [String] = ["kort", "hvemskrev", "bloff"]
 
     static func finn(_ k: LekKontekst) -> (lek: KortLek.Type, blokker: [[String: Any]])? {
         // Slutten på bunken (oppsummering og «Hva nå?») bygger nettsiden
@@ -192,7 +194,9 @@ final class KortRom {
     func slipp() { kobling.slipp(); sist = [:]; klokkeVersjon = -1; merker = []; merkerPos = -1 }
 
     private func kontekst() -> LekKontekst? {
-        guard let t = kobling.tilstand("kort"), let s = t.spill else { return nil }
+        var funnet: RomTilstand? = nil
+        for type in KortLeker.typer where funnet == nil { funnet = kobling.tilstand(type) }
+        guard let t = funnet, let s = t.spill else { return nil }
         let pos = Int(s["pos"]?.tall ?? 0)
         if pos != merkerPos { merkerPos = pos; merker = [] }
         return LekKontekst(t: t, s: s, hoder: kobling.hoder, merker: merker)
