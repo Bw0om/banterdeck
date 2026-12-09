@@ -4,7 +4,10 @@ import WebKit
 
 /// Pyramiden som native skjerm: mørk filt og messing. Pyramiden av kort snus nedenfra og opp, vinduet renner ut,
 /// påstandene kommer inn med hodet og LØGN!-knappen, og kortene dine ligger med baksiden opp – hold fingeren på dem
-/// for å kikke. Nettsiden under holder tilstanden, klokka og lyden (rom.js pyData); trykkene går tilbake dit.
+/// for å kikke.
+/// Fase 3: skjermen leser rommet selv (LekKobling/RomKlient), regner ut tekstene som rom.js pyData gjør, og sender
+/// «legg på et kort» og LØGN! rett til rommet. Nettsiden driver fortsatt klokka (pyDriv snur neste kort) og har lyden og
+/// sluttknappen. Med eldre rom.js (eller før rommet er hentet) brukes skjermen nettsiden sendte, som før.
 struct PyKort: Identifiable { let id: Int; let v: String; let f: String; let rod: Bool; let snudd: Bool; let naa: Bool; let n: String }
 struct PyRad: Identifiable { let id: Int; let naa: Bool; let kort: [PyKort] }
 struct PyPast: Identifiable { let id: String; let navn: String; let png: String; let tekst: String; let domm: String; let kanLogn: Bool }
@@ -41,23 +44,266 @@ struct PyData {
     }
 }
 
+extension PyData {
+    /// Raden i pyramiden for et kort (pyRad i rom.js): 1 nederst, 5 på toppen
+    static func rad(_ pos: Int) -> Int { pos < 5 ? 1 : pos < 9 ? 2 : pos < 12 ? 3 : pos < 14 ? 4 : 5 }
+
+    /// Skjermen bygd rett fra rommet: `spill` er serverens visning av Pyramiden (ekstraVisning i rom.ts).
+    /// Samme utregning som pyData i rom.js. `avsl` er LØGN!-øyeblikket som vises akkurat nå (styres av modellen),
+    /// `sist` det nettsiden sendte sist (sluttknappen). Ingenting hvis rommet ikke viser Pyramiden.
+    static func fraRom(_ t: RomTilstand, hoder: [String: [String: String]], sist: [String: Any], avsl av: JSONVerdi?) -> [String: Any]? {
+        guard let s = t.spill, s["type"]?.tekst == "pyramiden" else { return nil }
+        let en = t.lang == "en"
+        func T(_ no: String, _ eng: String) -> String { en ? eng : no }
+        let meg = t.meg ?? ""
+        func navn(_ id: String?) -> String { t.spiller(id)?.navn ?? "?" }
+        func duNavn(_ id: String?) -> String { id == meg ? T("Du", "You") : navn(id) }
+        func drikker(_ id: String?, _ n: Int) -> String {
+            let hvem: String = id == meg ? T("Du drikker ", "You drink ") : navn(id) + T(" drikker ", " drinks ")
+            return hvem + "\(n)."
+        }
+        func kortet(_ k: JSONVerdi?, _ i: Int) -> [String: Any] {
+            var x: [String: Any] = [:]
+            x["i"] = NSNumber(value: i)
+            if let k, let v = k["v"]?.tall, let f = k["f"]?.tekst {
+                x["v"] = kortVerdi(Int(v), en: en); x["f"] = f; x["rod"] = rodFarge(f); x["snudd"] = true
+            } else {
+                x["v"] = ""; x["f"] = ""; x["rod"] = false; x["snudd"] = false
+            }
+            return x
+        }
+        func hode(_ id: String) -> [String: Any] {
+            var h: [String: Any] = [:]
+            h["id"] = id; h["png"] = figurPng(hoder, id)
+            return h
+        }
+
+        let pos = Int(s["pos"]?.tall ?? 0), naaI = pos - 1
+        let ferdig: Bool = s["ferdig"]?.bool ?? false
+        let rad = PyData.rad(naaI)
+        let past: [JSONVerdi] = s["pastander"]?.liste ?? []
+        let naaKort: JSONVerdi? = naaI >= 0 ? s["pyr"]?[naaI] : nil
+
+        var d: [String: Any] = [:]
+        d["ferdig"] = ferdig; d["tittel"] = T("Pyramiden", "The pyramid"); d["naa"] = NSNumber(value: t.naa)
+        d["vindu"] = NSNumber(value: s["vindu"]?.tall ?? 0); d["snuddVed"] = NSNumber(value: s["snuddVed"]?.tall ?? 0)
+        var chip: String = T("Toppen er snudd", "The top is flipped"), igjen = ""
+        if !ferdig {
+            chip = T("Rad ", "Row ") + "\(rad)" + T(" · del ut ", " · hand out ") + "\(rad)"
+            igjen = "\(15 - pos)" + T(" kort igjen", " cards left")
+        }
+        d["chip"] = chip; d["igjen"] = igjen
+        d["stua"] = T("Stua", "Lounge"); d["mer"] = T("Mer", "More")
+
+        // Pyramiden: toppen øverst, kortene snus nedenfra og opp
+        let plasser: [[Int]] = [[14], [12, 13], [9, 10, 11], [5, 6, 7, 8], [0, 1, 2, 3, 4]]
+        var rader: [[String: Any]] = []
+        for (ri, r) in plasser.enumerated() {
+            var kort: [[String: Any]] = []
+            for i in r {
+                var k = kortet(i < pos ? s["pyr"]?[i] : nil, i)
+                let erNaa: Bool = i == naaI && !ferdig
+                let antall: String = erNaa && !past.isEmpty ? "\(past.count)" : ""
+                k["naa"] = erNaa; k["n"] = antall
+                kort.append(k)
+            }
+            var x: [String: Any] = [:]
+            let radNaa: Bool = 5 - ri == rad && !ferdig
+            x["rad"] = NSNumber(value: 5 - ri); x["naa"] = radNaa; x["kort"] = kort
+            rader.append(x)
+        }
+        d["rader"] = rader
+
+        var pastander: [[String: Any]] = []
+        var minPast = false
+        for p in past {
+            let id: String = p["id"]?.tekst ?? ""
+            if id == meg { minPast = true }
+            let avgjort: String = p["avgjort"]?.tekst ?? ""
+            let n = Int(p["rad"]?.tall ?? 0)
+            var tekst: String
+            if id == meg {
+                var kortTekst = ""
+                if let v = p["kort"]?["v"]?.tall, let f = p["kort"]?["f"]?.tekst { kortTekst = kortVerdi(Int(v), en: en) + f }
+                tekst = T("Du la på ", "You laid ") + kortTekst + T(" – delte ut ", " – handed out ") + "\(n)"
+            } else {
+                tekst = T("la på et kort og deler ut ", "laid a card and hands out ") + "\(n)"
+            }
+            if let ropte = p["av"]?.tekst { tekst += " · " + duNavn(ropte) + T(" ropte løgn", " called it") }
+            var x = hode(id)
+            let kanLogn: Bool = id != meg && avgjort.isEmpty
+            var domm = ""
+            if avgjort == "sant" { domm = T("Sant", "True") } else if avgjort == "bløff" { domm = T("Bløff", "Bluff") }
+            x["navn"] = duNavn(id); x["kanLogn"] = kanLogn; x["domm"] = domm
+            x["tekst"] = tekst
+            pastander.append(x)
+        }
+        d["pastander"] = pastander
+
+        var kortNavn = ""
+        if let v = naaKort?["v"]?.tall {
+            let bilde: [Int: String] = en ? [11: "jack", 12: "queen", 13: "king", 14: "ace"] : [11: "knekt", 12: "dame", 13: "konge", 14: "ess"]
+            kortNavn = bilde[Int(v)] ?? "\(Int(v))"
+        }
+        d["tom"] = T("Ingen har lagt på ennå. Har du en ", "Nobody has laid a card yet. Got a ") + kortNavn + "?"
+
+        let hand: [JSONVerdi]? = s["minHand"]?.liste
+        if let hand {
+            var l: [[String: Any]] = []
+            for (i, k) in hand.enumerated() { l.append(kortet(k, i)) }
+            d["hand"] = l
+        }
+        let handTekst: String
+        if hand == nil { handTekst = T("Du er med fra neste pyramide.", "You’re in from the next pyramid.") }
+        else if hand!.isEmpty { handTekst = T("Tom hånd – fint spilt!", "Empty hand – well played!") }
+        else { handTekst = T("Hold fingeren på kortene for å kikke", "Hold your finger on the cards to peek") }
+        d["handTekst"] = handTekst
+        d["velgTekst"] = T("Velg kortet du legger på", "Pick the card to lay")
+        let legg: String = minPast ? T("Du har lagt på", "You’ve laid a card") : T("Legg på et kort", "Lay a card")
+        let kanLegge: Bool = !minPast && !(hand ?? []).isEmpty && !ferdig
+        d["legg"] = legg; d["avbryt"] = T("Avbryt", "Cancel"); d["lagt"] = minPast; d["kanLegge"] = kanLegge
+
+        // LØGN!: kortet snus stort et lite øyeblikk, for alle
+        if let av, av.objekt != nil {
+            let ropte: String? = av["av"]?.tekst, paa: String? = av["id"]?.tekst
+            let sant: Bool = av["sant"]?.bool ?? false
+            let n = Int(av["n"]?.tall ?? 0)
+            var x: [String: Any] = [:]
+            let hvem: String = paa == meg ? T("deg", "you") : navn(paa)
+            let over: String = duNavn(ropte) + T(" ropte løgn på ", " called out ") + hvem
+            let domm: String = sant ? T("Sant", "True") : T("Bløff", "Bluff")
+            var tekst: String = duNavn(paa)
+            if sant { tekst += T(" hadde den. ", " had it. ") + drikker(ropte, n) } else { tekst += T(" bløffet! ", " bluffed! ") + drikker(paa, n) }
+            x["over"] = over; x["kort"] = kortet(av["kort"], 0); x["sant"] = sant; x["domm"] = domm; x["tekst"] = tekst
+            d["avsl"] = x
+        }
+
+        if ferdig {
+            // Største bløffer: flest bløff uten å bli tatt
+            var best: String? = nil, bestN = 0
+            for (id, v) in (s["lurt"]?.objekt ?? [:]).sorted(by: { $0.key < $1.key }) {
+                let n = Int(v.tall ?? 0)
+                if best == nil || n > bestN { best = id; bestN = n }
+            }
+            d["best"] = T("Største bløffer", "Biggest bluffer")
+            var bestNavn: String = T("Ingen – for ærlige folk!", "Nobody – too honest!"), bestTekst = ""
+            if let best {
+                bestNavn = duNavn(best)
+                let ord: String = bestN == 1 ? T(" bløff", " bluff") : T(" bløffer", " bluffs")
+                bestTekst = "\(bestN)" + ord + T(" uten å bli tatt", " without getting caught")
+            }
+            d["bestNavn"] = bestNavn; d["bestTekst"] = bestTekst
+            // Alles hender til slutt, i samme rekkefølge som i rommet
+            let fasit: [String: JSONVerdi] = s["fasit"]?.objekt ?? [:]
+            var hender: [[String: Any]] = []
+            var rekkefolge: [String] = t.spillere.map { $0.id }.filter { fasit[$0] != nil }
+            for id in fasit.keys.sorted() where !rekkefolge.contains(id) { rekkefolge.append(id) }
+            for id in rekkefolge {
+                var kort: [[String: Any]] = []
+                for (i, k) in (fasit[id]?.liste ?? []).enumerated() { kort.append(kortet(k, i)) }
+                var x = hode(id)
+                x["navn"] = duNavn(id); x["kort"] = kort; x["tom"] = T("tom hånd", "empty hand")
+                hender.append(x)
+            }
+            d["hender"] = hender
+            // Sluttknappen («Spill igjen») lager nettsiden
+            if (sist["ferdig"] as? Bool) == true, let slutt = sist["slutt"] { d["slutt"] = slutt }
+        }
+        return d
+    }
+}
+
+@MainActor
 @Observable
 final class PyModell: HarFigurer {
     var d: PyData? = nil
     let blokker = KortModell()
     @ObservationIgnored private(set) var avvik: Double = 0
-    @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett } }
+    private let kobling = LekKobling("py")
+    /// Det nettsiden sendte sist – reserven til rommet er hentet, og kilden til sluttknappen
+    @ObservationIgnored private var sist: [String: Any] = [:]
+    /// LØGN!-øyeblikkene som er sett (nr), det som vises nå, og til når (telefonens klokke, ms)
+    @ObservationIgnored private var avslSett: Set<Int> = []
+    @ObservationIgnored private var avslNaa: JSONVerdi? = nil
+    @ObservationIgnored private var avslTil: Double = 0
+    @ObservationIgnored private var avslTimer: Task<Void, Never>? = nil
+    /// Rommet er tegnet én gang: LØGN! som lå der fra før vises ikke på nytt
+    @ObservationIgnored private var startet = false
+    /// Rommet klokka sist ble stilt etter: servertiden i et svar gjelder bare idet svaret kommer
+    @ObservationIgnored private var klokkeVersjon = -1
+    @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
+
+    init() { kobling.endret = { [weak self] in self?.bygg() } }
+
     func sett(_ dict: [String: Any]) {
+        sist = dict
+        // Nettsidens klokke er fersk akkurat nå
+        if let naa = (dict["naa"] as? NSNumber)?.doubleValue, naa > 0 { avvik = naa - Date().timeIntervalSince1970 * 1000 }
+        kobling.ta(dict) { d in
+            // Eldre rom.js: figurene ligger i selve skjermdataene
+            var ut: [(id: String, oi: Bool, png: String)] = []
+            for k in ["pastander", "hender"] {
+                for h in d[k] as? [[String: Any]] ?? [] { ut.append((id: h["id"] as? String ?? "", oi: false, png: h["png"] as? String ?? "")) }
+            }
+            return ut
+        }
+        bygg()
+    }
+
+    /// Leken er over på denne telefonen
+    func slipp() {
+        kobling.slipp(); avslTimer?.cancel(); avslTimer = nil
+        d = nil; sist = [:]; avslSett = []; avslNaa = nil; avslTil = 0; startet = false; klokkeVersjon = -1
+    }
+
+    /// Rommet når det er hentet og viser Pyramiden – ellers skjermen nettsiden sendte
+    private func bygg() {
+        var dict: [String: Any]? = nil
+        if let t = kobling.tilstand("pyramiden") {
+            if t.versjon != klokkeVersjon {
+                klokkeVersjon = t.versjon
+                if t.naa > 0 { avvik = t.naa - Date().timeIntervalSince1970 * 1000 }
+            }
+            let naa = Date().timeIntervalSince1970 * 1000
+            if let av = t.spill?["avsl"], av.objekt != nil {
+                let nr = Int(av["nr"]?.tall ?? 0)
+                if !avslSett.contains(nr) {
+                    avslSett.insert(nr)
+                    if startet {
+                        avslNaa = av; avslTil = naa + 2800
+                        avslTimer?.cancel()
+                        avslTimer = Task { [weak self] in
+                            try? await Task.sleep(nanoseconds: 2_900_000_000)
+                            if Task.isCancelled { return }
+                            self?.bygg()
+                        }
+                    }
+                }
+            }
+            startet = true
+            if naa >= avslTil { avslNaa = nil }
+            dict = PyData.fraRom(t, hoder: kobling.hoder, sist: sist, avsl: avslNaa)
+        }
+        if dict == nil, !sist.isEmpty { dict = sist }
+        guard let dict else { return }
         let ny = PyData(dict)
-        if ny.naa > 0 { avvik = ny.naa - Date().timeIntervalSince1970 * 1000 }
-        blokker.sett(["blokker": ny.slutt, "naa": dict["naa"] ?? 0])
+        blokker.sett(["blokker": ny.slutt, "naa": NSNumber(value: naaMs())])
         d = ny
     }
+
     func naaMs() -> Double { Date().timeIntervalSince1970 * 1000 + avvik }
+
+    /// «Legg på et kort» og LØGN! går rett til rommet. Resten er nettsidens knapper.
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
-        guard let data = try? JSONSerialization.data(withJSONObject: [g, attrs]), let json = String(data: data, encoding: .utf8) else { return }
-        nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
+        let h: [String: Any]
+        if g == "py-legg", let i = Int(attrs["i"] ?? "") { h = ["handling": g, "i": i] }
+        else if g == "utfordre", let paa = attrs["paa"], !paa.isEmpty { h = ["handling": g, "paa": paa] }
+        else { kobling.trykkNett(g, attrs); return }
+        Task {
+            let ok = await kobling.gjor(h, ellers: g, attrs)
+            if !ok { Haptikk.melding(.error) }
+        }
     }
 }
 

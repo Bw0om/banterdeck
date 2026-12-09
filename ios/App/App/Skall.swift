@@ -677,7 +677,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let bgModell = BgModell()
     private var bgVert: UIHostingController<BingoSkjerm>?
     private func visBg(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&bgVert); return }
+        guard let d = d else { if bgVert != nil { bgModell.slipp() }; fjernOverlegg(&bgVert); return }
         bgModell.sett(d)
         if bgVert == nil { bgVert = leggOverlegg(UIHostingController(rootView: BingoSkjerm(m: bgModell)), over: side, nett: bgModell.nett) }
         fram(bgVert?.view.superview)
@@ -804,7 +804,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let pyModell = PyModell()
     private var pyVert: UIHostingController<PyramidenSkjerm>?
     private func visPy(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&pyVert); return }
+        guard let d = d else { if pyVert != nil { pyModell.slipp() }; fjernOverlegg(&pyVert); return }
         pyModell.sett(d)
         if pyVert == nil { pyVert = leggOverlegg(UIHostingController(rootView: PyramidenSkjerm(m: pyModell)), over: side, nett: pyModell.nett) }
         fram(pyVert?.view.superview)

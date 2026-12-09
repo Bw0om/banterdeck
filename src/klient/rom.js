@@ -3178,6 +3178,7 @@ export function startRom(LEKNAVN, LANG) {
       bytt: !s.ferdig && !m.some(Boolean) ? T('Bytt brett', 'New board') : '', spotify: erVert() && s.spotify ? String(s.spotify) : '', spotifyTekst: T('Spilleliste', 'Playlist'),
       slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
+    var plass = romPlass(); if (plass) d.rom = plass;   // nyere app: leser rommet og sender klattene selv
     if (!s.ferdig) return Promise.resolve(d);
     return skjermBlokker(lekSlutt([['runde', T('Spill igjen', 'Play again'), T('Nye brett – teller i kvelden', 'New boards – counts tonight')]])).then(function (bl) { d.slutt = bl; return d; });
   }
@@ -3655,6 +3656,7 @@ export function startRom(LEKNAVN, LANG) {
         tekst: av.sant ? jaNavn(av.id) + T(' hadde den. ', ' had it. ') + pyDrikker(av.av, av.n) : jaNavn(av.id) + T(' bløffet! ', ' bluffed! ') + pyDrikker(av.id, av.n) } : null,
       best: '', bestNavn: '', bestTekst: '', hender: [], slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
+    skjermRom(d, jobber);   // nyere app: leser rommet og sender kortet og LØGN! selv
     var slutt = Promise.resolve();
     if (s.ferdig) {
       var lurt = s.lurt || {}, best = Object.keys(lurt).sort(function (a, b) { return lurt[b] - lurt[a]; })[0], hender = s.fasit || {};
@@ -5572,6 +5574,8 @@ export function startRom(LEKNAVN, LANG) {
   /** Skålsprinten til den native skjermen (SkalSkjerm.swift): glasset som venter, SKÅL-øyeblikket (skjermen regner det ut selv fra servertiden),
       tiden din, lista etter hver skål og summen til slutt. Trykket går til nettsidens sk-trykk, som måler reaksjonstiden. */
   /** Nyere app: skjermen leser rommet og sender trykket selv (RomKlient.swift). Den trenger bare plassen i rommet og alles figurer herfra. */
+  /** Plassen i rommet til en native skjerm som leser rommet selv (uten figurene – se skjermRom) */
+  function romPlass() { return meg ? { kode: kode, id: meg.id, pollett: meg.pollett, lang: LANG } : null; }
   function skjermRom(d, jobber, ekstra) {
     if (meg) d.rom = { kode: kode, id: meg.id, pollett: meg.pollett, lang: LANG };
     d.hoder = {};

@@ -3,100 +3,72 @@
 + xcrun simctl boot 921B1E95-0D47-4899-B345-C38E20EC02B2
 + xcrun simctl bootstatus 921B1E95-0D47-4899-B345-C38E20EC02B2 -b
 Monitoring boot status for iPhone 17 (921B1E95-0D47-4899-B345-C38E20EC02B2).
-[2026-12-09 00:15:20 +0000] Status=2, isTerminal=NO, Elapsed=01:03.
-	Waiting on Data Migration
-		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
-		Migration Elapsed:00:55 seconds
-
-[2026-12-09 00:15:21 +0000] Status=2, isTerminal=NO, Elapsed=01:04.
-	Waiting on Data Migration
-		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
-		Migration Elapsed:00:56 seconds
-
-[2026-12-09 00:15:22 +0000] Status=2, isTerminal=NO, Elapsed=01:05.
-	Waiting on Data Migration
-		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
-		Migration Elapsed:00:57 seconds
-
-[2026-12-09 00:15:23 +0000] Status=2, isTerminal=NO, Elapsed=01:06.
-	Waiting on Data Migration
-		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
-		Migration Elapsed:00:58 seconds
-
-[2026-12-09 00:15:24 +0000] Status=2, isTerminal=NO, Elapsed=01:07.
-	Waiting on Data Migration
-		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
-		Migration Elapsed:00:59 seconds
-
-[2026-12-09 00:15:25 +0000] Status=2, isTerminal=NO, Elapsed=01:08.
-	Waiting on Data Migration
-		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
-		Migration Elapsed:01:00 seconds
-
-[2026-12-09 00:15:26 +0000] Status=2, isTerminal=NO, Elapsed=01:09.
-	Waiting on Data Migration
-		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
-		Migration Elapsed:01:01 seconds
-
-[2026-12-09 00:15:28 +0000] Status=2, isTerminal=NO, Elapsed=01:12.
+[2026-12-08 22:48:58 +0000] Status=2, isTerminal=NO, Elapsed=01:03.
 	Waiting on Data Migration
 		Reason:Running plugin com.apple.securityd.KeychainMigrator (KeychainMigrator.migrator, user-agnostic)
-		Migration Elapsed:01:02 seconds
+		Migration Elapsed:00:52 seconds
 
-[2026-12-09 00:15:30 +0000] Status=2, isTerminal=NO, Elapsed=01:14.
+[2026-12-08 22:49:00 +0000] Status=2, isTerminal=NO, Elapsed=01:05.
 	Waiting on Data Migration
 		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
-		Migration Elapsed:01:04 seconds
+		Migration Elapsed:00:55 seconds
 
-[2026-12-09 00:15:30 +0000] Status=2, isTerminal=NO, Elapsed=01:14.
+[2026-12-08 22:49:01 +0000] Status=2, isTerminal=NO, Elapsed=01:07.
 	Waiting on Data Migration
 		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
-		Migration Elapsed:01:05 seconds
+		Migration Elapsed:00:57 seconds
 
-[2026-12-09 00:15:31 +0000] Status=2, isTerminal=NO, Elapsed=01:14.
+[2026-12-08 22:49:03 +0000] Status=2, isTerminal=NO, Elapsed=01:08.
 	Waiting on Data Migration
 		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
-		Migration Elapsed:01:06 seconds
+		Migration Elapsed:00:59 seconds
 
-[2026-12-09 00:15:32 +0000] Status=2, isTerminal=NO, Elapsed=01:15.
+[2026-12-08 22:49:05 +0000] Status=2, isTerminal=NO, Elapsed=01:10.
 	Waiting on Data Migration
 		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
-		Migration Elapsed:01:07 seconds
+		Migration Elapsed:01:00 seconds
 
-[2026-12-09 00:15:33 +0000] Status=2, isTerminal=NO, Elapsed=01:17.
-	Waiting on Data Migration
-		Reason:Running plugin com.apple.addressbook.migrator (AddressBookLegacy.migrator)
-		Migration Elapsed:01:08 seconds
-
-[2026-12-09 00:15:35 +0000] Status=2, isTerminal=NO, Elapsed=01:19.
+[2026-12-08 22:49:08 +0000] Status=2, isTerminal=NO, Elapsed=01:13.
 	Waiting on Data Migration
 		Reason:Running plugin com.apple.MobileSafari.migrator (MobileSafari.migrator)
-		Migration Elapsed:01:09 seconds
+		Migration Elapsed:01:02 seconds
 
-[2026-12-09 00:15:36 +0000] Status=2, isTerminal=NO, Elapsed=01:20.
+[2026-12-08 22:49:10 +0000] Status=2, isTerminal=NO, Elapsed=01:15.
 	Waiting on Data Migration
-		Reason:Running plugin com.apple.PreferencesMigrator (PreferencesMigrator.migrator)
-		Migration Elapsed:01:10 seconds
+		Reason:Running plugin com.apple.managedconfiguration.cleanup.migrator (MCCleanup.migrator)
+		Migration Elapsed:01:05 seconds
 
-[2026-12-09 00:15:37 +0000] Status=4, isTerminal=NO, Elapsed=01:21.
+[2026-12-08 22:49:11 +0000] Status=4, isTerminal=NO, Elapsed=01:16.
 	Waiting on System App
 
-[2026-12-09 00:15:39 +0000] Status=4, isTerminal=NO, Elapsed=01:22.
+[2026-12-08 22:49:13 +0000] Status=4, isTerminal=NO, Elapsed=01:19.
 	Waiting on System App
 
-[2026-12-09 00:15:39 +0000] Status=4, isTerminal=NO, Elapsed=01:23.
+[2026-12-08 22:49:14 +0000] Status=4, isTerminal=NO, Elapsed=01:19.
 	Waiting on System App
 
-[2026-12-09 00:15:40 +0000] Status=4, isTerminal=NO, Elapsed=01:24.
+[2026-12-08 22:49:15 +0000] Status=4, isTerminal=NO, Elapsed=01:20.
 	Waiting on System App
 
-[2026-12-09 00:15:41 +0000] Status=4, isTerminal=NO, Elapsed=01:25.
+[2026-12-08 22:49:16 +0000] Status=4, isTerminal=NO, Elapsed=01:21.
 	Waiting on System App
 
-[2026-12-09 00:15:42 +0000] Status=4, isTerminal=NO, Elapsed=01:26.
+[2026-12-08 22:49:17 +0000] Status=4, isTerminal=NO, Elapsed=01:22.
 	Waiting on System App
 
-[2026-12-09 00:15:49 +0000] Status=4294967295, isTerminal=YES, Elapsed=01:33.
+[2026-12-08 22:49:18 +0000] Status=4, isTerminal=NO, Elapsed=01:24.
+	Waiting on System App
+
+[2026-12-08 22:49:19 +0000] Status=4, isTerminal=NO, Elapsed=01:24.
+	Waiting on System App
+
+[2026-12-08 22:49:20 +0000] Status=4, isTerminal=NO, Elapsed=01:26.
+	Waiting on System App
+
+[2026-12-08 22:49:26 +0000] Status=4, isTerminal=NO, Elapsed=01:31.
+	Waiting on System App
+
+[2026-12-08 22:49:32 +0000] Status=4294967295, isTerminal=YES, Elapsed=01:37.
 	Finished
 
 + xcrun simctl spawn 921B1E95-0D47-4899-B345-C38E20EC02B2 defaults write 'Apple Global Domain' AppleLanguages -array nb-NO
@@ -108,8 +80,8 @@ Monitoring boot status for iPhone 17 (921B1E95-0D47-4899-B345-C38E20EC02B2).
 Device already booted, nothing to do.
 
 ++ date +%H:%M:%S
-+ echo 'simulatoren er oppe 00:18:36'
-simulatoren er oppe 00:18:36
++ echo 'simulatoren er oppe 22:52:15'
+simulatoren er oppe 22:52:15
 + export MAESTRO_DRIVER_STARTUP_TIMEOUT=600000 MAESTRO_CLI_NO_ANALYTICS=1
 + MAESTRO_DRIVER_STARTUP_TIMEOUT=600000
 + MAESTRO_CLI_NO_ANALYTICS=1
