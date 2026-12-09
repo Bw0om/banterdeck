@@ -28,7 +28,7 @@ jobs:
           node-version: 22
       - name: Pakker
         run: npm install --no-audit --no-fund --no-save
-      - name: Bygger sidene inn i appen (uten Supabase: kontoene bor hos Cloudflare, innlogging er Apple)
+      - name: Bygger sidene inn i appen (uten Supabase – kontoene bor hos Cloudflare)
         run: |
           export MV_UTVIKLING=0   # appen er bak App Store-godkjenningen – ingen kode ved start (nettsiden beholder porten)
           npm run build:app
