@@ -3,7 +3,8 @@ import Observation
 import WebKit
 
 /// Rommet rett fra Swift, uten nettsiden imellom: lage rom, bli med, hente tilstanden og gjøre handlinger mot
-/// /api/rom, og høre fra Supabase Realtime når noen andre endrer rommet. Samme regler som rom.js:
+/// /api/rom, og høre fra Supabase Realtime når noen andre endrer rommet. Rom med fem tegn i koden bor hos romverten på
+/// Cloudflare (sky/): samme kall mot en annen adresse, og en åpen linje som sender hele rommet i stedet for et varsel. Samme regler som rom.js:
 /// - GET med ?v=versjon svarer 204 når ingenting er nytt
 /// - handlingene sendes én om gangen, i rekkefølge
 /// - sanntid sier bare «endret» (med versjonsnummer), så henter vi selv. Uten sanntid spør vi oftere.
@@ -153,6 +154,9 @@ final class RomKlient {
     enum Sanntid { case av, kobler, paa }
 
     static let base = URL(string: "https://www.mittvors.no")!
+    /// Romverten på Cloudflare (sky/). Rom med fem tegn i koden bor der, og da har telefonen en åpen linje til rommet.
+    static let sky = URL(string: "https://mittvors-rom.mittvors-sky.workers.dev")!
+    static func iSky(_ kode: String) -> Bool { kode.count == 5 }
 
     private(set) var kode = ""
     private(set) var meg: Meg? = nil
@@ -332,7 +336,9 @@ final class RomKlient {
     private func tekst(_ no: String, _ en: String) -> String { lang == "en" ? en : no }
 
     private func be(_ metode: String, _ sti: String, body: [String: Any]? = nil, query: [URLQueryItem] = []) async throws -> Data? {
-        var u = URLComponents(url: Self.base.appendingPathComponent(sti), resolvingAgainstBaseURL: false)!
+        // «api/rom/KODE»: koden avgjør hvor rommet bor
+        let hosSky = sti.hasPrefix("api/rom/") && Self.iSky(String(sti.dropFirst(8)))
+        var u = URLComponents(url: (hosSky ? Self.sky : Self.base).appendingPathComponent(sti), resolvingAgainstBaseURL: false)!
         if !query.isEmpty { u.queryItems = query }
         var r = URLRequest(url: u.url!)
         r.httpMethod = metode
@@ -340,7 +346,7 @@ final class RomKlient {
         r.setValue(lang, forHTTPHeaderField: "x-lang")
         if !lekerLang.isEmpty && lekerKode == kode { r.setValue(lekerLang, forHTTPHeaderField: "x-leker") }
         if metode == "GET", let m = meg { r.setValue(m.id, forHTTPHeaderField: "x-spiller"); r.setValue(m.pollett, forHTTPHeaderField: "x-pollett") }
-        if metode == "POST", let t = token?(), !t.isEmpty { r.setValue("Bearer " + t, forHTTPHeaderField: "Authorization") }
+        if metode == "POST", !hosSky, let t = token?(), !t.isEmpty { r.setValue("Bearer " + t, forHTTPHeaderField: "Authorization") }
         if let body { r.httpBody = try JSONSerialization.data(withJSONObject: body) }
         let data: Data, svar: URLResponse
         do { (data, svar) = try await okt.data(for: r) }
@@ -394,7 +400,8 @@ final class RomKlient {
         planlagt?.cancel()
         guard aktiv else { return }
         let ok = sanntid == .paa
-        let ms = iBakgrunnen ? (ok ? 45000 : 10000) : ok ? 12000 : min(1500 + feilTeller * 1500, 8000)
+        // Med åpen linje til romverten er spørringen bare et sikkerhetsnett
+        let ms = ok && Self.iSky(kode) ? 60000 : iBakgrunnen ? (ok ? 45000 : 10000) : ok ? 12000 : min(1500 + feilTeller * 1500, 8000)
         planlagt = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(ms))
             guard !Task.isCancelled else { return }
@@ -411,6 +418,7 @@ final class RomKlient {
         guard ws == nil, sanntid == .av, !kode.isEmpty else { return }
         sanntid = .kobler
         let k = kode
+        if Self.iSky(k) { kobleLinje(k); return }
         Task { [weak self] in
             guard let o = await Self.hentOppsett() else { self?.sanntidBrutt(nil); return }
             guard let self, self.aktiv, self.kode == k, self.ws == nil else { return }
@@ -437,6 +445,40 @@ final class RomKlient {
             }
             self.lytt(w, emne: emne)
         }
+    }
+
+    /// Romverten: åpen linje rett til rommet. Den sender hele rommet hver gang noe endrer seg.
+    private func kobleLinje(_ k: String) {
+        guard let m = meg, var u = URLComponents(url: Self.sky.appendingPathComponent("api/rom/" + k + "/linje"), resolvingAgainstBaseURL: false) else { sanntidBrutt(nil); return }
+        u.scheme = "wss"
+        guard let url = u.url else { sanntidBrutt(nil); return }
+        let w = okt.webSocketTask(with: url)
+        ws = w
+        w.resume()
+        // Polletten går i første melding, aldri i adressen
+        send(w, ["handling": "hei", "id": m.id, "pollett": m.pollett, "lang": lang])
+        hjerteslag = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(25))
+                guard let self, self.ws === w else { return }
+                w.send(.string("ping")) { _ in }
+            }
+        }
+        lytt(w, emne: "")
+    }
+
+    /// Rommet kom på linja fra romverten
+    private func linjeMelding(_ data: Data) {
+        guard let m = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }   // «pong»
+        if let f = m["feil"] as? String {
+            // Rommet er borte eller du er kastet ut: spørringen tar seg av det, med riktig beskjed
+            if f == "ikke-med" || f == "finnes-ikke" { Task { await hent() } }
+            return
+        }
+        sanntidVarsler += 1
+        ta(data)
+        if sanntid != .paa { sanntid = .paa }
+        planlegg()
     }
 
     private static func hentOppsett() async -> Oppsett? {
@@ -470,6 +512,7 @@ final class RomKlient {
     }
 
     private func sanntidMelding(_ data: Data, emne: String) {
+        if emne.isEmpty { linjeMelding(data); return }
         guard let m = try? JSONSerialization.jsonObject(with: data) as? [String: Any], m["topic"] as? String == emne else { return }
         let event = m["event"] as? String, payload = m["payload"] as? [String: Any]
         if event == "phx_reply", payload?["status"] as? String == "ok", sanntid != .paa {

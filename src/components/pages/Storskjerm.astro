@@ -136,7 +136,8 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
 
     /* ---------- tilkobling ---------- */
     function api() {
-      return fetch('/api/rom/' + encodeURIComponent(kode) + (versjon ? '?v=' + versjon : ''), { headers: { 'x-skjerm': pin, 'x-lang': LANG }, cache: 'no-store' })
+      // Rom med fem tegn i koden bor hos romverten på Cloudflare (sky/) – samme regel som i rom.js
+      return fetch((kode.length === 5 ? 'https://mittvors-rom.mittvors-sky.workers.dev' : '') + '/api/rom/' + encodeURIComponent(kode) + (versjon ? '?v=' + versjon : ''), { headers: { 'x-skjerm': pin, 'x-lang': LANG }, cache: 'no-store' })
         .then(function (r) {
           if (r.status === 204) return null;
           return r.json().then(function (d) { if (!r.ok) { var e = new Error(d.melding || 'Feil'); e.status = r.status; throw e; } return d; });

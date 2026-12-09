@@ -1,23 +1,52 @@
 // Prøve med to testtelefoner. Lokalt: «npm run dev -- --port 8791» og «node prov-lokalt.mjs». Mot skyen: «node prov-lokalt.mjs https://…workers.dev».
 const B = process.argv[2] || 'http://localhost:8791', W = B.replace(/^http/, 'ws');
-const r = await (await fetch(B + '/rom', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ navn: 'Vert', lang: 'no' }) })).json();
-console.log('rom', r.kode, 'leker', (r.leker || []).length, (r.leker || []).slice(0, 12).map((l) => l.id).join(','));
-const inn = { vert: [], gjest: [] };
-const aapne = (navn) => new Promise((ok) => { const ws = new WebSocket(W + '/rom/' + r.kode + '/linje'); ws.onmessage = (e) => inn[navn].push(JSON.parse(e.data)); ws.onopen = () => ok(ws); ws.onerror = (e) => { console.log('FEIL linje', navn, e.message); ok(ws); }; });
+let feilet = 0;
+const sjekk = (navn, ok, info = '') => { if (!ok) feilet++; console.log((ok ? 'OK   ' : 'FEIL ') + navn + (info ? ' – ' + info : '')); };
+const http = async (metode, sti, body, hoder = {}) => {
+  const r = await fetch(B + sti, { method: metode, headers: { 'Content-Type': 'application/json', ...hoder }, body: body ? JSON.stringify(body) : undefined });
+  return { status: r.status, d: r.status === 204 ? null : await r.json().catch(() => null) };
+};
 const vent = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+// Verten lager rommet over HTTP, slik nettsiden og appen gjør
+const { d: r } = await http('POST', '/api/rom', { navn: 'Vert', lang: 'no' });
+sjekk('lage rom', r && r.kode && r.kode.length === 5 && r.pollett, r && r.kode);
+const megV = { 'x-spiller': r.id, 'x-pollett': r.pollett };
+
+// Åpne linjer
+const inn = { vert: [], gjest: [] };
+const aapne = (navn) => new Promise((ok) => { const ws = new WebSocket(W + '/api/rom/' + r.kode + '/linje'); ws.onmessage = (e) => inn[navn].push(JSON.parse(e.data)); ws.onopen = () => ok(ws); ws.onerror = () => ok(ws); });
 const vert = await aapne('vert'); vert.send(JSON.stringify({ handling: 'hei', id: r.id, pollett: r.pollett }));
-const gjest = await aapne('gjest'); gjest.send(JSON.stringify({ handling: 'bli-med', navn: 'Gjest', lang: 'en', _plussTil: 9e15 }));
-await vent(600);
-console.log('vert fikk', inn.vert.length, 'meldinger; spillere nå:', inn.vert.at(-1)?.spillere?.map((p) => p.navn));
-console.log('gjest fikk id+pollett:', !!inn.gjest.find((m) => m.pollett), '; visning lang:', inn.gjest.at(-1)?.lang);
-const lek = 'overunder';
-vert.send(JSON.stringify({ handling: 'start', lek })); await vent(600);
-const sv = inn.vert.at(-1), sg = inn.gjest.at(-1);
-console.log('startet', lek, '→ vert ser', sv?.spill?.navn, '| gjest ser', sg?.spill?.navn, '| versjon', sv?.versjon, sg?.versjon);
-gjest.send(JSON.stringify({ handling: 'start', lek })); await vent(400);
-console.log('gjest prøver vertshandling →', JSON.stringify(inn.gjest.at(-1)).slice(0, 120));
-const fremmed = await aapne('gjest'); fremmed.send(JSON.stringify({ handling: 'hei', id: r.id, pollett: 'feil' })); await vent(300);
-console.log('feil pollett →', JSON.stringify(inn.gjest.at(-1)));
-const ingen = await fetch(B + '/rom/ZZZZ/linje', { headers: { Upgrade: 'websocket' } }).catch((e) => ({ status: 'x ' + e.message }));
-console.log('ukjent rom →', ingen.status);
-process.exit(0);
+await vent(400);
+sjekk('linje: verten får rommet og lekelista', inn.vert.at(-1)?.versjon === 1 && Array.isArray(inn.vert.at(-1)?.leker));
+
+// Gjesten kikker, blir med over HTTP (engelsk) og åpner linje
+const kikk = await http('GET', '/api/rom/' + r.kode + '?kikk=1&lang=en');
+sjekk('kikk uten å være med', kikk.status === 200 && kikk.d.meg === null && !kikk.d.leker && kikk.d.spillere.length === 1);
+const { d: g } = await http('POST', '/api/rom/' + r.kode, { handling: 'bli-med', navn: 'Gjest', lang: 'en', _plussTil: 9e15 });
+sjekk('bli med over HTTP', g && g.pollett && g.lang === 'en' && g.spillere.length === 2);
+await vent(300);
+sjekk('verten får vite det på linja med en gang', inn.vert.at(-1)?.spillere?.length === 2);
+const gjest = await aapne('gjest'); gjest.send(JSON.stringify({ handling: 'hei', id: g.id, pollett: g.pollett }));
+await vent(300);
+
+// Spørring som før: samme versjon gir 204
+const v = inn.vert.at(-1).versjon;
+sjekk('GET med samme versjon gir 204', (await http('GET', '/api/rom/' + r.kode + '?v=' + v, null, megV)).status === 204);
+sjekk('GET uten versjon gir rommet', (await http('GET', '/api/rom/' + r.kode, null, megV)).d?.meg === r.id);
+
+// Verten starter en lek over HTTP – begge får den på linja, på hvert sitt språk
+const st = await http('POST', '/api/rom/' + r.kode, { handling: 'start', lek: 'overunder', id: r.id, pollett: r.pollett });
+await vent(400);
+sjekk('start over HTTP', st.status === 200 && st.d.spill?.type === 'overunder');
+sjekk('begge ser leken på linja', inn.vert.at(-1)?.spill?.navn === 'Over eller under' && inn.gjest.at(-1)?.spill?.navn === 'Higher or lower', inn.gjest.at(-1)?.spill?.navn);
+
+// Handling på linja, og avvisninger
+gjest.send(JSON.stringify({ handling: 'start', lek: 'overunder' })); await vent(300);
+sjekk('gjest kan ikke starte (linje)', inn.gjest.at(-1)?.feil === 'bare-vert', inn.gjest.at(-1)?.melding);
+const feilP = await http('POST', '/api/rom/' + r.kode, { handling: 'slurk', id: r.id, pollett: 'feil' });
+sjekk('feil pollett avvises (HTTP)', feilP.status === 403 && feilP.d.feil === 'ikke-med');
+const ukjent = await http('GET', '/api/rom/ZZZZZ?lang=en');
+sjekk('ukjent rom gir 404', ukjent.status === 404 && /Couldn/.test(ukjent.d?.melding || ''));
+console.log(feilet ? feilet + ' FEILET' : 'Alt gikk.');
+process.exit(feilet ? 1 : 0);

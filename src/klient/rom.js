@@ -68,6 +68,16 @@ export function startRom(LEKNAVN, LANG) {
     if (k) skriv('bd_sist_rom', { k: k, t: Date.now() });
   }
 
+  /* ---------- romvert: rom med fem tegn i koden bor hos romverten på Cloudflare (sky/) ----------
+     Der har hver telefon en åpen linje til rommet og får alt nytt med en gang. Rom med fire tegn bor på nettsiden som før.
+     Nye rom lages hos romverten når telefonen har slått det på med ?sky=1 (av igjen med ?sky=0) – en prøve. */
+  var SKY = 'https://mittvors-rom.mittvors-sky.workers.dev';
+  try { var skyValg = new URLSearchParams(location.search).get('sky'); if (skyValg === '1') localStorage.setItem('bd_sky', '1'); if (skyValg === '0') localStorage.removeItem('bd_sky'); } catch (e) {}
+  function iSky(k) { return String(k || '').length === 5; }
+  function nyttISky() { try { return localStorage.getItem('bd_sky') === '1'; } catch (e) { return false; } }
+  /** Adressen til rommet. Uten kode: der nye rom lages. */
+  function romSti(k) { return ((k ? iSky(k) : nyttISky()) ? SKY : '') + '/api/rom' + (k ? '/' + k : ''); }
+
   /* ---------- nettverk ---------- */
   var lekerHar = { lang: '', kode: '', liste: null }, sender = 0, senderT = null;
   function api(metode, sti, body) {
@@ -76,7 +86,7 @@ export function startRom(LEKNAVN, LANG) {
     if (meg && metode === 'GET') { h['x-spiller'] = meg.id; h['x-pollett'] = meg.pollett; }
     // Innlogget? Da kan serveren sjekke Pluss når verten starter en pakke
     var sesjon = window.BDKonto && window.BDKonto.les();
-    if (metode === 'POST' && sesjon && sesjon.access_token) h.Authorization = 'Bearer ' + sesjon.access_token;
+    if (metode === 'POST' && sesjon && sesjon.access_token && sti.indexOf(SKY) !== 0) h.Authorization = 'Bearer ' + sesjon.access_token;
     // Simulator-sjekken: testnøkkelen fra skallet (app.js), så den ser lekene som ikke er sluppet ennå (lib/godkjente.ts)
     try { var tn = metode === 'POST' && localStorage.getItem('bd_tester'); if (tn) h['x-tester'] = tn; } catch (e) {}
     // Trykk som venter på serveren: en tynn stripe øverst viser at noe skjer (vises først etter 150 ms, så raske svar ikke blinker)
@@ -110,7 +120,7 @@ export function startRom(LEKNAVN, LANG) {
     h.id = meg.id; h.pollett = meg.pollett;
     if (h.handling === 'slurk') egenSlurkT = Date.now();
     if (h.handling === 'start' && h.lek) h.sett = (settListe()[h.lek] || []).slice(-1500);
-    api('POST', '/api/rom/' + kode, h).then(function (d) { opptatt = false; ta(d); })
+    api('POST', romSti(kode), h).then(function (d) { opptatt = false; ta(d); })
       .catch(function (e) { opptatt = false; if (e.kode === 'pluss') return visPlussTilbud(); toast(e.message); if (e.kode === 'ikke-med') glemRom(); });
   }
   var ko = Promise.resolve();
@@ -118,14 +128,14 @@ export function startRom(LEKNAVN, LANG) {
     if (!meg) return;
     h.id = meg.id; h.pollett = meg.pollett;
     if (h.handling === 'slurk') egenSlurkT = Date.now();
-    ko = ko.then(function () { return api('POST', '/api/rom/' + kode, h).then(ta).catch(function (e) { toast(e.message); }); });
+    ko = ko.then(function () { return api('POST', romSti(kode), h).then(ta).catch(function (e) { toast(e.message); }); });
   }
   var henter = false, henteIgjen = false;
   function hent() {
     if (!kode || !meg) return;
     if (henter) { henteIgjen = true; return; }
     henter = true; clearTimeout(timer);
-    api('GET', '/api/rom/' + kode + '?v=' + versjon).then(function (d) { feilTeller = 0; if (d) ta(d); })
+    api('GET', romSti(kode) + '?v=' + versjon).then(function (d) { feilTeller = 0; if (d) ta(d); })
       .catch(function (e) {
         // Rommet er borte (utløpt i natt): glem det og vis startskjermen, ikke en tom side
         if (e.kode === 'finnes-ikke') { var borte = e.message; glemRom(); settAdresse(''); kode = ''; tegnStart(borte); return; }
@@ -138,14 +148,45 @@ export function startRom(LEKNAVN, LANG) {
     if (!root.isConnected || !meg) return;
     // Med sanntid kommer endringene med én gang, så da sjekker vi bare av og til for sikkerhets skyld
     // Strømsparing: sjeldnere når sanntid virker (endringer kommer uansett med én gang), og mye sjeldnere når fanen er skjult
-    var ms = document.hidden ? (rt.ok ? 45000 : 10000) : rt.ok ? 12000 : Math.min(1500 + feilTeller * 1500, 8000);
+    var ms = rt.ok && iSky(kode) ? 60000 : document.hidden ? (rt.ok ? 45000 : 10000) : rt.ok ? 12000 : Math.min(1500 + feilTeller * 1500, 8000);
     timer = setTimeout(hent, ms);
   }
 
   /* ---------- sanntid: Supabase Realtime sier fra når rommet endres ---------- */
   var rt = { ws: null, ok: false, hb: null, ref: 0, kode: '', stopp: false };
   function rtSend(m) { try { rt.ws && rt.ws.readyState === 1 && rt.ws.send(JSON.stringify(m)); } catch (e) {} }
+  /** Linja falt: spør oftere, og prøv igjen om fem sekunder. */
+  function rtFalt(ws) {
+    clearInterval(rt.hb); if (rt.ws !== ws) return;
+    rt.ws = null; rt.ok = false; planlegg();
+    if (!rt.stopp) setTimeout(function () { if (!rt.stopp && meg && kode && document.getElementById('rom')) rtKobl(); }, 5000);
+  }
+  /** Romverten: åpen linje rett til rommet. Den sender hele rommet hver gang noe endrer seg. */
+  function linjeKobl() {
+    if (!kode || !meg || !window.WebSocket) return;
+    if (rt.ws && rt.kode === kode) return;
+    rtStopp(); rt.stopp = false; rt.kode = kode;
+    var ws;
+    try { ws = new WebSocket(SKY.replace(/^http/, 'ws') + '/api/rom/' + kode + '/linje'); } catch (e) { return; }
+    rt.ws = ws;
+    ws.onopen = function () {
+      rtSend({ handling: 'hei', id: meg.id, pollett: meg.pollett, lang: LANG });   // polletten går i meldingen, aldri i adressen
+      rt.hb = setInterval(function () { try { ws.send('ping'); } catch (e) {} }, 25000);
+    };
+    ws.onmessage = function (e) {
+      if (e.data === 'pong') return;
+      var d; try { d = JSON.parse(e.data); } catch (x) { return; }
+      // Feil på linja (rommet er borte, du er kastet ut): spørringen tar seg av det, med riktig beskjed
+      if (!d || d.feil) { if (d && (d.feil === 'ikke-med' || d.feil === 'finnes-ikke')) hent(); return; }
+      var forste = !rt.ok; rt.ok = true;
+      if (forste || !d.versjon || d.versjon > versjon) ta(d);
+      planlegg();
+    };
+    ws.onclose = function () { rtFalt(ws); };
+    ws.onerror = function () { try { ws.close(); } catch (x) {} };
+  }
   function rtKobl() {
+    if (iSky(kode)) return linjeKobl();
     var K = window.BDKonto;
     if (!K || !K.cfg || !K.cfg.url || !K.cfg.anon || !kode || !meg || !window.WebSocket) return;
     if (rt.ws && rt.kode === kode) return;
@@ -167,11 +208,7 @@ export function startRom(LEKNAVN, LANG) {
         if (!v || v > versjon) hent();
       }
     };
-    ws.onclose = function () {
-      clearInterval(rt.hb); if (rt.ws !== ws) return;
-      rt.ws = null; rt.ok = false; planlegg();
-      if (!rt.stopp) setTimeout(function () { if (!rt.stopp && meg && kode && document.getElementById('rom')) rtKobl(); }, 5000);
-    };
+    ws.onclose = function () { rtFalt(ws); };
     ws.onerror = function () { try { ws.close(); } catch (x) {} };
   }
   function rtStopp() {
@@ -504,7 +541,7 @@ export function startRom(LEKNAVN, LANG) {
     var hans = jeg.lang || d.lang;
     if (!hans || hans === LANG) return;
     sprakSendt = true;
-    api('POST', '/api/rom/' + kode, { handling: 'sprak', lang: LANG, id: meg.id, pollett: meg.pollett })
+    api('POST', romSti(kode), { handling: 'sprak', lang: LANG, id: meg.id, pollett: meg.pollett })
       .then(function (x) { if (x && x.versjon) ta(x); }).catch(function () {});
   }
   /** Lenke til samme rom på det andre språket (for blandede grupper). */
@@ -581,7 +618,7 @@ export function startRom(LEKNAVN, LANG) {
   /** Bli med-skjermen: hvem er her, og hva spilles? Gir gjesten trygghet på at det er riktig rom – eller sier fra med en gang hvis koden er feil. */
   function kikk() {
     var k = kode;
-    fetch('/api/rom/' + k + '?kikk=1&lang=' + LANG, { cache: 'no-store', headers: { 'x-lang': LANG } })
+    fetch(romSti(k) + '?kikk=1&lang=' + LANG, { cache: 'no-store', headers: { 'x-lang': LANG } })
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
       .then(function (x) {
         var el = document.getElementById('romKikk'); if (!el || kode !== k || meg) return;
@@ -701,7 +738,7 @@ export function startRom(LEKNAVN, LANG) {
       if (!n) return Promise.resolve({ feil: T('Skriv inn navnet ditt.', 'Enter your name.') });
       skriv('bd_mittnavn', n);
       if (alder) { try { localStorage.setItem('la_age_ok', '1'); } catch (x) {} }
-      return api('POST', '/api/rom/' + k, { handling: 'bli-med', navn: n, lang: LANG }).then(function (d) {
+      return api('POST', romSti(k), { handling: 'bli-med', navn: n, lang: LANG }).then(function (d) {
         kode = k; meg = { id: d.id, pollett: d.pollett }; skriv('bd_rom_' + kode, meg); settAdresse(kode); ta(d); planlegg();
         return { ok: true, kode: k };
       }, function (err) { return { feil: err.message }; });
@@ -712,7 +749,7 @@ export function startRom(LEKNAVN, LANG) {
       if (!n) return Promise.resolve({ feil: T('Skriv inn navnet ditt.', 'Enter your name.') });
       skriv('bd_mittnavn', n);
       if (alder) { try { localStorage.setItem('la_age_ok', '1'); } catch (x) {} }
-      return api('POST', '/api/rom', { navn: n, lek: onsketLek, modus: onsketModus, lang: LANG }).then(function (d) {
+      return api('POST', romSti(''), { navn: n, lek: onsketLek, modus: onsketModus, lang: LANG }).then(function (d) {
         kode = d.kode; meg = { id: d.id, pollett: d.pollett }; skriv('bd_rom_' + kode, meg); settAdresse(kode);
         versjon = 0; hent();
         return { ok: true, kode: d.kode };
@@ -5177,7 +5214,7 @@ export function startRom(LEKNAVN, LANG) {
     if (!jeg || jeg.medlem) return;
     if (!(window.BDKonto && window.BDKonto.les())) { gjengSjekk = 'logg-inn'; return; }
     gjengSjekket = true;
-    api('POST', '/api/rom/' + kode, { handling: 'gjeng-meg', id: meg.id, pollett: meg.pollett }).then(ta).catch(function (e) { gjengSjekk = e.kode || 'feil'; tegn(); });
+    api('POST', romSti(kode), { handling: 'gjeng-meg', id: meg.id, pollett: meg.pollett }).then(ta).catch(function (e) { gjengSjekk = e.kode || 'feil'; tegn(); });
   }
   function gjengBoks() {
     var t = tilstand; if (!t.gjeng) return '';
@@ -7288,7 +7325,7 @@ export function startRom(LEKNAVN, LANG) {
     if (g === 'plan-start') return startPlan();
     if (g === 'kv-vinner') return gjor({ handling: 'kv-vinner', hvem: b.dataset.id || null });
     if (g === 'slipp-inn' || g === 'avvis-inn') return gjor({ handling: g, hvem: b.dataset.id, som: b.dataset.som || 'gjest' });
-    if (g === 'lov-bli') { gjengSjekket = true; return api('POST', '/api/rom/' + kode, { handling: 'gjeng-meg', bli: true, id: meg.id, pollett: meg.pollett }).then(function (d) { gjengSjekk = ''; ta(d); toast(T('Velkommen i gjengen! 🤝', 'Welcome to the crew! 🤝')); }).catch(function (e) { toast(e.message); }); }
+    if (g === 'lov-bli') { gjengSjekket = true; return api('POST', romSti(kode), { handling: 'gjeng-meg', bli: true, id: meg.id, pollett: meg.pollett }).then(function (d) { gjengSjekk = ''; ta(d); toast(T('Velkommen i gjengen! 🤝', 'Welcome to the crew! 🤝')); }).catch(function (e) { toast(e.message); }); }
     if (g === 'qr') {
       var m = document.createElement('div'); m.className = 'rom-qrmodal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', T('QR-kode', 'QR code'));
       m.innerHTML = qrBoks(true) + '<button class="btn gold" type="button">' + T('Lukk', 'Close') + '</button>';
