@@ -51,6 +51,7 @@
 		A1B2C3D4E5F60718293A4F15 /* Lyd.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F14 /* Lyd.swift */; };
 		A1B2C3D4E5F60718293A4F13 /* FigurData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F12 /* FigurData.swift */; };
 		A1B2C3D4E5F60718293A4F11 /* FigurTegner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F10 /* FigurTegner.swift */; };
+		A1B2C3D4E5F60718293A4F0B /* SkriveDialog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F0A /* SkriveDialog.swift */; };
 		A1B2C3D4E5F60718293A4E0B /* KortKjerne.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4E0A /* KortKjerne.swift */; };
 		A1B2C3D4E5F60718293A4E1B /* Tema.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4E1A /* Tema.swift */; };
 		A1B2C3D4E5F60718293A4E1D /* RomKlient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4E1C /* RomKlient.swift */; };
@@ -110,6 +111,7 @@
 		A1B2C3D4E5F60718293A4F14 /* Lyd.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lyd.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4F12 /* FigurData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FigurData.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4F10 /* FigurTegner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FigurTegner.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4F0A /* SkriveDialog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkriveDialog.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4E0A /* KortKjerne.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KortKjerne.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4E1A /* Tema.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tema.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4E1C /* RomKlient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RomKlient.swift; sourceTree = "<group>"; };
@@ -190,6 +192,7 @@
 				A1B2C3D4E5F60718293A4F14 /* Lyd.swift */,
 				A1B2C3D4E5F60718293A4F12 /* FigurData.swift */,
 				A1B2C3D4E5F60718293A4F10 /* FigurTegner.swift */,
+				A1B2C3D4E5F60718293A4F0A /* SkriveDialog.swift */,
 				A1B2C3D4E5F60718293A4E0A /* KortKjerne.swift */,
 				A1B2C3D4E5F60718293A4E1A /* Tema.swift */,
 				A1B2C3D4E5F60718293A4E1C /* RomKlient.swift */,
@@ -333,6 +336,7 @@
 				A1B2C3D4E5F60718293A4F15 /* Lyd.swift in Sources */,
 				A1B2C3D4E5F60718293A4F13 /* FigurData.swift in Sources */,
 				A1B2C3D4E5F60718293A4F11 /* FigurTegner.swift in Sources */,
+				A1B2C3D4E5F60718293A4F0B /* SkriveDialog.swift in Sources */,
 				A1B2C3D4E5F60718293A4E0B /* KortKjerne.swift in Sources */,
 				A1B2C3D4E5F60718293A4E1B /* Tema.swift in Sources */,
 				A1B2C3D4E5F60718293A4E1D /* RomKlient.swift in Sources */,
