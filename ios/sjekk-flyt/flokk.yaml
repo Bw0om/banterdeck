@@ -1,0 +1,38 @@
+# Simulator-sjekken: verten (jobben) har startet Saueflokken – appen bygger skjermen selv (Saueflokken i KortLeker.swift), skriver ett ord og ser at det ligger i flokken.
+appId: no.mittvors.app
+---
+- extendedWaitUntil:
+    visible:
+      text: "(?is)vi er klare.*"
+    timeout: 40000
+- waitForAnimationToEnd
+- tapOn:
+    text: "(?is)vi er klare.*"
+- waitForAnimationToEnd
+- tapOn:
+    text: "(?is)vi er klare.*"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      text: "(?is).*tenk som flokken.*"
+    timeout: 90000
+- takeScreenshot: 68-saueflokken
+- tapOn:
+    text: "Send"
+- waitForAnimationToEnd
+- inputText: "pizza"
+- tapOn:
+    text: "Send"
+    rightOf:
+      text: "Avbryt"
+    optional: true
+- tapOn:
+    text: "Send"
+    above:
+      text: "Avbryt"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      text: "(?is).*ligger i flokken.*"
+    timeout: 20000
+- takeScreenshot: 69-saueflokken-skrevet

@@ -1,0 +1,28 @@
+# Simulator-sjekken: verten (jobben) har startet Muldvarpen – appen bygger skjermen selv (Muldvarpen i KortLeker.swift). Verten kaller inn til stemming,
+# og appen stemmer på Gjest.
+appId: no.mittvors.app
+---
+- extendedWaitUntil:
+    visible:
+      text: "(?is)vi er klare.*"
+    timeout: 40000
+- waitForAnimationToEnd
+- tapOn:
+    text: "(?is)vi er klare.*"
+- waitForAnimationToEnd
+- tapOn:
+    text: "(?is)vi er klare.*"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      text: "(?is).*hold for å se ordet ditt.*"
+    timeout: 90000
+- takeScreenshot: 58-muldvarpen
+- extendedWaitUntil:
+    visible:
+      text: "(?is).*trykk på den du tror.*"
+    timeout: 120000
+- tapOn:
+    text: "(?is).*gjest.*"
+- waitForAnimationToEnd
+- takeScreenshot: 59-muldvarpen-stemt
