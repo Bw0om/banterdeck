@@ -3,8 +3,8 @@ import UIKit
 import WebKit
 
 /// Drikke-Yatzy som native skjerm: fem terninger på grønn filt, begeret som rister, holdte terninger på kanten,
-/// lappen med straffen og den kjente blokka. Nettsiden under holder tilstanden og lyden (rom.js yzData) –
-/// denne skjermen tegner, og trykkene går tilbake til nettsidens egne knapper (window.__mvLek.trykk).
+/// lappen med straffen og den kjente blokka. Skjermen leser rommet selv (YzData.fraRom)
+/// og sender kast, hold og føring rett til rommet. Nettsiden under holder lyden og sluttknappene.
 struct YzTerning: Identifiable { let id: Int; let v: Int; let hold: Bool; let ring: Bool }
 struct YzCelle { let tekst: String; let mulig: String; let aktiv: Bool; let skriv: Bool; let f: String }
 struct YzRad: Identifiable { let id: String; let navn: String; let stil: String; let celler: [YzCelle] }
@@ -41,23 +41,274 @@ struct YzData {
     }
 }
 
+extension YzData {
+    /// Feltene i blokka i rekkefølge (YZF i rom.js)
+    static func felter(_ en: Bool) -> [(f: String, navn: String)] {
+        let no: [String] = ["Enere", "Toere", "Treere", "Firere", "Femmere", "Seksere", "Ett par", "To par", "Tre like", "Fire like", "Liten straight", "Stor straight", "Hus", "Sjanse", "Yatzy"]
+        let eng: [String] = ["Ones", "Twos", "Threes", "Fours", "Fives", "Sixes", "One pair", "Two pairs", "Three of a kind", "Four of a kind", "Small straight", "Large straight", "Full house", "Chance", "Yatzy"]
+        let koder: [String] = ["1", "2", "3", "4", "5", "6", "p", "pp", "3l", "4l", "ls", "ss", "hus", "sj", "y"]
+        var ut: [(f: String, navn: String)] = []
+        for (i, k) in koder.enumerated() { ut.append((f: k, navn: en ? eng[i] : no[i])) }
+        return ut
+    }
+
+    /// Når verten kan stryke et felt for den som somler (serverklokke, ms) – 0 hvis det ikke er aktuelt
+    static func strykFra(_ t: RomTilstand) -> Double {
+        guard let s = t.spill, s["type"]?.tekst == "yatzy", t.jegErVert else { return 0 }
+        if s["ferdig"]?.liste != nil { return 0 }
+        let aktiv: String = s["aktiv"]?.tekst ?? ""
+        if aktiv == (t.meg ?? "") { return 0 }
+        return (s["trekkVed"]?.tall ?? 0) + (s["somle"]?.tall ?? 0)
+    }
+
+    /// Skjermen bygd rett fra rommet: `spill` er serverens visning av Yatzy (nyeVisning i rom.ts).
+    /// Samme utregning som yzData i rom.js. `sist` er det nettsiden sendte sist (sluttknappene), `naaMs` serverklokka nå.
+    /// Ingenting hvis rommet ikke viser Yatzy.
+    static func fraRom(_ t: RomTilstand, sist: [String: Any], naaMs: Double) -> [String: Any]? {
+        guard let s = t.spill, s["type"]?.tekst == "yatzy" else { return nil }
+        let en = t.lang == "en"
+        func T(_ no: String, _ eng: String) -> String { en ? eng : no }
+        let meg = t.meg ?? ""
+        func navn(_ id: String?) -> String { t.spiller(id)?.navn ?? "?" }
+        let vert: Bool = t.jegErVert
+        let aktiv: String = s["aktiv"]?.tekst ?? ""
+        let minTur: Bool = aktiv == meg && !meg.isEmpty
+        let jeg: Bool = minTur || vert
+        let hvem: String = minTur ? T("Du", "You") : navn(aktiv)
+        let kast = Int(s["kast"]?.tall ?? 0), nr = Int(s["nr"]?.tall ?? 0)
+        let fe: [JSONVerdi]? = s["ferdig"]?.liste
+        let ferdig: Bool = fe != nil && !(fe ?? []).isEmpty
+        let felter = YzData.felter(en)
+        func feltNavn(_ f: String) -> String { felter.first { $0.f == f }?.navn ?? f }
+
+        // Lappen: straffen i kastet, eller hva som sist ble ført
+        var dr: JSONVerdi? = nil
+        if let x = s["drikk"], x.objekt != nil, Int(x["nr"]?.tall ?? -1) == nr, kast > 0 { dr = x }
+        let drYatzy: Bool = dr?["yatzy"]?.bool ?? false
+        let drEner: Bool = dr?["ener"]?.bool ?? false
+        let drFire = Int(dr?["fire"]?.tall ?? 0)
+        let sf: JSONVerdi? = s["sistFelt"]?.objekt != nil ? s["sistFelt"] : nil
+        var lapp = "", stil = ""
+        if drYatzy || drFire > 0 || drEner {
+            var deler: [String] = []
+            if drYatzy {
+                let ut: String = T(" deler ut 5 – eller en shot", minTur ? " hand out 5 – or a shot" : " hands out 5 – or a shot")
+                deler.append("YATZY! " + hvem + ut)
+            } else if drFire > 0 {
+                let drikk: String = minTur ? T("drikk ", "drink ") : hvem + T(" drikker ", " drinks ")
+                deler.append(T("Fire like – ", "Four of a kind – ") + drikk + "\(drFire)")
+            }
+            if drEner {
+                let drikk: String = minTur ? T("drikk 2", "drink 2") : hvem + T(" drikker 2", " drinks 2")
+                deler.append(T("Ener i kastet – ", "A one in the roll – ") + drikk)
+            }
+            lapp = deler.joined(separator: " · "); stil = drYatzy ? "gull" : "rod"
+        } else if kast == 0, let sf {
+            let sfId: String = sf["id"]?.tekst ?? "", sfF: String = sf["f"]?.tekst ?? ""
+            let drakk = Int(sf["drakk"]?.tall ?? 0)
+            let stroket: Bool = sf["stroket"]?.bool ?? false
+            let verdi = Int(s["blokker"]?[sfId]?[sfF]?.tall ?? 0)
+            let hvemF: String = sfId == meg ? T("Du", "You") : navn(sfId)
+            var hva: String
+            if stroket { hva = T(" fikk ", " had ") + feltNavn(sfF) + T(" strøket", " scratched") }
+            else if drakk > 0 { hva = T(" strøk ", " scratched ") + feltNavn(sfF) }
+            else { hva = T(" førte ", " scored ") + "\(verdi)" + T(" på ", " in ") + feltNavn(sfF) }
+            var hale = ""
+            if drakk > 0 { hale = (sfId == meg ? T(" – drikk ", " – drink ") : T(" – drikker ", " – drinks ")) + "\(drakk)" }
+            lapp = hvemF + hva + hale; stil = drakk > 0 ? "rod" : ""
+        }
+
+        var chip: String
+        if ferdig { chip = (fe?.first?["navn"]?.tekst ?? "") + T(" vant!", " won!") }
+        else if minTur {
+            if kast == 0 { chip = T("Din tur – rist begeret", "Your turn – shake the cup") }
+            else if kast < 3 { chip = T("Hold, trill igjen eller før", "Hold, roll again or score") }
+            else { chip = T("Velg et felt", "Pick a box") }
+        } else if jeg { chip = T("Du fører for ", "You play for ") + navn(aktiv) }
+        else if kast > 0 { chip = navn(aktiv) + T(" · kast ", " · roll ") + "\(kast)" }
+        else { chip = navn(aktiv) + T(" rister begeret", " is shaking the cup") }
+
+        var stryk = ""
+        let strykFra = YzData.strykFra(t)
+        if !ferdig, strykFra > 0, strykFra - naaMs <= 0 { stryk = T("Stryk et felt for ", "Scratch a box for ") + navn(aktiv) }
+
+        // Blokka
+        var ider: [String] = []
+        for x in s["ider"]?.liste ?? [] { if let id = x.tekst { ider.append(id) } }
+        let kan: Bool = !ferdig && jeg && kast > 0
+        func verdi(_ id: String, _ f: String) -> Int? {
+            guard let v = s["blokker"]?[id]?[f]?.tall else { return nil }
+            return Int(v)
+        }
+        func ovre(_ id: String) -> Int {
+            var sum = 0
+            for f in ["1", "2", "3", "4", "5", "6"] { sum += verdi(id, f) ?? 0 }
+            return sum
+        }
+        func celle(_ id: String, tekst: String = "", mulig: String = "", skriv: Bool = false) -> [String: Any] {
+            var c: [String: Any] = [:]
+            let erAktiv: Bool = id == aktiv && !ferdig
+            c["aktiv"] = erAktiv; c["mulig"] = mulig; c["skriv"] = skriv; c["tekst"] = tekst
+            return c
+        }
+        func rad(_ f: String, _ navnTekst: String, _ stilR: String, _ celler: [[String: Any]]) -> [String: Any] {
+            var r: [String: Any] = [:]
+            r["f"] = f; r["navn"] = navnTekst; r["stil"] = stilR; r["celler"] = celler
+            return r
+        }
+        func felt(_ x: (f: String, navn: String)) -> [String: Any] {
+            var celler: [[String: Any]] = []
+            for id in ider {
+                let v = verdi(id, x.f)
+                if kan && id == aktiv && v == nil {
+                    let m = Int(s["mulige"]?[x.f]?.tall ?? 0)
+                    celler.append(celle(id, mulig: "\(m)"))
+                } else {
+                    var tekst = ""
+                    if let v { tekst = v == 0 ? "–" : "\(v)" }
+                    let skriv: Bool = kast == 0 && sf?["id"]?.tekst == id && sf?["f"]?.tekst == x.f
+                    celler.append(celle(id, tekst: tekst, skriv: skriv))
+                }
+            }
+            return rad(x.f, x.navn, "", celler)
+        }
+        var rader: [[String: Any]] = []
+        for x in felter.prefix(6) { rader.append(felt(x)) }
+        var sumC: [[String: Any]] = [], bonusC: [[String: Any]] = [], totalC: [[String: Any]] = []
+        for id in ider {
+            let o = ovre(id)
+            sumC.append(celle(id, tekst: "\(o)"))
+            bonusC.append(celle(id, tekst: o >= 63 ? "50" : ""))
+            let total = Int(s["summer"]?[id]?.tall ?? 0)
+            totalC.append(celle(id, tekst: "\(total)"))
+        }
+        rader.append(rad("sum", T("Sum", "Sum"), "sum", sumC))
+        rader.append(rad("bonus", "Bonus", "bonus", bonusC))
+        for x in felter.dropFirst(6) { rader.append(felt(x)) }
+        rader.append(rad("total", "Total", "total", totalC))
+        var hode: [String] = []
+        for id in ider { hode.append(id == meg ? T("Du", "You") : navn(id)) }
+        var blokk: [String: Any] = [:]
+        let aktivKol: Int = ferdig ? -1 : (ider.firstIndex(of: aktiv) ?? -1)
+        blokk["hode"] = hode; blokk["aktiv"] = NSNumber(value: aktivKol); blokk["rader"] = rader
+
+        var terninger: [[String: Any]] = []
+        let hold: [JSONVerdi] = s["hold"]?.liste ?? []
+        for (i, x) in (s["terninger"]?.liste ?? []).enumerated() {
+            let v = Int(x.tall ?? 1)
+            let holdt: Bool = kast > 0 && i < hold.count && (hold[i].bool ?? false)
+            let ring: Bool = drEner && v == 1
+            var tn: [String: Any] = [:]
+            tn["v"] = NSNumber(value: v); tn["hold"] = holdt; tn["ring"] = ring
+            terninger.append(tn)
+        }
+
+        var d: [String: Any] = [:]
+        d["ferdig"] = ferdig; d["tittel"] = T("Drikke-Yatzy", "Drinking Yahtzee"); d["chip"] = chip
+        d["minTur"] = minTur; d["jeg"] = jeg; d["kast"] = NSNumber(value: kast); d["nr"] = NSNumber(value: nr); d["naa"] = NSNumber(value: naaMs)
+        d["terninger"] = terninger
+        let kanKaste: Bool = !ferdig && jeg && kast < 3
+        let kanHolde: Bool = !ferdig && jeg && kast > 0 && kast < 3
+        d["kanKaste"] = kanKaste; d["kanHolde"] = kanHolde
+        d["beger"] = T("Trykk på begeret", "Tap the cup"); d["holdt"] = T("Holdt", "Held")
+        d["yatzy"] = drYatzy; d["lapp"] = lapp; d["lappStil"] = stil; d["stryk"] = stryk
+        d["blokk"] = blokk
+        var vinner = "", vinnerTekst = "", taper = ""
+        if ferdig, let fe, let forst = fe.first, let sistemann = fe.last {
+            vinner = forst["navn"]?.tekst ?? ""
+            vinnerTekst = "\(Int(forst["sum"]?.tall ?? 0))" + T(" poeng · deler ut 5", " points · hands out 5")
+            taper = (sistemann["navn"]?.tekst ?? "") + T(" tapte og drikker opp.", " lost and finishes their drink.")
+            // Sluttknappene («Spill igjen» og kvelden) bygger nettsiden
+            if (sist["ferdig"] as? Bool) == true, let slutt = sist["slutt"] { d["slutt"] = slutt }
+        }
+        d["vinner"] = vinner; d["vinnerTekst"] = vinnerTekst; d["taper"] = taper
+        d["stua"] = T("Stua", "Lounge"); d["mer"] = T("Mer", "More")
+        return d
+    }
+}
+
+@MainActor
 @Observable
 final class YzModell {
     var d: YzData? = nil
     /// Terningene som er i lufta i et nytt kast (settes før de nye tallene vises, så ingen ser dem lande på forhånd)
     var iLufta: Set<Int> = []
     let blokker = KortModell()
-    @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett } }
+    @ObservationIgnored private var avvik: Double = 0
+    private let kobling = LekKobling("yz")
+    /// Det nettsiden sendte sist – reserven til rommet er hentet, og kilden til sluttknappene
+    @ObservationIgnored private var sist: [String: Any] = [:]
+    /// Rommet klokka sist ble stilt etter: servertiden i et svar gjelder bare idet svaret kommer
+    @ObservationIgnored private var klokkeVersjon = -1
+    /// Vekker skjermen når verten får lov til å stryke for den som somler
+    @ObservationIgnored private var strykTimer: Task<Void, Never>? = nil
+    @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
+
+    init() { kobling.endret = { [weak self] in self?.bygg() } }
+
     func sett(_ dict: [String: Any]) {
+        sist = dict
+        // Nettsidens klokke er fersk akkurat nå
+        if let naa = (dict["naa"] as? NSNumber)?.doubleValue, naa > 0 { avvik = naa - Date().timeIntervalSince1970 * 1000 }
+        kobling.ta(dict) { _ in [] }   // Yatzy har ingen figurer
+        bygg()
+    }
+
+    /// Leken er over på denne telefonen
+    func slipp() {
+        kobling.slipp(); strykTimer?.cancel(); strykTimer = nil
+        d = nil; iLufta = []; sist = [:]; klokkeVersjon = -1
+    }
+
+    private func naaMs() -> Double { Date().timeIntervalSince1970 * 1000 + avvik }
+
+    /// Rommet når det er hentet og viser Yatzy – ellers skjermen nettsiden sendte
+    private func bygg() {
+        var dict: [String: Any]? = nil
+        if let t = kobling.tilstand("yatzy") {
+            if t.versjon != klokkeVersjon {
+                klokkeVersjon = t.versjon
+                if t.naa > 0 { avvik = t.naa - Date().timeIntervalSince1970 * 1000 }
+            }
+            let naa = naaMs()
+            dict = YzData.fraRom(t, sist: sist, naaMs: naa)
+            // Verten: tegn på nytt når minuttet er gått, så «Stryk et felt for …» dukker opp
+            strykTimer?.cancel(); strykTimer = nil
+            let fra = YzData.strykFra(t)
+            if fra > naa {
+                let vent = UInt64((fra - naa + 200) * 1_000_000)
+                strykTimer = Task { [weak self] in
+                    try? await Task.sleep(nanoseconds: vent)
+                    if Task.isCancelled { return }
+                    self?.bygg()
+                }
+            }
+        }
+        if dict == nil, !sist.isEmpty { dict = sist }
+        guard let dict else { return }
         let ny = YzData(dict)
-        blokker.sett(["blokker": ny.slutt, "naa": dict["naa"] ?? 0])
+        blokker.sett(["blokker": ny.slutt, "naa": NSNumber(value: naaMs())])
         if ny.kast > 0, ny.nr != d?.nr { iLufta = Set(ny.terninger.filter { !$0.hold }.map { $0.id }) }
         d = ny
     }
+
+    /// Kast, hold, føring og stryk går rett til rommet. Stua, Mer og sluttknappene eier nettsiden.
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
-        guard let data = try? JSONSerialization.data(withJSONObject: [g, attrs]), let json = String(data: data, encoding: .utf8) else { return }
-        nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
+        var handling: [String: Any] = [:]
+        if g == "yz-kast" || g == "yz-stryk" {
+            handling["handling"] = g
+        } else if g == "yz-hold", let i = Int(attrs["i"] ?? "") {
+            handling["handling"] = g; handling["i"] = i
+        } else if g == "yz-felt", let f = attrs["f"], !f.isEmpty {
+            handling["handling"] = g; handling["f"] = f
+        } else {
+            kobling.trykkNett(g, attrs); return
+        }
+        // Terninglyden spiller nettsiden selv når den får trykket: her må vi be om den
+        if g == "yz-kast", kobling.direkte { kobling.lyd("terning") }
+        let h = handling
+        Task { _ = await kobling.gjor(h, ellers: g, attrs) }
     }
 }
 
@@ -111,8 +362,11 @@ struct YatzySkjerm: View {
         withTransaction(stille) { ristP = 0 }
         withAnimation(.linear(duration: rolig ? 0.01 : 0.42)) { ristP = 1 }
         for (k, i) in m.iLufta.sorted().enumerated() {
-            DispatchQueue.main.asyncAfter(deadline: .now() + (rolig ? 0 : 0.26 + Double(k) * 0.045)) {
-                withAnimation(rolig ? .easeOut(duration: 0.2) : .spring(response: 0.5, dampingFraction: 0.7)) { _ = m.iLufta.remove(i) }
+            let vent: Double = rolig ? 0 : 0.26 + Double(k) * 0.045
+            let modell = m, stille = rolig
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: UInt64(vent * 1_000_000_000))
+                withAnimation(stille ? .easeOut(duration: 0.2) : .spring(response: 0.5, dampingFraction: 0.7)) { _ = modell.iLufta.remove(i) }
             }
         }
     }
