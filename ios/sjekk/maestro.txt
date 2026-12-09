@@ -1,10 +1,10 @@
-===== varm (i bakgrunnen) ===== ferdig 22:57:21, kode 0
-+ echo 'simulatoren er oppe 22:52:15'
-simulatoren er oppe 22:52:15
+===== varm (i bakgrunnen) ===== ferdig 13:15:31, kode 0
++ echo 'simulatoren er oppe 13:08:05'
+simulatoren er oppe 13:08:05
  > Flow varm
 Wait for animation to end... COMPLETED
 utvalg: alle 
-===== spill ===== 22:58:30
+===== spill ===== 13:16:17
 Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow spill
 Take screenshot 10-start... COMPLETED
@@ -12,12 +12,7 @@ Tap on (Optional) id: start-navn... COMPLETED
 Wait for animation to end... COMPLETED
 Input text Sjekk... COMPLETED
 Run flow when "Sjekk" is not visible...
-  Tap on (Optional) "Navnet ditt"... COMPLETED
-  Wait for animation to end... COMPLETED
-  Tap on (Optional) id: start-navn... COMPLETED
-  Wait for animation to end... COMPLETED
-  Input text Sjekk... COMPLETED
-Run flow when "Sjekk" is not visible... COMPLETED
+Run flow when "Sjekk" is not visible... SKIPPED
 Take screenshot 11-start-navn... COMPLETED
 Tap on (Optional) "(?is)lag rom.*"... COMPLETED
 Assert that "(?is)alle lekene.*" is visible... COMPLETED
@@ -28,9 +23,7 @@ Take screenshot 13-velger... COMPLETED
 Swiping in DOWN direction on "Velg lek"... COMPLETED
 Wait for animation to end... COMPLETED
 Run flow when "Velg lek" is visible...
-  Swipe from (50%, 50%) to (50%, 98%) in 400 ms... COMPLETED
-  Wait for animation to end... COMPLETED
-Run flow when "Velg lek" is visible... COMPLETED
+Run flow when "Velg lek" is visible... SKIPPED
 Take screenshot 13b-lobby-igjen... COMPLETED
 Tap on "(?is)mer.*tv.*qr.*"... COMPLETED
 Assert that "Lukk" is visible... COMPLETED
@@ -38,7 +31,7 @@ Take screenshot 14-lobby-mer... COMPLETED
 Tap on "Lukk"... COMPLETED
 Wait for animation to end... COMPLETED
 Take screenshot 15-lobby-igjen... COMPLETED
-===== sofa ===== 23:10:34
+===== sofa ===== 13:26:22
 Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow sofa
 Assert that "(?is)mer.*tv.*qr.*" is visible... COMPLETED
@@ -78,7 +71,7 @@ Take screenshot 87-sofa-tellt... COMPLETED
 Tap on (Optional) "(?is).*neste kort.*"... COMPLETED
 Wait for animation to end... COMPLETED
 Take screenshot 88-sofa-neste... COMPLETED
-===== leker ===== 23:22:50
+===== leker ===== 13:35:49
 Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow leker
 Assert that (Optional) "(?is)ja, jeg er over 18.*" is visible... WARNED
@@ -128,16 +121,16 @@ Wait for animation to end... COMPLETED
 Take screenshot 25-lekeside-igjen... COMPLETED
 Tap on id: lekeside-tilbake... COMPLETED
 Wait for animation to end... COMPLETED
-===== deg ===== 23:25:39
+===== deg ===== 13:39:15
 Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow deg
 Take screenshot 30-deg... COMPLETED
 Tap on "(?is)logg inn.*"... COMPLETED
 Wait for animation to end... COMPLETED
 Take screenshot 31-logg-inn... COMPLETED
-rom for flere: 3XUG
+rom for flere: HL4S
 ===== flere =====
-===== flere ===== 23:26:50
+===== flere ===== 13:40:40
 Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow flere
 Tap on (Optional) id: start-navn... COMPLETED
@@ -146,21 +139,9 @@ Tap on id: start-kode... COMPLETED
 Input text ${KODE}... COMPLETED
 Take screenshot 40-bli-med... COMPLETED
 Tap on "(?is)bli med.*"... COMPLETED
-Assert that "(?is).*(velger lek|starter kvelden).*" is visible... FAILED
-
-Assertion is false: "(?is).*(velger lek|starter kvelden).*" is visible
-
-Assertion '"(?is).*(velger lek|starter kvelden).*" is visible' failed. Check the UI hierarchy in debug artifacts to verify the element state and properties.
-
-Possible causes:
-- Element selector may be incorrect - check if there are similar elements with slightly different names/properties.
-- Element may be temporarily unavailable due to loading state
-- This could be a real regression that needs to be addressed
-
-==== Debug output (logs & screenshots) ====
-
-/Users/runner/work/banterdeck/banterdeck/skjermbilder/maestro-logg/flere/.maestro/tests/2026-12-08_232732
-===== flere2 ===== 23:32:04
+Assert that "(?is).*(velger lek|starter kvelden).*" is visible... COMPLETED
+Take screenshot 41-gjest-lobby... COMPLETED
+===== flere2 ===== 13:46:16
 Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow flere2
 Assert that "(?is)vi er klare.*" is visible... COMPLETED
@@ -186,7 +167,7 @@ Take screenshot 46-mer-i-leken... COMPLETED
 Tap on "Lukk"... COMPLETED
 Wait for animation to end... COMPLETED
 Take screenshot 47-tilbake-i-leken... COMPLETED
-===== tosannheter ===== 23:34:04
+===== tosannheter ===== 13:49:30
 Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow tosannheter
 Assert that "(?is)vi er klare.*" is visible... COMPLETED
@@ -203,14 +184,14 @@ Tap on "(?is).*jeg kan jonglere.*"... COMPLETED
 Wait for animation to end... COMPLETED
 Take screenshot 53-to-sannheter-stemt... COMPLETED
 Assert that "(?is).*1 av 2 har stemt.*" is visible... COMPLETED
-===== skriv ===== 23:35:52
+===== skriv ===== 13:52:14
 Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow skriv
 Assert that "(?is)vi er klare.*" is visible... COMPLETED
 Wait for animation to end... COMPLETED
 Tap on "(?is)vi er klare.*"... COMPLETED
 Wait for animation to end... COMPLETED
-Tap on (Optional) "(?is)vi er klare.*"... WARNED
+Tap on (Optional) "(?is)vi er klare.*"... COMPLETED
 Assert that "(?is).*skriv et kort.*" is visible... COMPLETED
 Take screenshot 54-skriv-og-drikk... COMPLETED
 Tap on "(?is).*skriv et kort.*"... COMPLETED
@@ -221,13 +202,25 @@ Tap on "(?is).*legg i bunken.*"... COMPLETED
 Wait for animation to end... COMPLETED
 Assert that "(?is).*kort fra deg.*" is visible... COMPLETED
 Take screenshot 56-kort-i-bunken... COMPLETED
-===== skriv2 ===== 23:37:34
+verten fikk ikke gjort: {"handling":"stokk","id":"13f58f7cceac","pollett":"4fafc14fe9a235ac44a06bcb574be34457cf"}
+===== skriv2 ===== 13:55:48
 Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow skriv2
-Assert that "(?is).*(trekk neste|går videre).*" is visible... COMPLETED
-Wait for animation to end... COMPLETED
-Take screenshot 57-skriv-og-drikk-trekk... COMPLETED
-===== overunder ===== 23:38:32
+Assert that "(?is).*(trekk neste|går videre).*" is visible... FAILED
+
+Assertion is false: "(?is).*(trekk neste|går videre).*" is visible
+
+Assertion '"(?is).*(trekk neste|går videre).*" is visible' failed. Check the UI hierarchy in debug artifacts to verify the element state and properties.
+
+Possible causes:
+- Element selector may be incorrect - check if there are similar elements with slightly different names/properties.
+- Element may be temporarily unavailable due to loading state
+- This could be a real regression that needs to be addressed
+
+==== Debug output (logs & screenshots) ====
+
+/Users/runner/work/banterdeck/banterdeck/skjermbilder/maestro-logg/skriv2/.maestro/tests/2026-12-09_135553
+===== overunder ===== 13:58:01
 Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow overunder
 Assert that "(?is)vi er klare.*" is visible... COMPLETED
@@ -246,7 +239,7 @@ Tap on "OVER"... COMPLETED
 Assert that "(?is).*vert gjetter.*" is visible... COMPLETED
 Wait for animation to end... COMPLETED
 Take screenshot 63-over-under-gjettet... COMPLETED
-===== opus ===== 23:40:45
+===== opus ===== 14:00:21
 Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow opus
 Assert that "(?is)vi er klare.*" is visible... COMPLETED
@@ -259,58 +252,58 @@ Take screenshot 62-opus... COMPLETED
 Assert that "(?is)(.*trill igjen.*|.*sendte videre.*|[1-6])" is visible... COMPLETED
 Wait for animation to end... COMPLETED
 Take screenshot 63-opus-kast... COMPLETED
-Assert that "(?is).*du har terningen.*" is visible...opus: terningen er hos appen etter 10 kast
+Assert that "(?is).*du har terningen.*" is visible... COMPLETED
+Take screenshot 64-opus-din-terning...opus: terningen er hos appen etter 9 kast
  COMPLETED
-Take screenshot 64-opus-din-terning... COMPLETED
 Tap on "TRILL"... COMPLETED
 Assert that "(?is).*(trill igjen|sjekk sendte videre).*" is visible... COMPLETED
 Wait for animation to end... COMPLETED
 Take screenshot 65-opus-du-trillet... COMPLETED
-===== mest ===== 23:43:07
+===== mest ===== 14:02:47
 Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow mest
 Assert that "(?is)vi er klare.*" is visible... COMPLETED
 Wait for animation to end... COMPLETED
 Tap on "(?is)vi er klare.*"... COMPLETED
 Wait for animation to end... COMPLETED
-Tap on (Optional) "(?is)vi er klare.*"... COMPLETED
+Tap on (Optional) "(?is)vi er klare.*"... WARNED
 Assert that "(?is).*trykk på én.*" is visible... COMPLETED
 Take screenshot 64-pekeleken-mobil... COMPLETED
 Tap on "(?is).*gjest.*"... COMPLETED
 Wait for animation to end... COMPLETED
 Take screenshot 65-pekeleken-stemt... COMPLETED
-===== dealer ===== 23:46:06
+===== dealer ===== 14:06:19
 Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow dealer
 Assert that "(?is)vi er klare.*" is visible... COMPLETED
 Wait for animation to end... COMPLETED
 Tap on "(?is)vi er klare.*"... COMPLETED
 Wait for animation to end... COMPLETED
-Tap on (Optional) "(?is)vi er klare.*"...verten fikk ikke gjort: {"handling":"ftd-gjett","v":10,"id":"25fd35b8bfc7","pollett":"c1617f28425b76fd670389497484ef5f60d7"}
- WARNED
+Tap on (Optional) "(?is)vi er klare.*"... WARNED
 Assert that "(?is).*(noen gjetter|ett forsøk til|deler).*" is visible... COMPLETED
 Take screenshot 70-dealer... COMPLETED
-Assert that "(?is).*(dealeren drikker|gjetteren drikker|neste kort|trykker neste).*" is visible... COMPLETED
+Assert that "(?is).*(dealeren drikker|gjetteren drikker|neste kort|trykker neste).*" is visible...verten fikk ikke gjort: {"handling":"ftd-gjett","v":10,"id":"13f58f7cceac","pollett":"4fafc14fe9a235ac44a06bcb574be34457cf"}
+ COMPLETED
 Wait for animation to end... COMPLETED
 Take screenshot 71-dealer-kortet... COMPLETED
-===== nyhetsrunden ===== 23:48:02
+===== nyhetsrunden ===== 14:08:12
 Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow nyhetsrunden
 Assert that "(?is)vi er klare.*" is visible... COMPLETED
 Wait for animation to end... COMPLETED
 Tap on "(?is)vi er klare.*"... COMPLETED
 Wait for animation to end... COMPLETED
-Tap on (Optional) "(?is)vi er klare.*"... WARNED
+Tap on (Optional) "(?is)vi er klare.*"... COMPLETED
 Assert that "(?is).*(venter på at|hva fikk dere|velg riktig|sant eller tull|hvilket tall|svar fritt).*" is visible... COMPLETED
 Take screenshot 72-nyhetsrunden-forside... COMPLETED
 Assert that "(?is).*(velg riktig|sant eller tull|hvilket tall|svar fritt).*" is visible... COMPLETED
 Wait for animation to end... COMPLETED
 Take screenshot 73-nyhetsrunden-sporsmal... COMPLETED
-Assert that "(?is).*(del ut|drikk én|ingenting|tar neste).*" is visible...verten fikk ikke gjort: {"handling":"nr-vis","id":"25fd35b8bfc7","pollett":"c1617f28425b76fd670389497484ef5f60d7"}
+Assert that "(?is).*(del ut|drikk én|ingenting|tar neste).*" is visible...verten fikk ikke gjort: {"handling":"nr-vis","id":"13f58f7cceac","pollett":"4fafc14fe9a235ac44a06bcb574be34457cf"}
  COMPLETED
 Wait for animation to end... COMPLETED
 Take screenshot 74-nyhetsrunden-svar... COMPLETED
-===== pannekort ===== 23:50:35
+===== pannekort ===== 14:10:48
 Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow pannekort
 Assert that "(?is)vi er klare.*" is visible... COMPLETED
@@ -320,17 +313,17 @@ Wait for animation to end... COMPLETED
 Tap on (Optional) "(?is)vi er klare.*"... WARNED
 Assert that "(?is).*(klask den på|hvem er du).*" is visible... COMPLETED
 Take screenshot 76-hvem-er-jeg... COMPLETED
-Tap on (Optional) "(?is).*klask den på.*"... COMPLETED
+Tap on (Optional) "(?is).*klask den på.*"... WARNED
 Wait for animation to end... COMPLETED
 Take screenshot 77-hvem-er-jeg-dialog... COMPLETED
 Input text Elvis... COMPLETED
-Tap on (Optional) "(?is).*klask den på.*"... COMPLETED
+Tap on (Optional) "(?is).*klask den på.*"... WARNED
 Hide Keyboard... COMPLETED
 Tap on (Optional) "(?is)gjettet!.*"... COMPLETED
 Assert that "(?is).*(den sitter|angre|først|hvem er du).*" is visible... COMPLETED
 Wait for animation to end... COMPLETED
 Take screenshot 78-hvem-er-jeg-videre... COMPLETED
-===== skal ===== 23:52:24
+===== skal ===== 14:13:57
 Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow skal
 Assert that "(?is)vi er klare.*" is visible... COMPLETED
@@ -346,14 +339,14 @@ Take screenshot 81-skaal-trykket... COMPLETED
 Assert that "(?is).*(treigest|raskest).*" is visible... COMPLETED
 Wait for animation to end... COMPLETED
 Take screenshot 82-skaal-liste... COMPLETED
-===== kort ===== 23:54:41
+===== kort ===== 14:17:34
 Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow kort
 Assert that "(?is)vi er klare.*" is visible... COMPLETED
 Wait for animation to end... COMPLETED
 Tap on "(?is)vi er klare.*"... COMPLETED
 Wait for animation to end... COMPLETED
-Tap on (Optional) "(?is)vi er klare.*"... WARNED
+Tap on (Optional) "(?is)vi er klare.*"... COMPLETED
 Assert that "(?is).*kort igjen.*" is visible... COMPLETED
 Wait for animation to end... COMPLETED
 Take screenshot 90-ring-enkel... COMPLETED
@@ -368,7 +361,7 @@ Wait for animation to end... COMPLETED
 Tap on (Optional) "(?is)neste kort.*"... WARNED
 Wait for animation to end... COMPLETED
 Take screenshot 92-ring-neste... COMPLETED
-===== quiz ===== 23:56:12
+===== quiz ===== 14:20:24
 Running on iPhone 17 - iOS 26.4 - 921B1E95-0D47-4899-B345-C38E20EC02B2
  > Flow quiz
 Assert that "(?is)vi er klare.*" is visible... COMPLETED
@@ -384,7 +377,7 @@ Wait for animation to end... COMPLETED
 Take screenshot 94-quiz-sporsmal... COMPLETED
 Tap on (Optional) "A"... COMPLETED
 Wait for animation to end... COMPLETED
-Tap on (Optional) "Vert"... COMPLETED
+Tap on (Optional) "Vert"... WARNED
 Wait for animation to end... COMPLETED
 Take screenshot 95-quiz-svart... COMPLETED
 Assert that "(?is).*(riktig|feil|ikke svart).*" is visible... COMPLETED
@@ -394,4 +387,4 @@ Assert that "(?is).*(neste kategori|se hvem som vant).*" is visible... COMPLETED
 Tap on (Optional) "(?is).*(neste kategori|se hvem som vant).*"... COMPLETED
 Wait for animation to end... COMPLETED
 Take screenshot 97-quiz-videre... COMPLETED
-===== ferdig ===== 00:01:38
+===== ferdig ===== 14:26:07
