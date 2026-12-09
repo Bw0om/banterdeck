@@ -6,6 +6,8 @@ import { kobleTil, kontoRute, feil, type Env } from './kobling';
 import { denne } from './erstatt/vercel';
 
 const KONTO = new Set(['apple', 'meg', 'ut', 'slett']);
+/** Ord som ser ut som romkoder, men ikke er det (samme liste som i vercel.json) */
+const IKKE_KODE = new Set(['room', 'crew', 'plan', 'deck', 'plus', 'home', 'null']);
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
@@ -20,6 +22,10 @@ export default {
         if (!gyldigKode(kode)) return feil('finnes-ikke', request.headers.get('x-lang') || '', 404);
         return env.ROM.get(env.ROM.idFromName(kode)).fetch(request);
       }
+    }
+    // mittvors.no/AB12C: romkoden rett etter skråstreken går til bli med-siden (sider med ekte adresser svares på før vi kommer hit)
+    if (deler.length === 1 && request.method === 'GET' && /^[A-Za-z0-9]{4,5}$/.test(deler[0]) && !IKKE_KODE.has(deler[0].toLowerCase())) {
+      return Response.redirect(new URL('/no/rom/?k=' + deler[0].toUpperCase(), request.url).toString(), 302);
     }
     // etterpaa() i src/lib får gjøre seg ferdig etter at svaret er sendt
     const svar = await denne.run(ctx, () => handle(request, env as any, ctx));
