@@ -214,9 +214,20 @@ final class VlModell: HarFigurer {
     @ObservationIgnored private var minne = VlMinne()
     /// Rommet klokka sist ble stilt etter: servertiden i et svar gjelder bare idet svaret kommer
     @ObservationIgnored private var klokkeVersjon = -1
+    /// Klokka nettsiden drev: «tid ute» for veddingen, og vertens telefon snur ett kort om gangen i løpet (vlDriv)
+    private let klokke = LekKlokke()
+    /// Når denne telefonen sist ba om et kort (telefonens klokke, ms) – 0 utenom løpet
+    @ObservationIgnored private var sistSnu: Double = 0
     @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
 
-    init() { kobling.endret = { [weak self] in self?.bygg() } }
+    init() {
+        kobling.endret = { [weak self] in self?.bygg() }
+        // Sluttknappene («Spill igjen») tegnes som blokker: trykkene skal hit, ikke til nettsidens knapper
+        blokker.rom = { [weak self] g, attrs in
+            let m = self
+            Task { @MainActor in m?.trykk(g, attrs) }
+        }
+    }
 
     func sett(_ dict: [String: Any]) {
         sist = dict
@@ -239,7 +250,7 @@ final class VlModell: HarFigurer {
 
     /// Leken er over på denne telefonen
     func slipp() {
-        kobling.slipp()
+        kobling.slipp(); klokke.stopp(); sistSnu = 0
         d = nil; sist = [:]; sats = 2; minne = VlMinne(); klokkeVersjon = -1
     }
 
@@ -247,6 +258,7 @@ final class VlModell: HarFigurer {
     private func bygg() {
         var dict: [String: Any]? = nil
         if let t = kobling.tilstand("veddelopet") {
+            klokke.start(hvert: 0.65) { [weak self] in self?.tikk() }
             if t.versjon != klokkeVersjon {
                 klokkeVersjon = t.versjon
                 if t.naa > 0 { avvik = t.naa - Date().timeIntervalSince1970 * 1000 }
@@ -264,8 +276,29 @@ final class VlModell: HarFigurer {
 
     func igjen(_ frist: Double) -> Int { max(0, Int(ceil((frist - 1500 - (Date().timeIntervalSince1970 * 1000 + avvik)) / 1000))) }
 
-    /// Veddemålet, innsatsen og vertens «Start løpet nå» går rett til rommet. Stua, Mer og sluttknappene eier nettsiden.
-    /// (Nettsiden under driver fortsatt løpet – ett kort om gangen – og holder musikken og kommentatoren.)
+    /// Veddingen: «tid ute» når fristen er gått. Løpet: vertens telefon ber om ett kort hvert 2,6 sekund (vlDriv i rom.js).
+    /// Serveren holder takten selv.
+    private func tikk() {
+        guard let t = kobling.tilstand("veddelopet"), let s = t.spill else { sistSnu = 0; return }
+        let fase: String = s["fase"]?.tekst ?? ""
+        let lokal: Double = Date().timeIntervalSince1970 * 1000
+        if fase == "lop", t.jegErVert {
+            if sistSnu == 0 { sistSnu = lokal; return }
+            guard lokal - sistSnu >= 2600 else { return }
+            sistSnu = lokal
+            let handling: [String: Any] = ["handling": "snu"]
+            Task { _ = try? await kobling.rom.gjor(handling) }
+            return
+        }
+        sistSnu = 0
+        if fase == "vedd", klokke.fristUte(s["frist"]?.tall ?? 0, naaMs: lokal + avvik) {
+            let handling: [String: Any] = ["handling": "tid-ute"]
+            Task { _ = try? await kobling.rom.gjor(handling) }
+        }
+    }
+
+    /// Veddemålet, innsatsen, vertens «Start løpet nå» og «Spill igjen» går rett til rommet. Stua, Mer og rommets
+    /// sluttvalg eier nettsiden, som også holder musikken og kommentatoren.
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
         guard kobling.direkte, let t = kobling.tilstand("veddelopet") else { kobling.trykkNett(g, attrs); return }
@@ -282,6 +315,8 @@ final class VlModell: HarFigurer {
             bygg()
         } else if g == "vl-start" {
             let handling: [String: Any] = ["handling": "vl-start"]
+            Task { _ = await kobling.gjor(handling, ellers: g, attrs) }
+        } else if let handling = sluttHandling(g) {
             Task { _ = await kobling.gjor(handling, ellers: g, attrs) }
         } else {
             kobling.trykkNett(g, attrs)

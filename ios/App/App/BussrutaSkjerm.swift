@@ -169,9 +169,20 @@ final class BrModell {
     private let kobling = LekKobling("br")
     /// Det nettsiden sendte sist – reserven til rommet er hentet, og kilden til sluttknappen
     @ObservationIgnored private var sist: [String: Any] = [:]
+    /// Klokka nettsiden drev (brDriv): pyramiden snus av seg selv, og når den er snudd, kommer bussen
+    private let klokke = LekKlokke()
+    /// Når denne telefonen sist ba om et kort (telefonens klokke, ms) – 0 utenom pyramiden
+    @ObservationIgnored private var sistDriv: Double = 0
     @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
 
-    init() { kobling.endret = { [weak self] in self?.bygg() } }
+    init() {
+        kobling.endret = { [weak self] in self?.bygg() }
+        // Sluttknappene («Spill igjen») tegnes som blokker: trykkene skal hit, ikke til nettsidens knapper
+        blokker.rom = { [weak self] g, attrs in
+            let m = self
+            Task { @MainActor in m?.trykk(g, attrs) }
+        }
+    }
 
     func sett(_ dict: [String: Any]) {
         sist = dict
@@ -180,12 +191,15 @@ final class BrModell {
     }
 
     /// Leken er over på denne telefonen
-    func slipp() { kobling.slipp(); d = nil; sist = [:] }
+    func slipp() { kobling.slipp(); klokke.stopp(); sistDriv = 0; d = nil; sist = [:] }
 
     /// Rommet når det er hentet og viser Bussruta – ellers skjermen nettsiden sendte
     private func bygg() {
         var dict: [String: Any]? = nil
-        if let t = kobling.tilstand("bussruta") { dict = BrData.fraRom(t, sist: sist) }
+        if let t = kobling.tilstand("bussruta") {
+            klokke.start(hvert: 1) { [weak self] in self?.tikk() }
+            dict = BrData.fraRom(t, sist: sist)
+        }
         if dict == nil, !sist.isEmpty { dict = sist }
         guard let dict else { return }
         let ny = BrData(dict)
@@ -193,12 +207,27 @@ final class BrModell {
         d = ny
     }
 
-    /// Svarene på billetten og «Snu» på bussen går rett til rommet. Resten er nettsidens knapper.
+    /// Pyramiden (fase 2): ett kort hvert tredje sekund – verten først, de andre halvannet sekund etter.
+    /// Serveren holder takten selv, så det gjør ingenting om flere telefoner spør.
+    private func tikk() {
+        guard let t = kobling.tilstand("bussruta"), let s = t.spill, Int(s["fase"]?.tall ?? 0) == 2 else { sistDriv = 0; return }
+        let naa: Double = Date().timeIntervalSince1970 * 1000
+        if sistDriv == 0 { sistDriv = naa; return }
+        let vent: Double = t.jegErVert ? 0 : 1500
+        guard naa - sistDriv >= 3000 + vent else { return }
+        sistDriv = naa
+        let pos: Int = Int(s["pyrPos"]?.tall ?? 0)
+        let handling: [String: Any] = pos < 15 ? ["handling": "br-snu", "pos": pos] : ["handling": "br-buss"]
+        Task { _ = try? await kobling.rom.gjor(handling) }
+    }
+
+    /// Svarene på billetten, «Snu» på bussen og «Spill igjen» går rett til rommet. Stua, Mer og rommets sluttvalg eier nettsiden.
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
         let h: [String: Any]
         if g == "br-svar", let v = attrs["v"] { h = ["handling": g, "v": v] }
         else if g == "br-kjor" { h = ["handling": g] }
+        else if let s = sluttHandling(g) { h = s }
         else { kobling.trykkNett(g, attrs); return }
         Task {
             let ok = await kobling.gjor(h, ellers: g, attrs)

@@ -218,9 +218,18 @@ final class PrModell: HarFigurer {
     @ObservationIgnored private var sist: [String: Any] = [:]
     /// Rommet klokka sist ble stilt etter: servertiden i et svar gjelder bare idet svaret kommer
     @ObservationIgnored private var klokkeVersjon = -1
+    /// Turklokka nettsiden drev (prDriv): 20 sekunder per tur
+    private let klokke = LekKlokke()
     @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
 
-    init() { kobling.endret = { [weak self] in self?.bygg() } }
+    init() {
+        kobling.endret = { [weak self] in self?.bygg() }
+        // Sluttknappene («Spill igjen») tegnes som blokker: trykkene skal hit, ikke til nettsidens knapper
+        blokker.rom = { [weak self] g, attrs in
+            let m = self
+            Task { @MainActor in m?.trykk(g, attrs) }
+        }
+    }
 
     func sett(_ dict: [String: Any]) {
         sist = dict
@@ -239,7 +248,7 @@ final class PrModell: HarFigurer {
 
     /// Leken er over på denne telefonen
     func slipp() {
-        kobling.slipp()
+        kobling.slipp(); klokke.stopp()
         d = nil; sist = [:]; klokkeVersjon = -1
     }
 
@@ -247,6 +256,7 @@ final class PrModell: HarFigurer {
     private func bygg() {
         var dict: [String: Any]? = nil
         if let t = kobling.tilstand("president") {
+            klokke.start(hvert: 1) { [weak self] in self?.tikk() }
             if t.versjon != klokkeVersjon {
                 klokkeVersjon = t.versjon
                 if t.naa > 0 { avvik = t.naa - Date().timeIntervalSince1970 * 1000 }
@@ -262,8 +272,19 @@ final class PrModell: HarFigurer {
 
     func naaMs() -> Double { Date().timeIntervalSince1970 * 1000 + avvik }
 
-    /// Legg og pass går rett til rommet. Stua, Mer og sluttknappene eier nettsiden.
-    /// (Nettsiden under holder fortsatt turklokka: vertens telefon passer for den som somler.)
+    /// Turklokka: er tiden ute, ber telefonen rommet passe for den som somler – verten først, de andre halvannet
+    /// sekund etter (prDriv i rom.js). Serveren sjekker tiden selv.
+    private func tikk() {
+        guard let t = kobling.tilstand("president"), let s = t.spill, s["fase"]?.tekst != "ferdig" else { return }
+        let turVed: Double = s["turVed"]?.tall ?? 0
+        let turTid: Double = s["turTid"]?.tall ?? 0
+        let vent: Double = t.jegErVert ? 0 : 1500
+        guard turVed > 0, turTid > 0, naaMs() - turVed >= turTid + vent else { return }
+        let handling: [String: Any] = ["handling": "pr-tikk"]
+        Task { _ = try? await kobling.rom.gjor(handling) }
+    }
+
+    /// Legg, pass og «Neste runde» går rett til rommet. Stua, Mer og rommets sluttvalg eier nettsiden.
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
         if g == "pr-legg" {
@@ -274,6 +295,8 @@ final class PrModell: HarFigurer {
             Task { _ = await kobling.gjor(handling, ellers: g, attrs) }
         } else if g == "pass" {
             let handling: [String: Any] = ["handling": "pass"]
+            Task { _ = await kobling.gjor(handling, ellers: g, attrs) }
+        } else if let handling = sluttHandling(g) {
             Task { _ = await kobling.gjor(handling, ellers: g, attrs) }
         } else {
             kobling.trykkNett(g, attrs)
