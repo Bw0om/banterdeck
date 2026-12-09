@@ -400,7 +400,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         if hva != "slutt" { visSlutt(nil, over: side) }
         // Lekene som tegnes native (Pekeleken): skjermen ligger over nettsiden så lenge leken pågår
         if hva == "lek" { visStart(i: side, false); visKort(nil, over: side); visLek(d, over: side, nett: v.webView); return } else { visLek(nil, over: side, nett: nil) }
-        if hva == "kort" { visStart(i: side, false); visRof(nil, over: side); kortModell.nett = v.webView; visKort(d, over: side); return } else { visKort(nil, over: side) }
+        if hva == "kort" { visStart(i: side, false); visRof(nil, over: side); kortRom.nett = v.webView; visKort(d, over: side); return } else { visKort(nil, over: side) }
         if hva == "rof" { visStart(i: side, false); rofModell.nett = v.webView; visRof(d, over: side); return } else { visRof(nil, over: side) }
         if hva == "lobby" { visStart(i: side, false); lobbyModell.nett = v.webView; visLobby(d, over: side); return } else { visLobby(nil, over: side) }
         if hva == "vl" { visStart(i: side, false); vlModell.nett = v.webView; visVl(d, over: side); return } else { visVl(nil, over: side) }
@@ -869,12 +869,12 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     }
 
     // Kortlekene (KortSkjerm.swift): samme overlegg, en annen tegner
-    private let kortModell = KortModell()
+    private let kortRom = KortRom()
     private var kortVert: UIHostingController<KortSkjerm>?
     private func visKort(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&kortVert); return }
-        kortModell.sett(d)
-        if kortVert == nil { kortVert = leggOverlegg(UIHostingController(rootView: KortSkjerm(m: kortModell)), over: side, nett: kortModell.nett) }
+        guard let d = d else { if kortVert != nil { kortRom.slipp() }; fjernOverlegg(&kortVert); return }
+        kortRom.sett(d)
+        if kortVert == nil { kortVert = leggOverlegg(UIHostingController(rootView: KortSkjerm(m: kortRom.kort)), over: side, nett: kortRom.nett) }
         fram(kortVert?.view.superview)
     }
 
