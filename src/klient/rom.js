@@ -2071,6 +2071,7 @@ export function startRom(LEKNAVN, LANG) {
       pek: pk.duo ? T('Pek på to!', 'Point at two!') : T('Pek!', 'Point!'),
       stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
+    if (meg) d.rom = { kode: kode, id: meg.id, pollett: meg.pollett, lang: LANG };   // nyere app: leser rommet og sender trykkene selv
     if (pk.fase === 'klar') {
       d.klar = { knapp: kan ? T('Tell ned – 3 · 2 · 1', 'Count down – 3 · 2 · 1') : '', vent: kan ? (jegLeser ? T('Les kortet høyt først. Alle telefonene teller ned samtidig.', 'Read the card out loud first. All the phones count down together.') : T('Du kan starte for ', 'You can start for ') + navn(pk.leser) + '.')
         : navn(pk.leser) + T(' leser høyt og starter nedtellingen. Gjør deg klar til å peke.', ' reads it out and starts the countdown. Get ready to point.') };
@@ -3177,6 +3178,7 @@ export function startRom(LEKNAVN, LANG) {
       bytt: !s.ferdig && !m.some(Boolean) ? T('Bytt brett', 'New board') : '', spotify: erVert() && s.spotify ? String(s.spotify) : '', spotifyTekst: T('Spilleliste', 'Playlist'),
       slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
+    var plass = romPlass(); if (plass) d.rom = plass;   // nyere app: leser rommet og sender klattene selv
     if (!s.ferdig) return Promise.resolve(d);
     return skjermBlokker(lekSlutt([['runde', T('Spill igjen', 'Play again'), T('Nye brett – teller i kvelden', 'New boards – counts tonight')]])).then(function (bl) { d.slutt = bl; return d; });
   }
@@ -4127,6 +4129,7 @@ export function startRom(LEKNAVN, LANG) {
       kortet: '', kortUnder: '', mottakere: [], tilAlle: '', tilDeg: '', tilMeg: false, trekkNr: '', kast: null, neste: '', nesteVent: '', kastLink: '',
       stempel: '', skamIntro: '', skam: [], straff: '', videre: '',
       trukket: 0, trukketTekst: '', slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More') };
+    skjermRom(d, jobber);   // nyere app: leser rommet og sender klokka, stokkingen, «Trekk neste» og stemmene selv
     if (s.fase === 'klar') {
       d.chip = T('Klar?', 'Ready?');
       d.intro = T('Alle skriver drikkekort i ', 'Everyone writes drinking cards for ') + s.sek + T(' sekunder. Så stokkes de og trekkes – og noen er til deg.', ' seconds. Then they are shuffled and drawn – and some are for you.');
@@ -5476,6 +5479,7 @@ export function startRom(LEKNAVN, LANG) {
     var d = { fase: s.fase, runde: r, naa: Date.now() + klokkeAvvik, frist: s.fase === 'skriv' ? s.frist || 0 : 0, tittel: T('Lappen i panna', 'The forehead note'),
       chip: s.fase === 'skriv' ? T('Skriv en lapp', 'Write a note') : s.fase === 'spill' ? T('Hvem er du?', 'Who are you?') : T('Runden er over', 'Round over'), gul: s.fase !== 'ferdig',
       slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More') };
+    skjermRom(d, jobber);   // nyere app: leser rommet og sender «Gjettet!» og «Angre» selv
     if (s.fase === 'skriv') {
       var mal = s.mitMaal, mitt = mal && s.ord[mal] ? s.ord[mal].t : '', har = s.harSkrevet || [];
       d.skriv = { til: mal ? hode(mal) : null, lapp: mitt || '…', skrevet: !!mitt, under: mitt ? T('Klask! Den sitter.', 'Slap! It’s on.') : T('Til ', 'For ') + (mal ? navn(mal) : ''),
@@ -5569,6 +5573,8 @@ export function startRom(LEKNAVN, LANG) {
   /** Skålsprinten til den native skjermen (SkalSkjerm.swift): glasset som venter, SKÅL-øyeblikket (skjermen regner det ut selv fra servertiden),
       tiden din, lista etter hver skål og summen til slutt. Trykket går til nettsidens sk-trykk, som måler reaksjonstiden. */
   /** Nyere app: skjermen leser rommet og sender trykket selv (RomKlient.swift). Den trenger bare plassen i rommet og alles figurer herfra. */
+  /** Plassen i rommet til en native skjerm som leser rommet selv (uten figurene – se skjermRom) */
+  function romPlass() { return meg ? { kode: kode, id: meg.id, pollett: meg.pollett, lang: LANG } : null; }
   function skjermRom(d, jobber, ekstra) {
     if (meg) d.rom = { kode: kode, id: meg.id, pollett: meg.pollett, lang: LANG };
     d.hoder = {};

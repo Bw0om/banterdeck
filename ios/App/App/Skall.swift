@@ -457,7 +457,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let pekModell = PekModell()
     private var lekVert: UIHostingController<PekelekenSkjerm>?
     private func visLek(_ d: [String: Any]?, over side: UIViewController, nett: WKWebView?) {
-        guard let d = d else { fjernOverlegg(&lekVert); return }
+        guard let d = d else { if lekVert != nil { pekModell.slipp() }; fjernOverlegg(&lekVert); return }
         pekModell.nett = nett
         pekModell.sett(d)
         if lekVert == nil { lekVert = leggOverlegg(UIHostingController(rootView: PekelekenSkjerm(m: pekModell)), over: side, nett: pekModell.nett) }
@@ -677,7 +677,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let bgModell = BgModell()
     private var bgVert: UIHostingController<BingoSkjerm>?
     private func visBg(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&bgVert); return }
+        guard let d = d else { if bgVert != nil { bgModell.slipp() }; fjernOverlegg(&bgVert); return }
         bgModell.sett(d)
         if bgVert == nil { bgVert = leggOverlegg(UIHostingController(rootView: BingoSkjerm(m: bgModell)), over: side, nett: bgModell.nett) }
         fram(bgVert?.view.superview)
@@ -695,7 +695,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let sdModell = SdModell()
     private var sdVert: UIHostingController<SkrivDrikkSkjerm>?
     private func visSd(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&sdVert); return }
+        guard let d = d else { if sdVert != nil { sdModell.slipp() }; fjernOverlegg(&sdVert); return }
         sdModell.sett(d)
         if sdVert == nil { sdVert = leggOverlegg(UIHostingController(rootView: SkrivDrikkSkjerm(m: sdModell)), over: side, nett: sdModell.nett) }
         fram(sdVert?.view.superview)
@@ -750,7 +750,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private let pk2Modell = PkModell()
     private var pk2Vert: UIHostingController<PannekortSkjerm>?
     private func visPk2(_ d: [String: Any]?, over side: UIViewController) {
-        guard let d = d else { fjernOverlegg(&pk2Vert); return }
+        guard let d = d else { if pk2Vert != nil { pk2Modell.slipp() }; fjernOverlegg(&pk2Vert); return }
         pk2Modell.sett(d)
         if pk2Vert == nil { pk2Vert = leggOverlegg(UIHostingController(rootView: PannekortSkjerm(m: pk2Modell)), over: side, nett: pk2Modell.nett) }
         fram(pk2Vert?.view.superview)
