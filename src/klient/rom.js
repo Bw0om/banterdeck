@@ -1888,7 +1888,7 @@ export function startRom(LEKNAVN, LANG) {
     if (s.velgMakker && (s.velgMakker === tilstand.meg || erVert())) makker = { tittel: '🤝 ' + (s.velgMakker === tilstand.meg ? T('Velg makkeren din', 'Pick your mate') : navn(s.velgMakker) + T(' velger makker', ' picks a mate')), valg: tilstand.spillere.filter(function (p) { return p.id !== s.velgMakker; }).map(function (p) { return { id: p.id, navn: p.navn }; }) };
     else if (s.velgMakker) makker = { tittel: '🤝 ' + navn(s.velgMakker) + T(' velger makker …', ' is picking a mate …'), valg: [] };
     var makkere = s.makkere && s.makkere.length ? '🤝 ' + s.makkere.map(function (m) { return navn(m[0]) + ' ↔ ' + navn(m[1]); }).join(' · ') : '';
-    return { lek: 'ring-of-fire', nr: s.nr, tatt: tatt, min: min, ferdig: !!s.ferdig, igjen: igjen, konger: konger, ringBrutt: !!s.ringBrutt, bruddPlass: s.bruddPlass == null ? -1 : s.bruddPlass, holder: holder, halv: rofHalv(s),
+    return { rom: meg ? { kode: kode, id: meg.id, pollett: meg.pollett, lang: LANG } : undefined, lek: 'ring-of-fire', nr: s.nr, tatt: tatt, min: min, ferdig: !!s.ferdig, igjen: igjen, konger: konger, ringBrutt: !!s.ringBrutt, bruddPlass: s.bruddPlass == null ? -1 : s.bruddPlass, holder: holder, halv: rofHalv(s),
       brudd: s.brudd ? { nr: s.brudd.nr || 0, navn: s.brudd.navn || '' } : null,
       tur: s.ferdig ? T('Siste kort', 'Last card') : min ? T('Din tur', 'Your turn') : navn(s.turId) + T(' trekker', ' draws'),
       igjenTekst: igjen + T(' igjen', ' left'), kongerTekst: T('Konger', 'Kings') + ' ' + konger + '/4', kortI: igjen + T(' kort i ringen', ' cards in the ring'),
@@ -1900,6 +1900,8 @@ export function startRom(LEKNAVN, LANG) {
   window.__mvRof = {
     holder: function (t, sp, nr) { gjorAlltid({ handling: 'rof-holder', t: Math.round(t * 100) / 100, sp: Math.round(sp * 100) / 100, nr: nr }); },
     trekk: function (plass, brutt, nr) { rofBruddSett = null; rofSkjult = -1; gjorAlltid({ handling: 'rof-trekk', plass: plass, brutt: !!brutt, nr: nr }); },
+    /** Nyere app sender trekket selv: nettsiden skal bare la være å rope «ringen røk» for ditt eget trekk */
+    trukket: function () { rofBruddSett = null; rofSkjult = -1; },
     lukk: function () { rofSkjult = tilstand && tilstand.spill ? tilstand.spill.nr : -1; tegn(); },
     lyd: function (n) { spillLyd(n); }
   };

@@ -3,8 +3,8 @@ import UIKit
 import WebKit
 
 /// Ring of Fire som native skjerm: ringen av kort rundt kongekoppen, snurring med fingeren, og trekket med stø hånd
-/// ut gjennom sporet (utenfor sporet bygger spenningen seg – ryker den, ryker ringen). Nettsiden under holder
-/// tilstanden (rom.js rofData / window.__mvRof) og lyden; denne tegner, og eier bevegelsen.
+/// ut gjennom sporet (utenfor sporet bygger spenningen seg – ryker den, ryker ringen). Skjermen leser rommet selv
+/// (RofData.fraRom), eier bevegelsen og sender trekket rett til rommet. Nettsiden under holder lyden.
 struct RofData {
     let nr: Int, tatt: Set<Int>, min: Bool, ferdig: Bool, igjen: Int, konger: Int, ringBrutt: Bool, bruddPlass: Int, halv: Double
     let holderNavn: String, holderT: Double, holderSp: Double
@@ -29,6 +29,125 @@ struct RofData {
     }
 }
 
+extension RofData {
+    /// Sporets halvbredde: romslig i første runde, smalere jo færre kort som er igjen. Brutt ring = kan ikke ryke. (rofHalv i rom.js)
+    static func halvbredde(brutt: Bool, tatt: Int, nr: Int, spillere: Int) -> Double {
+        if brutt { return 999 }
+        let igjen = Double(Rof.n - tatt)
+        let forste: Bool = nr < spillere
+        return (forste ? 30.0 : 26.0) - 14.0 * (1.0 - igjen / Double(Rof.n))
+    }
+
+    /// Skjermen bygd rett fra rommet: `spill` er rommets kortlek med ringen (rom.ts). Samme utregning som rofData i rom.js.
+    /// `sist` er det nettsiden sendte sist: der står det om verten har valgt «Trekk for …» i Mer-arket.
+    /// Ingenting hvis rommet ikke viser ringen.
+    static func fraRom(_ t: RomTilstand, sist: [String: Any]) -> [String: Any]? {
+        guard let s = t.spill, s["type"]?.tekst == "kort", s["ring"]?.bool == true else { return nil }
+        let en = t.lang == "en"
+        func T(_ no: String, _ eng: String) -> String { en ? eng : no }
+        let meg = t.meg ?? ""
+        func navn(_ id: String?) -> String { t.spiller(id)?.navn ?? "?" }
+        let nr = Int(s["nr"]?.tall ?? 0)
+        var tatt: [Int] = []
+        for x in s["tatt"]?.liste ?? [] { if let v = x.tall { tatt.append(Int(v)) } }
+        let ferdig: Bool = s["ferdig"]?.bool ?? false
+        let turId: String = s["turId"]?.tekst ?? ""
+        // Verten trekker for den som har tur: valgt i nettsidens Mer-ark, gjelder bare dette trekket
+        let sistNr: Int = (sist["nr"] as? NSNumber)?.intValue ?? -1
+        let trekkerFor: Bool = t.jegErVert && (sist["min"] as? Bool ?? false) && sistNr == nr
+        let minTur: Bool = !ferdig && ((turId == meg && !meg.isEmpty) || trekkerFor)
+        let igjen: Int = Int(s["igjen"]?.tall ?? Double(Rof.n - tatt.count))
+        let konger = Int(s["konger"]?.tall ?? 0)
+        let ringBrutt: Bool = s["ringBrutt"]?.bool ?? false
+        let bruddPlass: Int = Int(s["bruddPlass"]?.tall ?? -1)
+
+        var d: [String: Any] = [:]
+        d["lek"] = "ring-of-fire"; d["nr"] = nr; d["tatt"] = tatt; d["min"] = minTur; d["ferdig"] = ferdig
+        d["igjen"] = igjen; d["konger"] = konger; d["ringBrutt"] = ringBrutt; d["bruddPlass"] = bruddPlass
+        d["halv"] = NSNumber(value: RofData.halvbredde(brutt: ringBrutt, tatt: tatt.count, nr: nr, spillere: t.spillere.count))
+
+        // Noen andre er i gang med et trekk
+        var holderNavn = ""
+        if let h = s["holder"], h.objekt != nil, h["hvem"]?.tekst != meg, (h["t"]?.tall ?? 0) > 0 {
+            holderNavn = navn(h["hvem"]?.tekst)
+            var x: [String: Any] = [:]
+            x["navn"] = holderNavn; x["t"] = NSNumber(value: h["t"]?.tall ?? 0); x["sp"] = NSNumber(value: h["sp"]?.tall ?? 0)
+            d["holder"] = x
+        }
+        let bruddNavn: String = s["brudd"]?["navn"]?.tekst ?? ""
+        if let b = s["brudd"], b.objekt != nil {
+            var x: [String: Any] = [:]
+            x["nr"] = Int(b["nr"]?.tall ?? 0); x["navn"] = bruddNavn
+            d["brudd"] = x
+        }
+
+        var tur: String
+        if ferdig { tur = T("Siste kort", "Last card") }
+        else if minTur { tur = T("Din tur", "Your turn") }
+        else { tur = navn(turId) + T(" trekker", " draws") }
+        d["tur"] = tur
+        d["igjenTekst"] = "\(igjen)" + T(" igjen", " left")
+        d["kongerTekst"] = T("Konger", "Kings") + " \(konger)/4"
+        d["kortI"] = "\(igjen)" + T(" kort i ringen", " cards in the ring")
+
+        if let k = s["kort"], k.objekt != nil {
+            func felt(_ n: String) -> String {
+                if let x = k[n]?.tekst { return x }
+                if let x = k[n]?.tall { return "\(Int(x))" }
+                return ""
+            }
+            let hvem: String = felt("hvem")
+            var x: [String: Any] = [:]
+            x["v"] = felt("v"); x["s"] = felt("s"); x["regel"] = felt("regel"); x["tekst"] = felt("tekst")
+            x["rod"] = k["rod"]?.bool ?? false; x["hvem"] = hvem; x["trakk"] = hvem + T(" trakk", " drew")
+            d["kort"] = x
+        }
+        d["greit"] = minTur ? T("Greit – din tur", "Got it – your turn") : T("Greit", "Got it")
+        let visNeste: Bool = !minTur && !turId.isEmpty && !ferdig
+        d["neste"] = visNeste ? T("Neste: ", "Next: ") + navn(turId) : ""
+
+        var hint: String
+        if ringBrutt {
+            if minTur { hint = "💥 " + T("Ringen er brutt. Trykk på ringen – den snurrer og velger kortet for deg.", "The ring is broken. Tap the ring – it spins and picks the card for you.") }
+            else if !holderNavn.isEmpty { hint = holderNavn + T(" snurrer ringen …", " is spinning the ring …") }
+            else { hint = "💥 " + T("Ringen er brutt av ", "The ring was broken by ") + bruddNavn + T(". Ringen snurrer selv nå.", ". The ring spins by itself now.") }
+        } else if minTur {
+            hint = T("Snurr ringen. Hold på det gule kortet og følg sporet ut – stø hånd.", "Spin the ring. Hold the yellow card and follow the lane out – steady hand.")
+        } else if !holderNavn.isEmpty {
+            hint = holderNavn + T(" drar … ryker ringen, drikker de opp.", " is pulling … if the ring breaks, they finish their drink.")
+        } else {
+            hint = T("Ryker ringen, drikker ", "If the ring breaks, ") + navn(turId) + T(" opp glasset.", " finishes their drink.")
+        }
+        d["hint"] = hint
+
+        // Åtteren: den som trakk, velger makker
+        if let vm = s["velgMakker"]?.tekst, !vm.isEmpty {
+            var x: [String: Any] = [:]
+            var valg: [[String: Any]] = []
+            if vm == meg || t.jegErVert {
+                x["tittel"] = "🤝 " + (vm == meg ? T("Velg makkeren din", "Pick your mate") : navn(vm) + T(" velger makker", " picks a mate"))
+                for sp in t.spillere where sp.id != vm {
+                    var v: [String: Any] = [:]
+                    v["id"] = sp.id; v["navn"] = sp.navn
+                    valg.append(v)
+                }
+            } else {
+                x["tittel"] = "🤝 " + navn(vm) + T(" velger makker …", " is picking a mate …")
+            }
+            x["valg"] = valg
+            d["makker"] = x
+        }
+        var par: [String] = []
+        for m in s["makkere"]?.liste ?? [] { par.append(navn(m[0]?.tekst) + " ↔ " + navn(m[1]?.tekst)) }
+        d["makkere"] = par.isEmpty ? "" : "🤝 " + par.joined(separator: " · ")
+
+        d["slot"] = T("UT HER", "OUT HERE"); d["spenning"] = T("SPENNING", "TENSION"); d["rok"] = T("RINGEN RØK!", "THE RING BROKE!")
+        d["drikkerOpp"] = T(" drikker opp glasset", " finishes their drink")
+        d["stua"] = T("Stua", "Lounge"); d["mer"] = T("Mer", "More"); d["naa"] = NSNumber(value: t.naa)
+        return d
+    }
+}
+
 /// Geometrien er den samme som nettsidens SVG (358 × 500), så alt ser likt ut på TV-en og for de andre
 enum Rof {
     static let n = 52, steg = 360.0 / 52.0, cx = 179.0, cy = 318.0, r = 118.0
@@ -46,6 +165,7 @@ enum Rof {
     static func farge(_ sp: Double) -> Color { sp < 0.5 ? Color(hex: "#63E2A8") : sp < 0.8 ? Color(hex: "#FFD23F") : Color(hex: "#FF5B1F") }
 }
 
+@MainActor
 @Observable
 final class RofModell {
     var d: RofData? = nil
@@ -60,7 +180,7 @@ final class RofModell {
     var skjultNr = -1               // kortet lagt bort for dette trekket
     var rok: String? = nil          // «RINGEN RØK!»-banneret
     var ute = false                 // kortet er ute (liten pause før serveren svarer)
-    @ObservationIgnored weak var nett: WKWebView?
+    @ObservationIgnored weak var nett: WKWebView? { didSet { kobling.nett = nett } }
     @ObservationIgnored private var modus = ""                     // «dra» | «snurr» | «fri» | ""
     @ObservationIgnored private var a0 = 0.0
     @ObservationIgnored private var v0 = 0.0
@@ -69,10 +189,32 @@ final class RofModell {
     @ObservationIgnored private var sistKnirk: TimeInterval = 0
     @ObservationIgnored private var sistBrudd = -1
     @ObservationIgnored private var fri: (fra: Double, lengde: Double, t0: TimeInterval, varighet: Double, nr: Int)? = nil
-    @ObservationIgnored private var friTimer: Timer?
+    @ObservationIgnored private var friTimer: Task<Void, Never>?
+    private let kobling = LekKobling("rof")
+    /// Det nettsiden sendte sist – reserven til rommet er hentet
+    @ObservationIgnored private var sist: [String: Any] = [:]
     private let tikk = UISelectionFeedbackGenerator(), slag = UIImpactFeedbackGenerator(style: .medium), tung = UINotificationFeedbackGenerator()
 
+    init() { kobling.endret = { [weak self] in self?.bygg() } }
+
     func sett(_ dict: [String: Any]) {
+        sist = dict
+        kobling.ta(dict) { _ in [] }   // ringen har ingen figurer
+        bygg()
+    }
+
+    /// Leken er over på denne telefonen
+    func slippRom() {
+        kobling.slipp(); friTimer?.cancel(); friTimer = nil; fri = nil
+        d = nil; sist = [:]; modus = ""; drar = false; skjelv = false; ute = false; draT = 0; sp = 0; skjultNr = -1; sistBrudd = -1
+    }
+
+    /// Rommet når det er hentet og viser ringen – ellers skjermen nettsiden sendte
+    private func bygg() {
+        var dict: [String: Any]? = nil
+        if let t = kobling.tilstand("kort") { dict = RofData.fraRom(t, sist: sist) }
+        if dict == nil, !sist.isEmpty { dict = sist }
+        guard let dict else { return }
         let ny = RofData(dict)
         if let g = d, g.nr != ny.nr { drar = false; modus = ""; draT = 0; sp = 0; ute = false }
         // Ringen røk (hos noen andre): banner og buzz
@@ -84,7 +226,10 @@ final class RofModell {
 
     func visRok(_ tekst: String, _ tittel: String) {
         rok = tittel + "\n" + tekst; tung.notificationOccurred(.error)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.8) { [weak self] in self?.rok = nil }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 2_800_000_000)
+            self?.rok = nil
+        }
     }
 
     func topp(_ tatt: Set<Int>) -> Int {
@@ -150,8 +295,19 @@ final class RofModell {
         modus = ""; skjelv = false; drar = false
         if brutt { tung.notificationOccurred(.error); lyd("knus"); visRok("", d.rok) } else { ute = true; slag.impactOccurred(); lyd("pop") }
         skjultNr = -1
-        js("window.__mvRof && window.__mvRof.trekk(\(p), \(brutt), \(d.nr))")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.draT = 0; self?.sp = 0; self?.holdt = Rof.punkt(0) }
+        if kobling.direkte {
+            // Nettsiden skal ikke rope «ringen røk» en gang til for mitt eget trekk
+            js("window.__mvRof && window.__mvRof.trukket && window.__mvRof.trukket()")
+            let handling: [String: Any] = ["handling": "rof-trekk", "plass": p, "brutt": brutt, "nr": d.nr]
+            Task { _ = await kobling.gjor(handling, ellers: "") }
+        } else {
+            js("window.__mvRof && window.__mvRof.trekk(\(p), \(brutt), \(d.nr))")
+        }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            guard let self else { return }
+            self.draT = 0; self.sp = 0; self.holdt = Rof.punkt(0)
+        }
     }
 
     /// Ringen er brutt: ett trykk, så snurrer ringen av seg selv, bremser og stopper på et kort
@@ -159,22 +315,42 @@ final class RofModell {
         guard fri == nil, let d = d else { return }
         fri = (fra: vinkel, lengde: 720 + Double.random(in: 0...720), t0: Date().timeIntervalSince1970, varighet: 2.4 + Double.random(in: 0...0.6), nr: d.nr)
         modus = "fri"; lyd("grip")
-        js("window.__mvRof && window.__mvRof.holder(0.01, 0, \(d.nr))")
-        friTimer?.invalidate()
-        friTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.friSteg() }
+        holder(0.01, 0, d.nr)
+        friTimer?.cancel()
+        friTimer = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 16_000_000)
+                guard let self, !Task.isCancelled, self.friSteg() else { return }
+            }
+        }
     }
-    private func friSteg() {
-        guard let f = fri, let d = d, d.nr == f.nr else { friTimer?.invalidate(); fri = nil; modus = ""; return }
+    /// Ett steg av snurringen – usant når den er ferdig
+    private func friSteg() -> Bool {
+        guard let f = fri, let d = d, d.nr == f.nr else { fri = nil; modus = ""; return false }
         let x = min(1, (Date().timeIntervalSince1970 - f.t0) / f.varighet), e = 1 - pow(1 - x, 3)
         vinkel = f.fra + f.lengde * e
         oppdaterValgt()
-        if x < 1 { return }
-        friTimer?.invalidate(); fri = nil
+        if x < 1 { return true }
+        fri = nil
         laas()
         let p = valgt
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-            guard let self = self, let d2 = self.d, d2.nr == f.nr, p >= 0 else { self?.modus = ""; return }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            guard let self else { return }
+            guard let d2 = self.d, d2.nr == f.nr, p >= 0 else { self.modus = ""; return }
             self.modus = "fri"; self.valgt = p; self.trekk(brutt: false)
+        }
+        return false
+    }
+
+    /// Forteller de andre hvor langt kortet er kommet og hvor stram ringen er
+    private func holder(_ t: Double, _ sp: Double, _ nr: Int) {
+        let t2 = (t * 100).rounded() / 100, sp2 = (sp * 100).rounded() / 100
+        if kobling.direkte {
+            let handling: [String: Any] = ["handling": "rof-holder", "t": t2, "sp": sp2, "nr": nr]
+            Task { _ = try? await kobling.rom.gjor(handling) }
+        } else {
+            js("window.__mvRof && window.__mvRof.holder(\(String(format: "%.2f", t2)), \(String(format: "%.2f", sp2)), \(nr))")
         }
     }
 
@@ -183,14 +359,19 @@ final class RofModell {
         let naa = Date().timeIntervalSince1970
         if !tving && naa - sistMeld < 0.4 { return }
         sistMeld = naa
-        js("window.__mvRof && window.__mvRof.holder(\(String(format: "%.2f", draT)), \(String(format: "%.2f", sp)), \(d.nr))")
+        holder(draT, sp, d.nr)
     }
     func lukk() { guard let d = d else { return }; skjultNr = d.nr; ute = false; slag.impactOccurred(); js("window.__mvRof && window.__mvRof.lukk()") }
     func lyd(_ n: String) { js("window.__mvRof && window.__mvRof.lyd('\(n)')") }
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         slag.impactOccurred()
-        guard let data = try? JSONSerialization.data(withJSONObject: [g, attrs]), let json = String(data: data, encoding: .utf8) else { return }
-        js("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))")
+        // Makkervalget går rett til rommet. Stua, Mer og «Del ut» eier nettsiden.
+        if g == "rof-makker", let paa = attrs["paa"], !paa.isEmpty {
+            let handling: [String: Any] = ["handling": "rof-makker", "paa": paa]
+            Task { _ = await kobling.gjor(handling, ellers: g, attrs) }
+        } else {
+            kobling.trykkNett(g, attrs)
+        }
     }
     private func js(_ s: String) { nett?.evaluateJavaScript(s, completionHandler: nil) }
 }
@@ -341,7 +522,7 @@ struct RingSkjerm: View {
             }
             .padding(16).background(RoundedRectangle(cornerRadius: 16).fill(.white)).overlay(RoundedRectangle(cornerRadius: 16).stroke(morkBlekk, lineWidth: 3))
             .background(RoundedRectangle(cornerRadius: 16).fill(morkBlekk).offset(x: 5, y: 5))
-            Button(action: m.lukk) {
+            Button(action: { m.lukk() }) {
                 Text(d.greit.uppercased()).font(.archivo(16, vekt: 900)).frame(maxWidth: .infinity).frame(height: 50).foregroundColor(morkBlekk)
                     .background(ZStack { RoundedRectangle(cornerRadius: 12).fill(morkBlekk).offset(x: 3, y: 3); RoundedRectangle(cornerRadius: 12).fill(gul); RoundedRectangle(cornerRadius: 12).stroke(morkBlekk, lineWidth: 2.5) })
             }.buttonStyle(.plain)
