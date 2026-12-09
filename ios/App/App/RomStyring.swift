@@ -289,7 +289,10 @@ final class RomStyring {
 
     /// Samme valg som nettsiden gjorde (rom.js): lekens type avgjør skjermen, uten lek er det lobbyen
     static func skjerm(for t: RomTilstand) -> String {
-        guard let s = t.spill, s != .null else { return "romlobby" }
+        guard let s = t.spill, s != .null else {
+            // Kvelden er avsluttet: oppsummeringen. I venterommet til en gjengkveld vises lobbyen (med beskjeden der).
+            return (t.raa["ferdig"]?.tall ?? 0) > 0 && !t.venter ? "slutt" : "romlobby"
+        }
         let type: String = s["type"]?.tekst ?? ""
         if type == "kort", s["pek"]?.bool == true { return "lek" }
         let egne: [String: String] = [
@@ -313,10 +316,12 @@ final class RomStyring {
         if UIApplication.shared.isIdleTimerDisabled != iLek { UIApplication.shared.isIdleTimerDisabled = iLek }
         let hva: String = Self.skjerm(for: t)
         let lek: String = t.spill?["lek"]?.tekst ?? t.spill?["type"]?.tekst ?? ""
-        let nokkel: String = hva + "|" + lek
+        // Oppsummeringen tegnes på nytt når tallene endrer seg (noen går, kvelden avsluttes en gang til)
+        let nokkel: String = hva == "slutt" ? "slutt|\(t.versjon)" : hva + "|" + lek
         guard nokkel != sistNokkel else { return }
         sistNokkel = nokkel
-        var d: [String: Any] = ["naa": NSNumber(value: t.naa)]
+        var d: [String: Any] = hva == "slutt" ? sluttData(t) : [:]
+        d["naa"] = NSNumber(value: t.naa)
         if let m = rom.meg {
             let plass: [String: Any] = ["kode": rom.kode, "id": m.id, "pollett": m.pollett, "lang": rom.lang]
             d["rom"] = plass
@@ -338,6 +343,79 @@ final class RomStyring {
         vis?(hva, d)
     }
 
+    /// Kveldens oppsummering (sluttData i rom.js): tallene, kåringene fra serveren og slurketavla. Gjengens lovbok og
+    /// garderoben hører til gjengkvelder og kontoen, som nettsiden fortsatt åpner.
+    private func sluttData(_ t: RomTilstand) -> [String: Any] {
+        let hoder: [String: [String: String]] = FigurTegner.hoder(t)
+        var sumSlurker: Int = 0
+        var sumSendt: Int = 0
+        for p in t.raa["spillere"]?.liste ?? [] {
+            sumSlurker += Int(p["slurker"]?.tall ?? 0)
+            sumSendt += Int(p["sendt"]?.tall ?? 0)
+        }
+        // Lekene i kveld, med ×N for dem som ble spilt flere ganger
+        var antall: [String: Int] = [:]
+        var rekke: [String] = []
+        for x in t.raa["historikk"]?.liste ?? [] {
+            guard let n = x.tekst, !n.isEmpty else { continue }
+            if antall[n] == nil { rekke.append(n) }
+            antall[n, default: 0] += 1
+        }
+        var leker: [String] = []
+        for n in rekke {
+            let ganger: Int = antall[n] ?? 1
+            leker.append(ganger > 1 ? n + " ×\(ganger)" : n)
+        }
+        let ferdig: Double = t.raa["ferdig"]?.tall ?? t.naa
+        let laget: Double = t.raa["laget"]?.tall ?? ferdig
+        let minutter: Int = max(1, Int(((ferdig - laget) / 60000).rounded()))
+        let tid: String = minutter >= 60 ? "\(minutter / 60)" + T("t ", "h ") + "\(minutter % 60)m" : "\(minutter) min"
+        let f = DateFormatter()
+        f.locale = Locale(identifier: rom.lang == "en" ? "en_GB" : "nb_NO")
+        f.setLocalizedDateFormatFromTemplate("EEEEdMMMM")
+        let dag: String = f.string(from: Date(timeIntervalSince1970: ferdig / 1000))
+        var kaaring: [[String: Any]] = []
+        for x in t.raa["kaaringer"]?.liste ?? [] {
+            let rad: [String: Any] = ["ikon": x["ikon"]?.tekst ?? "", "tittel": x["tittel"]?.tekst ?? "", "navn": x["navn"]?.tekst ?? "", "tall": x["tall"]?.tekst ?? ""]
+            kaaring.append(rad)
+        }
+        var rangert: [[String: Any]] = []
+        for p in t.spillere.sorted(by: { $0.slurker > $1.slurker }) {
+            let rad: [String: Any] = ["id": p.id, "navn": p.navn, "slurker": p.slurker, "meg": p.id == t.meg, "png": hoder[p.id]?["n"] ?? ""]
+            rangert.append(rad)
+        }
+        let tall: [[String: Any]] = [
+            ["tall": "\(sumSlurker)", "tekst": T("slurker til sammen", "sips in total")],
+            ["tall": "\(leker.count)", "tekst": T("leker spilt", "games played")],
+            ["tall": "\(sumSendt)", "tekst": T("🍺 sendt", "🍺 sent")],
+            ["tall": tid, "tekst": T("i rommet", "in the room")],
+        ]
+        var d: [String: Any] = [:]
+        d["etikett"] = T("Kvelden er over", "The night is over")
+        d["tittel"] = T("Kveldens oppsummering", "Tonight’s recap")
+        d["dato"] = dag.prefix(1).uppercased() + dag.dropFirst()
+        d["erVert"] = t.jegErVert
+        d["tall"] = tall
+        d["kaaring"] = kaaring
+        d["lekerTekst"] = leker.isEmpty ? "" : T("Dere spilte: ", "You played: ") + leker.joined(separator: ", ")
+        d["tavleTittel"] = T("Slurketavla", "Sip board")
+        d["rangert"] = rangert
+        d["del"] = T("Del kvelden", "Share the night")
+        d["fortsett"] = t.jegErVert ? T("Fortsett kvelden", "Keep the night going") : ""
+        d["forlat"] = T("Forlat rommet", "Leave the room")
+        return d
+    }
+
+    /// Deler kvelden som tekst (story-bildet tegnes fortsatt bare av nettsiden)
+    private func delKvelden() {
+        guard let t = rom.tilstand else { return }
+        var sum: Int = 0
+        for p in t.spillere { sum += p.slurker }
+        let leker: Int = t.raa["historikk"]?.liste?.count ?? 0
+        let tekst: String = T("Vors med mittvors: \(leker) leker og \(sum) slurker 🍻", "Pre-drinks with mittvors: \(leker) games and \(sum) sips 🍻")
+        SkallViewController.delt?.del(tekst: tekst, url: "https://mittvors.no")
+    }
+
     // MARK: Rommets egne knapper
 
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
@@ -346,6 +424,10 @@ final class RomStyring {
         case "stua-ark": visArk(RomStuaArk(m: lobby))
         case "del-ut", "send-velg": visDelUt()
         case "del": inviter()
+        case "del-kveld": delKvelden()
+        case "fortsett-kvelden":
+            let h: [String: Any] = ["handling": "fortsett-kvelden"]
+            gjor(h)
         case "forlat": spoer(T("Forlate rommet?", "Leave the room?"), T("Forlat", "Leave")) { [weak self] in self?.forlat() }
         default: SjekkLogg.skriv("romstyring: «\(g)» har ingen native knapp ennå")
         }
