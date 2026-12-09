@@ -1,5 +1,5 @@
-// Lokal prøve: «npm run dev -- --port 8791» i ett vindu, «node prov-lokalt.mjs» i et annet. To testtelefoner spiller mot romverten.
-const B = 'http://localhost:8791', W = 'ws://localhost:8791';
+// Prøve med to testtelefoner. Lokalt: «npm run dev -- --port 8791» og «node prov-lokalt.mjs». Mot skyen: «node prov-lokalt.mjs https://…workers.dev».
+const B = process.argv[2] || 'http://localhost:8791', W = B.replace(/^http/, 'ws');
 const r = await (await fetch(B + '/rom', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ navn: 'Vert', lang: 'no' }) })).json();
 console.log('rom', r.kode, 'leker', (r.leker || []).length, (r.leker || []).slice(0, 12).map((l) => l.id).join(','));
 const inn = { vert: [], gjest: [] };
@@ -13,7 +13,7 @@ console.log('gjest fikk id+pollett:', !!inn.gjest.find((m) => m.pollett), '; vis
 const lek = 'overunder';
 vert.send(JSON.stringify({ handling: 'start', lek })); await vent(600);
 const sv = inn.vert.at(-1), sg = inn.gjest.at(-1);
-console.log('SISTE vert', JSON.stringify(sv).slice(0,300)); console.log('startet', lek, '→ vert ser', sv?.spill?.type, sv?.spill?.navn, '| gjest ser', sg?.spill?.type, sg?.spill?.navn, '| versjon', sv?.versjon, sg?.versjon);
+console.log('startet', lek, '→ vert ser', sv?.spill?.navn, '| gjest ser', sg?.spill?.navn, '| versjon', sv?.versjon, sg?.versjon);
 gjest.send(JSON.stringify({ handling: 'start', lek })); await vent(400);
 console.log('gjest prøver vertshandling →', JSON.stringify(inn.gjest.at(-1)).slice(0, 120));
 const fremmed = await aapne('gjest'); fremmed.send(JSON.stringify({ handling: 'hei', id: r.id, pollett: 'feil' })); await vent(300);
