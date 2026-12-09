@@ -3,8 +3,8 @@ import UIKit
 import WebKit
 
 /// Sofa-lekene på én telefon som native skjerm: kortet som leses høyt med 3–2–1, bomba i Kategorier som går rundt,
-/// og kortet i Ring of Fire. Nettsiden under holder tilstanden, nedtellingen og bombas klokke (rom.js enData) –
-/// denne tegner, og trykkene går til nettsidens knapper (en-tell, en-bombe-start, en-bombe-send, en-bom-neste, en-neste).
+/// og kortet i Ring of Fire. Skjermen leser rommet selv (EnData.fraRom), teller ned og holder
+/// bombas klokke selv, og sender «neste kort» rett til rommet. Nettsiden under holder lyden og sluttknappene.
 struct EnKat { let etikett: String, tekst: String }
 struct EnBombe { let fase: String, start: Double, lengde: Double, paa: String, tittel: String, tekst: String, knapp: String, g: String }
 struct EnKopp { let etikett: String, konger: Int, tekst: String }
@@ -38,20 +38,297 @@ struct EnData {
     }
 }
 
+/// Det telefonen selv holder styr på i sofa-lekene (enTell og enBombe i rom.js): nedtellingen 3–2–1 og bomba.
+/// `k` er kortet det gjelder («runde:pos»). Klokka til bomba er telefonens egen (ms).
+struct EnLokal {
+    var tellK = "", tellFase = "klar", tellTall = 3
+    var bombeK = "", bombeFase = "klar", holder = 0, start: Double = 0, lengde: Double = 0
+}
+
+extension EnData {
+    /// Lekene på én telefon: «leser» (les høyt, tell ned) eller «rundt» (telefonen går fra hånd til hånd) – EN_LEKER i rom.js
+    static func lekInfo(_ id: String, en: Bool) -> (rundt: Bool, navn: String)? {
+        switch id {
+        case "jeg-har-aldri": return (false, en ? "Never have I ever" : "Jeg har aldri")
+        case "pekeleken": return (false, en ? "Most likely to" : "Pekeleken")
+        case "enten-eller": return (false, en ? "Would you rather" : "Enten eller")
+        case "samme": return (false, en ? "The herd" : "Saueflokken")
+        case "nodt-eller-sannhet": return (false, en ? "Truth or dare" : "Nødt eller sannhet")
+        case "kategorier": return (true, en ? "Categories" : "Kategorier")
+        case "ring-of-fire": return (true, "Ring of Fire")
+        default: return nil
+        }
+    }
+    /// Ropet etter 3–2–1 og regelen under (EN_TELL i rom.js) – ingenting for leker uten nedtelling
+    static func tellTekst(_ lek: String, en: Bool) -> (si: String, regel: String)? {
+        switch lek {
+        case "jeg-har-aldri": return en ? ("Drink!", "Done it? Drink – all at once.") : ("Drikk!", "Har du gjort det? Drikk – alle samtidig.")
+        case "pekeleken": return en ? ("Point!", "Most fingers drinks that many sips.") : ("Pek!", "Flest fingre drikker like mange slurker.")
+        case "enten-eller": return en ? ("Say it!", "Fewest on your side? Drink 1. A tie? Everyone drinks.") : ("Si det!", "Færrest på sin side? Drikk 1. Likt? Alle drikker.")
+        case "samme": return en ? ("Say it!", "Said something nobody else did? Black sheep – drink 1.") : ("Si det!", "Sa du noe ingen andre sa? Du er et svart får – drikk 1.")
+        default: return nil
+        }
+    }
+    /// Kortet det gjelder: «runde:pos»
+    static func nokkel(_ t: RomTilstand) -> String {
+        let runde = Int(t.spill?["runde"]?.tall ?? 1), pos = Int(t.spill?["pos"]?.tall ?? 0)
+        return "\(runde):\(pos)"
+    }
+    /// Alle som er med rundt telefonen, i rekkefølgen den går (enFolk i rom.js)
+    static func folk(_ t: RomTilstand) -> [String] {
+        var ut: [String] = []
+        for x in t.spill?["lesere"]?.liste ?? [] { if let id = x.tekst { ut.append(id) } }
+        if ut.isEmpty { ut.append(t.vert) }
+        for sp in t.spillere where !ut.contains(sp.id) { ut.append(sp.id) }
+        return ut
+    }
+
+    /// Skjermen bygd rett fra rommet: `spill` er serverens visning av leken på én telefon (enVisning i rom.ts).
+    /// Samme utregning som enData i rom.js. `lokal` er nedtellingen og bomba (telefonen holder dem selv),
+    /// `sist` det nettsiden sendte sist (sluttknappene). Ingenting hvis rommet ikke viser en lek på én telefon.
+    static func fraRom(_ t: RomTilstand, sist: [String: Any], lokal: EnLokal) -> [String: Any]? {
+        guard let s = t.spill, s["type"]?.tekst == "en" else { return nil }
+        let en = t.lang == "en"
+        func T(_ no: String, _ eng: String) -> String { en ? eng : no }
+        let meg = t.meg ?? ""
+        // Navn: de med egen telefon og de som bare sitter i sofaen
+        var sofaNavn: [String: String] = [:]
+        for x in t.raa["stua"]?["sofa"]?.liste ?? [] { if let id = x["id"]?.tekst { sofaNavn[id] = x["navn"]?.tekst ?? "?" } }
+        func navn(_ id: String?) -> String {
+            if let sp = t.spiller(id) { return sp.navn }
+            if let id, let n = sofaNavn[id] { return n }
+            return "?"
+        }
+        func duNavn(_ id: String?) -> String { id == meg ? T("du", "you") : navn(id) }
+        func stor(_ x: String) -> String { x.prefix(1).uppercased() + x.dropFirst() }
+
+        let lek: String = s["lek"]?.tekst ?? ""
+        let info = EnData.lekInfo(lek, en: en)
+        let rundt: Bool = info?.rundt ?? false
+        let lekNavn: String = info?.navn ?? (s["navn"]?.tekst ?? lek)
+        let ferdig: Bool = s["ferdig"]?.bool ?? false
+        let leser: String? = s["leser"]?.tekst, neste: String? = s["neste"]?.tekst
+        let konger = Int(s["konger"]?.tall ?? 0)
+        let nk = EnData.nokkel(t)
+        let k: JSONVerdi? = s["kort"]?.objekt != nil ? s["kort"] : nil
+        let kortTekst: String = k?["t"]?.tekst ?? ""
+
+        var d: [String: Any] = [:]
+        d["lek"] = lek; d["pos"] = NSNumber(value: Int(s["pos"]?.tall ?? 0)); d["runde"] = NSNumber(value: Int(s["runde"]?.tall ?? 1))
+        d["ferdig"] = ferdig; d["naa"] = NSNumber(value: Date().timeIntervalSince1970 * 1000); d["rundt"] = rundt
+        d["tittel"] = lekNavn + T(" · én telefon", " · one phone")
+        var chip: String
+        if ferdig { chip = T("Bunken er tom", "Deck done") }
+        else if rundt { chip = stor(duNavn(leser)) + T(" har telefonen", " has the phone") }
+        else { chip = navn(leser) + T(" leser", " reads") }
+        d["gul"] = !ferdig; d["stua"] = T("Stua", "Lounge"); d["mer"] = T("Mer", "More")
+
+        if ferdig {
+            d["chip"] = chip
+            let fjerde: Bool = lek == "ring-of-fire" && konger >= 4
+            d["regel"] = fjerde ? T("Fjerde konge er trukket – leken er over.", "The fourth king is drawn – the game is over.") : ""
+            // Sluttknappene («Spill igjen» og kvelden) bygger nettsiden
+            if (sist["ferdig"] as? Bool) == true, let slutt = sist["slutt"] { d["slutt"] = slutt }
+            return d
+        }
+
+        if lek == "kategorier" {
+            let folk = EnData.folk(t)
+            let antall = Swift.max(1, folk.count)
+            let h: String = folk.isEmpty ? "" : folk[lokal.holder % antall]
+            let hn: String = folk.isEmpty ? "" : folk[(lokal.holder + 1) % antall]
+            let gjelder: Bool = lokal.bombeK == nk
+            let fase: String = gjelder ? lokal.bombeFase : "klar"
+            let gaar: Bool = fase == "gaar", bom: Bool = fase == "bom"
+            var tittel: String, tekst: String, knapp: String, g: String
+            if bom {
+                chip = T("Bomba smalt!", "The bomb went off!")
+                tittel = T("BOM!", "BOOM!"); tekst = navn(h) + T(" drikker 2", " drinks 2")
+                knapp = T("Ny kategori", "New category"); g = "en-bom-neste"
+            } else if gaar {
+                chip = navn(h) + T(" har bomba", " has the bomb")
+                tittel = chip
+                tekst = T("Si et ord som passer, og gi telefonen videre. Ingen vet når den smeller.", "Say a word that fits and pass the phone on. Nobody knows when it blows.")
+                knapp = T("Sagt! Gi til ", "Said it! Pass to ") + navn(hn) + " →"; g = "en-bombe-send"
+            } else {
+                chip = T("Les kategorien høyt", "Read the category out")
+                tittel = T("Klar?", "Ready?")
+                tekst = T("Les kategorien høyt, trykk start og gi telefonen til ", "Read the category out, tap start and pass the phone to ") + navn(h) + "."
+                knapp = T("Start bomba", "Start the bomb"); g = "en-bombe-start"
+            }
+            d["chip"] = chip
+            var kat: [String: Any] = [:]
+            kat["etikett"] = T("Kategori", "Category"); kat["tekst"] = kortTekst
+            d["kat"] = kat
+            var bombe: [String: Any] = [:]
+            bombe["fase"] = fase; bombe["start"] = NSNumber(value: gjelder ? lokal.start : 0); bombe["lengde"] = NSNumber(value: gjelder ? lokal.lengde : 0)
+            bombe["holder"] = h; bombe["paa"] = h; bombe["tittel"] = tittel; bombe["tekst"] = tekst; bombe["knapp"] = knapp; bombe["g"] = g
+            d["bombe"] = bombe
+            return d
+        }
+        d["chip"] = chip
+
+        if lek == "ring-of-fire" {
+            let siste: Bool = (k?["konge"]?.bool ?? false) && konger >= 4
+            var kopp: [String: Any] = [:]
+            kopp["etikett"] = T("Kongekoppen", "King’s cup"); kopp["konger"] = NSNumber(value: konger); kopp["tekst"] = "\(konger)" + T(" av 4 konger", " of 4 kings")
+            d["kopp"] = kopp
+            var regel: String = k?["regel"]?.tekst ?? "", tekst: String = k?["tekst"]?.tekst ?? "", em: String
+            if siste {
+                regel = T("Fjerde konge!", "Fourth king!")
+                tekst = stor(duNavn(leser)) + T(" drikker opp koppen.", " finishes the cup.")
+                em = T("Trykk for å avslutte", "Tap to finish")
+            } else {
+                em = T("Les regelen høyt – gi telefonen til ", "Read the rule out – pass the phone to ") + duNavn(neste) + T(", som trykker for neste kort", ", who taps for the next card")
+            }
+            var rof: [String: Any] = [:]
+            rof["v"] = k?["v"]?.tekst ?? ""; rof["s"] = k?["s"]?.tekst ?? ""; rof["rod"] = k?["rod"]?.bool ?? false
+            rof["regel"] = regel; rof["tekst"] = tekst; rof["em"] = em
+            d["rof"] = rof
+            return d
+        }
+
+        // Lese-lekene: kortet, så 3 – 2 – 1
+        if lek == "enten-eller", let a = s["a"]?.tekst, !a.isEmpty {
+            var ee: [String: Any] = [:]
+            ee["enten"] = T("Enten", "Either"); ee["a"] = a; ee["eller"] = T("Eller", "Or"); ee["b"] = s["b"]?.tekst ?? ""
+            d["ee"] = ee
+        } else {
+            var etikett: String = k?["k"]?.tekst ?? ""
+            if etikett.isEmpty && lek == "samme" { etikett = T("Tenk som flokken", "Think like the herd") }
+            var lest: [String: Any] = [:]
+            lest["k"] = etikett; lest["t"] = kortTekst
+            d["lest"] = lest
+        }
+        let tf: String = lokal.tellK == nk ? lokal.tellFase : "klar"
+        var klar = true
+        if let tell = EnData.tellTekst(lek, en: en) {
+            var x: [String: Any] = [:]
+            x["fase"] = tf; x["tall"] = NSNumber(value: lokal.tellK == nk ? lokal.tellTall : 3)
+            x["knapp"] = T("Les høyt, så tell ned", "Read it out, then count down"); x["si"] = tell.si; x["regel"] = tell.regel
+            d["tell"] = x
+            klar = tf == "sagt"
+        } else {
+            d["regel"] = lek == "nodt-eller-sannhet" ? T("Den i stolen velger, og gjør det – eller drikker.", "Whoever is in the chair picks, and does it – or drinks.") : T("Les høyt.", "Read it out.")
+        }
+        d["klar"] = klar
+        d["neste"] = T("Neste kort – ", "Next card – ") + navn(neste) + T(" leser", " reads")
+        return d
+    }
+}
+
+@MainActor
 @Observable
 final class EnModell {
     var d: EnData? = nil
     let blokker = KortModell()
-    @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett } }
+    private let kobling = LekKobling("en")
+    /// Det nettsiden sendte sist – reserven til rommet er hentet, og kilden til sluttknappene
+    @ObservationIgnored private var sist: [String: Any] = [:]
+    /// Nedtellingen og bomba – telefonen holder dem selv når skjermen leser rommet
+    @ObservationIgnored private var lokal = EnLokal()
+    @ObservationIgnored private var tellTask: Task<Void, Never>? = nil
+    @ObservationIgnored private var bombeTask: Task<Void, Never>? = nil
+    @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
+
+    init() { kobling.endret = { [weak self] in self?.bygg() } }
+
     func sett(_ dict: [String: Any]) {
+        sist = dict
+        kobling.ta(dict) { _ in [] }   // sofa-lekene har ingen figurer
+        bygg()
+    }
+
+    /// Leken er over på denne telefonen
+    func slipp() {
+        kobling.slipp(); tellTask?.cancel(); tellTask = nil; bombeTask?.cancel(); bombeTask = nil
+        d = nil; sist = [:]; lokal = EnLokal()
+    }
+
+    /// Rommet når det er hentet og viser en lek på én telefon – ellers skjermen nettsiden sendte
+    private func bygg() {
+        var dict: [String: Any]? = nil
+        if let t = kobling.tilstand("en") {
+            // Nytt kort: nedtellingen og bomba begynner på nytt (den som holder bomba, fortsetter rundt)
+            let nk = EnData.nokkel(t)
+            if lokal.tellK != nk { tellTask?.cancel(); tellTask = nil; lokal.tellK = nk; lokal.tellFase = "klar"; lokal.tellTall = 3 }
+            if lokal.bombeK != nk { bombeTask?.cancel(); bombeTask = nil; lokal.bombeK = nk; lokal.bombeFase = "klar"; lokal.start = 0; lokal.lengde = 0 }
+            dict = EnData.fraRom(t, sist: sist, lokal: lokal)
+        }
+        if dict == nil, !sist.isEmpty { dict = sist }
+        guard let dict else { return }
         let ny = EnData(dict)
         blokker.sett(["blokker": ny.slutt, "naa": dict["naa"] ?? 0])
         withAnimation(.spring(response: 0.42, dampingFraction: 0.8)) { d = ny }
     }
+
+    /// Nettsidens lyd (lyden bor fortsatt der)
+    private func lyd(_ n: String, _ tall: Int? = nil) {
+        let arg: String = tall == nil ? "'\(n)'" : "'\(n)', \(tall ?? 0)"
+        nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.lyd && window.__mvLek.lyd(\(arg))", completionHandler: nil)
+    }
+
+    /// 3 – 2 – 1 – rop: telefonen teller selv
+    private func tellNed() {
+        tellTask?.cancel()
+        lokal.tellFase = "teller"; lokal.tellTall = 3
+        lyd("tell", 3); bygg()
+        let k = lokal.tellK
+        tellTask = Task { @MainActor [weak self] in
+            for tall in [2, 1, 0] {
+                try? await Task.sleep(nanoseconds: 800_000_000)
+                guard let self, !Task.isCancelled, self.lokal.tellK == k else { return }
+                if tall > 0 { self.lokal.tellTall = tall; self.lyd("tell", tall) }
+                else { self.lokal.tellFase = "sagt"; self.lyd("naa"); Haptikk.trykk(.heavy) }
+                self.bygg()
+            }
+        }
+    }
+
+    /// Bomba: smeller etter 20–50 sekunder, lunta tikker raskere mot slutten
+    private func startBombe() {
+        bombeTask?.cancel()
+        lokal.bombeFase = "gaar"; lokal.holder = 0
+        lokal.start = Date().timeIntervalSince1970 * 1000; lokal.lengde = 20000 + Double.random(in: 0...30000)
+        bygg()
+        let k = lokal.bombeK
+        bombeTask = Task { @MainActor [weak self] in
+            var sistTikk: Double = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 80_000_000)
+                guard let self, !Task.isCancelled, self.lokal.bombeK == k, self.lokal.bombeFase == "gaar" else { return }
+                let naa = Date().timeIntervalSince1970 * 1000
+                let a = (naa - self.lokal.start) / self.lokal.lengde
+                if a >= 1 {
+                    self.lokal.bombeFase = "bom"; self.lyd("bom"); Haptikk.melding(.error); self.bygg()
+                    return
+                }
+                let takt: Double = a < 0.5 ? 1000 : a < 0.8 ? 600 : 320
+                if naa - sistTikk >= takt - 20 { sistTikk = naa; self.lyd("lunte") }
+            }
+        }
+    }
+
+    /// Nedtellingen, bomba og «neste kort» styres her når skjermen leser rommet. Stua, Mer og sluttknappene eier nettsiden.
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk(g == "en-tell" || g == "en-bombe-start" ? .medium : .light)
-        guard let data = try? JSONSerialization.data(withJSONObject: [g, attrs]), let json = String(data: data, encoding: .utf8) else { return }
-        nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
+        guard kobling.direkte, kobling.tilstand("en") != nil else { kobling.trykkNett(g, attrs); return }
+        if g == "en-tell" { tellNed() }
+        else if g == "en-bombe-start" { startBombe() }
+        else if g == "en-bombe-send" { lokal.holder += 1; bygg() }
+        else if g == "en-bom-neste" {
+            bombeTask?.cancel(); bombeTask = nil; lokal.bombeFase = "klar"
+            var handling: [String: Any] = ["handling": "en-neste"]
+            if let paa = attrs["paa"], !paa.isEmpty { handling["har"] = [paa]; handling["n"] = 2 }
+            let h = handling
+            Task { _ = await kobling.gjor(h, ellers: g, attrs) }
+        } else if g == "en-neste" {
+            tellTask?.cancel(); tellTask = nil
+            let handling: [String: Any] = ["handling": "en-neste"]
+            Task { _ = await kobling.gjor(handling, ellers: g, attrs) }
+        } else {
+            kobling.trykkNett(g, attrs)
+        }
     }
 }
 

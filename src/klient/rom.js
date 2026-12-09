@@ -1059,6 +1059,7 @@ export function startRom(LEKNAVN, LANG) {
       tittel: lek[2] + T(' · én telefon', ' · one phone'),
       chip: s.ferdig ? T('Bunken er tom', 'Deck done') : rundt ? enNavn(s.leser).replace(/^./, function (c) { return c.toUpperCase(); }) + T(' har telefonen', ' has the phone') : navn(s.leser) + T(' leser', ' reads'),
       gul: !s.ferdig, slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More') };
+    if (meg) d.rom = { kode: kode, id: meg.id, pollett: meg.pollett, lang: LANG };   // nyere app: leser rommet, teller ned og holder bomba selv
     if (s.ferdig) {
       d.regel = s.lek === 'ring-of-fire' && s.konger >= 4 ? T('Fjerde konge er trukket – leken er over.', 'The fourth king is drawn – the game is over.') : '';
       return skjermBlokker(lekSlutt([['runde', T('Spill igjen', 'Play again'), T('Ny bunke – teller i kvelden', 'New deck – counts tonight')]])).then(function (b) { d.slutt = b; return d; });
@@ -2308,7 +2309,7 @@ export function startRom(LEKNAVN, LANG) {
       root.appendChild(b); b.click(); b.remove();
     },
     // Nyere app: leken sender handlingen selv (RomKlient.swift), men lyden for egne, åpne handlinger spilles her som før
-    lyd: function (n) { spillLyd(String(n || '')); },
+    lyd: function (n, tall) { spillLyd(String(n || ''), tall); },
     // En lenke på nettsiden (gjengsiden, kontoen): klikkes der, så app.js åpner den i riktig fane
     lenke: function (href) { var a = root.querySelector('a[href="' + href + '"]'); if (a) a.click(); else location.href = href; }
   };
