@@ -916,3 +916,201 @@ enum Skrona: KortLek {
         return ["handling": "bf-stem", "i": i, "_lyd": "pop"]
     }
 }
+
+/// Saueflokken: alle skriver ett ord, og det gjelder å tenke som flokken (sammeSpill i rom.js).
+/// Verten kan slå sammen to svar som egentlig er like. Sluttstillingen («Flokken er samlet») tar nettsiden.
+enum Saueflokken: KortLek {
+    static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
+        guard k.s["type"]?.tekst == "samme" else { return nil }
+        let T = k.T
+        let s = k.s
+        let fase: String = s["fase"]?.tekst ?? ""
+        guard fase == "skriv" || fase == "fasit" else { return nil }
+        let n = k.t.spillere.count
+        let navnet: String = T("Saueflokken", "The herd")
+        let oppgave: String = s["oppgave"]?.tekst ?? ""
+        var ut: [[String: Any]] = []
+
+        if fase == "skriv" {
+            let har = k.ider(s["harSkrevet"])
+            let mitt: String = s["mittSvar"]?.tekst ?? ""
+            ut.append(Blokk.topp(navnet, T("Tenk som flokken", "Think like the herd"), gul: true, frist: s["frist"]?.tall ?? 0))
+            ut.append(Blokk.kort(oppgave))
+            if mitt.isEmpty {
+                ut.append(skriveBlokk(T("Ett ord", "One word"), "Send"))
+            } else {
+                ut.append(Blokk.tekst("«" + mitt + "» " + T("ligger i flokken", "is in the herd"), "dom"))
+                ut.append(skriveBlokk(T("Bytt ord …", "Change word …"), T("Bytt", "Change"), liten: true))
+            }
+            ut.append(Blokk.benk(k, status: "\(har.count)" + T(" av ", " of ") + "\(n)" + T(" har skrevet", " wrote"), oppe: Set(har)))
+            return ut
+        }
+
+        // Flokkene: den største øverst, de som står alene nederst
+        var grupper: [(i: Int, t: String, ider: [String])] = []
+        var med: Set<String> = []
+        for (i, g) in (s["grupper"]?.liste ?? []).enumerated() {
+            let ider = k.ider(g["ider"])
+            grupper.append((i, g["t"]?.tekst ?? "", ider))
+            med.formUnion(ider)
+        }
+        var uten: [String] = []
+        for p in k.t.spillere where !med.contains(p.id) { uten.append(p.id) }
+        var maks = 0
+        for g in grupper { maks = max(maks, g.ider.count) }
+        var storste = 0
+        for g in grupper where g.ider.count == maks { storste += 1 }
+        let slaar: Bool = k.vert && k.merker.contains("slaa")
+        var valgt: Int? = nil
+        for g in grupper where k.merker.contains("slaa:\(g.i)") { valgt = g.i }
+
+        func flokk(_ tekst: String, _ ider: [String], alene: Bool, stor: Bool, i: Int?) -> [String: Any] {
+            var hoder: [String] = []
+            for id in ider { hoder.append(k.png(id, alene ? "oi" : "")) }
+            var under: String
+            if i == nil { under = T("Ingen svar · drikk 1", "No answer · drink 1") }
+            else if alene { under = T("Svart får · drikk 1", "Black sheep · drink 1") }
+            else if stor { under = "\(ider.count)" + T(" i flokken", " in the herd") }
+            else { under = T("Trygge", "Safe") }
+            var f: [String: Any] = ["tekst": tekst, "under": under, "alene": alene, "stor": stor, "hoder": hoder]
+            let kan: Bool = slaar && i != nil
+            f["valgt"] = kan && valgt == i
+            f["g"] = kan ? "sm-kort" : ""
+            var attrs: [String: String] = [:]
+            if let i, kan { attrs["i"] = "\(i)" }
+            f["attrs"] = attrs
+            f["stempel"] = stor ? T("Flokken! +1", "The herd! +1") : ""
+            return f
+        }
+        var kort: [[String: Any]] = []
+        for g in grupper.sorted(by: { $0.ider.count > $1.ider.count }) {
+            let alene: Bool = g.ider.count == 1
+            kort.append(flokk(g.t, g.ider, alene: alene, stor: !alene && g.ider.count == maks && storste == 1, i: g.i))
+        }
+        if !uten.isEmpty { kort.append(flokk(T("Ingen svar", "No answer"), uten, alene: true, stor: false, i: nil)) }
+
+        ut.append(Blokk.topp(navnet, T("Flokkene", "The herds")))
+        ut.append(Blokk.kort(oppgave, liten: true))
+        ut.append(["type": "flokker", "kort": kort])
+        if k.t.spiller(k.meg) != nil {
+            var min: [String]? = nil
+            for g in grupper where g.ider.contains(k.meg) { min = g.ider }
+            if min == nil { ut.append(Blokk.dom(T("Ingen svar – drikk 1", "No answer – drink 1"), stil: "feig")) }
+            else if min?.count == 1 { ut.append(Blokk.dom(T("Svart får – drikk 1", "Black sheep – drink 1"), stil: "feig")) }
+            else { ut.append(Blokk.dom(T("Du er trygg", "You’re safe"))) }
+        }
+        // Stillingen
+        var poeng: [String: Int] = [:]
+        for (id, v) in s["poeng"]?.objekt ?? [:] { poeng[id] = Int(v.tall ?? 0) }
+        let sau: String = s["svartSau"]?.tekst ?? ""
+        var rader: [[String: Any]] = []
+        for (_, p) in k.t.spillere.enumerated().sorted(by: { (poeng[$0.element.id] ?? 0, -$0.offset) > (poeng[$1.element.id] ?? 0, -$1.offset) }) {
+            rader.append(["navn": k.duNavn(p.id) + (sau == p.id ? " 🐑" : ""), "mellom": "", "tekst": "\(poeng[p.id] ?? 0)", "rett": false, "feil": false, "png": k.png(p.id, sau == p.id ? "oi" : "")])
+        }
+        ut.append(["type": "liste", "rader": rader])
+        if !sau.isEmpty {
+            ut.append(Blokk.tekst("🐑 " + (sau == k.meg ? T("Du har den svarte sauen. Den går videre til neste som står alene – og du kan ikke vinne med den.", "You have the black sheep. It moves on to the next loner – and you can’t win while holding it.")
+                                             : k.navn(sau) + T(" har den svarte sauen.", " has the black sheep."))))
+        }
+        if k.vert {
+            let slaaTekst: String = !slaar ? T("Slå sammen", "Merge") : valgt == nil ? T("Trykk på et svar", "Tap an answer") : T("Trykk på det andre", "Tap the other one")
+            let sisteSporsmal: Bool = Int(s["nr"]?.tall ?? 0) + 1 >= Int(s["antall"]?.tall ?? Double(n))
+            ut.append(Blokk.rad([
+                Blokk.knapp("sm-slaa-modus", slaaTekst, stil: "kort", paa: slaar),
+                Blokk.knapp("runde", sisteSporsmal ? T("Avslutt", "Finish") : T("Nytt spørsmål", "New question"), stil: "stor")
+            ]))
+        } else {
+            ut.append(Blokk.tekst(k.navn(k.t.vert) + T(" tar neste spørsmål.", " picks the next question.")))
+        }
+        return ut
+    }
+
+    static func handling(_ g: String, _ attrs: [String: String], _ k: LekKontekst) -> [String: Any]? {
+        switch g {
+        case "sm-slaa-modus":
+            // Av og på – og valget glemmes begge veier
+            return k.merker.contains("slaa") ? ["_glem": "slaa"] : ["_merk": "slaa"]
+        case "sm-kort":
+            guard k.vert, k.merker.contains("slaa"), let i = Int(attrs["i"] ?? "") else { return nil }
+            var valgt: Int? = nil
+            for m in k.merker where m.hasPrefix("slaa:") { valgt = Int(m.dropFirst(5)) }
+            guard let fra = valgt else { return ["_merk": "slaa:\(i)"] }
+            if fra == i { return ["_glem": "slaa:"] }
+            return ["handling": "sm-slaa", "fra": fra, "til": i]
+        case "runde": return k.vert ? ["handling": "runde"] : nil
+        default: return nil
+        }
+    }
+}
+
+/// Muldvarpen (Spion): alle har samme ord, én har et nesten likt. Snakk, stem, og la den som blir tatt gjette ordet
+/// (spionSpill i rom.js). Fasiten med «Spill igjen» tar nettsiden, og verten teller opp når tiden er ute derfra.
+enum Muldvarpen: KortLek {
+    static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
+        guard k.s["type"]?.tekst == "spion" else { return nil }
+        let T = k.T
+        let s = k.s
+        let fase: String = s["fase"]?.tekst ?? ""
+        guard fase == "snakk" || fase == "stem" || fase == "gjett" else { return nil }
+        let frist: Double = s["frist"]?.tall ?? 0
+        let vertNavn: String = k.navn(k.t.vert)
+        let chip: String = fase == "snakk" ? T("Snakk sammen", "Talk it out") : fase == "stem" ? T("Stem", "Vote") : T("Tatt!", "Caught!")
+        var ut: [[String: Any]] = []
+        ut.append(Blokk.topp(T("Muldvarpen", "The mole"), chip, gul: fase != "gjett", frist: fase == "snakk" ? 0 : frist))
+
+        if fase == "snakk" || fase == "stem" {
+            var tema: String = ""
+            if let navn = s["temaNavn"]?.liste, navn.count == 2 { tema = (k.en ? navn[1].tekst : navn[0].tekst) ?? "" }
+            let under: String = T("Ditt ord", "Your word") + (tema.isEmpty ? "" : " · " + tema)
+            ut.append(["type": "hold", "dekk": T("Hold for å se ordet ditt", "Hold to see your word"), "tittel": s["ord"]?.tekst ?? "", "under": under, "stil": ""])
+        }
+        if fase == "snakk" {
+            ut.append(Blokk.tekst(k.navn(s["starter"]?.tekst) + T(" begynner.", " starts.") + " " + T("Si én ting om ordet ditt, to runder rundt bordet. Ikke si selve ordet – og vær akkurat vag nok til at muldvarpen ikke skjønner det. Én av dere har et nesten likt ord og vet det ikke selv.", "Say one thing about your word, two rounds around the table. Don’t say the word itself – and stay just vague enough that the mole can’t work it out. One of you has a near-miss word and doesn’t know it.")))
+            if k.vert { ut.append(Blokk.knapp("sp-stem-start", T("Vi er klare til å stemme", "We’re ready to vote"), stil: "stor")) }
+            else { ut.append(Blokk.tekst(vertNavn + T(" sier fra når dere skal stemme.", " calls the vote when you’re ready."))) }
+            return ut
+        }
+        if fase == "stem" {
+            let stemt = k.ider(s["harStemt"])
+            let min: String = s["minStemme"]?.tekst ?? ""
+            ut.append(Blokk.tekst(T("Hvem har et annet ord? Trykk på den du tror er muldvarpen.", "Who has a different word? Tap the one you think is the mole.")))
+            var knapper: [[String: Any]] = []
+            for p in k.t.spillere {
+                let erMeg: Bool = p.id == k.meg
+                var kn = Blokk.knapp("sp-stem", erMeg ? T("Du", "You") : p.navn, under: stemt.contains(p.id) ? "✓" : "", attrs: ["paa": p.id], paa: min == p.id, av: erMeg)
+                kn["png"] = k.png(p.id)
+                knapper.append(kn)
+            }
+            ut.append(["type": "hoder", "fasit": false, "knapper": knapper])
+            ut.append(Blokk.tekst("\(stemt.count)" + T(" av ", " of ") + "\(k.t.spillere.count)" + T(" har stemt", " have voted")))
+            if k.vert && !stemt.isEmpty { ut.append(Blokk.knapp("sp-tell", T("Tell opp nå", "Count the votes now"), stil: "link")) }
+            return ut
+        }
+        // Tatt: muldvarpen får én sjanse til å gjette ordet de andre hadde
+        let spion: String = s["spion"]?.tekst ?? ""
+        if spion == k.meg {
+            ut.append(Blokk.dom(T("Du er tatt!", "You’re caught!"), stil: "feig"))
+            ut.append(Blokk.tekst(T("Siste sjanse: hvilket ord hadde de andre? Treffer du, drikker de – bommer du, drikker du 3.", "Last chance: which word did the others have? Hit it and they drink – miss and you drink 3.")))
+            for v in s["valg"]?.liste ?? [] {
+                if let ord = v.tekst { ut.append(Blokk.knapp("sp-gjett", ord, attrs: ["ord": ord], stil: "kort")) }
+            }
+        } else {
+            ut.append(Blokk.dom(k.navn(spion) + T(" er muldvarpen!", " is the mole!")))
+            ut.append(Blokk.tekst(T("Nå gjetter hen hva ordet deres var …", "Now they’re guessing your word …")))
+        }
+        return ut
+    }
+
+    static func handling(_ g: String, _ attrs: [String: String], _ k: LekKontekst) -> [String: Any]? {
+        switch g {
+        case "sp-stem":
+            guard let paa = attrs["paa"], !paa.isEmpty, paa != k.meg else { return nil }
+            return ["handling": "sp-stem", "hvem": paa, "_lyd": "pop"]
+        case "sp-stem-start", "sp-tell": return k.vert ? ["handling": g] : nil
+        case "sp-gjett":
+            guard let ord = attrs["ord"], !ord.isEmpty else { return nil }
+            return ["handling": "sp-gjett", "ord": ord]
+        default: return nil
+        }
+    }
+}
