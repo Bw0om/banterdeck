@@ -129,6 +129,10 @@ final class SkModell: HarFigurer {
     /// Da SKÅL kom på skjermen (CACurrentMediaTime) – reaksjonstiden måles fra dette
     @ObservationIgnored private var vist: CFTimeInterval? = nil
     @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett } }
+    /// «Hva nå?» til slutt: bygges av rommet og sendes rett dit (HvaNaa i OverUnderSkjerm.swift)
+    private let hvaNaa = HvaNaa("skal", igjen: ("Spill igjen", "Play again"), under: ("Fem nye skåler – teller i kvelden", "Five new cheers – counts tonight"))
+    /// Klokka er ute (ingen trykket, eller fasiten har stått lenge nok): sier fra til rommet selv
+    private let fristVakt = FristVakt()
 
     /// Det nettsiden sendte sist – reserven til rommet er hentet (eller hvis plassen ikke finnes)
     @ObservationIgnored private var sist: [String: Any] = [:]
@@ -154,6 +158,7 @@ final class SkModell: HarFigurer {
     /// Leken er over på denne telefonen: slutt å spørre (nettsiden har rommet videre)
     func slipp() {
         timer?.invalidate(); timer = nil
+        hvaNaa.nullstill(); fristVakt.stopp()
         koblet = false
         rom.endret = nil
         rom.stopp()
@@ -201,11 +206,14 @@ final class SkModell: HarFigurer {
 
     /// Rommet fra RomKlient når det er hentet og viser Skålsprinten – ellers skjermen nettsiden sendte
     private func bygg() {
+        hvaNaa.blokker = blokker
+        hvaNaa.oppdater(koblet: koblet && rom.meg != nil)
         let ny: SkData
         if koblet, let t = rom.tilstand, t.spill?["type"]?.tekst == "skal", rom.meg != nil {
             // Bare et nytt svar sier noe om klokka: et gammelt svar bygd på nytt ville flyttet SKÅL-øyeblikket
             if t.naa > 0 && t.naa != avvikFra { avvikFra = t.naa; avvik = t.naa - Date().timeIntervalSince1970 * 1000 }
             ny = SkData(rom: t, hoder: hoder, mitt: trykket)
+            fristVakt.pass(t.spill?["frist"]?.tall ?? 0, avvik: avvik)
         } else if !sist.isEmpty {
             ny = SkData(sist)
             if ny.naa > 0 { avvik = ny.naa - Date().timeIntervalSince1970 * 1000 }
@@ -234,6 +242,7 @@ final class SkModell: HarFigurer {
         }
     }
 
+    /// Stua, Mer og Del ut i topplinjen: rommets egne knapper, som nettsiden fortsatt eier
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
         guard let data = try? JSONSerialization.data(withJSONObject: [g, attrs]), let json = String(data: data, encoding: .utf8) else { return }

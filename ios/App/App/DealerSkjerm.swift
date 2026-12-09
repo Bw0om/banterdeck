@@ -166,7 +166,9 @@ final class FtdModell: HarFigurer {
     @ObservationIgnored private var sender = false
     @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
 
-    init() { kobling.endret = { [weak self] in self?.bygg() } }
+    /// «Hva nå?» til slutt: bygges av rommet og sendes rett dit (HvaNaa i OverUnderSkjerm.swift)
+    private let hvaNaa = HvaNaa("dealer", igjen: ("Spill igjen", "Play again"), under: ("Ny stokk – nestemann deler", "New deck – next one deals"))
+    init() { kobling.endret = { [weak self] in self?.bygg() }; hvaNaa.blokker = blokker }
 
     func sett(_ dict: [String: Any]) {
         sist = dict
@@ -178,10 +180,11 @@ final class FtdModell: HarFigurer {
     }
 
     /// Leken er over på denne telefonen
-    func slipp() { kobling.slipp(); d = nil; sist = [:]; sender = false }
+    func slipp() { kobling.slipp(); hvaNaa.nullstill(); d = nil; sist = [:]; sender = false }
 
     /// Rommet når det er hentet og viser Fuck the Dealer – ellers skjermen nettsiden sendte
     private func bygg() {
+        hvaNaa.oppdater(koblet: kobling.direkte)
         let ny: FtdData
         if let t = kobling.tilstand("dealer") { ny = FtdData(rom: t, hoder: kobling.hoder) }
         else if !sist.isEmpty { ny = FtdData(sist) }
@@ -208,7 +211,7 @@ final class FtdModell: HarFigurer {
         }
     }
 
-    /// Stua og Mer: nettsidens egne knapper
+    /// Stua og Mer i topplinjen: rommets egne knapper, som nettsiden fortsatt eier
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
         kobling.trykkNett(g, attrs)

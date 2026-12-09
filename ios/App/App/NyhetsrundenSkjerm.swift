@@ -273,6 +273,8 @@ final class NrModell: HarFigurer {
     @ObservationIgnored private var sender = false
     @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
 
+    /// Klokka er ute på et spørsmål: sier fra til rommet selv
+    private let fristVakt = FristVakt()
     init() { kobling.endret = { [weak self] in self?.bygg() } }
 
     func sett(_ dict: [String: Any]) {
@@ -290,13 +292,14 @@ final class NrModell: HarFigurer {
     }
 
     /// Leken er over på denne telefonen
-    func slipp() { kobling.slipp(); d = nil; sist = [:]; sender = false; avvikFra = 0 }
+    func slipp() { kobling.slipp(); fristVakt.stopp(); d = nil; sist = [:]; sender = false; avvikFra = 0 }
 
     /// Rommet når det er hentet og viser Nyhetsrunden – ellers skjermen nettsiden sendte
     private func bygg() {
         let ny: NrData
         if let t = kobling.tilstand("nyhetsrunden") {
             if t.naa > 0 && t.naa != avvikFra { avvikFra = t.naa; avvik = t.naa - Date().timeIntervalSince1970 * 1000 }
+            fristVakt.pass(t.spill?["fase"]?.tekst == "spm" ? (t.spill?["frist"]?.tall ?? 0) : 0, avvik: avvik)
             ny = NrData(rom: t, hoder: kobling.hoder)
         } else if !sist.isEmpty {
             ny = NrData(sist)
@@ -339,11 +342,13 @@ final class NrModell: HarFigurer {
         else if tall.count < 12 { tall = (tall == "0" ? "" : tall) + k }
         while tall.count > 1 && tall.hasPrefix("0") { tall.removeFirst() }
     }
+    /// Stua, Mer og Del ut i topplinjen: rommets egne knapper, som nettsiden fortsatt eier
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
         guard let data = try? JSONSerialization.data(withJSONObject: [g, attrs]), let json = String(data: data, encoding: .utf8) else { return }
         nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
     }
+    /// Fritt svar: nettsidens skjema åpnes som iPhone-dialog (til den felles native skrivedialogen er på plass)
     func skjema(_ id: String) {
         Haptikk.trykk()
         guard let data = try? JSONSerialization.data(withJSONObject: [id]), let json = String(data: data, encoding: .utf8) else { return }

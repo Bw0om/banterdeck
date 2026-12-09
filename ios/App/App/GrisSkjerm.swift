@@ -112,7 +112,11 @@ final class GrModell: HarFigurer {
     @ObservationIgnored private var sender = false
     @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
 
-    init() { kobling.endret = { [weak self] in self?.bygg() } }
+    /// «Hva nå?» til slutt: bygges av rommet og sendes rett dit (HvaNaa i OverUnderSkjerm.swift)
+    private let hvaNaa = HvaNaa("gris", igjen: ("Spill igjen", "Play again"), under: ("Nye brett – teller i kvelden", "New boards – counts tonight"))
+    /// Klokka i Gris (bytte, nesa, pause): telefonene sier fra når tida er ute – verten først (grDriv i rom.js)
+    @ObservationIgnored private var driver: Task<Void, Never>? = nil
+    init() { kobling.endret = { [weak self] in self?.bygg() }; hvaNaa.blokker = blokker }
 
     func sett(_ dict: [String: Any]) {
         sist = dict
@@ -124,22 +128,48 @@ final class GrModell: HarFigurer {
     }
 
     /// Leken er over på denne telefonen
-    func slipp() { kobling.slipp(); d = nil; sist = [:]; sender = false; avvikFra = 0 }
+    func slipp() { kobling.slipp(); hvaNaa.nullstill(); driver?.cancel(); driver = nil; d = nil; sist = [:]; sender = false; avvikFra = 0 }
 
     func naaMs() -> Double { Date().timeIntervalSince1970 * 1000 + avvik }
 
     /// Rommet når det er hentet og viser Gris – ellers skjermen nettsiden sendte
     private func bygg() {
+        hvaNaa.oppdater(koblet: kobling.direkte)
         let ny: GrData
         if let t = kobling.tilstand("gris") {
             // Bare et nytt svar sier noe om klokka: et gammelt svar bygd på nytt ville flyttet halmstrået
             if t.naa > 0 && t.naa != avvikFra { avvikFra = t.naa; avvik = t.naa - Date().timeIntervalSince1970 * 1000 }
             ny = GrData(rom: t, hoder: kobling.hoder)
+            driv()
         } else if !sist.isEmpty {
             ny = GrData(sist)
             if ny.naa > 0 { avvik = ny.naa - Date().timeIntervalSince1970 * 1000 }
         } else { return }
         d = ny
+    }
+
+    /// Driver klokka: hvert 0,7 sekund sjekkes det om vinduet for bytte, nesa eller pausen er ute. Serveren sjekker
+    /// selv før den gjør noe. De som ikke er vert, venter halvannet sekund ekstra, så verten rekker først.
+    private func driv() {
+        guard driver == nil else { return }
+        driver = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(700))
+                guard !Task.isCancelled, let m = self else { return }
+                guard let t = m.kobling.tilstand("gris"), let s = t.spill, s["fase"]?.tekst != "slutt" else { m.driver = nil; return }
+                guard let v = s["vinduer"] else { continue }
+                let naa: Double = m.naaMs() - (t.jegErVert ? 0 : 1500)
+                let fase: String = s["fase"]?.tekst ?? ""
+                var ved: Double = 0
+                var vindu: Double = 0
+                if fase == "send" { ved = s["sendVed"]?.tall ?? 0; vindu = v["bytt"]?.tall ?? 0 }
+                else if fase == "nese" { ved = s["neseVed"]?.tall ?? 0; vindu = v["nese"]?.tall ?? 0 }
+                else if fase == "ferdig" { ved = s["ferdigVed"]?.tall ?? 0; vindu = v["pause"]?.tall ?? 0 }
+                guard ved > 0, vindu > 0, naa - ved >= vindu else { continue }
+                let handling: [String: Any] = ["handling": "gr-tikk"]
+                _ = try? await m.kobling.rom.gjor(handling)
+            }
+        }
     }
 
     /// Kortet du sender til venstre – rett til rommet. Det glir ut med én gang; serveren bekrefter.
@@ -169,7 +199,7 @@ final class GrModell: HarFigurer {
         }
     }
 
-    /// Stua og Mer: nettsidens egne knapper
+    /// Stua og Mer i topplinjen: rommets egne knapper, som nettsiden fortsatt eier
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
         kobling.trykkNett(g, attrs)

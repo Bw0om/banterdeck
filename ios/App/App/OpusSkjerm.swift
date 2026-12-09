@@ -97,7 +97,7 @@ final class OpModell {
     /// Stua og Mer: nettsidens egne knapper
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
-        kobling.trykkNett(g, attrs)
+        kobling.trykkNett(g, attrs)   // Stua og Mer i topplinjen: rommets egne knapper
     }
 }
 
