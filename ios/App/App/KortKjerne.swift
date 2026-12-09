@@ -65,18 +65,30 @@ enum Blokk {
 
     /// Benken med alle i rommet. `oppe`: hvem som har rukket opp hånda (nil = alle). `oi` får det overraskede fjeset,
     /// og med `flat` ser de andre uimponert ut. `tall`: merkelappen over hodet.
-    static func benk(_ k: LekKontekst, status: String = "", oppe: Set<String>? = nil, oi: String? = nil, flat: Bool = false, tall: [String: String] = [:], stol: String? = nil) -> [String: Any] {
+    /// `oier`: flere overraskede på én gang. `bombe`: {id, bom, start, smell} – bomba over hodet til den som har den.
+    static func benk(_ k: LekKontekst, status: String = "", oppe: Set<String>? = nil, oi: String? = nil, flat: Bool = false, tall: [String: String] = [:], stol: String? = nil,
+                     oier: [String] = [], bombe: [String: Any]? = nil) -> [String: Any] {
+        var alleOi: Set<String> = Set(oier)
+        if let oi { alleOi.insert(oi) }
         var folk: [[String: Any]] = []
         for p in k.t.spillere {
-            let erOi: Bool = p.id == oi
-            let uttrykk: String = erOi ? "oi" : (flat && oi != nil ? "flat" : "")
+            let erOi: Bool = alleOi.contains(p.id)
+            let uttrykk: String = erOi ? "oi" : (flat && !alleOi.isEmpty ? "flat" : "")
             let erOppe: Bool = oppe == nil || oppe?.contains(p.id) == true || p.id == stol
             var f: [String: Any] = [:]
             f["id"] = p.id; f["navn"] = k.duNavn(p.id); f["oppe"] = erOppe; f["stol"] = p.id == stol; f["oi"] = erOi
             f["tall"] = tall[p.id] ?? ""; f["png"] = k.png(p.id, uttrykk)
             folk.append(f)
         }
-        return ["type": "benk", "status": status, "folk": folk]
+        var b: [String: Any] = ["type": "benk", "status": status, "folk": folk]
+        if let bombe { b["bombe"] = bombe }
+        return b
+    }
+    /// Én linje per person: navn, hva hen gjorde, og utfallet (grønt når `rett`)
+    static func liste(_ rader: [(navn: String, mellom: String, tekst: String, rett: Bool)]) -> [String: Any] {
+        var ut: [[String: Any]] = []
+        for r in rader { ut.append(["navn": r.navn, "mellom": r.mellom, "tekst": r.tekst, "rett": r.rett]) }
+        return ["type": "liste", "rader": ut]
     }
 
     /// To sider mot hverandre, med hvem som står på hver (Enten eller)
@@ -124,7 +136,7 @@ protocol KortLek {
 
 enum KortLeker {
     /// Lekene som leser rommet selv. Resten av kortlekene tegnes fortsatt av blokkene nettsiden sender.
-    static let alle: [KortLek.Type] = [JegHarAldri.self, EntenEller.self]
+    static let alle: [KortLek.Type] = [JegHarAldri.self, EntenEller.self, RyggMotRygg.self, NodtEllerSannhet.self, Kategorier.self]
 
     static func finn(_ k: LekKontekst) -> (lek: KortLek.Type, blokker: [[String: Any]])? {
         // Slutten på bunken (oppsummering og «Hva nå?») bygger nettsiden

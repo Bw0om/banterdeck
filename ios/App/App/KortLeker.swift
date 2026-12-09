@@ -3,6 +3,14 @@ import Foundation
 /// Kortlekene som leser rommet selv. Hver lek er bare domenet sitt (se KortKjerne.swift): hvilke blokker rommet gir,
 /// og hva et trykk betyr. Tekstene og reglene er de samme som nettsidens (rom.js), så TV-en og telefonene sier det samme.
 
+/// Deler den faste starten («Jeg har aldri», «Hvem av dere») fra resten av kortet, så selve påstanden blir stor
+private func delStart(_ tekst: String, _ starter: [String], ellers: String) -> (pre: String, rest: String) {
+    for start in starter where tekst.lowercased().hasPrefix(start.lowercased() + " ") {
+        return (String(tekst.prefix(start.count)), String(tekst.dropFirst(start.count + 1)))
+    }
+    return (ellers, tekst)
+}
+
 /// Jeg har aldri: alle svarer i hemmelighet, så snus svarene samtidig (aldriSpill i rom.js)
 enum JegHarAldri: KortLek {
     static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
@@ -14,12 +22,8 @@ enum JegHarAldri: KortLek {
 
         // Kortet uten «Jeg har aldri» foran – det står over teksten, så selve påstanden blir stor
         func kortet(liten: Bool) -> [String: Any] {
-            let tekst: String = k.s["kort"]?["t"]?.tekst ?? ""
-            var pre: String = T("Jeg har aldri", "Never have I ever"), rest = tekst
-            for start in ["Jeg har aldri ", "Never have I ever "] where tekst.lowercased().hasPrefix(start.lowercased()) {
-                pre = String(tekst.prefix(start.count - 1)); rest = String(tekst.dropFirst(start.count))
-            }
-            return Blokk.kort(rest, pre: pre + " …", tag: k.s["kort"]?["k"]?.tekst ?? "", liten: liten)
+            let del = delStart(k.s["kort"]?["t"]?.tekst ?? "", ["Jeg har aldri", "Never have I ever"], ellers: T("Jeg har aldri", "Never have I ever"))
+            return Blokk.kort(del.rest, pre: del.pre + " …", tag: k.s["kort"]?["k"]?.tekst ?? "", liten: liten)
         }
 
         if !avslort {
@@ -200,6 +204,299 @@ enum EntenEller: KortLek {
         case "ee-forsvar":
             if let med = attrs["med"], !med.isEmpty { return ["handling": "ee-forsvar", "med": med] }
             return ["handling": "ee-forsvar"]
+        default: return nil
+        }
+    }
+}
+
+/// Rygg mot rygg: to peker i hemmelighet på seg selv eller den andre, resten gjetter (rrSpill i rom.js)
+enum RyggMotRygg: KortLek {
+    static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
+        guard let r = k.s["rr"], r.objekt != nil else { return nil }
+        let T = k.T
+        let a: String = r["a"]?.tekst ?? "", b: String = r["b"]?.tekst ?? "", jeg: String = k.meg
+        let iPar: Bool = jeg == a || jeg == b
+        let annen: String = jeg == a ? b : a
+        let svarer: Bool = (r["fase"]?.tekst ?? "svar") == "svar"
+        let res: JSONVerdi? = r["resultat"]
+        let harFasit: Bool = res?["fasit"]?.tekst != nil
+        let enige: Bool = res?["enige"]?.bool ?? false
+        let mitt: String = r["mitt"]?.tekst ?? ""
+        let gjettere = k.t.spillere.filter { $0.id != a && $0.id != b }
+        var ut: [[String: Any]] = []
+
+        var chip: String
+        if svarer { chip = iPar ? T("Rygg mot rygg", "Back to back") : T("Gjett", "Guess") }
+        else if harFasit { chip = enige ? T("Enige!", "Agreed!") : T("Uenige!", "Disagreed!") }
+        else { chip = T("Snudd!", "Flipped!") }
+        let nr: String = T("Rygg mot rygg · kort ", "Back to back · card ") + "\(k.pos + 1)" + T(" av ", " of ") + "\(k.antall)"
+        ut.append(Blokk.topp(nr, chip, gul: !svarer, frist: svarer ? (k.s["frist"]?.tall ?? 0) : 0))
+
+        let del = delStart(k.s["kort"]?["t"]?.tekst ?? "", ["Hvem av dere", "Which of you", "Who of you"], ellers: T("Hvem av dere", "Which of you"))
+        let paret: String = iPar ? "" : k.navn(a) + T(" og ", " and ") + k.navn(b) + ": "
+        ut.append(Blokk.kort(del.rest, pre: paret + del.pre + " …"))
+
+        if svarer {
+            let pekt = k.ider(r["harPekt"]), gjettet = k.ider(r["harGjettet"])
+            var status: String = "\(pekt.count)" + T(" av 2 har pekt", " of 2 pointed")
+            if !gjettere.isEmpty { status += " · \(gjettet.count)" + T(" av ", " of ") + "\(gjettere.count)" + T(" har gjettet", " guessed") }
+            if iPar {
+                ut.append(Blokk.tekst(T("Snu ryggen til ", "Turn your back to ") + k.navn(annen) + T(". Ikke se – pek i hemmelighet.", ". No peeking – point in secret.")))
+                ut.append(Blokk.rad([
+                    Blokk.knapp("rr-pek", T("Meg", "Me"), under: T("Pek på", "Point at"), attrs: ["v": jeg], paa: mitt == jeg),
+                    Blokk.knapp("rr-pek", k.navn(annen), under: T("Pek på", "Point at"), attrs: ["v": annen], paa: mitt == annen)
+                ]))
+                var hint: String
+                if !mitt.isEmpty { hint = T("Pekt. ", "Pointed. ") + k.navn(annen) + T(" ser ikke hva du valgte – og du ser ikke hva hen valgte.", " can’t see your pick – and you can’t see theirs.") }
+                else if !gjettere.isEmpty { hint = T("De andre gjetter hva dere peker på.", "The others are guessing what you point at.") }
+                else { hint = T("Blir dere enige?", "Will you agree?") }
+                ut.append(Blokk.tekst(hint))
+            } else {
+                ut.append(Blokk.tekst(T("Hva tror du de to peker på? Gjetter du feil, drikker du én.", "What do you think the two point at? Guess wrong and you drink one.")))
+                ut.append(Blokk.rad([
+                    Blokk.knapp("rr-gjett", k.navn(a), under: T("Begge peker på", "Both point at"), attrs: ["v": a], paa: mitt == a),
+                    Blokk.knapp("rr-gjett", k.navn(b), under: T("Begge peker på", "Both point at"), attrs: ["v": b], paa: mitt == b),
+                    Blokk.knapp("rr-gjett", T("De blir uenige", "They disagree"), under: T("Peker på hver sin", "Each points at someone else"), attrs: ["v": "uenig"], paa: mitt == "uenig")
+                ]))
+                ut.append(Blokk.tekst(mitt.isEmpty ? T("Ingen ser hva du gjetter før de to har pekt.", "Nobody sees your guess until the two have pointed.")
+                                                   : T("Gjettet – hodet ditt reiser seg. Du kan bytte til tiden er ute.", "Guessed – your head rises. You can change until time is up.")))
+            }
+            if k.vert && (!pekt.isEmpty || !gjettet.isEmpty) { ut.append(Blokk.knapp("avslor", T("Snu dem nå", "Turn them now"), stil: "link")) }
+            ut.append(Blokk.benk(k, status: status, oppe: Set([a, b] + gjettet)))
+            return ut
+        }
+
+        // Snudd: dommen, og hvem som gjettet hva
+        let pa: String = res?["pa"]?.tekst ?? "", pb: String = res?["pb"]?.tekst ?? ""
+        let mangler = k.ider(res?["mangler"]), feil = k.ider(res?["feil"])
+        func selv(_ id: String) -> String { id == jeg ? T("deg selv", "yourself") : T("seg selv", "themself") }
+        func paa(_ hvem: String, _ pekte: String) -> String { pekte == hvem ? selv(hvem) : (pekte == jeg ? T("deg", "you") : k.navn(pekte)) }
+        if !harFasit {
+            var navnene: [String] = []
+            for id in mangler { navnene.append(k.duNavn(id)) }
+            ut.append(Blokk.dom(navnene.joined(separator: T(" og ", " and ")) + T(" pekte ikke", " didn’t point"), stil: "tom",
+                                over: T("Snudd", "Flipped"), under: T("Glemte du det? Én slurk.", "Forgot? One sip.")))
+        } else if enige {
+            ut.append(Blokk.dom(T("Begge pekte på ", "Both pointed at ") + (pa == jeg ? T("deg", "you") : k.navn(pa)), stil: "enige",
+                                over: T("Enige!", "Agreed!"), under: k.duNavn(pa) + (pa == jeg ? T(" drikker én.", " drink one.") : T(" drikker én.", " drinks one."))))
+        } else {
+            let tittel: String = k.duNavn(a) + T(" pekte på ", " pointed at ") + paa(a, pa) + ", " + k.duNavn(b) + T(" på ", " at ") + paa(b, pb)
+            ut.append(Blokk.dom(tittel, stil: "uenige", over: T("Uenige!", "Disagreed!"),
+                                under: T("Dere kjenner ikke hverandre så godt som dere tror. Begge drikker én.", "You don’t know each other as well as you think. Both drink one.")))
+        }
+        var rader: [(navn: String, mellom: String, tekst: String, rett: Bool)] = []
+        for p in gjettere {
+            guard let g = res?["gjett"]?[p.id]?.tekst, !g.isEmpty else { continue }
+            let bom: Bool = feil.contains(p.id)
+            let utfall: String = harFasit ? (bom ? T("Drikk én", "Drink one") : T("Riktig", "Right")) : ""
+            rader.append((k.duNavn(p.id), T("gjettet ", "guessed ") + (g == "uenig" ? T("uenige", "disagree") : k.navn(g)), utfall, !bom))
+        }
+        if !rader.isEmpty { ut.append(Blokk.liste(rader)) }
+        var videre: String = T("Til oppsummeringen", "To the recap")
+        if k.pos + 1 < k.antall {
+            let alle = k.t.spillere
+            var neste: String = k.navn(a)
+            if alle.count > 2, let bi = alle.firstIndex(where: { $0.id == b }) { neste = alle[(bi + 1) % alle.count].navn }
+            videre = T("Neste par: ", "Next pair: ") + k.navn(b) + T(" og ", " and ") + neste
+        }
+        ut.append(Blokk.videre(k, videre))
+        ut.append(Blokk.benk(k, oier: harFasit && !enige ? [a, b] : mangler))
+        return ut
+    }
+
+    static func handling(_ g: String, _ attrs: [String: String], _ k: LekKontekst) -> [String: Any]? {
+        guard g == "rr-pek" || g == "rr-gjett", let v = attrs["v"], !v.isEmpty else { return nil }
+        return ["handling": g, "v": v, "_lyd": "pop"]
+    }
+}
+
+/// Nødt eller sannhet: én i stolen velger, gjør det, og de andre dømmer (nsSpill i rom.js)
+enum NodtEllerSannhet: KortLek {
+    static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
+        guard let r = k.s["ns"], r.objekt != nil else { return nil }
+        let T = k.T
+        let hvem: String = r["hvem"]?.tekst ?? "", jeg: String = k.meg
+        let iStol: Bool = jeg == hvem
+        let han: String = k.navn(hvem)
+        let fase: String = r["fase"]?.tekst ?? "velg"
+        let nodt: Bool = r["valg"]?.tekst == "nodt"
+        let res: JSONVerdi? = r["resultat"]
+        let feig: Bool = res?["feig"]?.bool ?? false, juks: Bool = res?["juks"]?.bool ?? false
+        let mitt: String = r["mitt"]?.tekst ?? ""
+        let dommere = k.t.spillere.filter { $0.id != hvem }
+        let stemt = k.ider(r["harStemt"])
+        var ut: [[String: Any]] = []
+
+        var chip: String
+        switch fase {
+        case "velg": chip = iStol ? T("Du i stolen", "You’re up") : han + T(" i stolen", " is up")
+        case "avslort": chip = feig ? T("Feig!", "Chicken!") : juks ? T("Juks!", "Cheat!") : T("Godkjent!", "Approved!")
+        default: chip = nodt ? T("Nødt", "Dare") : T("Sannhet", "Truth")
+        }
+        let nr: String = T("Nødt eller sannhet · kort ", "Truth or dare · card ") + "\(k.pos + 1)" + T(" av ", " of ") + "\(k.antall)"
+        ut.append(Blokk.topp(nr, chip, gul: fase == "velg" || fase == "avslort", frist: k.s["frist"]?.tall ?? 0))
+
+        func kortet(liten: Bool) -> [String: Any] {
+            var pre: String = (nodt ? T("Nødt for ", "Dare for ") : T("Sannhet for ", "Truth for ")) + (iStol ? T("deg", "you") : han)
+            if r["auto"]?.bool == true { pre += T(" · appen valgte", " · the app picked") }
+            return Blokk.kort(k.s["kort"]?["t"]?.tekst ?? "", pre: pre, stil: nodt ? "nodt" : "sannhet", liten: liten)
+        }
+
+        if fase == "velg" {
+            if iStol {
+                ut.append(Blokk.tekst(T("Du sitter i stolen.\nHva tør du?", "You’re in the hot seat.\nWhat do you dare?"), "stor"))
+                ut.append(Blokk.rad([
+                    Blokk.knapp("ns-velg", T("Nødt", "Dare"), under: T("Gjør noe – foran alle", "Do something – in front of everyone"), attrs: ["v": "nodt"], stil: "nodt"),
+                    Blokk.knapp("ns-velg", T("Sannhet", "Truth"), under: T("Svar ærlig – høyt", "Answer honestly – out loud"), attrs: ["v": "sannhet"], stil: "sann")
+                ]))
+                ut.append(Blokk.tekst(T("Velger du ikke før klokka er ute, velger appen for deg.", "If you don’t pick before time runs out, the app picks for you.")))
+            } else {
+                ut.append(Blokk.tekst(han + T(" sitter i stolen.", " is in the hot seat."), "stor"))
+                ut.append(Blokk.tekst(T("Hen velger nødt eller sannhet. Så blir du dommer.", "They pick truth or dare. Then you judge.")))
+                if k.vert {
+                    ut.append(Blokk.knapp("ns-velg", T("Velg nødt for ", "Pick dare for ") + han, attrs: ["v": "nodt"], stil: "link"))
+                    ut.append(Blokk.knapp("ns-velg", T("Velg sannhet for ", "Pick truth for ") + han, attrs: ["v": "sannhet"], stil: "link"))
+                }
+            }
+            ut.append(Blokk.benk(k, status: iStol ? T("Alle ser på deg", "Everyone’s looking at you") : T("Alle venter på ", "Everyone waits for ") + han, oppe: [], stol: hvem))
+            return ut
+        }
+        if fase == "gjor" {
+            ut.append(kortet(liten: false))
+            if iStol || k.vert {
+                ut.append(Blokk.knapp("ns-ferdig", iStol ? T("Ferdig – la dem dømme", "Done – let them judge") : T("Ferdig – la dem dømme ", "Done – judge ") + han, stil: "stor"))
+                ut.append(Blokk.knapp("ns-feig", iStol ? T("Feig ut · drikk 3", "Chicken out · drink 3") : han + T(" feiget ut · drikker 3", " chickened out · drinks 3"), stil: "nei"))
+            } else {
+                ut.append(Blokk.tekst(han + (nodt ? T(" gjør det nå. Når hen er ferdig, dømmer du.", " is doing it now. When they’re done, you judge.")
+                                                  : T(" svarer nå. Når hen er ferdig, dømmer du.", " is answering now. When they’re done, you judge."))))
+            }
+            ut.append(Blokk.benk(k, status: han + (nodt ? T(" gjør det nå", " is doing it") : T(" svarer nå", " is answering")), oppe: [], stol: hvem))
+            return ut
+        }
+        if fase == "dom" {
+            ut.append(kortet(liten: true))
+            if iStol {
+                ut.append(Blokk.tekst(T("De andre dømmer deg nå …", "The others are judging you …"), "stor"))
+                ut.append(Blokk.knapp("ns-feig", T("Feig ut likevel · drikk 3", "Chicken out anyway · drink 3"), stil: "nei"))
+            } else {
+                ut.append(Blokk.tekst(nodt ? T("Du er dommer. Gjorde ", "You’re the judge. Did ") + han + T(" det skikkelig?", " really do it?")
+                                           : T("Du er dommer. Tror du på ", "You’re the judge. Do you believe ") + han + "?"))
+                ut.append(Blokk.rad([
+                    Blokk.knapp("ns-stem", T("Godkjent", "Approved"), under: nodt ? T("Det telte", "That counts") : T("Jeg tror deg", "I believe it"), attrs: ["v": "ja"], stil: "ja", paa: mitt == "ja"),
+                    Blokk.knapp("ns-stem", T("Juks!", "Cheat!"), under: nodt ? T("Det der telte ikke", "That didn’t count") : T("Det er løgn", "That’s a lie"), attrs: ["v": "nei"], stil: "nei", paa: mitt == "nei")
+                ]))
+                ut.append(Blokk.tekst(mitt.isEmpty ? T("Flertallet bestemmer. Likt = godkjent.", "The majority decides. A tie = approved.")
+                                                   : T("Dømt. Ingen ser hva du stemte før alle har stemt.", "Judged. Nobody sees your vote until everyone has voted.")))
+            }
+            if k.vert && !stemt.isEmpty { ut.append(Blokk.knapp("avslor", T("Døm nå", "Judge now"), stil: "link")) }
+            ut.append(Blokk.benk(k, status: "\(stemt.count)" + T(" av ", " of ") + "\(dommere.count)" + T(" har dømt", " judged"), oppe: Set(stemt), stol: hvem))
+            return ut
+        }
+
+        // Dommen
+        let ja = Int(res?["ja"]?.tall ?? 0), nei = Int(res?["nei"]?.tall ?? 0)
+        ut.append(kortet(liten: true))
+        if feig {
+            ut.append(Blokk.dom(k.duNavn(hvem) + (iStol ? T(" drikker 3", " drink 3") : T(" drikker 3", " drinks 3")), stil: "feig",
+                                over: T("Feig!", "Chicken!"), under: T("Alle så det. Neste gang tør du.", "Everyone saw it. Next time you’ll dare.")))
+        } else if juks {
+            ut.append(Blokk.dom(k.duNavn(hvem) + (iStol ? T(" drikker 2", " drink 2") : T(" drikker 2", " drinks 2")), stil: "uenige",
+                                over: T("Juks · ", "Cheat · ") + "\(nei)" + T(" mot ", " to ") + "\(ja)", under: T("Det der telte ikke, mener flertallet.", "That didn’t count, says the majority.")))
+        } else {
+            var tittel: String
+            if nodt { tittel = iStol ? T("Du klarte det!", "You did it!") : han + T(" klarte det!", " did it!") }
+            else { tittel = iStol ? T("De tror deg", "They believe you") : T("Vi tror på ", "We believe ") + han }
+            let over: String = T("Godkjent", "Approved") + (ja + nei > 0 ? " · \(ja)" + T(" mot ", " to ") + "\(nei)" : "")
+            ut.append(Blokk.dom(tittel, stil: "enige", over: over, under: iStol ? T("Du slipper å drikke.", "You don’t drink.") : han + T(" slipper å drikke.", " doesn’t drink.")))
+        }
+        var rader: [(navn: String, mellom: String, tekst: String, rett: Bool)] = []
+        for p in dommere {
+            guard let st = res?["stemmer"]?[p.id]?.tekst, !st.isEmpty else { continue }
+            rader.append((k.duNavn(p.id), "", st == "nei" ? T("Juks", "Cheat") : T("Godkjent", "Approved"), st != "nei"))
+        }
+        if !rader.isEmpty { ut.append(Blokk.liste(rader)) }
+        var videre: String = T("Til oppsummeringen", "To the recap")
+        if k.pos + 1 < k.antall {
+            let alle = k.t.spillere
+            var neste: String = ""
+            if let hi = alle.firstIndex(where: { $0.id == hvem }) {
+                let p = alle[(hi + 1) % alle.count]
+                neste = p.id == jeg ? T("deg", "you") : p.navn
+            }
+            videre = T("Neste i stolen: ", "Next in the hot seat: ") + neste
+        }
+        ut.append(Blokk.videre(k, videre))
+        ut.append(Blokk.benk(k, stol: hvem, oier: feig || juks ? [hvem] : []))
+        return ut
+    }
+
+    static func handling(_ g: String, _ attrs: [String: String], _ k: LekKontekst) -> [String: Any]? {
+        switch g {
+        case "ns-velg":
+            guard let v = attrs["v"], v == "nodt" || v == "sannhet" else { return nil }
+            return ["handling": g, "v": v, "_lyd": "pop"]
+        case "ns-stem":
+            guard let v = attrs["v"], v == "ja" || v == "nei" else { return nil }
+            return ["handling": g, "v": v, "_lyd": "pop"]
+        case "ns-ferdig", "ns-feig": return ["handling": g, "_lyd": "pop"]
+        default: return nil
+        }
+    }
+}
+
+/// Kategorier: bomba går rundt til den smeller – den som sitter med den, drikker (kbSpill i rom.js).
+/// Selve smellet meldes fortsatt av nettsiden (klokka der), her vises og sendes bare bomba.
+enum Kategorier: KortLek {
+    static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
+        guard let b = k.s["kb"], b.objekt != nil else { return nil }
+        let T = k.T
+        let holder: String = b["holder"]?.tekst ?? "", jeg: String = k.meg
+        let har: Bool = holder == jeg
+        let han: String = k.navn(holder)
+        let bom: Bool = b["fase"]?.tekst == "bom"
+        let protest = k.ider(b["protest"])
+        var ut: [[String: Any]] = []
+
+        let chip: String = bom ? "BOM!" : har ? T("Din tur!", "Your turn!") : han + T(" har bomba", " has the bomb")
+        let nr: String = T("Kategorier · kort ", "Categories · card ") + "\(k.pos + 1)" + T(" av ", " of ") + "\(k.antall)"
+        ut.append(Blokk.topp(nr, chip, gul: !bom && !har))
+        ut.append(Blokk.kort(k.s["kort"]?["t"]?.tekst ?? "", pre: T("Kategori", "Category")))
+
+        let svar = Int(b["svar"]?.tall ?? 0)
+        let bombe: [String: Any] = ["id": holder, "bom": bom, "start": NSNumber(value: b["start"]?.tall ?? 0), "smell": NSNumber(value: b["smell"]?.tall ?? 0)]
+        let benk = Blokk.benk(k, status: svar > 0 ? "\(svar)" + T(" svar", " answers") : "", oier: bom ? [holder] : [], bombe: bombe)
+
+        if bom {
+            let n = Int(b["resultat"]?["svar"]?.tall ?? 0)
+            ut.append(Blokk.dom(har ? T("Du drikker 2", "You drink 2") : han + T(" drikker 2", " drinks 2"), stil: "uenige", over: "BOM! · \(n)" + T(" svar", " answers")))
+            ut.append(Blokk.videre(k, k.pos + 1 >= k.antall ? T("Til oppsummeringen", "To the recap") : T("Ny kategori", "New category")))
+            ut.append(benk)
+            return ut
+        }
+        var sagt: [String: Any]? = nil
+        if !protest.isEmpty {
+            var navnene: [String] = []
+            for id in protest { navnene.append(id == jeg ? T("du", "you") : k.navn(id)) }
+            sagt = Blokk.tekst(T("Sagt før!", "Said before!") + " " + navnene.joined(separator: ", "), "merk")
+        }
+        if har {
+            ut.append(Blokk.knapp("kb-send", T("Sagt!", "Said it!"), under: T("Send bomba →", "Pass the bomb →"), attrs: ["fra": holder], stil: "stor"))
+            if let sagt { ut.append(sagt) }
+        } else {
+            if let sagt { ut.append(sagt) }
+            if !protest.contains(jeg) { ut.append(Blokk.knapp("kb-protest", T("Sagt før!", "Said before!"), stil: "nei")) }
+            if k.vert { ut.append(Blokk.knapp("kb-send", T("Send for ", "Pass for ") + han, attrs: ["fra": holder], stil: "link")) }
+        }
+        ut.append(benk)
+        return ut
+    }
+
+    static func handling(_ g: String, _ attrs: [String: String], _ k: LekKontekst) -> [String: Any]? {
+        switch g {
+        case "kb-send":
+            guard let fra = attrs["fra"], !fra.isEmpty else { return nil }
+            return ["handling": g, "fra": fra, "_lyd": "pop"]
+        case "kb-protest": return ["handling": g, "_lyd": "womp"]
         default: return nil
         }
     }
