@@ -281,10 +281,11 @@ const isCurrent = (href: string) => {
   <ClientRouter />
   <script is:inline>
     /* Appen: sidene ligger i app-pakken, men rommet, kontoen og Pluss bor på serveren.
-       Alle kall til /api/… sendes derfor til mittvors.no (serveren slipper appen inn, se src/middleware.ts). */
+       Alle kall til /api/… sendes derfor til serveren hos Cloudflare (den slipper appen inn, se src/middleware.ts).
+       Adressen er Cloudflare sin egen til www.mittvors.no peker dit – da er det samme server, og adressen kan byttes tilbake. */
     if (window.__MV_APP__ && !window.__mvFetch) {
       window.__mvFetch = true;
-      window.__MV_API = 'https://www.mittvors.no';
+      window.__MV_API = 'https://mittvors-nett.mittvors-sky.workers.dev';
       window.__MV_ORIGIN = 'https://www.mittvors.no';   // lenker som deles og innloggingslenker peker på nettet, ikke capacitor://localhost
       var mvFetch = window.fetch;
       window.fetch = function (u, o) {
