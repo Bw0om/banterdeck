@@ -5,6 +5,7 @@ import { rpc } from './spilt';
 import { etterpaa } from './etterpaa';
 import { laasOppForKveld } from './pynt.js';
 import { kveldInn } from './lovbok';
+import { kveldskroner, nyLeilighet, KRONER } from './leilighet.js';
 
 /** Etter kvelden: tell kvelden på hver konto, og lås opp pynt etter kåringene. Det nye vises i oppsummeringen. */
 export async function delUtPynt(kode: string, data: any) {
@@ -20,8 +21,18 @@ export async function delUtPynt(kode: string, data: any) {
       const fikk: any = await rpc('pynt_laas_opp', { p_user: p.konto, p_ider: ider });
       if (Array.isArray(fikk) && fikk.length) nyPynt[p.id] = fikk;
     }
-    const r: any = await endreRom(kode, (d) => { d.pyntDelt = true; if (Object.keys(nyPynt).length) d.nyPynt = nyPynt; return { ok: true }; });
-    if (!r.feil && Object.keys(nyPynt).length) await varsle(kode, r.versjon);
+    // Vorskroner for kvelden: noe for hver lek, litt ekstra til vinneren – bare når minst tre var med, og med tak per dag
+    const kroner: Record<string, number> = {};
+    const leker = (data.historikk || []).length, vinner = data.kveld && data.kveld.vinner;
+    for (const p of med) {
+      const sum = kveldskroner(leker, data.spillere.length, p.id === vinner);
+      if (!sum) continue;
+      try { const fikk = Number(await rpc('vorskroner_gi', { p_user: p.konto, p_sum: sum, p_tak: KRONER.dagstak, p_start: nyLeilighet() })) || 0; if (fikk) kroner[p.id] = fikk; }
+      catch { /* leilighetene bor bare hos Cloudflare */ }
+    }
+    const nytt = Object.keys(nyPynt).length > 0 || Object.keys(kroner).length > 0;
+    const r: any = await endreRom(kode, (d) => { d.pyntDelt = true; if (Object.keys(nyPynt).length) d.nyPynt = nyPynt; if (Object.keys(kroner).length) d.kroner = kroner; return { ok: true }; });
+    if (!r.feil && nytt) await varsle(kode, r.versjon);
   } catch (e) { console.warn('Pynt ble ikke delt ut:', (e as Error).message); }
 }
 

@@ -256,6 +256,82 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
     return true;
   },
 
+  // ---------- leiligheten: det kontoen eier, vorskronene, besøk og liker ----------
+  /** Leiligheten til kontoen. Finnes den ikke, lages den med startpakken (p_start) – uten startpakke er svaret null. */
+  async leilighet_hent(db, a) {
+    const les = () => db.prepare('SELECT pid, saldo, eid, data, versjon, besok, liker FROM leilighet WHERE user_id = ?').bind(a.p_user).first<any>();
+    let r = await les();
+    if (!r && a.p_start) {
+      const t = naa();
+      await db.prepare('INSERT INTO leilighet (user_id, pid, saldo, eid, laget, oppdatert) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (user_id) DO NOTHING')
+        .bind(a.p_user, nyKode(12).toLowerCase(), Number(a.p_start.saldo) || 0, JSON.stringify(a.p_start.eid || {}), t, t).run();
+      r = await les();
+    }
+    return r ? { pid: r.pid, saldo: r.saldo, eid: json(r.eid, {}), data: json(r.data, null), versjon: r.versjon, besok: r.besok, liker: r.liker } : null;
+  },
+  /** Skriver leiligheten hvis ingen andre har skrevet siden den ble lest (p_versjon). false = les på nytt og prøv igjen. */
+  async leilighet_skriv(db, a) {
+    const r = await db.prepare('UPDATE leilighet SET saldo = ?, eid = ?, data = ?, versjon = versjon + 1, oppdatert = ? WHERE user_id = ? AND versjon = ?')
+      .bind(Number(a.p_saldo) || 0, JSON.stringify(a.p_eid || {}), JSON.stringify(a.p_data || null), naa(), a.p_user, Number(a.p_versjon) || 0).run();
+    return r.meta.changes > 0;
+  },
+  /** En annens leilighet. Besøket telles én gang per gjest per dag, og aldri når du ser på din egen. */
+  async leilighet_vis(db, a) {
+    const r = await db.prepare('SELECT l.user_id, l.pid, l.data, l.besok, l.liker, p.brukernavn FROM leilighet l LEFT JOIN profiler p ON p.user_id = l.user_id WHERE l.pid = ? AND l.data IS NOT NULL')
+      .bind(String(a.p_pid || '')).first<any>();
+    if (!r) return null;
+    let besok = r.besok;
+    if (a.p_gjest && a.p_gjest !== r.user_id) {
+      const ny = await db.prepare('INSERT INTO leilighet_besok (eier, gjest, dag) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(r.user_id, a.p_gjest, naa().slice(0, 10)).run();
+      if (ny.meta.changes > 0) { await db.prepare('UPDATE leilighet SET besok = besok + 1 WHERE user_id = ?').bind(r.user_id).run(); besok++; }
+    }
+    const likt = !!(a.p_gjest && await db.prepare('SELECT 1 FROM leilighet_liker WHERE eier = ? AND gjest = ?').bind(r.user_id, a.p_gjest).first());
+    return { pid: r.pid, navn: r.brukernavn || '', data: json(r.data, null), besok, liker: r.liker, likt, min: a.p_gjest === r.user_id };
+  },
+  /** Lik eller slutt å like en leilighet (ikke din egen). */
+  async leilighet_lik(db, a) {
+    const r = await db.prepare('SELECT user_id, liker FROM leilighet WHERE pid = ?').bind(String(a.p_pid || '')).first<any>();
+    if (!r || !a.p_gjest || r.user_id === a.p_gjest) return null;
+    const bort = await db.prepare('DELETE FROM leilighet_liker WHERE eier = ? AND gjest = ?').bind(r.user_id, a.p_gjest).run();
+    if (bort.meta.changes > 0) { await db.prepare('UPDATE leilighet SET liker = max(0, liker - 1) WHERE user_id = ?').bind(r.user_id).run(); return { liker: Math.max(0, r.liker - 1), likt: false }; }
+    await db.prepare('INSERT INTO leilighet_liker (eier, gjest, tid) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(r.user_id, a.p_gjest, naa()).run();
+    await db.prepare('UPDATE leilighet SET liker = liker + 1 WHERE user_id = ?').bind(r.user_id).run();
+    return { liker: r.liker + 1, likt: true };
+  },
+  /** Leiligheter å besøke: de i lobbyen (p_pider), noen tilfeldige, de mest besøkte og de minst besøkte. Aldri din egen. */
+  async leilighet_liste(db, a) {
+    const fra = 'SELECT l.pid, l.besok, l.liker, p.brukernavn FROM leilighet l JOIN profiler p ON p.user_id = l.user_id WHERE l.data IS NOT NULL AND p.brukernavn IS NOT NULL AND l.user_id != ?';
+    const ut = (r: any) => ({ pid: r.pid, navn: r.brukernavn, besok: r.besok, liker: r.liker });
+    const u = String(a.p_user || ''), pider: string[] = (Array.isArray(a.p_pider) ? a.p_pider : []).map(String).slice(0, 16);
+    const [tilf, pop, lite, lobby] = await Promise.all([
+      db.prepare(fra + ' ORDER BY random() LIMIT 8').bind(u).all<any>(),
+      db.prepare(fra + ' AND l.besok > 0 ORDER BY l.besok DESC LIMIT 8').bind(u).all<any>(),
+      db.prepare(fra + ' ORDER BY l.besok ASC, l.oppdatert DESC LIMIT 8').bind(u).all<any>(),
+      pider.length ? db.prepare(fra + ` AND l.pid IN (${pider.map(() => '?').join(',')})`).bind(u, ...pider).all<any>() : Promise.resolve({ results: [] as any[] }),
+    ]);
+    return { lobby: lobby.results.map(ut), tilfeldige: tilf.results.map(ut), populaere: pop.results.map(ut), lite: lite.results.map(ut) };
+  },
+  /** Adressen (pid) til leilighetene til disse kontoene – for dem som er i samme rom. */
+  async leilighet_pider(db, a) {
+    const ider: string[] = (Array.isArray(a.p_brukere) ? a.p_brukere : []).map(String).slice(0, 24);
+    if (!ider.length) return {};
+    const r = await db.prepare(`SELECT user_id, pid FROM leilighet WHERE data IS NOT NULL AND user_id IN (${ider.map(() => '?').join(',')})`).bind(...ider).all<any>();
+    return Object.fromEntries(r.results.map((x: any) => [x.user_id, x.pid]));
+  },
+  /** Gir vorskroner, men aldri mer enn taket per dag (p_tak). Svaret er hvor mye kontoen faktisk fikk. */
+  async vorskroner_gi(db, a) {
+    const dag = naa().slice(0, 10), sum = Math.max(0, Math.trunc(Number(a.p_sum) || 0)), tak = Math.max(0, Math.trunc(Number(a.p_tak) || 0));
+    const naaR = await db.prepare('SELECT tjent FROM vorskroner_dag WHERE user_id = ? AND dag = ?').bind(a.p_user, dag).first<any>();
+    const gi = Math.min(sum, tak - (naaR ? naaR.tjent : 0));
+    if (gi <= 0) return 0;
+    if (!(await FUNKSJONER.leilighet_hent(db, { p_user: a.p_user, p_start: a.p_start }))) return 0;
+    await db.batch([
+      db.prepare('INSERT INTO vorskroner_dag (user_id, dag, tjent) VALUES (?, ?, ?) ON CONFLICT (user_id, dag) DO UPDATE SET tjent = tjent + excluded.tjent').bind(a.p_user, dag, gi),
+      db.prepare('UPDATE leilighet SET saldo = saldo + ?, versjon = versjon + 1, oppdatert = ? WHERE user_id = ?').bind(gi, naa(), a.p_user),
+    ]);
+    return gi;
+  },
+
   // ---------- verving: begge får et kveldspass når den nye kontoen har spilt sitt første rom ----------
   async verv_min(db, a) {
     let k = (await db.prepare('SELECT kode FROM vervekoder WHERE user_id = ?').bind(a.p_user).first<any>())?.kode || null;
