@@ -173,7 +173,6 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         let i = fane(for: fra) ?? faner.firstIndex(of: "spill") ?? 0
         let v = visning(i)
         let m = KontoModell()
-        m.nett = v.webView
         m.engelsk = spraak == "en"
         if let del = d["del"] as? String, let x = KontoModell.Del(rawValue: del) { m.del = x }
         let h = UIHostingController(rootView: LoggInnArk(m: m))
@@ -275,7 +274,6 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     func visPluss(_ d: [String: Any], fra: UIViewController?) {
         guard let i = fane(for: fra), let v = visninger[i] else { return }
         let m = PlussModell()
-        m.nett = v.webView
         m.engelsk = spraak == "en"
         plussModell = m
         let h = UIHostingController(rootView: PlussArk(m: m))

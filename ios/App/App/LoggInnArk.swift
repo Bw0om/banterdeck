@@ -1,10 +1,9 @@
 import SwiftUI
 import UIKit
-import WebKit
 import AuthenticationServices
 import CryptoKit
 
-/// Kontoen som et iOS-ark: Logg inn med Apple. iOS gir id-tokenet, nettsiden (window.__mvKonto.apple) sender det til
+/// Kontoen som et iOS-ark: Logg inn med Apple. iOS gir id-tokenet, appen (Konto.swift) sender det til
 /// romverten på Cloudflare, som sjekker det hos Apple og gir en innlogging. Første gang finnes det ikke noe brukernavn,
 /// så arket spør om det før det lukker seg.
 @MainActor
@@ -18,7 +17,6 @@ final class KontoModell {
     var feil = false
     var travel = false
     var engelsk = false
-    @ObservationIgnored weak var nett: WKWebView?
     @ObservationIgnored var ferdig: (() -> Void)?
     /// Tilfeldig nonce for Apple-innloggingen: Apple får SHA-256 av den, romverten får den rå
     @ObservationIgnored private var appleNonce = ""
@@ -45,7 +43,8 @@ final class KontoModell {
             }
             let fornavn = c.fullName?.givenName ?? ""
             feil = false; melding = ""
-            kjor("return await window.__mvKonto.apple(token, nonce)", ["token": token, "nonce": appleNonce]) { [weak self] d in
+            let nonce = appleNonce, lang = engelsk ? "en" : "no"
+            kjor({ await Konto.delt.apple(idToken: token, nonce: nonce, lang: lang) }) { [weak self] d in
                 guard let self = self else { return }
                 let navn = d["brukernavn"] as? String ?? ""
                 Haptikk.melding(.success)
@@ -66,7 +65,8 @@ final class KontoModell {
             return si(T("3–20 tegn: bokstaver, tall, punktum, strek.", "3–20 characters: letters, digits, dot, dash."), true)
         }
         feil = false; melding = ""
-        kjor("return await window.__mvKonto.brukernavn(navn)", ["navn": n]) { [weak self] _ in
+        let lang = engelsk ? "en" : "no"
+        kjor({ await Konto.delt.settBrukernavn(n, lang: lang) }) { [weak self] _ in
             Haptikk.melding(.success)
             self?.inne()
         }
@@ -102,21 +102,17 @@ final class KontoModell {
         if erFeil { Haptikk.melding(.warning) }
     }
 
-    /// Kjører et kall mot nettsiden. `ok` får svaret når det gikk bra – feil blir en melding i arket.
-    private func kjor(_ js: String, _ arg: [String: Any], _ ok: @escaping ([String: Any]) -> Void) {
-        guard let w = nett else { return si(T("Siden er ikke klar ennå.", "The page isn’t ready yet."), true) }
+    /// Kjører et kall mot serveren (Konto.swift). `ok` får svaret når det gikk bra – feil blir en melding i arket.
+    private func kjor(_ kall: @escaping () async -> [String: Any], _ ok: @escaping ([String: Any]) -> Void) {
         let galt = T("Noe gikk galt. Prøv igjen.", "Something went wrong. Try again.")
         travel = true
         Haptikk.trykk(.medium)
-        w.callAsyncJavaScript(js, arguments: arg, in: nil, in: .page) { [weak self] res in
-            DispatchQueue.main.async {
-                guard let self = self else { return }
-                self.travel = false
-                guard case .success(let v) = res, let d = v as? [String: Any] else { return self.si(galt, true) }
-                if let f = d["feil"] as? String, !f.isEmpty { return self.si(d["melding"] as? String ?? galt, true) }
-                guard d["ok"] as? Bool == true else { return self.si(galt, true) }
-                ok(d)
-            }
+        Task {
+            let d = await kall()
+            travel = false
+            if let f = d["feil"] as? String, !f.isEmpty { return si(d["melding"] as? String ?? galt, true) }
+            guard d["ok"] as? Bool == true else { return si(galt, true) }
+            ok(d)
         }
     }
 }
