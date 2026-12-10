@@ -149,6 +149,13 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     func visArk(_ d: [String: Any], fra: UIViewController?) -> UIViewController? {
         guard let i = fane(for: fra), let v = visninger[i] else { return nil }
         let type = d["type"] as? String ?? ""
+        if type == "figur" && Konto.delt.innlogget {
+            // Den nye figuren bor på kontoen: samme garderobe som på Deg, tegnet av kjernen
+            let ark = UIHostingController(rootView: EtasjeGarderobeArk(styring: EtasjeStyring.felles, lukk: { [weak self] in self?.dismiss(animated: true) }))
+            ark.modalPresentationStyle = .pageSheet
+            (presentedViewController ?? self).present(ark, animated: true)
+            return ark
+        }
         if type == "figur" {
             let m = figurModell(for: v.webView)
             if m.d != nil { m.frisk() }

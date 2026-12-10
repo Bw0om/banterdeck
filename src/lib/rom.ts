@@ -342,7 +342,7 @@ export function skjermVisning(data: any, versjon: number, sprak: Lang | string =
   const hd = data.hendelse;
   return {
     skjerm: true, versjon, vert: data.vert, lang, naa: Date.now(), laget: data.laget,
-    spillere: data.spillere.map((p: any) => ({ id: p.id, navn: p.navn, pynt: p.pynt || null, figur: p.konto || p.bruker ? figurNokkel(p.konto || p.bruker) : p.id, par: erPar(p), slurker: p.slurker || 0 })),
+    spillere: data.spillere.map((p: any) => ({ id: p.id, navn: p.navn, pynt: p.pynt || null, fig: p.fig || null, figur: p.konto || p.bruker ? figurNokkel(p.konto || p.bruker) : p.id, par: erPar(p), slurker: p.slurker || 0 })),
     spill: lok(spill, lang), valgt: data.valgt ? { lek: data.valgt.lek, navn: tr(lekNavnL(data.valgt.lek), lang) } : null,
     hendelse: hd ? { nr: hd.nr, tekst: lang === 'en' && hd.en ? hd.en : tr(hd.tekst, lang) } : null,
     reak: data.reak || [], stuaHend: data.stuaHend || null, utdeling: data.utdeling || null, utdelinger: data.utdelinger || [], kveld: lok(kveldVisning(data), lang), bors: lok(bors, lang),
@@ -408,7 +408,7 @@ export function visning(data: any, versjon: number, meg: any, sprak: Lang | stri
   const hd = data.hendelse;
   return {
     versjon, vert: data.vert, meg: meg ? meg.id : null, lang,
-    spillere: data.spillere.map((p: any) => ({ id: p.id, navn: p.navn, pynt: p.pynt || null, figur: p.konto || p.bruker ? figurNokkel(p.konto || p.bruker) : p.id, par: erPar(p), bruker: !!(p.konto || p.bruker), medlem: !!p.konto, invitert: !!p.invitert, immun: p.immun || 0, slurker: p.slurker || 0, gi: p.gi || 0, sendt: p.sendt || 0, mottatt: p.mottatt || 0, quiz: p.quiz || 0, lang: rensLang(p.lang) })),
+    spillere: data.spillere.map((p: any) => ({ id: p.id, navn: p.navn, pynt: p.pynt || null, fig: p.fig || null, figur: p.konto || p.bruker ? figurNokkel(p.konto || p.bruker) : p.id, par: erPar(p), bruker: !!(p.konto || p.bruker), medlem: !!p.konto, invitert: !!p.invitert, immun: p.immun || 0, slurker: p.slurker || 0, gi: p.gi || 0, sendt: p.sendt || 0, mottatt: p.mottatt || 0, quiz: p.quiz || 0, lang: rensLang(p.lang) })),
     spill: lok(spill, lang),
     hendelse: hd ? { nr: hd.nr, tekst: lang === 'en' && hd.en ? hd.en : tr(hd.tekst, lang) } : null,
     nr: data.nr, reak: data.reak || [], stuaHend: data.stuaHend || null, utdeling: data.utdeling || null, utdelinger: data.utdelinger || [], valgt: data.valgt || null, naa: Date.now(), hjul: data.hjul ? hjulVisning(data, lang) : null,
@@ -1305,7 +1305,7 @@ function handlingInne(data: any, meg: any, h: any) {
       data.gjeng = h._gjeng && h._gjeng.id ? { id: h._gjeng.id, navn: h._gjeng.navn, kode: h._gjeng.kode, regler: Array.isArray(h._regler) ? h._regler : [] } : null;
       // Nytt valg av gjeng: medlemskap må sjekkes på nytt for alle (verten er sjekket nå)
       data.spillere.forEach((p: any) => { delete p.konto; });
-      if (data.gjeng && h._konto) { meg.konto = h._konto; if (h._pynt) meg.pynt = h._pynt; }
+      if (data.gjeng && h._konto) { meg.konto = h._konto; if (h._pynt) meg.pynt = h._pynt; if (h._fig) meg.fig = h._fig; }
       if (data.gjeng) melde(data, `Kvelden telles i sesongen til ${data.gjeng.navn} 🏆`, `Tonight counts towards ${data.gjeng.navn}'s season 🏆`);
       return { ok: true };
     }
@@ -1313,7 +1313,7 @@ function handlingInne(data: any, meg: any, h: any) {
       // API-ruta har sjekket at kontoen er med i gjengen til rommet (h._konto settes bare der)
       if (!data.gjeng || !h._konto) return { ok: true };
       if (data.spillere.some((p: any) => p.konto === h._konto && p.id !== meg.id)) return feilL('konto', 'Kontoen din er allerede med i rommet på en annen telefon.', 'Your account is already in the room on another phone.');
-      const ny = !meg.konto; meg.konto = h._konto; if (h._pynt) meg.pynt = h._pynt;
+      const ny = !meg.konto; meg.konto = h._konto; if (h._pynt) meg.pynt = h._pynt; if (h._fig) meg.fig = h._fig;
       if (ny && h._ble) melde(data, `${meg.navn} ble med i gjengen ${data.gjeng.navn} 🤝`, `${meg.navn} joined the crew ${data.gjeng.navn} 🤝`);
       return { ok: true };
     }
@@ -1428,6 +1428,7 @@ function handlingInne(data: any, meg: any, h: any) {
     case 'min-pynt': {
       // Figuren min: det kontoen har på seg (API-ruta har hentet og renset det)
       if (h._pynt) meg.pynt = h._pynt;
+      if (h._fig) meg.fig = h._fig;
       if (h._bruker) meg.bruker = h._bruker;
       if (h._kvelder != null) { meg.kvelder = h._kvelder; meg.laast = h._laast || []; }
       return { ok: true };

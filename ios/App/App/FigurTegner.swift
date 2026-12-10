@@ -69,7 +69,17 @@ enum FigurTegner {
     }
 
     /// Hodet som PNG (base64, slik `Figur` og `Figurbilder` leser dem). `bredde` i punkter; bildet lages i dobbel oppløsning.
-    static func png(_ id: String, pynt: JSONVerdi? = nil, uttrykk: String = "", bredde: CGFloat = 96) -> String {
+    /// `fig`: den nye figuren fra rommet (JSON-tekst). Da – og for alle uten lagret figur – tegner den delte kjernen hode og
+    /// overkropp, så figuren er den samme i leiligheten, lobbyen og spillene. Det gamle hodet er bare reserve.
+    static func png(_ id: String, pynt: JSONVerdi? = nil, fig: String = "", uttrykk: String = "", bredde: CGFloat = 96) -> String {
+        let nyNokkel: String = "ny|\(fig.isEmpty ? id : fig)|\(uttrykk)|\(Int(bredde))"
+        if let b = buffer[nyNokkel] { return b }
+        if let data = EtasjeStyring.felles.motor.portrett(fig: fig, nokkel: id, uttrykk: uttrykk, bredde: bredde) {
+            if buffer.count > 400 { buffer.removeAll() }
+            let b: String = data.base64EncodedString()
+            buffer[nyNokkel] = b
+            return b
+        }
         let u: FigurUtseende = utseende(id, pynt: pynt)
         let nokkel: String = "\(u.topp)|\(u.hud)|\(u.haarfarge)|\(u.frisyre)|\(u.munn)|\(uttrykk)|\(Int(bredde))"
         if let b = buffer[nokkel] { return b }
@@ -96,9 +106,19 @@ enum FigurTegner {
             guard let id = p["id"]?.tekst, !id.isEmpty else { continue }
             let figur: String = p["figur"]?.tekst ?? id
             let pynt: JSONVerdi? = p["pynt"]?.objekt == nil ? nil : p["pynt"]
-            ut[id] = ["n": png(figur, pynt: pynt), "oi": png(figur, pynt: pynt, uttrykk: "oi"), "flat": png(figur, pynt: pynt, uttrykk: "flat")]
+            let fig: String = figTekst(p["fig"])
+            ut[id] = ["n": png(figur, pynt: pynt, fig: fig), "oi": png(figur, pynt: pynt, fig: fig, uttrykk: "oi"), "flat": png(figur, pynt: pynt, fig: fig, uttrykk: "flat")]
         }
         return ut
+    }
+
+    /// Figuren fra rommet som JSON-tekst med fast rekkefølge (den er også nøkkelen i bildebufferen). "" = ingen lagret figur.
+    static func figTekst(_ v: JSONVerdi?) -> String {
+        guard let v = v, v.objekt != nil else { return "" }
+        let koder = JSONEncoder()
+        koder.outputFormatting = [.sortedKeys]
+        guard let data = try? koder.encode(v) else { return "" }
+        return String(decoding: data, as: UTF8.self)
     }
 
     /// Simulator-sjekken: regner appen ut det samme utseendet som nettsiden, og kommer det et bilde ut?
@@ -111,6 +131,9 @@ enum FigurTegner {
             if mitt != fasit { feil.append("\(id): \(mitt) ≠ \(fasit)") }
         }
         let bytes: Int = Data(base64Encoded: png("Vert", uttrykk: "oi"))?.count ?? 0
+        let ny: Int = EtasjeStyring.felles.motor.portrett(fig: "", nokkel: "Vert", uttrykk: "oi", bredde: 96)?.count ?? 0
+        let egen: Int = EtasjeStyring.felles.motor.portrett(fig: "{\"hud\":\"#8A5A3A\",\"haar\":{\"t\":\"bolle\",\"f\":\"#1C1B1F\"},\"over\":{\"t\":\"topp\",\"f\":\"#FFD23F\"}}", nokkel: "x", uttrykk: "", bredde: 96)?.count ?? 0
+        SjekkLogg.skriv("figur: portrett fra kjernen \(ny) og \(egen) byte" + (ny > 500 && egen > 500 ? "" : " FEIL"))
         SjekkLogg.skriv("figur: utseende " + (feil.isEmpty ? "OK" : "FEIL " + feil.joined(separator: "; ")) + ", png \(bytes) byte" + (bytes > 500 ? "" : " FEIL"))
     }
 }

@@ -288,6 +288,7 @@ final class EtasjeStyring {
     @ObservationIgnored private var serverLest: Bool = false
     @ObservationIgnored private var henterServer: Bool = false
     @ObservationIgnored private var sistSendt: String = ""
+    @ObservationIgnored private var sistFig: String = ""
     @ObservationIgnored private var besokPid: String = ""
     @ObservationIgnored private var varselNr: Int = 0
 
@@ -443,6 +444,14 @@ final class EtasjeStyring {
             let d: [String: Any] = await Konto.delt.api("api/konto/leilighet", post: kropp)
             if (d["ok"] as? NSNumber)?.boolValue == true {
                 self.sistSendt = tekst
+                // Sitter du i et rom, får de andre se den nye figuren med en gang (serveren henter den fra kontoen)
+                let figData: Data? = (kropp["fig"] as? [String: Any]).flatMap { try? JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys]) }
+                let figNaa: String = figData.map { String(decoding: $0, as: UTF8.self) } ?? ""
+                if figNaa != self.sistFig {
+                    let forste: Bool = self.sistFig.isEmpty
+                    self.sistFig = figNaa
+                    if !forste && RomKlient.delt.kode.count == 5 { _ = try? await RomKlient.delt.gjor(["handling": "min-pynt"]) }
+                }
                 return
             }
             guard let gjelder = d["leilighet"] as? [String: Any] else { return }   // ingen kontakt: prøves igjen ved neste lagring

@@ -325,6 +325,18 @@ final class EtasjeMotor {
         }
     }
 
+    /// Hode og overkropp av en spiller som PNG, til lobbyen og spillene. `fig`: figuren rommet sendte (JSON), eller ""
+    /// – da tegner kjernen en fast figur ut fra `nokkel`. `uttrykk`: "", "oi" eller "flat". Venter på kjernen (noen få
+    /// millisekunder; første gang til den er lest inn), for skjermene bygger hodene sine i ett tak. nil = kjernen svarte ikke.
+    func portrett(fig: String, nokkel: String, uttrykk: String, bredde: CGFloat) -> Data? {
+        ko.sync { () -> Data? in
+            let svg: String = self.tekstFra("portrett", [fig, nokkel, uttrykk])
+            if svg.isEmpty { return nil }
+            let rute = CGRect(x: -28, y: -118, width: 60, height: 92)
+            return SvgListe(svg).bilde(rute: rute, tetthet: max(1, bredde * 2 / rute.width))?.bilde.pngData()
+        }
+    }
+
     /// En figur (SVG fra kjernen) som bilde til profilkortet
     static func figurbilde(_ svg: String) -> UIImage? {
         SvgListe(svg).bilde(rute: CGRect(x: -38, y: -132, width: 76, height: 146), tetthet: 4)?.bilde
