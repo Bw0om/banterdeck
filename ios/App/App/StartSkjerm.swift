@@ -127,11 +127,17 @@ final class StartModell {
     }
 
     /// Gjengkortet: kvelden starter med ett trykk (eller du blir med i den som pågår). Navnet må være kjent – ellers kommer feltet fram.
-    func startGjeng(_ g: StartGjeng) {
+    func startGjeng(_ g: StartGjeng) { startGjeng(id: g.id) }
+
+    /// Samme, fra en lenke (?gjeng=ID) eller gjengkortet
+    func startGjeng(id gjengId: String) {
         guard travel == nil, !utenNett else { return }
         let n = navn.trimmingCharacters(in: .whitespacesAndNewlines)
         if n.isEmpty { navnKjent = false; feil = T("Skriv inn navnet ditt først.", "Enter your name first."); Haptikk.melding(.warning); return }
-        kjor("gjeng:" + g.id, "return await window.__mvStart.gjeng(id, navn)", ["id": g.id, "navn": n])
+        guard RomStyring.paa else { kjor("gjeng:" + gjengId, "return await window.__mvStart.gjeng(id, navn)", ["id": gjengId, "navn": n]); return }
+        // Appen eier kvelden: kontoen (i nettvisningen) ber serveren om rommet, og appen går inn selv
+        let id: String = gjengId
+        iRom("gjeng:" + id) { lang in try await RomStyring.delt.startGjeng(id: id, navn: n, lang: lang) }
     }
 
     func fortsettRom() {

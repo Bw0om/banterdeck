@@ -7,7 +7,8 @@ import WebKit
 // lek som står på skjermen, og rommets egne knapper (Stua, Mer, Del ut, Inviter, Forlat). Lekeskjermene er de samme –
 // de leser rommet selv (LekKobling) og får bare plassen i rommet herfra.
 //
-// Rom som fortsatt åpnes av nettsiden (gjengkveld fra gjengkortet, lenker med ?gjeng=) eies av nettsiden som før.
+// Gjengkvelden fra gjengkortet eies også av appen: kontoen (som fortsatt bor i nettvisningen) ber /api/gjeng om rommet,
+// og appen går inn selv, slipper inn gjester, og vinneren velger regel til lovboka herfra.
 
 /// Et trykk på en av rommets egne knapper fra en lek (Stua, Mer, Del ut, Inviter …). Eier appen rommet, tar RomStyring
 /// det; ellers trykkes nettsidens egen knapp (window.__mvLek.trykk), som før.
@@ -109,6 +110,12 @@ struct RomFolk: Identifiable, Equatable {
     let meg: Bool
 }
 
+/// En gjest som venter på å bli sluppet inn i gjengkvelden (bare verten og medlemmene får lista)
+struct RomVenter: Identifiable, Equatable {
+    let id: String
+    let navn: String
+}
+
 @MainActor
 @Observable
 final class RomLobbyModell {
@@ -123,9 +130,18 @@ final class RomLobbyModell {
     /// Gjengkveld: du venter på å bli sluppet inn
     var venter = false
     var pluss = false
+    /// Gjengkveld: navnet på gjengen (tom i et vanlig rom)
+    var gjengNavn = ""
+    /// Gjester som venter på å bli sluppet inn (tom for dem som ikke er vert eller medlem)
+    var ventende: [RomVenter] = []
+    /// Du er invitert inn i gjengen, men er ikke medlem ennå: «logg-inn» (ingen konto på telefonen) eller «ikke-medlem»
+    var gjengStatus = ""
+    var invitert = false
     /// Leken som er på vei til å starte (id), ellers tom
     var travel = ""
     var feil = ""
+    /// Leken du kom fra («Spill i rommet» på en lekeside): den står øverst i lista. Tom ellers.
+    var onsket = ""
 
     func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
 
@@ -137,6 +153,14 @@ final class RomLobbyModell {
         ferdig = (t.raa["ferdig"]?.tall ?? 0) > 0
         venter = t.venter
         pluss = t.raa["pluss"]?.objekt != nil
+        gjengNavn = t.raa["gjeng"]?["navn"]?.tekst ?? ""
+        var vl: [RomVenter] = []
+        for x in t.raa["venter"]?.liste ?? [] {
+            if let id = x["id"]?.tekst, !id.isEmpty { vl.append(RomVenter(id: id, navn: x["navn"]?.tekst ?? "")) }
+        }
+        if vl != ventende { ventende = vl }
+        let jeg: RomSpiller? = t.spiller(t.meg)
+        invitert = !gjengNavn.isEmpty && jeg != nil && jeg?.medlem != true && (jeg?.invitert == true || t.jegErVert)
         let hoder: [String: [String: String]] = FigurTegner.hoder(t)
         var nye: [RomFolk] = []
         for p in t.spillere {
@@ -145,6 +169,7 @@ final class RomLobbyModell {
         if nye != folk { folk = nye }
         var l: [RomLek] = []
         for x in liste?.liste ?? [] { if let lek = RomLek(x) { l.append(lek) } }
+        if !onsket.isEmpty, let i = l.firstIndex(where: { $0.id == onsket }), i > 0 { let forst: RomLek = l.remove(at: i); l.insert(forst, at: 0) }
         if l != leker { leker = l }
     }
 
@@ -198,6 +223,8 @@ final class RomStyring {
     @ObservationIgnored private var sisteSlurker = -1
     /// Ring of Fire: trekket der du la bort det siste kortet (rofSkjult i rom.js) – da vises kortskjermen med «Hva nå?»
     @ObservationIgnored private var ringSkjult = -1
+    /// Rommet (koden) der denne telefonen er forsøkt koblet til kontoen i gjengen («gjeng-meg»)
+    @ObservationIgnored private var gjengSjekket = ""
     private var rom: RomKlient { RomKlient.delt }
 
     /// Rommet du var i sist (koden), så forsiden kan tilby veien tilbake
@@ -234,6 +261,8 @@ final class RomStyring {
             inne(t)
             return
         }
+        // Gjengkveld: med innloggingen kommer medlemmene rett inn, uten venterommet
+        await hentInnlogging()
         do {
             let t: RomTilstand = try await rom.bliMed(kode: k, navn: navn)
             inne(t)
@@ -241,6 +270,56 @@ final class RomStyring {
             slippOmUte()
             throw error
         }
+    }
+
+    /// Gjengkvelden fra gjengkortet: serveren lager rommet (eller gir deg plass i kvelden som pågår) og varsler gjengen.
+    /// Kallet går gjennom kontoen i nettvisningen (BDKonto.api, som vet hvor innloggingen hører hjemme); rommet går appen
+    /// inn i selv.
+    func startGjeng(id: String, navn: String, lang: String) async throws {
+        let l: String = lang == "en" ? "en" : "no"
+        func tekst(_ no: String, _ en: String) -> String { l == "en" ? en : no }
+        guard let w = SkallViewController.delt?.spillNett else {
+            throw RomFeil(kode: "server", melding: tekst("Siden er ikke klar ennå.", "The page isn’t ready yet."), status: 0)
+        }
+        let js: String = """
+        if (!(window.BDKonto && window.BDKonto.les())) return { feil: 'logg-inn' };
+        var r = await window.BDKonto.api('/api/gjeng', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': lang },
+          body: JSON.stringify({ handling: 'start-kveld', id: id, navn: navn, rask: true, leker: [] }) });
+        var d = {}; try { d = (await r.json()) || {}; } catch (e) {}
+        return { ok: !!r.ok, kode: String(d.kode || ''), id: String(d.id || ''), pollett: String(d.pollett || ''), feil: String(d.feil || ''), melding: String(d.melding || '') };
+        """
+        let arg: [String: Any] = ["id": id, "navn": navn, "lang": l]
+        // [ok, kode, id, pollett, feil, melding] – bare tekst ut av nettvisningen
+        let felt: [String]? = await withCheckedContinuation { (k: CheckedContinuation<[String]?, Never>) in
+            w.callAsyncJavaScript(js, arguments: arg, in: nil, in: .page) { res in
+                if case .success(let v) = res, let d = v as? [String: Any] {
+                    let ok: String = d["ok"] as? Bool == true ? "1" : ""
+                    let ut: [String] = [ok, d["kode"] as? String ?? "", d["id"] as? String ?? "", d["pollett"] as? String ?? "",
+                                        d["feil"] as? String ?? "", d["melding"] as? String ?? ""]
+                    k.resume(returning: ut)
+                } else {
+                    k.resume(returning: nil)
+                }
+            }
+        }
+        guard let felt, felt.count == 6 else { throw RomFeil(kode: "nett", melding: tekst("Fikk ikke kontakt. Prøv igjen.", "Couldn’t connect. Try again."), status: 0) }
+        let feil: String = felt[4]
+        if feil == "logg-inn" {
+            throw RomFeil(kode: "logg-inn", melding: tekst("Logg inn for å spille med gjengen.", "Log in to play with your crew."), status: 401)
+        }
+        let kode: String = felt[1]
+        let plass = RomKlient.Meg(id: felt[2], pollett: felt[3])
+        guard felt[0] == "1", !kode.isEmpty, !plass.id.isEmpty, !plass.pollett.isEmpty else {
+            let melding: String = felt[5]
+            throw RomFeil(kode: feil.isEmpty ? "server" : feil, melding: melding.isEmpty ? tekst("Det gikk ikke. Prøv igjen.", "That didn’t work. Try again.") : melding, status: 0)
+        }
+        overta(l)
+        if await rom.gaaInn(kode: kode, meg: plass), let t = rom.tilstand {
+            inne(t)
+            return
+        }
+        slippOmUte()
+        throw RomFeil(kode: "server", melding: tekst("Fikk ikke hentet rommet.", "Couldn’t load the room."), status: 0)
     }
 
     /// Tilbake til rommet du var i. Nei hvis rommet er borte eller telefonen ikke husker plassen.
@@ -264,6 +343,9 @@ final class RomStyring {
         rom.eierUte = nil
         Self.sistRom = ""
         sistNokkel = ""
+        gjengSjekket = ""
+        lobby.gjengStatus = ""
+        lobby.onsket = ""
         rom.glem()
         Utdeling.delt.n = 0
         UIApplication.shared.isIdleTimerDisabled = false
@@ -313,6 +395,90 @@ final class RomStyring {
             }
         }
         if let svar { rom.innlogging = (token: svar.0, sky: svar.1) } else { rom.innlogging = nil }
+    }
+
+    // MARK: Gjengkvelden
+
+    /// Kobler denne telefonen til kontoen i gjengen (sjekkGjengMedlem i rom.js): da regnes du som medlem i rommet – ser
+    /// dem som venter, kan slippe dem inn, og kvelden din havner i sesongtabellen. Én gang per rom, etter at du er inne.
+    private func gjengSjekk(_ t: RomTilstand) {
+        guard !t.venter, t.raa["gjeng"]?.objekt != nil, let jeg = t.spiller(t.meg), !jeg.medlem else { return }
+        guard gjengSjekket != rom.kode else { return }
+        gjengSjekket = rom.kode
+        let kode: String = rom.kode
+        Task {
+            await hentInnlogging()
+            guard aktiv, rom.kode == kode else { return }
+            guard rom.innlogging != nil else { lobby.gjengStatus = "logg-inn"; return }
+            let h: [String: Any] = ["handling": "gjeng-meg"]
+            do {
+                _ = try await rom.gjor(h)
+                lobby.gjengStatus = ""
+            } catch {
+                lobby.gjengStatus = (error as? RomFeil)?.kode ?? "feil"
+            }
+        }
+    }
+
+    /// «Bli med i gjengen» for den som er sluppet inn som medlem (eller er verten): kontoen blir medlem
+    func bliMedlem() {
+        Haptikk.trykk(.medium)
+        Task {
+            await hentInnlogging()
+            guard rom.innlogging != nil else {
+                lobby.gjengStatus = "logg-inn"
+                SkallViewController.delt?.visToast(T("Logg inn under Deg først.", "Log in under You first."))
+                return
+            }
+            let h: [String: Any] = ["handling": "gjeng-meg", "bli": true]
+            do {
+                _ = try await rom.gjor(h)
+                lobby.gjengStatus = ""
+                Haptikk.melding(.success)
+                SkallViewController.delt?.visToast(T("Velkommen i gjengen! 🤝", "Welcome to the crew! 🤝"))
+            } catch {
+                Haptikk.melding(.error)
+                SkallViewController.delt?.visToast((error as? RomFeil)?.melding ?? T("Det gikk ikke.", "That didn’t work."))
+            }
+        }
+    }
+
+    /// Verten eller et medlem slipper inn en som venter – som gjest i kveld, eller invitert inn i gjengen
+    func slippInn(_ hvem: String, medlem: Bool) {
+        Haptikk.trykk(.medium)
+        let h: [String: Any] = ["handling": "slipp-inn", "hvem": hvem, "som": medlem ? "medlem" : "gjest"]
+        gjor(h)
+    }
+
+    func avvisInn(_ hvem: String) {
+        Haptikk.trykk()
+        let h: [String: Any] = ["handling": "avvis-inn", "hvem": hvem, "som": "gjest"]
+        gjor(h)
+    }
+
+    /// Kveldens vinner skriver en ny regel til lovboka (serveren lagrer den i gjengen etter «lov-valg»)
+    func lovNy(_ tekst: String) {
+        let tx: String = tekst.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard tx.count >= 4 else { SkallViewController.delt?.visToast(T("Skriv hele regelen.", "Write the whole rule.")); return }
+        spoer(T("Innføre regelen «\(tx)»?", "Introduce the rule “\(tx)”?"), T("Innfør", "Introduce")) { [weak self] in
+            let h: [String: Any] = ["handling": "lov-valg", "type": "ny", "tekst": tx]
+            self?.gjor(h)
+        }
+    }
+
+    /// Deler regelen vinneren valgte (bare teksten – bildet til story tegnes fortsatt av nettsiden)
+    private func delLov() {
+        guard let t = rom.tilstand, let lv = t.raa["kveld"]?["lovValg"], let regel = lv["tekst"]?.tekst, !regel.isEmpty else { return }
+        let gjeng: String = t.raa["gjeng"]?["navn"]?.tekst ?? ""
+        let opphevet: Bool = lv["type"]?.tekst == "opphev"
+        let tekst: String = (opphevet ? T("Opphevet i lovboka til ", "Repealed in the law book of ") : T("Ny regel i lovboka til ", "New rule in the law book of ")) + gjeng + ": «" + regel + "»"
+        SkallViewController.delt?.del(tekst: tekst, url: "https://mittvors.no")
+    }
+
+    /// En lenke fra oppsummeringen (gjengens side): åpnes der den hører hjemme i appen
+    func lenke(_ href: String) {
+        guard !href.isEmpty, let u = URL(string: href.hasPrefix("http") ? href : "https://mittvors.no" + href) else { return }
+        _ = SkallViewController.delt?.aapneLenke(u)
     }
 
     // MARK: Hvilken skjerm rommet står på
@@ -388,6 +554,7 @@ final class RomStyring {
         guard aktiv else { return }
         lobby.sett(t, leker: rom.leker, lang: rom.lang)
         lyder(t)
+        gjengSjekk(t)
         // Kortet som står på skjermen er sett
         if let s = t.spill, s["type"]?.tekst == "kort", let lek = s["lek"]?.tekst, let id = s["kort"]?["id"]?.tekst { SetteKort.merk(lek, id) }
         // «Del ut N» i toppen av lekene, og skjermen holdes våken bare mens en lek pågår
@@ -414,8 +581,8 @@ final class RomStyring {
         vis?(hva, d)
     }
 
-    /// Kveldens oppsummering (sluttData i rom.js): tallene, kåringene fra serveren og slurketavla. Gjengens lovbok og
-    /// garderoben hører til gjengkvelder og kontoen, som nettsiden fortsatt åpner.
+    /// Kveldens oppsummering (sluttData i rom.js): tallene, kåringene fra serveren og slurketavla – og i en gjengkveld
+    /// vinneren og lovboka. Garderoben (ny pynt) hører til kontoen, som nettsiden fortsatt har.
     private func sluttData(_ t: RomTilstand) -> [String: Any] {
         let hoder: [String: [String: String]] = FigurTegner.hoder(t)
         var sumSlurker: Int = 0
@@ -474,6 +641,59 @@ final class RomStyring {
         d["del"] = T("Del kvelden", "Share the night")
         d["fortsett"] = t.jegErVert ? T("Fortsett kvelden", "Keep the night going") : ""
         d["forlat"] = T("Forlat rommet", "Leave the room")
+        // Kveldspoengene: vinneren – og i en gjeng velger vinneren regel til lovboka
+        let k: JSONVerdi? = t.raa["kveld"]
+        let harKveld: Bool = k?.objekt != nil
+        let gjeng: JSONVerdi? = t.raa["gjeng"]
+        let gjengNavn: String = gjeng?["navn"]?.tekst ?? ""
+        let harGjeng: Bool = gjeng?.objekt != nil
+        d["gjengNavn"] = gjengNavn
+        if let v = k?["vinner"]?.tekst, !v.isEmpty {
+            var poeng: Int = 0
+            for x in k?["stilling"]?.liste ?? [] where x["id"]?.tekst == v { poeng = Int(x["p"]?.tall ?? 0) }
+            let vNavn: String = t.spiller(v)?.navn ?? ""
+            let vinner: [String: Any] = ["navn": vNavn, "tittel": vNavn + T(" vant kvelden!", " won the night!"),
+                                         "under": "\(poeng)" + T(" kveldspoeng", " night points"), "meg": v == t.meg, "png": hoder[v]?["n"] ?? ""]
+            d["vinner"] = vinner
+            if harGjeng {
+                if let lv = k?["lovValg"], lv.objekt != nil {
+                    let type: String = lv["type"]?.tekst ?? ""
+                    let etikett: String = type == "ny" ? T("📜 Ny regel i lovboka", "📜 New rule in the law book")
+                        : type == "opphev" ? T("🗑️ Opphevet", "🗑️ Repealed") : T("Lovboka står som den er.", "The law book stays as it is.")
+                    let lagret: String = T("Lagret i lovboka til " + gjengNavn + ". Gjelder fra neste kveld – til noen opphever den.",
+                                           "Saved in " + gjengNavn + "’s law book. Applies from the next night – until someone repeals it.")
+                    let lov: [String: Any] = ["type": type, "etikett": etikett,
+                                              "tekst": type == "ingen" ? "" : "«" + (lv["tekst"]?.tekst ?? "") + "»", "strek": type == "opphev",
+                                              "under": lv["lagret"]?.bool == true ? lagret : T("Lagrer …", "Saving …"),
+                                              "del": type != "ingen" ? T("Del regelen", "Share the rule") : ""]
+                    d["lov"] = lov
+                } else if v != t.meg {
+                    d["lovVenter"] = vNavn + T(" velger en regel til lovboka …", " is picking a rule for the law book …")
+                } else {
+                    var regler: [[String: Any]] = []
+                    for x in gjeng?["regler"]?.liste ?? [] {
+                        let rad: [String: Any] = ["id": x["id"]?.tekst ?? "", "tekst": x["tekst"]?.tekst ?? ""]
+                        regler.append(rad)
+                    }
+                    let skriv: [String: Any] = [
+                        "etikett": T("Du vant! Skriv en ny regel", "You won! Write a new rule"),
+                        "under": T("Regelen gjelder hver gang gjengen spiller – til en senere vinner opphever den, eller flertallet stemmer den bort.",
+                                   "The rule applies every time the crew plays – until a later winner repeals it, or the majority votes it out."),
+                        "knapp": T("Skriv regelen", "Write the rule"), "plass": T("F.eks. «Alle skåler på norsk dialekt»", "E.g. “Every toast is in a pirate voice”"),
+                        "send": T("Innfør", "Introduce"), "avbryt": T("Avbryt", "Cancel"),
+                        "opphevEtikett": T("… eller opphev en regel", "… or repeal a rule"), "regler": regler,
+                        "ingen": T("La lovboka være som den er", "Leave the law book as it is"),
+                    ]
+                    d["skrivRegel"] = skriv
+                }
+            }
+        } else if harKveld {
+            d["ingenPoeng"] = T("Ingen fikk kveldspoeng i kveld.", "Nobody got night points tonight.")
+        }
+        if harGjeng {
+            d["gjengTekst"] = T("🏆 Kvelden er lagret i sesongtabellen til ", "🏆 Tonight is saved in the season table for ") + gjengNavn + "."
+            d["gjengLenke"] = (rom.lang == "en" ? "/crew" : "/no/gjeng") + "?k=" + (gjeng?["kode"]?.tekst ?? "")
+        }
         return d
     }
 
@@ -518,6 +738,15 @@ final class RomStyring {
         case "fortsett-kvelden":
             let h: [String: Any] = ["handling": "fortsett-kvelden"]
             gjor(h)
+        // Lovboka: vinneren opphever en regel, eller lar boka stå (en ny regel skrives i dialogen → lovNy)
+        case "lov-opphev":
+            guard let regel = attrs["id"], !regel.isEmpty else { return }
+            let h: [String: Any] = ["handling": "lov-valg", "type": "opphev", "regel": regel]
+            gjor(h)
+        case "lov-ingen":
+            let h: [String: Any] = ["handling": "lov-valg", "type": "ingen"]
+            gjor(h)
+        case "lov-del": delLov()
         case "forlat": spoer(T("Forlate rommet?", "Leave the room?"), T("Forlat", "Leave")) { [weak self] in self?.forlat() }
         default: SjekkLogg.skriv("romstyring: «\(g)» har ingen native knapp ennå")
         }
@@ -633,8 +862,10 @@ struct RomLobbySkjerm: View {
                 VStack(alignment: .leading, spacing: 16) {
                     folk
                     if m.venter {
-                        beskjed(m.T("Venter på å bli sluppet inn", "Waiting to be let in"))
+                        beskjed(m.T("Venter på å bli sluppet inn", "Waiting to be let in") + (m.gjengNavn.isEmpty ? "" : m.T(" hos ", " at ") + m.gjengNavn))
                     } else {
+                        ventende
+                        blimedlem
                         if m.ferdig { beskjed(m.T("Kvelden er over – takk for i kveld!", "The night is over – thanks for tonight!")) }
                         if m.erVert { leker } else if !m.ferdig { beskjed(m.vertNavn + m.T(" velger lek", " is picking a game")) }
                     }
@@ -657,6 +888,9 @@ struct RomLobbySkjerm: View {
     private var topp: some View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
+                if !m.gjengNavn.isEmpty {
+                    Text(m.gjengNavn).font(.archivo(18, vekt: 900)).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("gjengnavn")
+                }
                 Text(m.T("Romkode", "Room code").uppercased()).font(.archivo(11, vekt: 900)).opacity(0.6)
                 Text(m.kode).font(.archivo(34, vekt: 900)).tracking(3)
                     .padding(.horizontal, 10).padding(.vertical, 2)
@@ -698,6 +932,57 @@ struct RomLobbySkjerm: View {
                 .frame(width: 76)
             }
         }
+    }
+
+    /// Gjengkveld: gjestene som står utenfor. Verten og medlemmene slipper dem inn (som gjest, eller invitert inn i gjengen).
+    @ViewBuilder private var ventende: some View {
+        if !m.ventende.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(m.T("Vil bli med", "Want to join").uppercased()).font(.archivo(12, vekt: 900)).opacity(0.6)
+                ForEach(m.ventende) { v in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("🚪 " + v.navn).font(.archivo(17, vekt: 900)).lineLimit(1).minimumScaleFactor(0.7)
+                        HStack(spacing: 8) {
+                            Button(action: { RomStyring.delt.slippInn(v.id, medlem: false) }) { litenKnapp(m.T("Slipp inn", "Let in"), gul: true) }
+                                .buttonStyle(.plain).accessibilityIdentifier("slipp-inn")
+                            if !m.gjengNavn.isEmpty {
+                                Button(action: { RomStyring.delt.slippInn(v.id, medlem: true) }) { litenKnapp(m.T("Som medlem", "As a member"), gul: false) }
+                                    .buttonStyle(.plain).accessibilityIdentifier("slipp-inn-medlem")
+                            }
+                            Spacer(minLength: 0)
+                            Button(action: { RomStyring.delt.avvisInn(v.id) }) {
+                                Text(m.T("Avvis", "Decline")).font(.archivo(14, vekt: 800)).underline().frame(minWidth: 44, minHeight: 40)
+                            }
+                            .buttonStyle(.plain).accessibilityIdentifier("avvis-inn")
+                        }
+                    }
+                    .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Tema.kort))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.blekk, lineWidth: 2.5))
+                }
+            }
+        }
+    }
+
+    /// Sluppet inn «som medlem» (eller vert uten å være med): bli med i gjengen med kontoen din
+    @ViewBuilder private var blimedlem: some View {
+        if m.invitert && m.gjengStatus == "ikke-medlem" {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(m.T("Du er ikke med i ", "You’re not in ") + m.gjengNavn + m.T(" ennå.", " yet.")).font(.archivo(14, vekt: 700)).fixedSize(horizontal: false, vertical: true)
+                Button(action: { RomStyring.delt.bliMedlem() }) { litenKnapp(m.T("Bli med i gjengen", "Join the crew"), gul: true) }
+                    .buttonStyle(.plain).accessibilityIdentifier("lov-bli")
+            }
+        } else if m.invitert && m.gjengStatus == "logg-inn" {
+            Text(m.T("🤝 Du er invitert inn i ", "🤝 You’re invited to join ") + m.gjengNavn + m.T(". Logg inn under Deg for å bli medlem.", ". Log in under You to become a member."))
+                .font(.archivo(14, vekt: 700)).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func litenKnapp(_ tekst: String, gul: Bool) -> some View {
+        Text(tekst).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.8)
+            .padding(.horizontal, 14).frame(height: 40).foregroundColor(gul ? Tema.morkBlekk : Tema.blekk)
+            .background(RoundedRectangle(cornerRadius: 10).fill(gul ? Tema.gul : Tema.kort))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(gul ? Tema.morkBlekk : Tema.blekk, lineWidth: 2))
     }
 
     private func beskjed(_ tekst: String) -> some View {

@@ -2,9 +2,10 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// Leker-fanen native: alle drikkelekene med søk og filter. Lista kommer fra nettsiden (mv-skjerm «leker», med bildene som PNG),
-/// og et trykk på en lek åpner lekesiden (nettsiden) i samme fane – pila tilbake eller et drag fra venstre kant henter lista igjen.
-/// Alderssjekken er en iPhone-dialog her, én gang; svaret huskes der nettsiden leser det (la_age_ok).
+/// Leker-fanen native: alle drikkelekene med søk og filter. Lista ligger i appen (LekeData: Leker/leker.json med bildene som PNG),
+/// og et trykk på en lek åpner den native lekesiden over lista – pila tilbake eller et drag fra venstre kant henter lista igjen.
+/// Alderssjekken er en iPhone-dialog her, én gang; svaret og «alkoholfri» huskes på telefonen (LekeData) og speiles til nettsiden.
+/// Mangler fila i app-pakken, kommer lista fra nettsiden som før (mv-skjerm «leker»).
 struct LekeKort: Identifiable {
     let id: String        // adressen til lekesiden
     let navn: String, niva: String, pl: String, gruppe: String, utstyr: String, q: String
@@ -13,6 +14,8 @@ struct LekeKort: Identifiable {
     var bilde: UIImage?
     /// Siste del av adressen (gris, over-eller-under): merkelappen simulatorsjekken trykker på (lek-gris)
     var slug: String { id.split(separator: "/").last.map(String.init) ?? id }
+    /// Leken har en native lekeside i appen (LekeData) – ellers er siden nettsidens
+    let egenSide: Bool
     init?(_ d: [String: Any]) {
         guard let href = d["href"] as? String, let navn = d["navn"] as? String else { return nil }
         id = href; self.navn = navn
@@ -21,7 +24,8 @@ struct LekeKort: Identifiable {
         q = (d["q"] as? String ?? navn).lowercased()
         fra = d["min"] as? Int ?? 2; til = d["maks"] as? Int ?? 99
         pluss = d["pluss"] as? Bool ?? false
-        bilde = FigurData.bilde(d["png"] as? String)
+        egenSide = d["side"] as? Bool ?? false
+        bilde = LekeData.bilde(d["bilde"] as? String) ?? FigurData.bilde(d["png"] as? String)
     }
 }
 
@@ -40,8 +44,40 @@ final class LekerModell {
     var inne = false
     @ObservationIgnored weak var nett: WKWebView?
     @ObservationIgnored var handling: ((String) -> Void)?
+    /// Lista er appens egen (LekeData), på dette språket – «» = lista kommer fra nettsiden
+    @ObservationIgnored private(set) var egen = ""
 
     func t(_ k: String) -> String { tekst[k] ?? k }
+
+    /// Lista fra appen selv: vises med en gang, uten å vente på nettsiden. false = fila mangler i app-pakken.
+    @discardableResult
+    func lastEgen(lang: String) -> Bool {
+        if egen == lang { return true }
+        var d: [String: Any] = LekeData.liste(lang)
+        guard let l = d["leker"] as? [[String: Any]], !l.isEmpty else { return false }
+        d["alkfri"] = LekeData.alkfri
+        egen = lang
+        engelsk = lang == "en"
+        sett(d)
+        // Alderssjekken: har du svart ja på nettsiden før, sier den fra straks (speil) – vent et øyeblikk før dialogen, så den ikke blinker
+        if !LekeData.alderOk {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in if !LekeData.alderOk { self?.alderOk = false } }
+        }
+        return true
+    }
+
+    /// Nettsiden sier hva den husker (la_age_ok, bd_alkoholfri). Første gang tar appen det med seg; etterpå er det appen som bestemmer, og nettsiden rettes.
+    func speil(_ d: [String: Any]) {
+        guard let nettAlder = d["alder"] as? Bool, let nettAlkfri = d["alkfri"] as? Bool else { return }
+        // Siden svarer med en ny melding når den er rettet: ikke rett den samme siden om og om igjen om den ikke tar imot
+        let kanRette: Bool = Date().timeIntervalSince(sistRettet) > 3
+        if nettAlder && !LekeData.alderOk { LekeData.alderOk = true; alderOk = true }
+        else if !nettAlder && !LekeData.alderOk { alderOk = false }
+        else if !nettAlder && LekeData.alderOk && kanRette { sistRettet = Date(); js("alder") }
+        if LekeData.alkfriValgt == nil { if nettAlkfri { LekeData.alkfri = true; alkfri = true } }
+        else if nettAlkfri != LekeData.alkfri && kanRette { sistRettet = Date(); js("alkfri", LekeData.alkfri) }
+    }
+    @ObservationIgnored private var sistRettet = Date.distantPast
 
     func sett(_ d: [String: Any]) {
         tekst = d["tekst"] as? [String: String] ?? tekst
@@ -76,9 +112,14 @@ final class LekerModell {
         if let a = arg, let data = try? JSONSerialization.data(withJSONObject: [a]), let s = String(data: data, encoding: .utf8) { json = s + "[0]" }
         nett?.evaluateJavaScript("window.__mvLeker && window.__mvLeker.\(kall)(\(json))", completionHandler: nil)
     }
-    func aapne(_ l: LekeKort) { Haptikk.valg(); js("gaa", l.id) }
-    func settAlkfri(_ v: Bool) { Haptikk.valg(); js("alkfri", v) }
-    func alderJa() { alderOk = true; js("alder") }
+    func aapne(_ l: LekeKort) {
+        Haptikk.valg()
+        if egen.isEmpty { js("gaa", l.id) }
+        else if l.egenSide { handling?("lek:" + l.slug) }
+        else { handling?("nett:" + l.id) }   // leker med egen side på nettet (100 spørsmål, Nasjonal vorsprøve)
+    }
+    func settAlkfri(_ v: Bool) { Haptikk.valg(); LekeData.alkfri = v; js("alkfri", v) }
+    func alderJa() { alderOk = true; LekeData.alderOk = true; js("alder") }
 }
 
 struct LekerSkjerm: View {
