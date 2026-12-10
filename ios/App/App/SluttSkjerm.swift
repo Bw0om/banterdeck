@@ -26,11 +26,15 @@ final class SluttModell: HarFigurer {
     }
     func lenke(_ href: String) {
         Haptikk.valg()
+        // Appens eget rom: lenken (gjengens side) åpnes av appen – nettsiden er ikke i rommet
+        if MainActor.assumeIsolated({ RomStyring.delt.aktiv }) { MainActor.assumeIsolated { RomStyring.delt.lenke(href) }; return }
         guard let j = json([href]) else { return }
         js("window.__mvLek && window.__mvLek.lenke(\(j)[0])")
     }
     /// Regelen til lovboka: nettsidens skjema fylles og sendes (det spør selv «Innføre regelen …?»)
     func skrivRegel(_ tekst: String) {
+        // Appens eget rom: regelen går rett til rommet («lov-valg»), og serveren skriver den i lovboka
+        if MainActor.assumeIsolated({ RomStyring.delt.aktiv }) { MainActor.assumeIsolated { RomStyring.delt.lovNy(tekst) }; return }
         guard let j = json(["lovNySkjema", ["lovNyTekst": tekst]]) else { return }
         js("window.__mvLek && window.__mvLek.skriv.apply(null, \(j))")
     }

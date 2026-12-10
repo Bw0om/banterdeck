@@ -131,7 +131,10 @@ final class StartModell {
         guard travel == nil, !utenNett else { return }
         let n = navn.trimmingCharacters(in: .whitespacesAndNewlines)
         if n.isEmpty { navnKjent = false; feil = T("Skriv inn navnet ditt først.", "Enter your name first."); Haptikk.melding(.warning); return }
-        kjor("gjeng:" + g.id, "return await window.__mvStart.gjeng(id, navn)", ["id": g.id, "navn": n])
+        guard RomStyring.paa else { kjor("gjeng:" + g.id, "return await window.__mvStart.gjeng(id, navn)", ["id": g.id, "navn": n]); return }
+        // Appen eier kvelden: kontoen (i nettvisningen) ber serveren om rommet, og appen går inn selv
+        let id: String = g.id
+        iRom("gjeng:" + id) { lang in try await RomStyring.delt.startGjeng(id: id, navn: n, lang: lang) }
     }
 
     func fortsettRom() {

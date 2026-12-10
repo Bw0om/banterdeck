@@ -250,6 +250,18 @@ final class RomKlient {
         return meg != nil
     }
 
+    /// Inn i et rom med en plass du har fått et annet sted enn herfra (gjengkvelden: /api/gjeng lager rommet og gir
+    /// plassen). Nei hvis rommet ikke lot seg hente.
+    @discardableResult
+    func gaaInn(kode ny: String, meg m: Meg) async -> Bool {
+        let k: String = Self.rensKode(ny)
+        guard !k.isEmpty, !m.id.isEmpty, !m.pollett.isEmpty else { return false }
+        bytt(til: k, meg: m)
+        start()
+        await hent()
+        return meg != nil && tilstand != nil
+    }
+
     /// Bruker plassen nettsiden allerede har i rommet. Mens lekene flyttes over én om gangen (fase 3) eier nettsiden
     /// fortsatt rommet (lobbyen, stua, frister og lyd), og de native lekene leser og handler selv gjennom denne.
     func bruk(kode ny: String, meg m: Meg, lang l: String) {
