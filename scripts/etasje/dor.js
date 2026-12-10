@@ -119,6 +119,19 @@ globalThis.APP = (() => {
     /* Navnet ditt, slik det står over figuren */
     navn(n) { meg0.navn = String(n || '').trim().slice(0, 20) || 'Du'; },
     figur() { return fig(meg0, 0, 0, false, 0); },
+    /* En hvilken som helst spiller, til lobbyen og spillene (appen klipper ut hode og overkropp).
+       fj: figuren rommet sendte (JSON) eller '' – da en fast figur ut fra nøkkelen, lik hver gang. ut: '' | 'oi' | 'flat' */
+    portrett(fj, nokkel, ut) {
+      try {
+        let o = null; try { o = fj ? JSON.parse(fj) : null; } catch (e) { o = null; }
+        if (!o || !o.hud || !o.over) {
+          let h = 2166136261; for (const c of String(nokkel || 'x')) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+          const haar = GARD.haar.ting.filter((t) => t.pris === 0 && t.sj === 0 && t.id !== 'ingen').map((t) => t.id);
+          o = { hud: HUD[h % HUD.length], haar: { t: haar[(h >>> 4) % haar.length], f: HAARF[(h >>> 9) % 5] }, over: { t: 'tee', f: KLF[(h >>> 13) % KLF.length] } };
+        }
+        return fig(Object.assign(JSON.parse(JSON.stringify(SETT[0][1])), o), 0, 0, false, 0, ut ? { ut: String(ut) } : null);
+      } catch (e) { return ''; }
+    },
     /* Alt som er ditt, som tekst appen lagrer på telefonen – og leser inn igjen ved start */
     lagre() { const c = ROM[MITT]; APP.gardFerdig();
       return JSON.stringify({ v: 1, fig: meg0, eier: [...eier], saldo, sekk, prof: PROF, dans: DANSER.map((x) => x[1] ? 1 : 0), venner: [...VENNER], gaver: GAVER,

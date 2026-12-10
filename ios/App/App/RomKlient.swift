@@ -622,8 +622,11 @@ final class LekKobling {
 
     /// Fra nettsiden: plassen i rommet og figurene. `plukk` henter figurene fra skjermdataene når `hoder` mangler.
     func ta(_ dict: [String: Any], plukk: ([String: Any]) -> [(id: String, oi: Bool, png: String)]) {
-        if let h = dict["hoder"] as? [String: [String: String]] { hoder.merge(h) { gammel, ny in gammel.merging(ny) { _, n in n } } }
-        else { for p in plukk(dict) where !p.png.isEmpty && !p.id.isEmpty { hoder[p.id, default: [:]][p.oi ? "oi" : "n"] = p.png } }
+        // Appen tegner figurene selv (fyllHoder). Nettsidens hodebilder er bare reserve til rommet er hentet.
+        if rom.tilstand == nil {
+            if let h = dict["hoder"] as? [String: [String: String]] { hoder.merge(h) { gammel, ny in gammel.merging(ny) { _, n in n } } }
+            else { for p in plukk(dict) where !p.png.isEmpty && !p.id.isEmpty { hoder[p.id, default: [:]][p.oi ? "oi" : "n"] = p.png } }
+        }
         if let r = dict["rom"] as? [String: Any], let k = r["kode"] as? String, let id = r["id"] as? String, let p = r["pollett"] as? String {
             koble(k, RomKlient.Meg(id: id, pollett: p), r["lang"] as? String ?? "no")
         } else if !koblet {
@@ -632,13 +635,11 @@ final class LekKobling {
         fyllHoder()
     }
 
-    /// Hodene appen tegner selv (FigurTegner) for dem nettsiden ikke har sendt bilde av
+    /// Figurene appen tegner selv (FigurTegner): den nye figuren til hver spiller, også når noen bytter klær midt i kvelden.
+    /// Bildene ligger i FigurTegners buffer, så dette koster lite når ingenting er nytt.
     private func fyllHoder() {
         guard let t = rom.tilstand else { return }
-        var mangler: Bool = false
-        for p in t.spillere where (hoder[p.id]?["n"] ?? "").isEmpty { mangler = true }
-        guard mangler else { return }
-        for (id, h) in FigurTegner.hoder(t) where (hoder[id]?["n"] ?? "").isEmpty { hoder[id] = h }
+        for (id, h) in FigurTegner.hoder(t) where !(h["n"] ?? "").isEmpty { hoder[id] = h }
     }
 
     /// Rommet når det er hentet og viser denne leken (`type` som i rom.ts)
