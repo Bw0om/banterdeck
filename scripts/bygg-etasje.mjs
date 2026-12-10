@@ -39,46 +39,7 @@ globalThis.DOMPoint = function (x, y) { this.x = x; this.y = y; }; globalThis.DO
 var APPUT = { deler: [], skilt: '' }, APPSVG = {}, APPN = 1, APPANIM = {};
 `;
 
-const ETTER = String.raw`
-/* ---------- Appens dør inn til kjernen ---------- */
-function APPM(m, deler, lag) {
-  const hva = deler.join('|'); let anim = APPANIM[hva];
-  if (anim === undefined) { const t0 = tid, a = lag(); tid = t0 + .37; const b = lag(); tid = t0; anim = APPANIM[hva] = a !== b; }
-  const n = anim ? hva + '|' + Math.floor(tid * 5) : hva;
-  if (m.__n !== n) { if (m.__id) delete APPSVG[m.__id]; m.__n = n; m.__s = lag(); m.__id = APPN++; APPSVG[m.__id] = m.__s; }
-  return m.__s;
-}
-globalThis.APP = (() => {
-  let statisk = '', flatt = '', sv = 0, fv = 0;
-  const falsk = (tag) => ({ closest(sel) { const m = /^\[data-([a-z]+)\]$/.exec(sel); if (!m || !tag) return null; const [hva, verdi] = tag.split(':'); return hva === m[1] ? { dataset: { [hva]: verdi == null ? '1' : verdi } } : null; } });
-  const kall = (id, type, e) => { for (const f of (__el[id] && __el[id].__lyttere[type]) || []) f(e); };
-  const merkeAv = (ref, c) => ref === meg ? 'meg' : folk.includes(ref) ? 'f:' + ref.id : dyrene.includes(ref) ? 'dyr:' + dyrene.indexOf(ref) : c.ting.includes(ref) ? 'i:' + c.ting.indexOf(ref) : '';
-  return {
-    /* Ett steg fram i tid (ms). Svaret er bildet som skal tegnes, som JSON. */
-    steg(ms) {
-      __klokke += ms;
-      const naaT = __tidere.filter((q) => q.t <= __klokke); __tidere = __tidere.filter((q) => q.t > __klokke); for (const q of naaT) q.f();
-      bilde(__klokke);
-      const c = ROM[naa], s = __el.statisk.innerHTML, f = __el.flatt.innerHTML;
-      if (s !== statisk) { statisk = s; sv++; } if (f !== flatt) { flatt = f; fv++; }
-      const vb = (__el.rom.__attr.viewBox || '0 0 600 500').split(' ').map(Number);
-      return JSON.stringify({ vb: [vb[2], vb[3]], s: sv, f: fv, m: __el.merke.innerHTML, k: APPUT.skilt,
-        d: APPUT.deler.map((t) => t.ref.__s === t.s ? [0, t.ref.__id, merkeAv(t.ref, c)] : [1, t.s, merkeAv(t.ref, c)]),
-        st: __el.status.textContent, ti: __el.tittel.textContent, op: !__el.oppgang.hidden, ko: fkort ? fkort.id : '', rom: naa, lik: [c.liker, LIKT.has(naa) ? 1 : 0], gave: GAVER.length ? FOLK[GAVER[0].fra].navn : '' });
-    },
-    svg(id) { return APPSVG[id] || ''; },
-    lag(hva) { return hva === 's' ? statisk : flatt; },
-    trykk(x, y, tag) { kall('rom', 'pointerdown', { clientX: x, clientY: y, target: falsk(tag) }); },
-    klikk(id, data) { kall(id, 'click', { target: { id, closest: () => ({ dataset: data }) }, currentTarget: __el[id] }); },
-    valg() { return JSON.stringify({ fraser: FRASER, gester: GESTER }); },
-    etasjer() { const topp = Math.max(...Object.values(ROM).map((x) => x.liker)); __el.oppgang.hidden = true;
-      return JSON.stringify(Object.entries(ROM).sort((a, b) => b[1].etg - a[1].etg).map(([id, c]) => ({ id, navn: c.navn, etg: c.etg, liker: c.liker, besok: c.besok, her: id === naa, mitt: id === MITT, vert: id === VERT, dor: id === MITT ? 'apen' : c.dorL, topp: c.liker === topp }))); },
-    gaaInn(id) { if (id !== naa) gaaInn(id); },
-    kort() { if (!fkort) return ''; const id = fkort.id, p = NPROF[id] || NPROF.emil; return JSON.stringify({ id, navn: FOLK[id].navn, tittel: p.tittel, niva: p.niva, motto: p.motto, farge: p.farge, venn: VENNER.has(id), figur: fig(FOLK[id], 0, 0, false, 0) }); },
-    kortValg(h) { if (fkort) APP.klikk('fkort', { fk: h }); },
-  };
-})();
-`;
+const ETTER = '\n' + readFileSync(new URL('./etasje/dor.js', import.meta.url), 'utf8');
 
 const ut = FOR + js + ETTER;
 writeFileSync(new URL('../ios/App/App/Etasje/motor.js', import.meta.url), ut);
@@ -98,5 +59,17 @@ if (process.argv.includes('--test')) {
   kjor("APP.klikk('prat', { si: '0' }); APP.klikk('prat', { gjor: 'juble' })"); for (let i = 0; i < 40; i++) b = steg(); console.log('snakkeboble i skilt:', b.k.includes('Skål!'));
   const et = JSON.parse(kjor('APP.etasjer()')); console.log('etasjer:', et.map((e) => e.etg + ' ' + e.navn + (e.dor !== 'apen' ? ' (' + e.dor + ')' : '')).join(' · '));
   for (const e of et) { kjor(`APP.gaaInn(${JSON.stringify(e.id)})`); for (let i = 0; i < 75; i++) b = steg(); if (b.rom !== e.id) console.log('  kom ikke inn i', e.id, '→', b.st); }
+  // Innredning: prøve, kjøpe, sette ut fra Sekken
+  kjor("APP.gaaInn(MITT)"); for (let i = 0; i < 80; i++) b = steg();
+  console.log('innred på:', kjor('APP.innred(1)'), '| rom', b.rom); let k = JSON.parse(kjor("APP.katalog('sitte', '', '')")); console.log('katalog sitte:', k.varer.length, 'varer,', k.faner.length, 'faner,', k.stiler.length, 'stiler');
+  let ledig = kjor(`(() => { const c = ROM[naa]; for (let x = 0; x < c.nx; x++) for (let y = 1; y < c.ny; y++) if (passer(T('${k.varer[0].id}', x, y))) return [x, y]; return null; })()`);
+  kjor(`APP.klikk('butikk', { vare: '${k.varer[0].id}' })`); b = steg(); console.log('valgt vare:', JSON.stringify(b.v));
+  const s0 = b.saldo; kjor(`APP.trykk(ox + (${ledig[0]} - ${ledig[1]}) * 32, oy + (${ledig[0]} + ${ledig[1]} + 1) * 16, '')`); b = steg(); console.log('på prøve:', JSON.stringify(b.v), 'prøver', b.pr, '|', b.st);
+  kjor("APP.klikk('valgt', { h: 'snu' })"); b = steg(); console.log('snudd:', b.st); kjor("APP.klikk('valgt', { h: 'kjopen' })"); b = steg(); console.log('kjøpt:', b.st, '| saldo', s0, '→', b.saldo, 'prøver', b.pr);
+  kjor("APP.klikk('valgt', { h: 'fjern' })"); b = steg(); k = JSON.parse(kjor("APP.katalog('sekk', '', '')")); console.log('i Sekken:', b.st, '|', k.faner.find((f) => f[0] === 'sekk')[1], k.varer.length, 'slag');
+  k = JSON.parse(kjor("APP.katalog('rom', '', '')")); kjor("APP.klikk('butikk', { rm: 'veggM', x: 'stripe' })"); kjor("APP.klikk('butikk', { rm: 'dorL', x: 'ringe' })"); console.log('rom:', k.rom.nx + '×' + k.rom.ny, 'utvid', k.rom.utv, '| veggmønster', kjor('ROM[naa].veggM'), '| dør', kjor('ROM[naa].dorL'));
+  k = JSON.parse(kjor("APP.katalog('ny', '', 'sofa')")); console.log('søk sofa:', k.info);
+  let minier = 0; for (const id of JSON.parse(kjor('JSON.stringify([...Object.keys(kat), ...Object.keys(vkat)])'))) { const m = kjor(`APP.mini(${JSON.stringify(id)})`); if (!m || !JSON.parse(m).svg) throw new Error('mini mangler: ' + id); minier++; } console.log('småbilder:', minier);
+  kjor('APP.innred(0)'); b = steg(); console.log('innred av:', b.inn, '|', b.st.slice(0, 60));
   console.log(`steg: snitt ${(sum / n).toFixed(2)} ms, verst ${maks.toFixed(1)} ms, ${n} bilder, snitt ${Math.round(tegn / n / 1024)} kB per bilde, ${sett.size} faste tegninger`);
 }

@@ -26,6 +26,20 @@ struct EtasjeBilde {
     var liker: Int = 0
     var likt: Bool = false
     var gave: String = ""
+    var innred: Bool = false
+    var saldo: Int = 0
+    var valgt: EtasjeValgt? = nil
+    var prover: Int = 0
+    var proveSum: Int = 0
+}
+
+/// Det som er valgt mens du innreder: en vare fra katalogen (`vare`), et møbel i rommet (`ting`) eller noe på veggen (`vegg`)
+struct EtasjeValgt: Equatable {
+    var type: String
+    var navn: String
+    var hint: String
+    var prove: Bool
+    var pris: Int
 }
 
 /// Kjører etasje-kjernen (Etasje/motor.js, laget av scripts/bygg-etasje.mjs) i JavaScriptCore – uten nettside og uten
@@ -153,11 +167,35 @@ final class EtasjeMotor {
         b.kort = d["ko"] as? String ?? ""
         b.rom = d["rom"] as? String ?? ""
         b.gave = d["gave"] as? String ?? ""
+        b.innred = (d["inn"] as? NSNumber)?.intValue == 1
+        b.saldo = (d["saldo"] as? NSNumber)?.intValue ?? 0
+        if let v = d["v"] as? [String: Any], let type = v["t"] as? String {
+            b.valgt = EtasjeValgt(type: type, navn: v["navn"] as? String ?? "", hint: v["hint"] as? String ?? "",
+                                  prove: (v["prove"] as? NSNumber)?.intValue == 1, pris: (v["pris"] as? NSNumber)?.intValue ?? 0)
+        }
+        if let pr = d["pr"] as? [NSNumber], pr.count == 2 {
+            b.prover = pr[0].intValue
+            b.proveSum = pr[1].intValue
+        }
         if let lik = d["lik"] as? [NSNumber], lik.count == 2 {
             b.liker = lik[0].intValue
             b.likt = lik[1].intValue == 1
         }
         return b
+    }
+
+    /// Det lille bildet av en vare i katalogen. Svaret kommer på hovedtråden.
+    func mini(_ id: String, svar: @escaping (UIImage?) -> Void) {
+        ko.async { [weak self] in
+            var ut: UIImage? = nil
+            let tekst: String = self?.tekstFra("mini", [id]) ?? ""
+            if let data = tekst.data(using: .utf8), let d = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+               let vb = d["vb"] as? [NSNumber], vb.count == 4, let svg = d["svg"] as? String {
+                let rute = CGRect(x: vb[0].doubleValue, y: vb[1].doubleValue, width: vb[2].doubleValue, height: vb[3].doubleValue)
+                ut = SvgListe(svg).bilde(rute: rute, tetthet: 2)?.bilde
+            }
+            DispatchQueue.main.async { svar(ut) }
+        }
     }
 
     /// En figur (SVG fra kjernen) som bilde til profilkortet
