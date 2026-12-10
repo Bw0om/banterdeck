@@ -38,7 +38,10 @@ function bildeFor(g) {
 const ut = {};
 for (const lang of ['no', 'en']) {
   const { rom, app, regler } = D.lekeliste(lang);
-  const alle = [...rom, ...app, ...regler];
+  // Leker som ikke er med i appen (finnes fortsatt på nettsiden)
+  const UTE = new Set(['nasjonal-vorsprove']);
+  const uteHref = new Set([...rom, ...app, ...regler].filter((x) => UTE.has(x.slug)).map((x) => x.href));
+  const alle = [...rom, ...app, ...regler].filter((x) => !UTE.has(x.slug));
   const medHref = new Map(alle.map((x) => [x.href, x]));
   // Leker med egen side på nettet (ikke den vanlige regelsiden) åpnes fortsatt der
   const vanlig = (x) => x.href === P.path(lang, `/drinking-games/${x.slug}`);
@@ -47,7 +50,7 @@ for (const lang of ['no', 'en']) {
     if (!vanlig(x)) continue;
     const { skjerm, ...s } = D.lekeside(x.g, lang);
     const lenket = (l) => { const y = medHref.get(l.href); return { ...l, slug: y && vanlig(y) ? y.slug : '', bilde: y ? bildeFor(y.g) : '' }; };
-    sider[x.slug] = { ...s, href: x.href, bilde: bildeFor(x.g), romLek: s.iRom ? D.romLek(x.slug) : '', forslag: s.forslag.map(lenket), flere: s.flere.map(lenket) };
+    sider[x.slug] = { ...s, href: x.href, bilde: bildeFor(x.g), romLek: s.iRom ? D.romLek(x.slug) : '', forslag: s.forslag.filter((l) => !uteHref.has(l.href)).map(lenket), flere: s.flere.filter((l) => !uteHref.has(l.href)).map(lenket) };
   }
   ut[lang] = {
     tekst: D.lekerTekst(lang),
