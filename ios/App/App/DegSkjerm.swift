@@ -109,9 +109,11 @@ struct DegSkjerm: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text(m.T("Deg", "You").uppercased()).font(.archivo(40, vekt: 900)).padding(.top, 8)
 
+                // Hovedsiden: leiligheten din med bare deg i. Trykk for å gå inn, innrede og besøke andre.
+                EtasjeHjemKort(tittel: m.T("Leiligheten din", "Your apartment"),
+                               under: m.T("Gå inn for å innrede, bytte klær og besøke andre.", "Step in to decorate, change clothes and visit others."),
+                               aapne: { m.handling?("etasje") })
                 figurKort
-                Button(action: { m.handling?("etasje") }) { knappTekst(m.T("Etasjen (prøve)", "The floor (preview)"), gul: false) }
-                    .buttonStyle(TrykkStil2()).accessibilityIdentifier("deg-etasje")
 
                 gruppe(m.T("Innstillinger", "Settings")) {
                     // Navnet i rommet: skrives rett i rada, lagres når du går ut av feltet
@@ -180,14 +182,16 @@ struct DegSkjerm: View {
     private var figurKort: some View {
         HStack(alignment: .center, spacing: 14) {
             Group {
-                if let b = m.bilde { Image(uiImage: b).resizable().scaledToFit() } else { Color.clear }
+                // Figuren fra leiligheten (den du kler i garderoben). Det gamle hodet vises bare til den er klar.
+                if let b = EtasjeStyring.felles.figur ?? m.bilde { Image(uiImage: b).resizable().scaledToFit() } else { Color.clear }
             }
             .frame(width: 96, height: 106)
             VStack(alignment: .leading, spacing: 8) {
                 Text(m.innlogget ? (m.brukernavn.isEmpty ? m.T("Du", "You") : m.brukernavn) : (m.navn.isEmpty ? m.T("Figuren din", "Your figure") : m.navn))
                     .font(.archivo(22, vekt: 900)).lineLimit(1).minimumScaleFactor(0.7)
                 if m.innlogget {
-                    Button(action: { m.handling?("figur") }) { knappTekst(m.T("Figuren din", "Your figure"), gul: true) }.buttonStyle(TrykkStil2())
+                    Button(action: { m.handling?("garderobe") }) { knappTekst(m.T("Figuren din", "Your figure"), gul: true) }.buttonStyle(TrykkStil2())
+                        .accessibilityIdentifier("deg-figur")
                     Button(action: { m.handling?("pluss") }) {
                         HStack(spacing: 6) {
                             Text("✨")

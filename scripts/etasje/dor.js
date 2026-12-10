@@ -7,8 +7,17 @@ function APPM(m, deler, lag) {
   if (m.__n !== n) { if (m.__id) delete APPSVG[m.__id]; m.__n = n; m.__s = lag(); m.__id = APPN++; APPSVG[m.__id] = m.__s; }
   return m.__s;
 }
+/* Hovedsiden er din egen leilighet, uten andre til stede. De som er i lobbyen, bor i hver sin leilighet du kan besøke. */
+const APPLOBBY = [...ROM[VERT].gjester].filter((id) => id !== MITT);
+ROM[MITT].gjester = [];
+byggRom(MITT, false);
 globalThis.APP = (() => {
-  let statisk = '', flatt = '', sv = 0, fv = 0;
+  let statisk = '', flatt = '', sv = 0, fv = 0, gardFor = null;
+  /* Figurer som ser like ut som sist, får samme nummer – da har appen bildet fra før */
+  const figId = new Map(), figNr = (s) => { let id = figId.get(s); if (!id) { id = APPN++; figId.set(s, id); APPSVG[id] = s; } return id; };
+  const ren = (o) => JSON.parse(JSON.stringify(o, (k, v) => k.startsWith('__') ? undefined : v));
+  const tidere = () => { const naaT = __tidere.filter((q) => q.t <= __klokke); __tidere = __tidere.filter((q) => q.t > __klokke); for (const q of naaT) q.f(); };
+  const romrad = ([id, c]) => ({ id, navn: c.navn, eier: c.eier && FOLK[c.eier] ? FOLK[c.eier].navn : '', etg: c.etg, liker: c.liker, besok: c.besok, her: id === naa, dor: c.dorL });
   const falsk = (tag) => ({ closest(sel) { const m = /^\[data-([a-z]+)\]$/.exec(sel); if (!m || !tag) return null; const [hva, verdi] = tag.split(':'); return hva === m[1] ? { dataset: { [hva]: verdi == null ? '1' : verdi } } : null; } });
   const kall = (id, type, e) => { for (const f of (__el[id] && __el[id].__lyttere[type]) || []) f(e); };
   const valgtInfo = (c) => { if (!innred) return null; const vg = c.vegger[valgtVegg], m = c.ting[valgtTing];
@@ -20,26 +29,34 @@ globalThis.APP = (() => {
   return {
     /* Ett steg fram i tid (ms). Svaret er bildet som skal tegnes, som JSON. */
     steg(ms) {
-      __klokke += ms;
-      const naaT = __tidere.filter((q) => q.t <= __klokke); __tidere = __tidere.filter((q) => q.t > __klokke); for (const q of naaT) q.f();
-      bilde(__klokke);
+      /* Lange steg (når appen tegner sjeldnere fordi alt står stille) deles opp, så tida går like fort */
+      let igjen = ms; APPHOPP = 1; while (igjen > 50) { __klokke += 50; tidere(); bilde(__klokke); igjen -= 50; } APPHOPP = 0;
+      __klokke += igjen; tidere(); bilde(__klokke);
+      if (figId.size > 240) { for (const x of figId.values()) delete APPSVG[x]; figId.clear(); }
       const c = ROM[naa], s = __el.statisk.innerHTML, f = __el.flatt.innerHTML;
       if (s !== statisk) { statisk = s; sv++; } if (f !== flatt) { flatt = f; fv++; }
       const vb = (__el.rom.__attr.viewBox || '0 0 600 500').split(' ').map(Number);
       return JSON.stringify({ vb: [vb[2], vb[3]], s: sv, f: fv, m: __el.merke.innerHTML, k: APPUT.skilt,
-        d: APPUT.deler.map((t) => t.ref.__s === t.s ? [0, t.ref.__id, merkeAv(t.ref, c)] : [1, t.s, merkeAv(t.ref, c)]),
-        st: __el.status.textContent, ti: __el.tittel.textContent, op: !__el.oppgang.hidden, ko: fkort ? fkort.id : '', rom: naa, inn: innred ? 1 : 0, by: bytte ? JSON.stringify([bytte.med, bytte.mitt, bytte.deres, bytte.kr, bytte.okMeg, bytte.okDem]) : '', saldo, v: valgtInfo(c), pr: (() => { const l = proveListe(c); return [l.length, l.reduce((n, [, k]) => n + k.pris, 0)]; })(), lik: [c.liker, LIKT.has(naa) ? 1 : 0], gave: GAVER.length ? FOLK[GAVER[0].fra].navn : '' });
+        d: APPUT.deler.map((t) => t.ref.__s === t.s ? [0, t.ref.__id, merkeAv(t.ref, c)] : [1, figNr(t.s), merkeAv(t.ref, c)]),
+        st: __el.status.textContent, ti: `${naa === MITT ? 'Leiligheten din' : c.navn} · ${c.etg}. etasje`, mitt: naa === MITT ? 1 : 0, g: folk.some((x) => x.sti.length) || dyrene.some((x) => x.sti && x.sti.length) ? 1 : 0, op: !__el.oppgang.hidden, ko: fkort ? fkort.id : '', rom: naa, inn: innred ? 1 : 0, by: bytte ? JSON.stringify([bytte.med, bytte.mitt, bytte.deres, bytte.kr, bytte.okMeg, bytte.okDem]) : '', saldo, v: valgtInfo(c), pr: (() => { const l = proveListe(c); return [l.length, l.reduce((n, [, k]) => n + k.pris, 0)]; })(), lik: [c.liker, LIKT.has(naa) ? 1 : 0], gave: GAVER.length ? FOLK[GAVER[0].fra].navn : '' });
     },
     svg(id) { return APPSVG[id] || ''; },
     lag(hva) { return hva === 's' ? statisk : flatt; },
     trykk(x, y, tag) { kall('rom', 'pointerdown', { clientX: x, clientY: y, target: falsk(tag) }); },
     klikk(id, data) {
       const treff = (sel) => sel.split(',').some((d) => { d = d.trim(); if (d === 'button') return true; const m = /^\[data-([a-z]+)(?:="?([^"\]]*)"?)?\]$/.exec(d); return !!m && data[m[1]] != null && (m[2] == null || String(data[m[1]]) === m[2]); });
-      kall(id, 'click', { target: { id, dataset: data, closest: (sel) => treff(sel) ? { dataset: data } : null }, currentTarget: __el[id] });
+      kall(id, 'click', { target: { id, dataset: data, closest: (sel) => treff(sel) ? { dataset: data, id: data.id || '' } : null }, currentTarget: __el[id] });
     },
     valg() { return JSON.stringify({ fraser: FRASER, gester: GESTER }); },
-    etasjer() { const topp = Math.max(...Object.values(ROM).map((x) => x.liker)); __el.oppgang.hidden = true;
-      return JSON.stringify(Object.entries(ROM).sort((a, b) => b[1].etg - a[1].etg).map(([id, c]) => ({ id, navn: c.navn, etg: c.etg, liker: c.liker, besok: c.besok, her: id === naa, mitt: id === MITT, vert: id === VERT, dor: id === MITT ? 'apen' : c.dorL, topp: c.liker === topp }))); },
+    /* Døra: leilighetene til dem i lobbyen først, så noen å utforske */
+    besok() { __el.oppgang.hidden = true;
+      const andre = Object.entries(ROM).filter(([id]) => id !== MITT), stokk = andre.map((r) => [Math.random(), r]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
+      return JSON.stringify({ hjemme: naa === MITT ? 1 : 0, grupper: [
+        { id: 'lobby', navn: 'I lobbyen', tom: 'Ingen i lobbyen har leilighet ennå.', rom: andre.filter(([id]) => APPLOBBY.includes(id)).map(romrad) },
+        { id: 'tilf', navn: 'Tilfeldige', tom: '', rom: stokk.slice(0, 5).map(romrad) },
+        { id: 'pop', navn: 'Populære', tom: '', rom: [...andre].sort((p, q) => q[1].besok - p[1].besok).slice(0, 5).map(romrad) },
+        { id: 'uopp', navn: 'Lite besøkt', tom: '', rom: [...andre].sort((p, q) => p[1].besok - q[1].besok).slice(0, 4).map(romrad) }] }); },
+    hjem() { if (naa !== MITT) { if (innred) settModus(false); byggRom(MITT, false); } },
     gaaInn(id) { if (id !== naa) gaaInn(id); },
     kort() { if (!fkort) return ''; const id = fkort.id, p = NPROF[id] || NPROF.emil; return JSON.stringify({ id, navn: FOLK[id].navn, tittel: p.tittel, niva: p.niva, motto: p.motto, farge: p.farge, venn: VENNER.has(id), figur: fig(FOLK[id], 0, 0, false, 0),
       merker: p.merker.map((i) => [MERKER[i][0], MERKER[i][1]]), hylle: Object.keys(NPCSEKK[id] || {}).filter((k) => NPCSEKK[id][k] > 0 && (kat[k] || vkat[k])).slice(0, 3).map((k) => ({ id: k, navn: (kat[k] || vkat[k]).navn })),
@@ -71,6 +88,31 @@ globalThis.APP = (() => {
         vis: vk ? { id: vk.id, navn: vk.navn, tekst: `${vk.vegg ? `Henger på veggen, ${vk.w} ${vk.w === 1 ? 'rute' : 'ruter'} bred` : `${vk.w} × ${vk.d} ruter`}. Du har ${harAnt(vk.id)}, og ${sekk[vk.id] || 0} av dem ligger i Sekken.`, pris: vk.sj === 2 ? 0 : vk.pris } : null,
         rom: fane === 'rom' && !sokT ? { nx: c.nx, ny: c.ny, utv: utvPris(c), vegg: c.vegg, veggF: VEGGF, veggM: c.veggM || 'ens', gulv: g0, gulvF: GULVF, gulvM: c.gulvM || 'rute', mitt: naa === MITT ? 1 : 0, innredere: c.innredere, dorL: c.dorL } : null });
     },
+    /* Garderoben: figuren din, plaggene i fanen og det du prøver uten å eie */
+    garderobe(f) { if (f) gfane = f; if (!gardFor) gardFor = klon();
+      const g = GARD[gfane], sv = (o) => fig(o, 0, 0, false, 0), mangler = iBruk().filter(([slot, t]) => !harTing(slot, t)), kjop = mangler.filter(([, t]) => t.sj < 2);
+      const kort = !g ? SETT.map(([n, sett], i) => ({ id: String(i), navn: n, under: 'Prøv på', sj: 0, paa: 0, svg: sv(Object.assign(klon(), JSON.parse(JSON.stringify(sett)))) }))
+        : g.ting.map((t) => { const o = klon(); if (g.bryter) o[t.id] = true; else g.sett(o, t.id); const paa = g.bryter ? g.les(t.id) : g.les() === t.id;
+          return { id: t.id, navn: t.navn, under: g.bryter ? (paa ? 'På' : 'Av') : harTing(gfane, t) ? 'Har' : t.sj === 2 ? 'Spesialutgave' : `${t.pris} vorskroner`, sj: t.sj, paa: paa ? 1 : 0, svg: sv(o) }; });
+      return JSON.stringify({ fane: gfane, faner: [...Object.entries(GARD).map(([id, x]) => [id, x.navn]), ['sett', 'Hele antrekk']], vb: (g ? g.vb : HEL).split(' ').map(Number), kort,
+        note: !g ? 'Et helt antrekk bytter klær, sko, hatt, briller og halspynt på én gang. Håret og ansiktet beholder du.' : gfane === 'under' && meg0.over.t === 'kjole' ? 'Kjolen dekker underdelen. Bytt overdel for å se den.' : '',
+        farger: g && g.farger && !(g.ufarget && g.ufarget[g.les()]) ? { navn: g.fargenavn || 'Farge', liste: g.farger[0], valgt: g.farger[1]() } : null,
+        paa: iBruk().map(([slot, t]) => ({ id: slot, hva: GARD[slot].navn, navn: t.navn })), kjop: kjop.map(([, t]) => t.navn), sum: kjop.reduce((a, [, t]) => a + t.pris, 0),
+        laast: mangler.filter(([, t]) => t.sj === 2).map(([, t]) => t.navn), saldo, figur: fig(meg0, speilRetn, 0, false, 0) }); },
+    gardValg(d) { if (d.tilf) APP.klikk('gTilf', {}); else if (d.snu) speilRetn = (speilRetn + 1) % 4; else APP.klikk('skap', d); },
+    /* Garderoben lukkes: det du prøvde uten å kjøpe, byttes tilbake til det du hadde på */
+    gardFerdig() { if (gardFor) for (const [slot, t] of iBruk()) if (!harTing(slot, t)) meg0[slot] = gardFor[slot] == null ? gardFor[slot] : JSON.parse(JSON.stringify(gardFor[slot])); gardFor = null; speilRetn = 0; },
+    figur() { return fig(meg0, 0, 0, false, 0); },
+    /* Alt som er ditt, som tekst appen lagrer på telefonen – og leser inn igjen ved start */
+    lagre() { const c = ROM[MITT]; APP.gardFerdig();
+      return JSON.stringify({ v: 1, fig: meg0, eier: [...eier], saldo, sekk, prof: PROF, dans: DANSER.map((x) => x[1] ? 1 : 0), venner: [...VENNER], likt: [...LIKT], gaver: GAVER,
+        rom: ren({ nx: c.nx, ny: c.ny, vegg: c.vegg, veggM: c.veggM, gulv: c.gulv, gulvF: c.gulvF, gulvM: c.gulvM, innredere: c.innredere, dorL: c.dorL, ting: c.ting.filter((m) => !m.prove).map((m) => ({ k: m.k, x: m.x, y: m.y, rot: m.rot, av: m.av })), vegger: c.vegger.filter((w) => !w.prove) }) }); },
+    last(tekst) { let ok = '';
+      try { const d = JSON.parse(tekst); if (d && d.v === 1) {
+        Object.assign(meg0, d.fig); eier.clear(); d.eier.forEach((x) => eier.add(x)); saldo = d.saldo; for (const k of Object.keys(sekk)) delete sekk[k]; Object.assign(sekk, d.sekk);
+        Object.assign(PROF, d.prof); d.dans.forEach((har, i) => { if (har && DANSER[i]) DANSER[i][1] = 1; }); VENNER = new Set(d.venner); LIKT = new Set(d.likt); GAVER = d.gaver.filter((x) => FOLK[x.fra] && (kat[x.id] || vkat[x.id]));
+        d.rom.ting = d.rom.ting.filter((m) => kat[m.k]).map((m) => Object.assign(T(m.k, m.x, m.y, m.rot), m.av ? { av: m.av } : {})); d.rom.vegger = d.rom.vegger.filter((w) => w.t !== 'v' || vkat[w.k]); Object.assign(ROM[MITT], d.rom); ok = '1'; } } catch (e) { ok = ''; }
+      visSaldo(); visGave(); byggRom(MITT, false); return ok; },
     mini(id) { const k = kat[id] || vkat[id]; if (!k) return ''; const m = /viewBox="([^"]*)">([^]*)<\/svg>$/.exec(mini(k)); return m ? JSON.stringify({ vb: m[1].split(' ').map(Number), svg: m[2] }) : ''; },
   };
 })();

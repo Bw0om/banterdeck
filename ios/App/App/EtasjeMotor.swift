@@ -1,13 +1,47 @@
 import UIKit
 import JavaScriptCore
 
-/// Én ting i rommet, ferdig til å tegnes: et møbel (som bilde, laget én gang) eller en figur (som tegneordre, ny hvert bilde).
+/// Én ting i rommet, ferdig til å vises: et møbel eller en figur som bilde. Bildet lages én gang per utseende (`id`) –
+/// står tingen stille, er det samme bilde som sist, og skjermen trenger ikke tegne noe nytt.
 /// `merke` sier hva det er når noen trykker på det: «i:3» (møbel nr. 3), «f:ida» (en figur), «dyr:0», «meg».
 struct EtasjeDel {
+    let id: Int
     let merke: String
     let liste: SvgListe
     let bilde: UIImage?
     let rute: CGRect
+}
+
+/// Et lag som ligger over eller under tingene (markeringen på gulvet, snakkebobler og navn)
+struct EtasjeLag {
+    let bilde: UIImage
+    let rute: CGRect
+}
+
+/// Et plagg i garderoben: figuren din med plagget på
+struct EtasjePlagg: Identifiable {
+    let id: String, navn: String, under: String
+    let sjelden: Int
+    let paa: Bool
+    let bilde: UIImage?
+}
+
+/// Garderoben slik kjernen har satt den opp: fanene, plaggene i fanen, fargene og det du prøver uten å eie
+struct EtasjeGarderobe {
+    var fane: String = "haar"
+    var faner: [EtasjeValg] = []
+    var kort: [EtasjePlagg] = []
+    var note: String = ""
+    var fargenavn: String = ""
+    var farger: [String] = []
+    var farge: String = ""
+    /// Det du har på nå, som «Hår: Kort»
+    var paa: [String] = []
+    var kjop: [String] = []
+    var sum: Int = 0
+    var laast: [String] = []
+    var saldo: Int = 0
+    var figur: UIImage? = nil
 }
 
 /// Ett bilde av etasjen, slik kjernen regnet det ut
@@ -15,8 +49,12 @@ struct EtasjeBilde {
     var vb: CGSize = CGSize(width: 600, height: 500)
     var statisk: UIImage? = nil
     var flatt: UIImage? = nil
-    var merke: SvgListe? = nil
-    var skilt: SvgListe? = nil
+    var merke: EtasjeLag? = nil
+    var skilt: EtasjeLag? = nil
+    /// Du er i din egen leilighet
+    var mitt: Bool = true
+    /// Noen går, eller en figur ser annerledes ut enn i forrige bilde: da tegnes det ofte. Ellers sjelden.
+    var rorer: Bool = false
     var deler: [EtasjeDel] = []
     var status: String = ""
     var tittel: String = ""
@@ -52,7 +90,16 @@ final class EtasjeMotor {
     private var app: JSValue?
     private var kontekst: JSContext?
     private var faste: [Int: EtasjeDel] = [:]
-    private var figurer: [String: SvgListe] = [:]
+    private var forrigeFigurer: [Int] = []
+    private var merkeTekst: String = ""
+    private var merkeLag: EtasjeLag?
+    private var skiltTekst: String = ""
+    private var skiltLag: EtasjeLag?
+    private var plaggbilder: [String: UIImage] = [:]
+    private static var lagringsfil: URL? {
+        guard let mappe = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true) else { return nil }
+        return mappe.appendingPathComponent("leilighet.json")
+    }
     private var statiskV: Int = -1
     private var flattV: Int = -1
     private var statisk: UIImage?
@@ -84,6 +131,18 @@ final class EtasjeMotor {
         }
         kontekst = c
         app = a
+        // Det som er ditt (figuren, klærne, møblene, Sekken, vorskronene) ligger på telefonen fra sist
+        if let fil = Self.lagringsfil, let lagret = try? String(contentsOf: fil, encoding: .utf8), !lagret.isEmpty {
+            a.invokeMethod("last", withArguments: [lagret])
+        }
+    }
+
+    /// Skriver det som er ditt til telefonen. Rommene ligger ennå ikke på serveren, så dette er det som overlever en omstart.
+    func lagre() {
+        ko.async { [weak self] in
+            guard let tekst = self?.tekstFra("lagre", []), tekst.count > 20, let fil = Self.lagringsfil else { return }
+            try? tekst.write(to: fil, atomically: true, encoding: .utf8)
+        }
     }
 
     /// Ett steg fram (kalles fra hovedtråden). Er kjernen ikke ferdig med forrige steg, hoppes dette over.
@@ -135,39 +194,40 @@ final class EtasjeMotor {
         }
         b.statisk = statisk
         b.flatt = flatt
-        if let m = d["m"] as? String, !m.isEmpty { b.merke = SvgListe(m) }
-        if let k = d["k"] as? String, !k.isEmpty { b.skilt = SvgListe(k) }
+        // Markeringen og skiltene (snakkebobler, navn) lages på nytt bare når de er endret
+        let m: String = d["m"] as? String ?? ""
+        if m != merkeTekst { merkeTekst = m; merkeLag = Self.lag(m) }
+        let k: String = d["k"] as? String ?? ""
+        if k != skiltTekst { skiltTekst = k; skiltLag = Self.lag(k) }
+        b.merke = merkeLag
+        b.skilt = skiltLag
 
         var brukt: Set<Int> = []
-        var nyeFigurer: [String: SvgListe] = [:]
+        var figurer: [Int] = []
         for rad in d["d"] as? [[Any]] ?? [] {
-            guard rad.count == 3, let type = (rad[0] as? NSNumber)?.intValue, let merke = rad[2] as? String else { continue }
-            if type == 0, let id = (rad[1] as? NSNumber)?.intValue {
-                brukt.insert(id)
-                if let f = faste[id] {
-                    b.deler.append(EtasjeDel(merke: merke, liste: f.liste, bilde: f.bilde, rute: f.rute))
-                } else {
-                    let liste = SvgListe(tekstFra("svg", [id]))
-                    let ferdig = liste.bilde(tetthet: tetthet)
-                    let del = EtasjeDel(merke: merke, liste: liste, bilde: ferdig?.bilde, rute: ferdig?.rute ?? liste.ramme)
-                    faste[id] = del
-                    b.deler.append(del)
-                }
-            } else if let svg = rad[1] as? String {
-                // En figur som står stille gir samme tekst som sist: da gjenbrukes tegneordrene
-                let liste: SvgListe = figurer[svg] ?? SvgListe(svg)
-                nyeFigurer[svg] = liste
-                b.deler.append(EtasjeDel(merke: merke, liste: liste, bilde: nil, rute: liste.ramme))
+            guard rad.count == 3, let type = (rad[0] as? NSNumber)?.intValue, let id = (rad[1] as? NSNumber)?.intValue, let merke = rad[2] as? String else { continue }
+            brukt.insert(id)
+            if type == 1 { figurer.append(id) }
+            if let f = faste[id] {
+                b.deler.append(f.merke == merke ? f : EtasjeDel(id: id, merke: merke, liste: f.liste, bilde: f.bilde, rute: f.rute))
+            } else {
+                let liste = SvgListe(tekstFra("svg", [id]))
+                let ferdig = liste.bilde(tetthet: tetthet)
+                let del = EtasjeDel(id: id, merke: merke, liste: liste, bilde: ferdig?.bilde, rute: ferdig?.rute ?? liste.ramme)
+                faste[id] = del
+                b.deler.append(del)
             }
         }
-        figurer = nyeFigurer
-        if faste.count > 160 { faste = faste.filter { brukt.contains($0.key) } }
+        b.rorer = figurer != forrigeFigurer || (d["g"] as? NSNumber)?.intValue == 1
+        forrigeFigurer = figurer
+        if faste.count > 220 { faste = faste.filter { brukt.contains($0.key) } }
 
         b.status = d["st"] as? String ?? ""
         b.tittel = d["ti"] as? String ?? ""
         b.oppgang = (d["op"] as? NSNumber)?.boolValue ?? false
         b.kort = d["ko"] as? String ?? ""
         b.rom = d["rom"] as? String ?? ""
+        b.mitt = (d["mitt"] as? NSNumber)?.intValue != 0
         b.gave = d["gave"] as? String ?? ""
         b.innred = (d["inn"] as? NSNumber)?.intValue == 1
         b.bytte = d["by"] as? String ?? ""
@@ -201,9 +261,71 @@ final class EtasjeMotor {
         }
     }
 
+    private static func lag(_ svg: String) -> EtasjeLag? {
+        if svg.isEmpty { return nil }
+        let liste = SvgListe(svg)
+        guard let ferdig = liste.bilde(rute: liste.ramme.insetBy(dx: -8, dy: -8), tetthet: 2) else { return nil }
+        return EtasjeLag(bilde: ferdig.bilde, rute: ferdig.rute)
+    }
+
+    /// Garderoben. `valg` er et trykk som skal gjøres først (bytte plagg, farge, kjøpe …). Svaret kommer på hovedtråden.
+    func garderobe(fane: String, valg: [String: Any]?, svar: @escaping (EtasjeGarderobe) -> Void) {
+        ko.async { [weak self] in
+            guard let s = self else { return }
+            if let valg = valg { _ = s.tekstFra("gardValg", [valg]) }
+            let tekst: String = s.tekstFra("garderobe", [fane])
+            var g = EtasjeGarderobe()
+            // Svarer alltid, også når noe gikk galt: arket skal aldri bli stående og laste
+            guard let data = tekst.data(using: .utf8), let d = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+                DispatchQueue.main.async { svar(g) }
+                return
+            }
+            g.fane = d["fane"] as? String ?? fane
+            for p in d["faner"] as? [[String]] ?? [] where p.count == 2 { g.faner.append(EtasjeValg(id: p[0], navn: p[1])) }
+            var rute = CGRect(x: -36, y: -128, width: 72, height: 140)
+            if let vb = d["vb"] as? [NSNumber], vb.count == 4 { rute = CGRect(x: vb[0].doubleValue, y: vb[1].doubleValue, width: vb[2].doubleValue, height: vb[3].doubleValue) }
+            if s.plaggbilder.count > 240 { s.plaggbilder.removeAll() }
+            for k in d["kort"] as? [[String: Any]] ?? [] {
+                guard let id = k["id"] as? String else { continue }
+                let svg: String = k["svg"] as? String ?? ""
+                let nokkel: String = "\(rute.minY)|\(rute.height)|" + svg
+                var bilde: UIImage? = s.plaggbilder[nokkel]
+                if bilde == nil {
+                    bilde = SvgListe(svg).bilde(rute: rute, tetthet: 4)?.bilde
+                    s.plaggbilder[nokkel] = bilde
+                }
+                g.kort.append(EtasjePlagg(id: id, navn: k["navn"] as? String ?? id, under: k["under"] as? String ?? "", sjelden: (k["sj"] as? NSNumber)?.intValue ?? 0,
+                                          paa: (k["paa"] as? NSNumber)?.intValue == 1, bilde: bilde))
+            }
+            g.note = d["note"] as? String ?? ""
+            if let f = d["farger"] as? [String: Any] {
+                g.fargenavn = f["navn"] as? String ?? ""
+                g.farger = f["liste"] as? [String] ?? []
+                g.farge = f["valgt"] as? String ?? ""
+            }
+            for p in d["paa"] as? [[String: Any]] ?? [] {
+                g.paa.append((p["hva"] as? String ?? "") + ": " + (p["navn"] as? String ?? ""))
+            }
+            g.kjop = d["kjop"] as? [String] ?? []
+            g.sum = (d["sum"] as? NSNumber)?.intValue ?? 0
+            g.laast = d["laast"] as? [String] ?? []
+            g.saldo = (d["saldo"] as? NSNumber)?.intValue ?? 0
+            g.figur = Self.figurbilde(d["figur"] as? String ?? "")
+            DispatchQueue.main.async { svar(g) }
+        }
+    }
+
+    /// Figuren din slik den ser ut nå. Svaret kommer på hovedtråden.
+    func figur(svar: @escaping (UIImage?) -> Void) {
+        ko.async { [weak self] in
+            let bilde: UIImage? = Self.figurbilde(self?.tekstFra("figur", []) ?? "")
+            DispatchQueue.main.async { svar(bilde) }
+        }
+    }
+
     /// En figur (SVG fra kjernen) som bilde til profilkortet
     static func figurbilde(_ svg: String) -> UIImage? {
-        SvgListe(svg).bilde(rute: CGRect(x: -38, y: -132, width: 76, height: 146), tetthet: 3)?.bilde
+        SvgListe(svg).bilde(rute: CGRect(x: -38, y: -132, width: 76, height: 146), tetthet: 4)?.bilde
     }
 
     /// Simulator-sjekken: starter kjernen, og kommer det møbler og figurer ut som kan tegnes?
@@ -216,7 +338,7 @@ final class EtasjeMotor {
             var linje: String = "etasje: "
             if let b = siste {
                 let somBilde: Int = b.deler.filter { $0.bilde != nil }.count
-                linje += "\(b.deler.count) deler, \(somBilde) som bilde, vegger \(b.statisk == nil ? "FEIL mangler" : "OK"), rom \(b.rom)"
+                linje += "\(b.deler.count) deler, \(somBilde) som bilde, vegger \(b.statisk == nil ? "FEIL mangler" : "OK"), rom \(b.rom), hjemme \(b.mitt)"
                 if b.deler.count < 5 { linje += " FEIL for få deler" }
             } else {
                 linje += "FEIL ingen bilder"

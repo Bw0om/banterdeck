@@ -1,23 +1,34 @@
 import SwiftUI
 import UIKit
 
-/// Etasjen: rommet med figurer og møbler, tegnet i appen. Første utgave viser prøverommene fra prototypen –
-/// du går rundt, setter deg, bruker møbler, sier noe, gjør bevegelser, ser profilkort og bytter etasje i oppgangen.
-/// Innredning, katalog, Sekken, bytting og gaver kommer i neste steg, og rommene lagres ennå ikke på serveren.
+/// Leiligheten: rommet med figuren din og møblene, tegnet i appen. Hovedsiden er din egen leilighet med bare deg i.
+/// Gjennom døra (eller «Besøk») kommer du til andres leiligheter – når som helst, også når de ikke er hjemme.
+/// Rommene ligger ennå ikke på serveren: det som er ditt, lagres på telefonen, og de andre leilighetene er prøverom.
 
 struct EtasjeRad: Identifiable {
-    let id: String, navn: String, dor: String
+    let id: String, navn: String, eier: String, dor: String
     let etg: Int, liker: Int, besok: Int
-    let her: Bool, mitt: Bool, vert: Bool, topp: Bool
+    let her: Bool
+}
 
-    static func les(_ json: String) -> [EtasjeRad] {
-        guard let data = json.data(using: .utf8), let liste = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return [] }
-        return liste.compactMap { (d: [String: Any]) -> EtasjeRad? in
-            guard let id = d["id"] as? String else { return nil }
-            func tall(_ k: String) -> Int { (d[k] as? NSNumber)?.intValue ?? 0 }
-            func ja(_ k: String) -> Bool { (d[k] as? NSNumber)?.boolValue ?? false }
-            return EtasjeRad(id: id, navn: d["navn"] as? String ?? id, dor: d["dor"] as? String ?? "apen", etg: tall("etg"), liker: tall("liker"), besok: tall("besok"),
-                             her: ja("her"), mitt: ja("mitt"), vert: ja("vert"), topp: ja("topp"))
+/// En gruppe leiligheter å besøke: «I lobbyen», «Tilfeldige», «Populære», «Lite besøkt»
+struct EtasjeGruppe: Identifiable {
+    let id: String, navn: String, tom: String
+    let rom: [EtasjeRad]
+
+    static func les(_ json: String) -> [EtasjeGruppe] {
+        guard let data = json.data(using: .utf8), let d = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return [] }
+        let grupper: [[String: Any]] = d["grupper"] as? [[String: Any]] ?? []
+        return grupper.compactMap { (g: [String: Any]) -> EtasjeGruppe? in
+            guard let id = g["id"] as? String else { return nil }
+            let raa: [[String: Any]] = g["rom"] as? [[String: Any]] ?? []
+            let rom: [EtasjeRad] = raa.compactMap { (r: [String: Any]) -> EtasjeRad? in
+                guard let romId = r["id"] as? String else { return nil }
+                func tall(_ k: String) -> Int { (r[k] as? NSNumber)?.intValue ?? 0 }
+                return EtasjeRad(id: romId, navn: r["navn"] as? String ?? romId, eier: r["eier"] as? String ?? "", dor: r["dor"] as? String ?? "apen",
+                                 etg: tall("etg"), liker: tall("liker"), besok: tall("besok"), her: (r["her"] as? NSNumber)?.boolValue ?? false)
+            }
+            return EtasjeGruppe(id: id, navn: g["navn"] as? String ?? id, tom: g["tom"] as? String ?? "", rom: rom)
         }
     }
 }
@@ -47,7 +58,7 @@ struct EtasjeLaas: Identifiable {
 }
 
 enum EtasjeArk: Int, Identifiable {
-    case etasjer, kort, bytte, profil
+    case besok, kort, bytte, profil, garderobe
     var id: Int { rawValue }
 }
 
@@ -213,18 +224,26 @@ struct EtasjeKatalog {
 
 @Observable
 final class EtasjeStyring {
+    /// Én leilighet for hele appen: kortet på Deg-fanen og den store skjermen viser det samme rommet
+    static let felles = EtasjeStyring()
+
     var status: String = ""
     var tittel: String = ""
     var liker: Int = 0
     var likt: Bool = false
+    var mitt: Bool = true
     var gave: String = ""
     var fraser: [String] = []
     var gester: [EtasjeValg] = []
-    var etasjer: [EtasjeRad] = []
+    var besok: [EtasjeGruppe] = []
+    var besokGruppe: String = "lobby"
     var kort: EtasjeKort? = nil
     var bytte: EtasjeBytte? = nil
     var profil: EtasjeProfil? = nil
-    /// Arket som står oppe: oppgangen, et profilkort, byttevinduet eller din egen profil
+    var gard: EtasjeGarderobe? = nil
+    /// Figuren din som bilde (til Deg-fanen)
+    var figur: UIImage? = nil
+    /// Arket som står oppe: besøkslista, et profilkort, byttevinduet, din egen profil eller garderoben
     var ark: EtasjeArk? = nil
     var innred: Bool = false
     var saldo: Int = 0
@@ -237,59 +256,83 @@ final class EtasjeStyring {
 
     @ObservationIgnored private var bestilt: Set<String> = []
     @ObservationIgnored let motor = EtasjeMotor()
-    @ObservationIgnored weak var flate: EtasjeFlate?
+    @ObservationIgnored private let flater = NSHashTable<EtasjeFlate>.weakObjects()
     @ObservationIgnored private var klokke: Timer?
     @ObservationIgnored private var forrige: CFTimeInterval = 0
+    @ObservationIgnored private var raskTil: CFTimeInterval = 0
+    @ObservationIgnored private var siste: EtasjeBilde?
     @ObservationIgnored private var kortId: String = ""
-    @ObservationIgnored private var henterEtasjer: Bool = false
+    @ObservationIgnored private var henterBesok: Bool = false
     @ObservationIgnored private var bytteNokkel: String = ""
+    @ObservationIgnored private var hentetValg: Bool = false
+
+    private init() {
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.lagre() }
+    }
+
+    /// En flate er kommet på skjermen: den får siste bilde med en gang, og klokka starter hvis den sto
+    func meld(_ flate: EtasjeFlate) {
+        flater.add(flate)
+        if let b = siste { flate.bilde = b }
+        start()
+    }
 
     func start() {
-        if klokke != nil { return }
-        motor.kall("valg") { [weak self] tekst in
-            guard let data = tekst.data(using: .utf8), let d = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
-            self?.fraser = d["fraser"] as? [String] ?? []
-            let par: [[String]] = d["gester"] as? [[String]] ?? []
-            self?.gester = par.compactMap { $0.count == 2 ? EtasjeValg(id: $0[0], navn: $0[1]) : nil }
+        if !hentetValg {
+            hentetValg = true
+            motor.kall("valg") { [weak self] tekst in
+                guard let data = tekst.data(using: .utf8), let d = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
+                self?.fraser = d["fraser"] as? [String] ?? []
+                let par: [[String]] = d["gester"] as? [[String]] ?? []
+                self?.gester = par.compactMap { $0.count == 2 ? EtasjeValg(id: $0[0], navn: $0[1]) : nil }
+            }
+            hentFigur()
         }
-        let t = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in self?.tikk() }
+        if klokke == nil { planlegg(0.01) }
+    }
+
+    private func planlegg(_ etter: TimeInterval) {
+        klokke?.invalidate()
+        let t = Timer(timeInterval: etter, repeats: false) { [weak self] _ in self?.tikk() }
         RunLoop.main.add(t, forMode: .common)
         klokke = t
     }
 
-    func stopp() {
-        klokke?.invalidate()
-        klokke = nil
-        forrige = 0
-    }
-
+    /// Klokka går bare så fort som det trengs – det er dette som holder telefonen kald: 30 bilder i sekundet mens noen
+    /// går eller rører seg, 10 når alt står stille, og ingenting når rommet ikke er på skjermen.
     private func tikk() {
+        klokke = nil
+        let alle: [EtasjeFlate] = flater.allObjects
+        if !alle.contains(where: { $0.synlig }) {
+            forrige = 0
+            // Ligger en flate bak noe annet (en annen fane, et ark), ser vi etter igjen om litt. Er alle borte, stopper klokka helt.
+            if alle.contains(where: { $0.window != nil }) { planlegg(0.6) }
+            return
+        }
         let naa: CFTimeInterval = CACurrentMediaTime()
-        let ms: Double = forrige == 0 ? 33 : min(100, (naa - forrige) * 1000)
+        let ms: Double = forrige == 0 ? 33 : min(250, (naa - forrige) * 1000)
         let tatt: Bool = motor.steg(ms) { [weak self] b in self?.ta(b) }
         if tatt { forrige = naa }
+        planlegg(naa < raskTil ? 1.0 / 30.0 : 1.0 / 10.0)
     }
 
     private func ta(_ b: EtasjeBilde) {
-        flate?.bilde = b
+        siste = b
+        if b.rorer { raskTil = CACurrentMediaTime() + 0.5 }
+        for flate in flater.allObjects { flate.bilde = b }
         if status != b.status { status = b.status }
         if tittel != b.tittel { tittel = b.tittel }
         if liker != b.liker { liker = b.liker }
         if likt != b.likt { likt = b.likt }
+        if mitt != b.mitt { mitt = b.mitt }
         if gave != b.gave { gave = b.gave }
         if innred != b.innred { innred = b.innred }
         if saldo != b.saldo { saldo = b.saldo }
         if valgt != b.valgt { valgt = b.valgt }
         if prover != b.prover { prover = b.prover }
         if proveSum != b.proveSum { proveSum = b.proveSum }
-        if b.oppgang && !henterEtasjer {
-            henterEtasjer = true
-            motor.kall("etasjer") { [weak self] tekst in
-                self?.henterEtasjer = false
-                self?.etasjer = EtasjeRad.les(tekst)
-                self?.ark = .etasjer
-            }
-        }
+        // Du gikk ut døra: da kommer lista over leiligheter å besøke
+        if b.oppgang && !henterBesok { aapneBesok() }
         // Byttevinduet følger kjernen: åpner når et bytte starter, oppdateres når tilbudet endres, lukker når det er over
         if b.bytte != bytteNokkel {
             bytteNokkel = b.bytte
@@ -313,6 +356,71 @@ final class EtasjeStyring {
         }
     }
 
+    /// Et trykk skal synes med en gang, også når klokka gikk sakte
+    private func vekk() {
+        raskTil = CACurrentMediaTime() + 0.6
+        if klokke != nil { planlegg(0.01) }
+    }
+
+    func lagre() { motor.lagre() }
+
+    // MARK: Besøk
+
+    func aapneBesok() {
+        if henterBesok { return }
+        henterBesok = true
+        motor.kall("besok") { [weak self] tekst in
+            self?.henterBesok = false
+            let grupper: [EtasjeGruppe] = EtasjeGruppe.les(tekst)
+            if grupper.isEmpty { return }
+            self?.besok = grupper
+            self?.ark = .besok
+        }
+    }
+
+    /// Hjem til din egen leilighet
+    func hjem() {
+        ark = nil
+        motor.kall("hjem")
+        vekk()
+    }
+
+    /// Den store skjermen lukkes: innredningen avsluttes, du går hjem, og alt lagres. Da viser Deg-fanen leiligheten din igjen.
+    func forlat() {
+        if innred { motor.kall("innred", [false]) }
+        hjem()
+        lagre()
+    }
+
+    // MARK: Garderoben
+
+    func aapneGarderobe() {
+        Haptikk.valg()
+        hentGarderobe(fane: gard?.fane ?? "haar", valg: nil) { [weak self] in self?.ark = .garderobe }
+    }
+
+    /// Henter garderoben (etter et trykk, hvis `valg` er satt). Kan også brukes uten at leiligheten er åpen.
+    func hentGarderobe(fane: String? = nil, valg: [String: Any]? = nil, ferdig: (() -> Void)? = nil) {
+        motor.garderobe(fane: fane ?? gard?.fane ?? "haar", valg: valg) { [weak self] g in
+            self?.gard = g
+            self?.saldo = g.saldo
+            ferdig?()
+        }
+        vekk()
+    }
+
+    /// Garderoben lukkes: det du prøvde uten å kjøpe, tas av igjen, og figuren lagres
+    func gardFerdig() {
+        motor.kall("gardFerdig")
+        hentFigur()
+        lagre()
+        vekk()
+    }
+
+    func hentFigur() {
+        motor.figur { [weak self] bilde in self?.figur = bilde }
+    }
+
     private func hentKort(vis: Bool) {
         motor.kall("kort") { [weak self] tekst in
             guard let ny = EtasjeKort(tekst) else { return }
@@ -323,6 +431,7 @@ final class EtasjeStyring {
 
     /// Arket ble dratt ned av spilleren: da skal kjernen også lukke det som sto oppe
     func arkLukket() {
+        lagre()
         if ark != .kort && !kortId.isEmpty && bytteNokkel.isEmpty { motor.kall("kortValg", ["lukk"]) }
         if ark != .bytte && !bytteNokkel.isEmpty { motor.kall("klikk", ["bytte", ["b": "avbryt"]]) }
     }
@@ -339,6 +448,7 @@ final class EtasjeStyring {
     func profilValg(_ data: [String: String]) {
         Haptikk.valg()
         motor.kall("klikk", ["profil", data])
+        vekk()
         motor.kall("profil") { [weak self] tekst in
             if let ny = EtasjeProfil(tekst) { self?.profil = ny }
         }
@@ -357,6 +467,7 @@ final class EtasjeStyring {
     func trykk(_ p: CGPoint, _ merke: String) {
         Haptikk.trykk()
         motor.kall("trykk", [Double(p.x), Double(p.y), merke])
+        vekk()
         if innred { hentKatalog() }
     }
 
@@ -365,7 +476,8 @@ final class EtasjeStyring {
     func settInnred(_ paa: Bool) {
         Haptikk.valg()
         motor.kall("innred", [paa])
-        if paa { hentKatalog() }
+        vekk()
+        if paa { hentKatalog() } else { lagre() }
     }
 
     /// Henter katalogen på nytt. Kjernen svarer i rekkefølge, så dette kan trygt kalles rett etter et trykk.
@@ -377,6 +489,7 @@ final class EtasjeStyring {
     func innredValg(_ hvor: String, _ data: [String: String]) {
         Haptikk.trykk()
         motor.kall("klikk", [hvor, data])
+        vekk()
         hentKatalog()
     }
 
@@ -387,11 +500,11 @@ final class EtasjeStyring {
             if let bilde = bilde { self?.minier[id] = bilde }
         }
     }
-    func si(_ i: Int) { Haptikk.valg(); motor.kall("klikk", ["prat", ["si": String(i)]]) }
-    func gjor(_ id: String) { Haptikk.valg(); motor.kall("klikk", ["prat", ["gjor": id]]) }
+    func si(_ i: Int) { Haptikk.valg(); motor.kall("klikk", ["prat", ["si": String(i)]]); vekk() }
+    func gjor(_ id: String) { Haptikk.valg(); motor.kall("klikk", ["prat", ["gjor": id]]); vekk() }
     func lik() { Haptikk.trykk(); motor.kall("klikk", ["likk", [String: String]()]) }
     func aapneGave() { Haptikk.melding(.success); motor.kall("klikk", ["gave", ["aapne": "1"]]) }
-    func gaaInn(_ id: String) { ark = nil; motor.kall("gaaInn", [id]) }
+    func gaaInn(_ id: String) { Haptikk.trykk(); ark = nil; motor.kall("gaaInn", [id]); vekk() }
     func kortValg(_ h: String) {
         motor.kall("kortValg", [h])
         if h == "venn" { hentKort(vis: false) }
@@ -400,21 +513,67 @@ final class EtasjeStyring {
 
 // MARK: - Flata rommet tegnes på
 
+/// Rommet vises som ferdige bilder i hvert sitt lag. Skjermkortet setter dem sammen, og et lag røres bare når tingen
+/// har flyttet seg eller ser annerledes ut. Før ble hele skjermen tegnet på nytt 30 ganger i sekundet – det var det som
+/// gjorde telefonen varm.
 final class EtasjeFlate: UIView {
-    var bilde: EtasjeBilde? { didSet { setNeedsDisplay() } }
+    var bilde: EtasjeBilde? { didSet { oppdater() } }
     var trykk: ((CGPoint, String) -> Void)?
+    weak var styring: EtasjeStyring?
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
+    private let rot = CALayer()
+    private let veggLag = CALayer()
+    private let gulvLag = CALayer()
+    private let merkeLag = CALayer()
+    private let tingLag = CALayer()
+    private let skiltLag = CALayer()
+    private var lag: [CALayer] = []
+    private var vist: [Int] = []
+    private var vistVb: CGSize = .zero
+    private var vistFlate: CGSize = .zero
+
+    init(trykkbar: Bool) {
+        super.init(frame: .zero)
         isOpaque = false
         backgroundColor = .clear
-        contentMode = .redraw
-        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(trykket(_:))))
-        isAccessibilityElement = true
-        accessibilityIdentifier = "etasje-flate"
+        clipsToBounds = true
+        rot.anchorPoint = .zero
+        layer.addSublayer(rot)
+        for l in [veggLag, gulvLag, merkeLag, tingLag, skiltLag] {
+            l.anchorPoint = .zero
+            rot.addSublayer(l)
+        }
+        if trykkbar {
+            addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(trykket(_:))))
+            isAccessibilityElement = true
+            accessibilityIdentifier = "etasje-flate"
+        } else {
+            isUserInteractionEnabled = false
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) brukes ikke") }
+
+    /// På skjermen akkurat nå? Ligger flata i en skjult fane eller bak et ark, går ikke klokka.
+    var synlig: Bool {
+        guard let vindu = window, !vindu.isHidden, bounds.width > 1 else { return false }
+        var v: UIView? = self
+        while let denne = v {
+            if denne.isHidden || denne.alpha < 0.01 { return false }
+            v = denne.superview
+        }
+        return true
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { styring?.meld(self) }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if bounds.size != vistFlate { oppdater() }
+    }
 
     /// Rommet fyller flata så godt det går: skala og hvor øvre venstre hjørne havner
     private func maal(_ vb: CGSize) -> (s: CGFloat, dx: CGFloat, dy: CGFloat) {
@@ -422,21 +581,51 @@ final class EtasjeFlate: UIView {
         return (s, (bounds.width - vb.width * s) / 2, (bounds.height - vb.height * s) / 2)
     }
 
-    override func draw(_ rect: CGRect) {
-        guard let b = bilde, let c = UIGraphicsGetCurrentContext() else { return }
-        let m = maal(b.vb)
-        let helt = CGRect(origin: .zero, size: b.vb)
-        c.saveGState()
-        c.translateBy(x: m.dx, y: m.dy)
-        c.scaleBy(x: m.s, y: m.s)
-        b.statisk?.draw(in: helt)
-        b.flatt?.draw(in: helt)
-        b.merke?.tegn(i: c)
-        for d in b.deler {
-            if let ferdig = d.bilde { ferdig.draw(in: d.rute) } else { d.liste.tegn(i: c) }
+    private func sett(_ l: CALayer, _ bilde: UIImage?, _ rute: CGRect) {
+        let nytt: CGImage? = bilde?.cgImage
+        let gammelt: AnyObject? = l.contents.map { $0 as AnyObject }
+        if gammelt !== nytt { l.contents = nytt }
+        if l.frame != rute { l.frame = rute }
+    }
+
+    private func oppdater() {
+        guard let b = bilde, bounds.width > 1 else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if b.vb != vistVb || bounds.size != vistFlate {
+            vistVb = b.vb
+            vistFlate = bounds.size
+            let m = maal(b.vb)
+            rot.setAffineTransform(.identity)
+            rot.bounds = CGRect(origin: .zero, size: b.vb)
+            rot.position = CGPoint(x: m.dx, y: m.dy)
+            rot.setAffineTransform(CGAffineTransform(scaleX: m.s, y: m.s))
         }
-        b.skilt?.tegn(i: c)
-        c.restoreGState()
+        let helt = CGRect(origin: .zero, size: b.vb)
+        sett(veggLag, b.statisk, helt)
+        sett(gulvLag, b.flatt, helt)
+        sett(merkeLag, b.merke?.bilde, b.merke?.rute ?? .zero)
+        sett(skiltLag, b.skilt?.bilde, b.skilt?.rute ?? .zero)
+        while lag.count < b.deler.count {
+            let l = CALayer()
+            l.anchorPoint = .zero
+            tingLag.addSublayer(l)
+            lag.append(l)
+            vist.append(-1)
+        }
+        for (i, d) in b.deler.enumerated() where vist[i] != d.id {
+            vist[i] = d.id
+            lag[i].isHidden = false
+            sett(lag[i], d.bilde, d.rute)
+        }
+        if b.deler.count < lag.count {
+            for i in b.deler.count..<lag.count where vist[i] != -1 {
+                vist[i] = -1
+                lag[i].isHidden = true
+                lag[i].contents = nil
+            }
+        }
+        CATransaction.commit()
     }
 
     @objc private func trykket(_ g: UITapGestureRecognizer) {
@@ -455,13 +644,16 @@ final class EtasjeFlate: UIView {
     }
 }
 
-private struct EtasjeFlateVisning: UIViewRepresentable {
+/// Rommet som en SwiftUI-visning. `trykkbar` er av på Deg-fanen, der hele kortet er én knapp.
+struct EtasjeFlateVisning: UIViewRepresentable {
     let s: EtasjeStyring
+    var trykkbar: Bool = true
 
     func makeUIView(context: Context) -> EtasjeFlate {
-        let v = EtasjeFlate(frame: .zero)
+        let v = EtasjeFlate(trykkbar: trykkbar)
+        v.styring = s
         v.trykk = { [weak s] p, merke in s?.trykk(p, merke) }
-        s.flate = v
+        s.meld(v)
         return v
     }
 
@@ -471,7 +663,7 @@ private struct EtasjeFlateVisning: UIViewRepresentable {
 // MARK: - Skjermen
 
 struct EtasjeSkjerm: View {
-    @State private var styring = EtasjeStyring()
+    private let styring = EtasjeStyring.felles
     let lukk: () -> Void
 
     var body: some View {
@@ -484,47 +676,55 @@ struct EtasjeSkjerm: View {
         .background(Tema.papir.ignoresSafeArea())
         .foregroundColor(Tema.blekk)
         .onAppear { styring.start() }
-        .onDisappear { styring.stopp() }
         .sheet(item: $s.ark, onDismiss: styring.arkLukket) { a in
-            arkInnhold(a).presentationDetents(a == .etasjer || a == .kort ? [.medium, .large] : [.large])
+            arkInnhold(a).presentationDetents(a == .besok || a == .kort ? [.medium, .large] : [.large])
         }
     }
 
     @ViewBuilder
     private func arkInnhold(_ a: EtasjeArk) -> some View {
         switch a {
-        case .etasjer:
-            oppgang
+        case .besok:
+            besoksark
         case .kort:
             if let k = styring.kort { EtasjeKortArk(k: k, styring: styring) }
         case .bytte:
             if let b = styring.bytte { byttevindu(b) }
         case .profil:
             if let p = styring.profil { minProfil(p) }
+        case .garderobe:
+            EtasjeGarderobeArk(styring: styring, lukk: { styring.ark = nil })
         }
     }
 
+    private func toppknapp(_ tekst: String, farge: Color, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(tekst).font(.archivo(15, vekt: 800)).lineLimit(1)
+                .foregroundColor(farge == Tema.kort ? Tema.blekk : Tema.morkBlekk)
+                .padding(.horizontal, 12).frame(height: 36)
+                .background(Capsule().fill(farge))
+                .overlay(Capsule().stroke(Tema.blekk, lineWidth: 2))
+        }
+        .buttonStyle(.plain).accessibilityIdentifier(id)
+    }
+
     private var topp: some View {
-        HStack(spacing: 10) {
-            Text(styring.tittel).font(.archivo(18, vekt: 900)).lineLimit(1).minimumScaleFactor(0.6)
-            Spacer(minLength: 8)
-            if styring.innred { saldoMerke }
-            Button(action: { styring.settInnred(!styring.innred) }) {
-                Text(styring.innred ? "Ferdig" : "Innred").font(.archivo(15, vekt: 800))
-                    .foregroundColor(Tema.morkBlekk)
-                    .padding(.horizontal, 12).frame(height: 36)
-                    .background(Capsule().fill(styring.innred ? Tema.mint : Tema.gul))
-                    .overlay(Capsule().stroke(Tema.blekk, lineWidth: 2))
+        HStack(spacing: 8) {
+            Text(styring.tittel).font(.archivo(18, vekt: 900)).lineLimit(1).minimumScaleFactor(0.55)
+            Spacer(minLength: 6)
+            if styring.innred {
+                saldoMerke
+                toppknapp("Ferdig", farge: Tema.mint, id: "etasje-innred") { styring.settInnred(false) }
+            } else {
+                if styring.mitt {
+                    toppknapp("Besøk", farge: Tema.kort, id: "etasje-besok") { Haptikk.valg(); styring.aapneBesok() }
+                } else {
+                    toppknapp("Hjem", farge: Tema.mint, id: "etasje-hjem") { Haptikk.valg(); styring.hjem() }
+                    toppknapp("♥ \(styring.liker)", farge: styring.likt ? Tema.rosa : Tema.kort, id: "etasje-lik", action: styring.lik)
+                }
+                toppknapp("Innred", farge: Tema.gul, id: "etasje-innred") { styring.settInnred(true) }
             }
-            .buttonStyle(.plain).accessibilityIdentifier("etasje-innred")
-            Button(action: styring.lik) {
-                Text("♥ \(styring.liker)").font(.archivo(15, vekt: 800))
-                    .padding(.horizontal, 12).frame(height: 36)
-                    .background(Capsule().fill(styring.likt ? Tema.rosa : Tema.kort))
-                    .overlay(Capsule().stroke(Tema.blekk, lineWidth: 2))
-            }
-            .buttonStyle(.plain).accessibilityIdentifier("etasje-lik")
-            Button(action: lukk) {
+            Button(action: { styring.forlat(); lukk() }) {
                 Image(systemName: "xmark").font(.system(size: 15, weight: .black))
                     .frame(width: 36, height: 36)
                     .background(Circle().fill(Tema.kort))
@@ -544,6 +744,8 @@ struct EtasjeSkjerm: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     brikke("Profil", fylt: true, action: styring.aapneProfil)
+                    brikke("Garderobe", fylt: true, action: styring.aapneGarderobe)
+                    if !styring.mitt { brikke("Besøk flere", fylt: false) { Haptikk.valg(); styring.aapneBesok() } }
                     ForEach(Array(styring.fraser.enumerated()), id: \.offset) { par in
                         brikke(par.element, fylt: false) { styring.si(par.offset) }
                     }
@@ -775,14 +977,29 @@ struct EtasjeSkjerm: View {
         .buttonStyle(.plain)
     }
 
-    private var oppgang: some View {
-        ScrollView {
+    /// Døra: leilighetene til dem i lobbyen først, og så noen å utforske
+    private var besoksark: some View {
+        let grupper: [EtasjeGruppe] = styring.besok
+        let valgt: EtasjeGruppe? = grupper.first(where: { $0.id == styring.besokGruppe }) ?? grupper.first
+        let valg: [EtasjeValg] = grupper.map { EtasjeValg(id: $0.id, navn: $0.navn) }
+        return ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Oppgangen").font(.archivo(26, vekt: 900))
-                Text("Hver spiller har sin egen etasje.").font(.archivo(14, vekt: 600)).opacity(0.65)
-                ForEach(styring.etasjer) { e in etasjerad(e) }
+                Text("Besøk en leilighet").font(.archivo(26, vekt: 900)).padding(.horizontal, 18)
+                Text("Du kan stikke innom når som helst – også når de som bor der, ikke er hjemme.")
+                    .font(.archivo(14, vekt: 600)).opacity(0.65).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 18)
+                if !styring.mitt {
+                    brikke("Hjem til leiligheten din", fylt: true) { Haptikk.valg(); styring.hjem() }.padding(.horizontal, 18)
+                }
+                brikkerad(valg, valgt: valgt?.id ?? "") { id in styring.besokGruppe = id }
+                VStack(alignment: .leading, spacing: 10) {
+                    if let g = valgt {
+                        if g.rom.isEmpty { Text(g.tom).font(.archivo(14, vekt: 700)).opacity(0.65) }
+                        ForEach(g.rom) { e in etasjerad(e) }
+                    }
+                }
+                .padding(.horizontal, 18)
             }
-            .padding(18)
+            .padding(.vertical, 18)
         }
         .background(Tema.papir.ignoresSafeArea())
         .foregroundColor(Tema.blekk)
@@ -790,10 +1007,9 @@ struct EtasjeSkjerm: View {
 
     private func etasjerad(_ e: EtasjeRad) -> some View {
         var smaa: [String] = []
-        if e.her { smaa.append("du er her") } else if e.mitt { smaa.append("ditt rom") } else if e.vert { smaa.append("verten") }
+        if e.her { smaa.append("du er her") }
         smaa.append("♥ \(e.liker)")
         smaa.append("\(e.besok) besøk")
-        if e.topp { smaa.append("★ mest likt") }
         if e.dor == "last" { smaa.append("låst") } else if e.dor == "ringe" { smaa.append("ringeklokke") }
         let under: String = smaa.joined(separator: " · ")
         return Button(action: { styring.gaaInn(e.id) }) {
@@ -801,8 +1017,8 @@ struct EtasjeSkjerm: View {
                 Text("\(e.etg)").font(.archivo(16, vekt: 900)).foregroundColor(Tema.lys)
                     .frame(width: 34, height: 34).background(RoundedRectangle(cornerRadius: 9).fill(Tema.morkBlekk))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(e.navn).font(.archivo(17, vekt: 800))
-                    Text(under).font(.archivo(12, vekt: 700)).opacity(0.65)
+                    Text(e.navn).font(.archivo(17, vekt: 800)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(under).font(.archivo(12, vekt: 700)).opacity(0.65).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 Spacer(minLength: 4)
             }
@@ -811,7 +1027,7 @@ struct EtasjeSkjerm: View {
             .background(RoundedRectangle(cornerRadius: 14).fill(e.her ? Tema.gul : Tema.kort))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.blekk, lineWidth: 2))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).disabled(e.her).accessibilityIdentifier("besok-" + e.id)
     }
 
     // MARK: Bytting
@@ -1098,5 +1314,213 @@ private struct EtasjeKortArk: View {
                 .overlay(Capsule().stroke(Tema.blekk, lineWidth: 2))
         }
         .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Garderoben: figuren din, plaggene og det du prøver
+
+/// Garderoben. Åpnes fra leiligheten og fra «Figuren din» på Deg-fanen. Alt kommer fra kjernen i appen – ingen nettside.
+struct EtasjeGarderobeArk: View {
+    let styring: EtasjeStyring
+    var lukk: (() -> Void)? = nil
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let g = styring.gard {
+                if g.faner.isEmpty {
+                    Text("Garderoben kunne ikke åpnes. Lukk og prøv igjen.").font(.archivo(15, vekt: 700)).padding(24)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    innhold(g)
+                }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .background(Tema.papir.ignoresSafeArea())
+        .foregroundColor(Tema.blekk)
+        .onAppear { styring.hentGarderobe() }
+        .onDisappear { styring.gardFerdig() }
+    }
+
+    private func velg(_ data: [String: Any]) {
+        Haptikk.trykk()
+        styring.hentGarderobe(valg: data)
+    }
+
+    private func innhold(_ g: EtasjeGarderobe) -> some View {
+        VStack(spacing: 0) {
+            topp(g)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(g.faner) { f in
+                        knapp(f.navn, fylt: f.id == g.fane) { Haptikk.valg(); styring.hentGarderobe(fane: f.id) }
+                            .accessibilityIdentifier("gard-fane-" + f.id)
+                    }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 2)
+            }
+            .padding(.bottom, 8)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if !g.note.isEmpty {
+                        Text(g.note).font(.archivo(13, vekt: 700)).opacity(0.7).fixedSize(horizontal: false, vertical: true)
+                    }
+                    if !g.farger.isEmpty { fargerad(g) }
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 98), spacing: 10)], spacing: 10) {
+                        ForEach(g.kort) { k in plaggkort(k, sett: g.fane == "sett") }
+                    }
+                }
+                .padding(.horizontal, 16).padding(.bottom, 14)
+            }
+            if !g.kjop.isEmpty || !g.laast.isEmpty { kjopslinje(g) }
+        }
+    }
+
+    private func topp(_ g: EtasjeGarderobe) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            Button(action: { velg(["snu": "1"]) }) {
+                Group {
+                    if let b = g.figur { Image(uiImage: b).resizable().scaledToFit() } else { Color.clear }
+                }
+                .frame(width: 104, height: 190)
+                .background(RoundedRectangle(cornerRadius: 16).fill(Tema.kort))
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Tema.blekk, lineWidth: 2))
+            }
+            .buttonStyle(.plain).accessibilityLabel("Snu figuren")
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top) {
+                    Text("Garderoben").font(.archivo(26, vekt: 900)).lineLimit(1).minimumScaleFactor(0.7)
+                    Spacer(minLength: 4)
+                    if let lukk = lukk {
+                        Button(action: lukk) {
+                            Image(systemName: "xmark").font(.system(size: 14, weight: .black))
+                                .frame(width: 34, height: 34)
+                                .background(Circle().fill(Tema.kort))
+                                .overlay(Circle().stroke(Tema.blekk, lineWidth: 2))
+                        }
+                        .buttonStyle(.plain).accessibilityIdentifier("gard-lukk")
+                    }
+                }
+                Text("\(g.saldo) vorskroner").font(.archivo(13, vekt: 800)).opacity(0.7)
+                HStack(spacing: 8) {
+                    knapp("Snu", fylt: false) { velg(["snu": "1"]) }
+                    knapp("Tilfeldig", fylt: false) { velg(["tilf": "1"]) }
+                }
+                Text(g.paa.joined(separator: " · ")).font(.archivo(12, vekt: 600)).opacity(0.65)
+                    .lineLimit(4).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 12)
+    }
+
+    private func fargerad(_ g: EtasjeGarderobe) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(g.fargenavn.uppercased()).font(.archivo(12, vekt: 900)).opacity(0.6)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(g.farger, id: \.self) { f in
+                        Button(action: { velg(["gc": f]) }) {
+                            Circle().fill(Color(UIColor(cgColor: SvgListe.farge(f) ?? SvgListe.svart)))
+                                .frame(width: 36, height: 36)
+                                .overlay(Circle().stroke(Tema.blekk, lineWidth: f == g.farge ? 4 : 1.5))
+                        }
+                        .buttonStyle(.plain).accessibilityLabel("Farge " + f)
+                    }
+                }
+                .padding(.vertical, 2).padding(.horizontal, 2)
+            }
+        }
+    }
+
+    private func plaggkort(_ k: EtasjePlagg, sett: Bool) -> some View {
+        let bakgrunn: Color = k.paa ? Tema.gul : k.sjelden == 2 ? Tema.gul.opacity(0.35) : Tema.kort
+        let tekstfarge: Color = k.paa ? Tema.morkBlekk : Tema.blekk
+        return Button(action: { velg(sett ? ["sett": k.id] : ["gt": k.id]) }) {
+            VStack(spacing: 3) {
+                Group {
+                    if let b = k.bilde { Image(uiImage: b).resizable().scaledToFit() } else { Color.clear }
+                }
+                .frame(height: 84)
+                Text(k.navn).font(.archivo(13, vekt: 800)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
+                Text(k.under).font(.archivo(11, vekt: 600)).opacity(0.7).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .foregroundColor(tekstfarge)
+            .padding(8).frame(maxWidth: .infinity, minHeight: 146)
+            .background(RoundedRectangle(cornerRadius: 14).fill(bakgrunn))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.blekk, lineWidth: k.paa || k.sjelden >= 1 ? 2.5 : 1.5))
+        }
+        .buttonStyle(.plain).accessibilityIdentifier("gard-" + k.id)
+    }
+
+    /// Det du prøver uten å eie: kjøp det, eller så tas det av igjen når du lukker
+    private func kjopslinje(_ g: EtasjeGarderobe) -> some View {
+        let raad: Bool = g.saldo >= g.sum
+        return VStack(alignment: .leading, spacing: 8) {
+            if !g.kjop.isEmpty {
+                Text("Du prøver \(g.kjop.joined(separator: ", ")). Det tas av igjen hvis du lukker uten å kjøpe.")
+                    .font(.archivo(13, vekt: 700)).fixedSize(horizontal: false, vertical: true)
+                if raad {
+                    knapp("Kjøp for \(g.sum) vorskroner", fylt: true) { Haptikk.melding(.success); styring.hentGarderobe(valg: ["id": "gkjopKn"]) }
+                        .accessibilityIdentifier("gard-kjop")
+                } else {
+                    Text("Det koster \(g.sum) vorskroner, og du har \(g.saldo).").font(.archivo(13, vekt: 800))
+                }
+            }
+            if !g.laast.isEmpty {
+                Text("\(g.laast.joined(separator: ", ")) kan ikke kjøpes, bare vinnes eller byttes.")
+                    .font(.archivo(13, vekt: 700)).opacity(0.75).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Tema.mint.opacity(0.35))
+        .overlay(Rectangle().fill(Tema.blekk).frame(height: 2), alignment: .top)
+    }
+
+    private func knapp(_ tekst: String, fylt: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(tekst).font(.archivo(14, vekt: 800)).lineLimit(1)
+                .foregroundColor(fylt ? Tema.morkBlekk : Tema.blekk)
+                .padding(.horizontal, 13).frame(height: 36)
+                .background(Capsule().fill(fylt ? Tema.gul : Tema.kort))
+                .overlay(Capsule().stroke(Tema.blekk, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Hovedsiden: leiligheten din på Deg-fanen
+
+/// Leiligheten din med bare deg i, levende. Hele kortet er én knapp som åpner leiligheten over hele skjermen.
+struct EtasjeHjemKort: View {
+    let tittel: String
+    let under: String
+    let aapne: () -> Void
+
+    var body: some View {
+        Button(action: aapne) {
+            VStack(alignment: .leading, spacing: 0) {
+                EtasjeFlateVisning(s: EtasjeStyring.felles, trykkbar: false)
+                    .frame(maxWidth: .infinity).frame(height: 250)
+                    .allowsHitTesting(false)
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(tittel).font(.archivo(20, vekt: 900)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(under).font(.archivo(13, vekt: 600)).opacity(0.7).lineLimit(2).multilineTextAlignment(.leading)
+                    }
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right").font(.system(size: 16, weight: .black))
+                }
+                .padding(.horizontal, 16).padding(.vertical, 12)
+            }
+            .foregroundColor(Tema.blekk)
+            .background(RoundedRectangle(cornerRadius: 18).fill(Tema.kort))
+            .clipShape(RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(Tema.blekk, lineWidth: 3))
+            .background(RoundedRectangle(cornerRadius: 18).fill(Tema.blekk).offset(x: 5, y: 5))
+            .contentShape(RoundedRectangle(cornerRadius: 18))
+        }
+        .buttonStyle(.plain).accessibilityIdentifier("deg-leilighet")
     }
 }
