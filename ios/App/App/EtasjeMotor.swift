@@ -27,6 +27,8 @@ struct EtasjeBilde {
     var likt: Bool = false
     var gave: String = ""
     var innred: Bool = false
+    /// Tilbudet i et bytte som pågår (tom tekst når ingen bytter). Endres teksten, er tilbudet endret.
+    var bytte: String = ""
     var saldo: Int = 0
     var valgt: EtasjeValgt? = nil
     var prover: Int = 0
@@ -168,6 +170,7 @@ final class EtasjeMotor {
         b.rom = d["rom"] as? String ?? ""
         b.gave = d["gave"] as? String ?? ""
         b.innred = (d["inn"] as? NSNumber)?.intValue == 1
+        b.bytte = d["by"] as? String ?? ""
         b.saldo = (d["saldo"] as? NSNumber)?.intValue ?? 0
         if let v = d["v"] as? [String: Any], let type = v["t"] as? String {
             b.valgt = EtasjeValgt(type: type, navn: v["navn"] as? String ?? "", hint: v["hint"] as? String ?? "",

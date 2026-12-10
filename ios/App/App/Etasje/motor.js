@@ -1843,7 +1843,7 @@ globalThis.APP = (() => {
       const vb = (__el.rom.__attr.viewBox || '0 0 600 500').split(' ').map(Number);
       return JSON.stringify({ vb: [vb[2], vb[3]], s: sv, f: fv, m: __el.merke.innerHTML, k: APPUT.skilt,
         d: APPUT.deler.map((t) => t.ref.__s === t.s ? [0, t.ref.__id, merkeAv(t.ref, c)] : [1, t.s, merkeAv(t.ref, c)]),
-        st: __el.status.textContent, ti: __el.tittel.textContent, op: !__el.oppgang.hidden, ko: fkort ? fkort.id : '', rom: naa, inn: innred ? 1 : 0, saldo, v: valgtInfo(c), pr: (() => { const l = proveListe(c); return [l.length, l.reduce((n, [, k]) => n + k.pris, 0)]; })(), lik: [c.liker, LIKT.has(naa) ? 1 : 0], gave: GAVER.length ? FOLK[GAVER[0].fra].navn : '' });
+        st: __el.status.textContent, ti: __el.tittel.textContent, op: !__el.oppgang.hidden, ko: fkort ? fkort.id : '', rom: naa, inn: innred ? 1 : 0, by: bytte ? JSON.stringify([bytte.med, bytte.mitt, bytte.deres, bytte.kr, bytte.okMeg, bytte.okDem]) : '', saldo, v: valgtInfo(c), pr: (() => { const l = proveListe(c); return [l.length, l.reduce((n, [, k]) => n + k.pris, 0)]; })(), lik: [c.liker, LIKT.has(naa) ? 1 : 0], gave: GAVER.length ? FOLK[GAVER[0].fra].navn : '' });
     },
     svg(id) { return APPSVG[id] || ''; },
     lag(hva) { return hva === 's' ? statisk : flatt; },
@@ -1856,7 +1856,20 @@ globalThis.APP = (() => {
     etasjer() { const topp = Math.max(...Object.values(ROM).map((x) => x.liker)); __el.oppgang.hidden = true;
       return JSON.stringify(Object.entries(ROM).sort((a, b) => b[1].etg - a[1].etg).map(([id, c]) => ({ id, navn: c.navn, etg: c.etg, liker: c.liker, besok: c.besok, her: id === naa, mitt: id === MITT, vert: id === VERT, dor: id === MITT ? 'apen' : c.dorL, topp: c.liker === topp }))); },
     gaaInn(id) { if (id !== naa) gaaInn(id); },
-    kort() { if (!fkort) return ''; const id = fkort.id, p = NPROF[id] || NPROF.emil; return JSON.stringify({ id, navn: FOLK[id].navn, tittel: p.tittel, niva: p.niva, motto: p.motto, farge: p.farge, venn: VENNER.has(id), figur: fig(FOLK[id], 0, 0, false, 0) }); },
+    kort() { if (!fkort) return ''; const id = fkort.id, p = NPROF[id] || NPROF.emil; return JSON.stringify({ id, navn: FOLK[id].navn, tittel: p.tittel, niva: p.niva, motto: p.motto, farge: p.farge, venn: VENNER.has(id), figur: fig(FOLK[id], 0, 0, false, 0),
+      merker: p.merker.map((i) => [MERKER[i][0], MERKER[i][1]]), hylle: Object.keys(NPCSEKK[id] || {}).filter((k) => NPCSEKK[id][k] > 0 && (kat[k] || vkat[k])).slice(0, 3).map((k) => ({ id: k, navn: (kat[k] || vkat[k]).navn })),
+      gaver: Object.keys(sekk).filter((k) => sekk[k] > 0 && (kat[k] || vkat[k]) && !(kat[k] || vkat[k]).vunnet && !(kat[k] || vkat[k]).grunnl).map((k) => ({ id: k, navn: (kat[k] || vkat[k]).navn, n: sekk[k] })) }); },
+    /* Bytting: begge legger inn, begge må godta */
+    bytte() { const bt = bytte; if (!bt) return ''; const rad = (o) => Object.entries(o).filter(([, n]) => n > 0).map(([k, n]) => ({ id: k, navn: (kat[k] || vkat[k]).navn, n }));
+      return JSON.stringify({ med: bt.med, navn: FOLK[bt.med].navn, mitt: rad(bt.mitt), deres: rad(bt.deres), kr: bt.kr, okMeg: bt.okMeg ? 1 : 0, okDem: bt.okDem ? 1 : 0, saldo,
+        sekk: Object.entries(sekk).map(([k, n]) => [k, n - (bt.mitt[k] || 0)]).filter(([k, n]) => n > 0 && (kat[k] || vkat[k]) && !(kat[k] || vkat[k]).vunnet).map(([k, n]) => ({ id: k, navn: (kat[k] || vkat[k]).navn, n })) }); },
+    /* Din egen profil */
+    profil() { const alle = [...Object.values(kat), ...Object.values(vkat)], rare = alle.filter((k) => k.sj === 2).reduce((n, k) => n + harAnt(k.id), 0);
+      PROF.hylle = PROF.hylle.map((id) => id && harAnt(id) > 0 ? id : null);
+      return JSON.stringify({ tittel: PROF.tittel, titler: TITLER.map(([n, har, hvordan]) => [n, har ? 1 : 0, hvordan]), motto: PROF.motto, mottoer: MOTTO, farge: PROF.farge, farger: [F.gull, ...VEGGF.slice(0, 7)],
+        niva: 7, poeng: '620 av 1000 poeng til nivå 8', stat: [14, 9, rare], merker: MERKER.map((m) => [m[0], m[1], m[2] ? 1 : 0, m[3]]), venner: [...VENNER].map((id) => FOLK[id].navn),
+        hylle: PROF.hylle.map((id) => id ? { id, navn: (kat[id] || vkat[id]).navn } : null), dans: DANSER.map(([n, har, hvordan, pris], i) => [n, har ? 1 : 0, hvordan, pris || 0, PROF.dans.includes(i) ? 1 : 0]),
+        dyr: Object.entries(DYRDEF).map(([id, D]) => ({ id, navn: D.navn, pris: D.pris, eid: PROF.dyrEid[id] ? 1 : 0, valgt: PROF.dyr === id ? 1 : 0 })), melding: profMeld, saldo, figur: fig(FOLK[meg.id], 0, 0, false, 0) }); },
     kortValg(h) { if (fkort) APP.klikk('fkort', { fk: h }); },
     /* Innredning */
     innred(paa) { settModus(!!paa); return innred ? '1' : ''; },

@@ -70,6 +70,15 @@ if (process.argv.includes('--test')) {
   k = JSON.parse(kjor("APP.katalog('rom', '', '')")); kjor("APP.klikk('butikk', { rm: 'veggM', x: 'stripe' })"); kjor("APP.klikk('butikk', { rm: 'dorL', x: 'ringe' })"); console.log('rom:', k.rom.nx + '×' + k.rom.ny, 'utvid', k.rom.utv, '| veggmønster', kjor('ROM[naa].veggM'), '| dør', kjor('ROM[naa].dorL'));
   k = JSON.parse(kjor("APP.katalog('ny', '', 'sofa')")); console.log('søk sofa:', k.info);
   let minier = 0; for (const id of JSON.parse(kjor('JSON.stringify([...Object.keys(kat), ...Object.keys(vkat)])'))) { const m = kjor(`APP.mini(${JSON.stringify(id)})`); if (!m || !JSON.parse(m).svg) throw new Error('mini mangler: ' + id); minier++; } console.log('småbilder:', minier);
-  kjor('APP.innred(0)'); b = steg(); console.log('innred av:', b.inn, '|', b.st.slice(0, 60));
+  // Profil, bytting og gaver
+  let pf = JSON.parse(kjor('APP.profil()')); kjor("APP.klikk('profil', { pt: '2' }); APP.klikk('profil', { pm: '1' }); APP.klikk('profil', { pdans: '6' }); APP.klikk('profil', { pd: 'katt' }); APP.klikk('profil', { pv: '0' })"); let pf2 = JSON.parse(kjor('APP.profil()'));
+  console.log('profil: tittel', pf.titler[pf.tittel][0], '→', pf2.titler[pf2.tittel][0], '| dans:', pf2.melding, '| dyr:', pf2.dyr.filter((d) => d.valgt).map((d) => d.navn).join(), '| hylle', pf.hylle.map((h) => h && h.navn).join('/'), '→', pf2.hylle.map((h) => h && h.navn).join('/'), '| saldo', pf.saldo, '→', pf2.saldo);
+  kjor('APP.innred(0)'); kjor('APP.gaaInn(VERT)'); for (let i = 0; i < 80; i++) b = steg();
+  kjor("APP.trykk(0, 0, 'f:ida')"); b = steg(); let kk = JSON.parse(kjor('APP.kort()')); console.log('kort: merker', kk.merker.length, 'hylle', kk.hylle.map((h) => h.navn).join('/'), 'kan gi', kk.gaver.length, 'slag');
+  kjor(`APP.klikk('fkort', { gi: '${kk.gaver[0].id}' })`); b = steg(); console.log('gave:', b.st, '| kort lukket:', b.ko === '');
+  kjor("APP.trykk(0, 0, 'f:ida')"); steg(); kjor("APP.kortValg('bytt')"); b = steg(); let bt = JSON.parse(kjor('APP.bytte()')); console.log('bytte åpnet med', bt.navn, '| kort lukket:', b.ko === '', '| kan legge inn', bt.sekk.length, 'slag');
+  kjor(`APP.klikk('bytte', { inn: '${bt.sekk[0].id}' }); APP.klikk('bytte', { kr: '50' })`); for (let i = 0; i < 50; i++) b = steg(); bt = JSON.parse(kjor('APP.bytte()')); console.log('tilbud: gir', bt.mitt.map((x) => x.navn).join(), '+', bt.kr, 'kr, får', bt.deres.map((x) => x.navn).join());
+  kjor("APP.klikk('bytte', { b: 'godta' })"); for (let i = 0; i < 90; i++) b = steg(); console.log('bytte ferdig:', b.by === '', '|', b.st);
+  b = steg(); console.log('innred av:', b.inn, '|', b.st.slice(0, 60));
   console.log(`steg: snitt ${(sum / n).toFixed(2)} ms, verst ${maks.toFixed(1)} ms, ${n} bilder, snitt ${Math.round(tegn / n / 1024)} kB per bilde, ${sett.size} faste tegninger`);
 }
