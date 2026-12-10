@@ -199,7 +199,7 @@ enum SvgTegner {
     }
 
     /// «.8» og «-.5» er gyldige tall i SVG
-    private static func tall(_ s: String) -> CGFloat? {
+    static func tall(_ s: String) -> CGFloat? {
         var t: String = s.trimmingCharacters(in: .whitespaces)
         if t.hasPrefix(".") { t = "0" + t } else if t.hasPrefix("-.") { t = "-0" + t.dropFirst() }
         guard let n = Double(t) else { return nil }
@@ -239,7 +239,7 @@ enum SvgTegner {
         return ut
     }
 
-    private static func bane(_ d: String, til sti: CGMutablePath) {
+    static func bane(_ d: String, til sti: CGMutablePath) {
         var p = CGPoint.zero            // der pennen står
         var start = CGPoint.zero        // starten på delbanen (for Z)
         var kontroll: CGPoint? = nil    // forrige kontrollpunkt for Q/T

@@ -110,6 +110,8 @@ struct DegSkjerm: View {
                 Text(m.T("Deg", "You").uppercased()).font(.archivo(40, vekt: 900)).padding(.top, 8)
 
                 figurKort
+                Button(action: { m.handling?("etasje") }) { knappTekst(m.T("Etasjen (prøve)", "The floor (preview)"), gul: false) }
+                    .buttonStyle(TrykkStil2()).accessibilityIdentifier("deg-etasje")
 
                 gruppe(m.T("Innstillinger", "Settings")) {
                     // Navnet i rommet: skrives rett i rada, lagres når du går ut av feltet

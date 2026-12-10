@@ -912,6 +912,11 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         case "pluss":
             guard let j = faner.firstIndex(of: "deg"), let v = visninger[j] else { return }
             visPluss([:], fra: v)
+        case "etasje":
+            // Etasjen (figurer og møbler) tegnes helt i appen, over hele skjermen
+            let etasje = UIHostingController(rootView: EtasjeSkjerm(lukk: { [weak self] in self?.dismiss(animated: true) }))
+            etasje.modalPresentationStyle = .fullScreen
+            (presentedViewController ?? self).present(etasje, animated: true)
         default: break
         }
     }
