@@ -265,6 +265,7 @@ final class EtasjeStyring {
     @ObservationIgnored private var henterBesok: Bool = false
     @ObservationIgnored private var bytteNokkel: String = ""
     @ObservationIgnored private var hentetValg: Bool = false
+    @ObservationIgnored private var sattNavn: String = ""
 
     private init() {
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.lagre() }
@@ -414,6 +415,14 @@ final class EtasjeStyring {
         motor.kall("gardFerdig")
         hentFigur()
         lagre()
+        vekk()
+    }
+
+    /// Navnet ditt, slik det står over figuren
+    func settNavn(_ navn: String) {
+        if navn == sattNavn { return }
+        sattNavn = navn
+        motor.kall("navn", [navn])
         vekk()
     }
 
@@ -990,9 +999,14 @@ struct EtasjeSkjerm: View {
                 if !styring.mitt {
                     brikke("Hjem til leiligheten din", fylt: true) { Haptikk.valg(); styring.hjem() }.padding(.horizontal, 18)
                 }
-                brikkerad(valg, valgt: valgt?.id ?? "") { id in styring.besokGruppe = id }
+                if !grupper.contains(where: { !$0.rom.isEmpty }) {
+                    Text("Ingen andre har leilighet ennå. Når de du spiller med lager sin, dukker de opp her.")
+                        .font(.archivo(15, vekt: 700)).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 18).padding(.top, 6)
+                } else {
+                    brikkerad(valg, valgt: valgt?.id ?? "") { id in styring.besokGruppe = id }
+                }
                 VStack(alignment: .leading, spacing: 10) {
-                    if let g = valgt {
+                    if let g = valgt, grupper.contains(where: { !$0.rom.isEmpty }) {
                         if g.rom.isEmpty { Text(g.tom).font(.archivo(14, vekt: 700)).opacity(0.65) }
                         ForEach(g.rom) { e in etasjerad(e) }
                     }
@@ -1163,10 +1177,11 @@ struct EtasjeSkjerm: View {
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.morkBlekk, lineWidth: 2))
             VStack(alignment: .leading, spacing: 5) {
                 Text("Deg").font(.archivo(26, vekt: 900))
-                Text("Nivå \(p.niva) · \(tittel)").font(.archivo(14, vekt: 800))
+                Text(p.niva > 0 ? "Nivå \(p.niva) · \(tittel)" : tittel).font(.archivo(14, vekt: 800))
                 Text("«\(motto)»").font(.archivo(15, vekt: 700))
-                Text(p.poeng).font(.archivo(12, vekt: 600)).opacity(0.7)
-                Text("\(p.stat[0]) kvelder · \(p.stat[1]) seire · \(p.stat[2]) sjeldne").font(.archivo(12, vekt: 800))
+                // Nivå, kvelder og seire vises først når de telles på ordentlig (på serveren)
+                if !p.poeng.isEmpty { Text(p.poeng).font(.archivo(12, vekt: 600)).opacity(0.7) }
+                if p.niva > 0 { Text("\(p.stat[0]) kvelder · \(p.stat[1]) seire · \(p.stat[2]) sjeldne").font(.archivo(12, vekt: 800)) }
                 Text("\(p.saldo) vorskroner").font(.archivo(12, vekt: 800))
             }
             .foregroundColor(Tema.morkBlekk)
@@ -1494,6 +1509,7 @@ struct EtasjeGarderobeArk: View {
 
 /// Leiligheten din med bare deg i, levende. Hele kortet er én knapp som åpner leiligheten over hele skjermen.
 struct EtasjeHjemKort: View {
+    let navn: String
     let tittel: String
     let under: String
     let aapne: () -> Void
@@ -1522,5 +1538,7 @@ struct EtasjeHjemKort: View {
             .contentShape(RoundedRectangle(cornerRadius: 18))
         }
         .buttonStyle(.plain).accessibilityIdentifier("deg-leilighet")
+        .onAppear { EtasjeStyring.felles.settNavn(navn) }
+        .onChange(of: navn) { _, nytt in EtasjeStyring.felles.settNavn(nytt) }
     }
 }

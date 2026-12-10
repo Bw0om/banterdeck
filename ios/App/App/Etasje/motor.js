@@ -1822,8 +1822,22 @@ function APPM(m, deler, lag) {
   return m.__s;
 }
 /* Hovedsiden er din egen leilighet, uten andre til stede. De som er i lobbyen, bor i hver sin leilighet du kan besøke. */
-const APPLOBBY = [...ROM[VERT].gjester].filter((id) => id !== MITT);
+/* Appen viser bare det som er ekte: ingen prøveleiligheter, ingen oppdiktede folk, tall, gaver eller vorskroner.
+   Prototypens prøvedata blir bare med når testen ber om det (APPDEMO), så bytting og gaver fortsatt kan prøves der. */
+const APPLOBBY = globalThis.APPDEMO ? [...ROM[VERT].gjester].filter((id) => id !== MITT) : [];
 ROM[MITT].gjester = [];
+if (!globalThis.APPDEMO) {
+  for (const id of Object.keys(ROM)) if (id !== MITT) delete ROM[id];
+  /* Startpakken: et lite rom med noen få gratis møbler */
+  Object.assign(ROM[MITT], { navn: 'Leiligheten din', nx: 5, ny: 5, dor: 1, gulv: ['#F6E3C3', '#EED3A8'], gulvF: undefined, gulvM: undefined, vegg: '#BFEFD8', veggM: undefined, vegger: [],
+    ting: [T('sofa', 0, 1, 1), T('bord', 2, 2), T('lampe', 0, 4), T('plante', 4, 0)], dyr: null, besok: 0, liker: 0, innredere: 'meg', dorL: 'apen' });
+  saldo = 0; for (const k of Object.keys(sekk)) delete sekk[k]; eier.clear();
+  Object.assign(meg0, JSON.parse(JSON.stringify(SETT[0][1]))); meg0.navn = 'Du';
+  for (const [slot, g] of Object.entries(GARD)) if (!g.bryter) { const t = g.ting.find((x) => x.id === g.les()); if (!t || !harTing(slot, t)) g.sett(meg0, g.ting.find((x) => harTing(slot, x)).id); }
+  TITLER.forEach((t, i) => t[1] = i === 1 ? 1 : 0); MERKER.forEach((m) => m[2] = 0); DANSER.forEach((d, i) => { d[1] = i < 2 ? 1 : 0; d[2] = d[2].replace(' · du har den', ''); });
+  Object.assign(PROF, { tittel: 1, hylle: [null, null, null], dans: [0, 1], dyr: null, dyrEid: {} });
+  VENNER = new Set(); LIKT = new Set(); GAVER = []; visGave(); visSaldo();
+}
 byggRom(MITT, false);
 globalThis.APP = (() => {
   let statisk = '', flatt = '', sv = 0, fv = 0, gardFor = null;
@@ -1852,7 +1866,7 @@ globalThis.APP = (() => {
       const vb = (__el.rom.__attr.viewBox || '0 0 600 500').split(' ').map(Number);
       return JSON.stringify({ vb: [vb[2], vb[3]], s: sv, f: fv, m: __el.merke.innerHTML, k: APPUT.skilt,
         d: APPUT.deler.map((t) => t.ref.__s === t.s ? [0, t.ref.__id, merkeAv(t.ref, c)] : [1, figNr(t.s), merkeAv(t.ref, c)]),
-        st: __el.status.textContent, ti: `${naa === MITT ? 'Leiligheten din' : c.navn} · ${c.etg}. etasje`, mitt: naa === MITT ? 1 : 0, g: folk.some((x) => x.sti.length) || dyrene.some((x) => x.sti && x.sti.length) ? 1 : 0, op: !__el.oppgang.hidden, ko: fkort ? fkort.id : '', rom: naa, inn: innred ? 1 : 0, by: bytte ? JSON.stringify([bytte.med, bytte.mitt, bytte.deres, bytte.kr, bytte.okMeg, bytte.okDem]) : '', saldo, v: valgtInfo(c), pr: (() => { const l = proveListe(c); return [l.length, l.reduce((n, [, k]) => n + k.pris, 0)]; })(), lik: [c.liker, LIKT.has(naa) ? 1 : 0], gave: GAVER.length ? FOLK[GAVER[0].fra].navn : '' });
+        st: __el.status.textContent, ti: naa === MITT ? 'Leiligheten din' : c.navn, mitt: naa === MITT ? 1 : 0, g: folk.some((x) => x.sti.length) || dyrene.some((x) => x.sti && x.sti.length) ? 1 : 0, op: !__el.oppgang.hidden, ko: fkort ? fkort.id : '', rom: naa, inn: innred ? 1 : 0, by: bytte ? JSON.stringify([bytte.med, bytte.mitt, bytte.deres, bytte.kr, bytte.okMeg, bytte.okDem]) : '', saldo, v: valgtInfo(c), pr: (() => { const l = proveListe(c); return [l.length, l.reduce((n, [, k]) => n + k.pris, 0)]; })(), lik: [c.liker, LIKT.has(naa) ? 1 : 0], gave: GAVER.length ? FOLK[GAVER[0].fra].navn : '' });
     },
     svg(id) { return APPSVG[id] || ''; },
     lag(hva) { return hva === 's' ? statisk : flatt; },
@@ -1883,7 +1897,7 @@ globalThis.APP = (() => {
     profil() { const alle = [...Object.values(kat), ...Object.values(vkat)], rare = alle.filter((k) => k.sj === 2).reduce((n, k) => n + harAnt(k.id), 0);
       PROF.hylle = PROF.hylle.map((id) => id && harAnt(id) > 0 ? id : null);
       return JSON.stringify({ tittel: PROF.tittel, titler: TITLER.map(([n, har, hvordan]) => [n, har ? 1 : 0, hvordan]), motto: PROF.motto, mottoer: MOTTO, farge: PROF.farge, farger: [F.gull, ...VEGGF.slice(0, 7)],
-        niva: 7, poeng: '620 av 1000 poeng til nivå 8', stat: [14, 9, rare], merker: MERKER.map((m) => [m[0], m[1], m[2] ? 1 : 0, m[3]]), venner: [...VENNER].map((id) => FOLK[id].navn),
+        niva: globalThis.APPDEMO ? 7 : 0, poeng: globalThis.APPDEMO ? '620 av 1000 poeng til nivå 8' : '', stat: globalThis.APPDEMO ? [14, 9, rare] : [0, 0, rare], merker: MERKER.map((m) => [m[0], m[1], m[2] ? 1 : 0, m[3]]), venner: [...VENNER].map((id) => FOLK[id].navn),
         hylle: PROF.hylle.map((id) => id ? { id, navn: (kat[id] || vkat[id]).navn } : null), dans: DANSER.map(([n, har, hvordan, pris], i) => [n, har ? 1 : 0, hvordan, pris || 0, PROF.dans.includes(i) ? 1 : 0]),
         dyr: Object.entries(DYRDEF).map(([id, D]) => ({ id, navn: D.navn, pris: D.pris, eid: PROF.dyrEid[id] ? 1 : 0, valgt: PROF.dyr === id ? 1 : 0 })), melding: profMeld, saldo, figur: fig(FOLK[meg.id], 0, 0, false, 0) }); },
     kortValg(h) { if (fkort) APP.klikk('fkort', { fk: h }); },
@@ -1916,6 +1930,8 @@ globalThis.APP = (() => {
     gardValg(d) { if (d.tilf) APP.klikk('gTilf', {}); else if (d.snu) speilRetn = (speilRetn + 1) % 4; else APP.klikk('skap', d); },
     /* Garderoben lukkes: det du prøvde uten å kjøpe, byttes tilbake til det du hadde på */
     gardFerdig() { if (gardFor) for (const [slot, t] of iBruk()) if (!harTing(slot, t)) meg0[slot] = gardFor[slot] == null ? gardFor[slot] : JSON.parse(JSON.stringify(gardFor[slot])); gardFor = null; speilRetn = 0; },
+    /* Navnet ditt, slik det står over figuren */
+    navn(n) { meg0.navn = String(n || '').trim().slice(0, 20) || 'Du'; },
     figur() { return fig(meg0, 0, 0, false, 0); },
     /* Alt som er ditt, som tekst appen lagrer på telefonen – og leser inn igjen ved start */
     lagre() { const c = ROM[MITT]; APP.gardFerdig();

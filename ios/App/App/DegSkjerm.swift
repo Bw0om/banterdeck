@@ -109,10 +109,13 @@ struct DegSkjerm: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text(m.T("Deg", "You").uppercased()).font(.archivo(40, vekt: 900)).padding(.top, 8)
 
-                // Hovedsiden: leiligheten din med bare deg i. Trykk for å gå inn, innrede og besøke andre.
-                EtasjeHjemKort(tittel: m.T("Leiligheten din", "Your apartment"),
-                               under: m.T("Gå inn for å innrede, bytte klær og besøke andre.", "Step in to decorate, change clothes and visit others."),
-                               aapne: { m.handling?("etasje") })
+                // Hovedsiden: leiligheten din med bare deg i. Den hører til kontoen, så den vises når du er logget inn.
+                if m.innlogget {
+                    EtasjeHjemKort(navn: m.brukernavn.isEmpty ? m.navn : m.brukernavn,
+                                   tittel: m.T("Leiligheten din", "Your apartment"),
+                                   under: m.T("Gå inn for å innrede, bytte klær og besøke andre.", "Step in to decorate, change clothes and visit others."),
+                                   aapne: { m.handling?("etasje") })
+                }
                 figurKort
 
                 gruppe(m.T("Innstillinger", "Settings")) {
@@ -183,7 +186,7 @@ struct DegSkjerm: View {
         HStack(alignment: .center, spacing: 14) {
             Group {
                 // Figuren fra leiligheten (den du kler i garderoben). Det gamle hodet vises bare til den er klar.
-                if let b = EtasjeStyring.felles.figur ?? m.bilde { Image(uiImage: b).resizable().scaledToFit() } else { Color.clear }
+                if let b = (m.innlogget ? EtasjeStyring.felles.figur : nil) ?? m.bilde { Image(uiImage: b).resizable().scaledToFit() } else { Color.clear }
             }
             .frame(width: 96, height: 106)
             VStack(alignment: .leading, spacing: 8) {

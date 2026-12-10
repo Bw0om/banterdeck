@@ -51,7 +51,14 @@ writeFileSync(new URL('../ios/App/App/Etasje/motor.js', import.meta.url), ut);
 console.log('motor.js skrevet:', Math.round(ut.length / 1024), 'kB');
 
 if (process.argv.includes('--test')) {
-  const ctx = vm.createContext({ console }); vm.runInContext(ut, ctx, { filename: 'motor.js' });
+  // Slik appen kjører kjernen: bare det som er ekte
+  { const ekte = vm.createContext({ console }); vm.runInContext(ut, ekte, { filename: 'motor.js' }); const k = (x) => vm.runInContext(x, ekte); let b; for (let i = 0; i < 60; i++) b = JSON.parse(k('APP.steg(33)'));
+    const pf = JSON.parse(k('APP.profil()')), bs = JSON.parse(k('APP.besok()')), g = JSON.parse(k("APP.garderobe('over')")); k('APP.gardFerdig()');
+    console.log('EKTE: rom', k('Object.keys(ROM).join()'), '|', b.ti, '| figurer', b.d.filter((d) => d[2].startsWith('f:')).length, '| møbler', k('ROM[MITT].ting.map((m) => m.k).join()'), '| står lovlig:', k("(() => { const c = ROM[MITT], alle = c.ting; let ok = true; alle.forEach((m, i) => { c.ting = alle.filter((x) => x !== m); beregn(); if (!passer(m)) ok = false; }); c.ting = alle; beregn(); return ok; })()"));
+    console.log('EKTE: saldo', b.saldo, '| Sekken', k('Object.keys(sekk).length'), '| gave', JSON.stringify(b.gave), '| å besøke', bs.grupper.reduce((n, x) => n + x.rom.length, 0), '| nivå', pf.niva, 'stat', pf.stat.join(), 'venner', pf.venner.length, '| titler', pf.titler.filter((t) => t[1]).map((t) => t[0]).join(), '| merker', pf.merker.filter((m) => m[2]).length, '| dans', pf.dans.filter((d) => d[1]).length, '| dyr', pf.dyr.filter((d) => d.eid).length);
+    console.log('EKTE: har på', g.paa.map((x) => x.navn).join(', '), '| mangler', g.kjop.length + g.laast.length, '| gratis overdeler', g.kort.filter((x) => x.under === 'Har').length); k("APP.navn('Jonas')");
+    const lagret = k('APP.lagre()'), c2 = vm.createContext({ console }); vm.runInContext(ut, c2); console.log('EKTE: lagring rundt:', vm.runInContext(`APP.last(${JSON.stringify(lagret)})`, c2) === '1' && vm.runInContext('APP.lagre()', c2) === lagret, '| navn', k('meg0.navn')); }
+  const ctx = vm.createContext({ console, APPDEMO: 1 }); vm.runInContext(ut, ctx, { filename: 'motor.js' });
   const kjor = (k) => vm.runInContext(k, ctx);
   let maks = 0, sum = 0, n = 0, tegn = 0; const sett = new Set();
   const steg = () => { const t0 = performance.now(), b = JSON.parse(kjor('APP.steg(33)')), dt = performance.now() - t0; maks = Math.max(maks, dt); sum += dt; n++; tegn += JSON.stringify(b).length; for (const d of b.d) if (!sett.has(d[1])) { sett.add(d[1]); if (!kjor(`APP.svg(${d[1]})`)) throw new Error('mangler svg ' + d[1]); } return b; };
@@ -72,7 +79,7 @@ if (process.argv.includes('--test')) {
     kjor(`APP.gardValg({ gt: '${dyr.id}' })`); const s0 = kjor('saldo'); kjor("APP.gardValg({ id: 'gkjopKn' })"); g = JSON.parse(kjor('APP.garderobe()')); console.log('  kjøpt', g.kort.find((k) => k.paa).navn, '| saldo', s0, '→', g.saldo, '| mangler', g.kjop.length);
     kjor('APP.gardValg({ tilf: 1 })'); kjor('APP.gardValg({ snu: 1 })'); kjor("APP.gardValg({ sett: '3' })"); g = JSON.parse(kjor("APP.garderobe('sett')")); console.log('  hele antrekk:', g.kort.length, '| har på', g.paa.map((x) => x.navn).join(', ')); kjor('APP.gardFerdig()'); }
   // Lagring: det som er ditt skal overleve en omstart
-  { const lagret = kjor('APP.lagre()'), c2 = vm.createContext({ console }); vm.runInContext(ut, c2); const ok = vm.runInContext(`APP.last(${JSON.stringify(lagret)})`, c2), igjen = vm.runInContext('APP.lagre()', c2);
+  { const lagret = kjor('APP.lagre()'), c2 = vm.createContext({ console, APPDEMO: 1 }); vm.runInContext(ut, c2); const ok = vm.runInContext(`APP.last(${JSON.stringify(lagret)})`, c2), igjen = vm.runInContext('APP.lagre()', c2);
     console.log('lagring:', Math.round(lagret.length / 1024), 'kB, lest inn:', ok === '1', '| likt etter omstart:', igjen === lagret, '| søppel tåles:', vm.runInContext("APP.last('tull')", c2) === '' && JSON.parse(vm.runInContext('APP.steg(33)', c2)).d.length > 3); }
   // Døra: leilighetene i lobbyen først, så noen å utforske
   { const bs = JSON.parse(kjor('APP.besok()')); console.log('besøk:', bs.grupper.map((g) => g.navn + ' ' + g.rom.length).join(' · '), '| eget rom i lista:', bs.grupper.some((g) => g.rom.some((r) => r.id === kjor('MITT')))); }
