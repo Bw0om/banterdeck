@@ -273,44 +273,25 @@ final class RomStyring {
     }
 
     /// Gjengkvelden fra gjengkortet: serveren lager rommet (eller gir deg plass i kvelden som pågår) og varsler gjengen.
-    /// Kallet går gjennom kontoen i nettvisningen (BDKonto.api, som vet hvor innloggingen hører hjemme); rommet går appen
-    /// inn i selv.
+    /// Kallet går med kontoen i appen (Konto.swift); rommet går appen inn i selv.
     func startGjeng(id: String, navn: String, lang: String) async throws {
         let l: String = lang == "en" ? "en" : "no"
         func tekst(_ no: String, _ en: String) -> String { l == "en" ? en : no }
-        guard let w = SkallViewController.delt?.spillNett else {
-            throw RomFeil(kode: "server", melding: tekst("Siden er ikke klar ennå.", "The page isn’t ready yet."), status: 0)
+        Konto.delt.les()
+        guard Konto.delt.innlogget else {
+            throw RomFeil(kode: "logg-inn", melding: tekst("Logg inn for å spille med gjengen.", "Log in to play with your crew."), status: 401)
         }
-        let js: String = """
-        if (!(window.BDKonto && window.BDKonto.les())) return { feil: 'logg-inn' };
-        var r = await window.BDKonto.api('/api/gjeng', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': lang },
-          body: JSON.stringify({ handling: 'start-kveld', id: id, navn: navn, rask: true, leker: [] }) });
-        var d = {}; try { d = (await r.json()) || {}; } catch (e) {}
-        return { ok: !!r.ok, kode: String(d.kode || ''), id: String(d.id || ''), pollett: String(d.pollett || ''), feil: String(d.feil || ''), melding: String(d.melding || '') };
-        """
-        let arg: [String: Any] = ["id": id, "navn": navn, "lang": l]
-        // [ok, kode, id, pollett, feil, melding] – bare tekst ut av nettvisningen
-        let felt: [String]? = await withCheckedContinuation { (k: CheckedContinuation<[String]?, Never>) in
-            w.callAsyncJavaScript(js, arguments: arg, in: nil, in: .page) { res in
-                if case .success(let v) = res, let d = v as? [String: Any] {
-                    let ok: String = d["ok"] as? Bool == true ? "1" : ""
-                    let ut: [String] = [ok, d["kode"] as? String ?? "", d["id"] as? String ?? "", d["pollett"] as? String ?? "",
-                                        d["feil"] as? String ?? "", d["melding"] as? String ?? ""]
-                    k.resume(returning: ut)
-                } else {
-                    k.resume(returning: nil)
-                }
-            }
-        }
-        guard let felt, felt.count == 6 else { throw RomFeil(kode: "nett", melding: tekst("Fikk ikke kontakt. Prøv igjen.", "Couldn’t connect. Try again."), status: 0) }
-        let feil: String = felt[4]
+        let kropp: [String: Any] = ["handling": "start-kveld", "id": id, "navn": navn, "rask": true, "leker": [String]()]
+        let d: [String: Any] = await Konto.delt.api("api/gjeng", post: kropp, lang: l)
+        let feil: String = d["feil"] as? String ?? ""
+        if feil == "nett" { throw RomFeil(kode: "nett", melding: tekst("Fikk ikke kontakt. Prøv igjen.", "Couldn’t connect. Try again."), status: 0) }
         if feil == "logg-inn" {
             throw RomFeil(kode: "logg-inn", melding: tekst("Logg inn for å spille med gjengen.", "Log in to play with your crew."), status: 401)
         }
-        let kode: String = felt[1]
-        let plass = RomKlient.Meg(id: felt[2], pollett: felt[3])
-        guard felt[0] == "1", !kode.isEmpty, !plass.id.isEmpty, !plass.pollett.isEmpty else {
-            let melding: String = felt[5]
+        let kode: String = d["kode"] as? String ?? ""
+        let plass = RomKlient.Meg(id: d["id"] as? String ?? "", pollett: d["pollett"] as? String ?? "")
+        guard feil.isEmpty, !kode.isEmpty, !plass.id.isEmpty, !plass.pollett.isEmpty else {
+            let melding: String = d["melding"] as? String ?? ""
             throw RomFeil(kode: feil.isEmpty ? "server" : feil, melding: melding.isEmpty ? tekst("Det gikk ikke. Prøv igjen.", "That didn’t work. Try again.") : melding, status: 0)
         }
         overta(l)
@@ -380,21 +361,12 @@ final class RomStyring {
         Task { await hentInnlogging() }
     }
 
-    /// Innloggingen fra kontoen, så serveren kan sjekke Pluss når verten starter en lek. Kontoen bor fortsatt i
-    /// nettvisningen i Spill-fanen (BDKonto) til den er flyttet inn i appen; uten konto sendes ingenting.
+    /// Innloggingen fra kontoen (Konto.swift), så serveren kan sjekke Pluss når verten starter en lek.
+    /// Uten konto sendes ingenting.
     func hentInnlogging() async {
-        guard let w = SkallViewController.delt?.spillNett else { return }
-        let js: String = "var s = window.BDKonto && window.BDKonto.les(); return s && s.access_token ? { t: String(s.access_token), sky: !!s.sky } : null;"
-        let svar: (String, Bool)? = await withCheckedContinuation { (k: CheckedContinuation<(String, Bool)?, Never>) in
-            w.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { res in
-                if case .success(let v) = res, let d = v as? [String: Any], let t = d["t"] as? String, !t.isEmpty {
-                    k.resume(returning: (t, d["sky"] as? Bool ?? false))
-                } else {
-                    k.resume(returning: nil)
-                }
-            }
-        }
-        if let svar { rom.innlogging = (token: svar.0, sky: svar.1) } else { rom.innlogging = nil }
+        Konto.delt.les()
+        let t: String = Konto.delt.token
+        rom.innlogging = t.isEmpty ? nil : (token: t, sky: true)
     }
 
     // MARK: Gjengkvelden

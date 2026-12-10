@@ -1,12 +1,11 @@
 import Foundation
 import Observation
 import StoreKit
-import WebKit
 import UIKit
 
 /// mittvors Pluss i appen: kjøp med StoreKit 2 (Apple krever det – aldri Vipps i appen). Kveldspass og Årspass er
-/// «non-renewing subscriptions» i App Store Connect. Apples signerte transaksjon sendes til serveren vår via nettsiden
-/// (window.__mvPluss.apple), som sjekker signaturen og gir Pluss på kontoen – samme spor som Vipps på nett.
+/// «non-renewing subscriptions» i App Store Connect. Apples signerte transaksjon sendes til serveren vår
+/// (Konto.swift), som sjekker signaturen og gir Pluss på kontoen.
 @MainActor
 @Observable
 final class PlussModell {
@@ -23,7 +22,6 @@ final class PlussModell {
     var feil = false
     var engelsk = false
     var klarTilKjop = true    // StoreKit svarte med produkter
-    @ObservationIgnored weak var nett: WKWebView?
     @ObservationIgnored var loggInn: (() -> Void)?
     @ObservationIgnored var ferdig: (() -> Void)?
 
@@ -93,7 +91,7 @@ final class PlussModell {
         guard inne else { loggInn?(); return }
         travel = "gratis"; feil = false; melding = ""
         Task {
-            let d = await js("return await window.__mvPluss.gratis()", [:])
+            let d = await api("api/pluss/gratis", post: true)
             if let f = d["feil"] as? String, !f.isEmpty { feil = true; melding = d["melding"] as? String ?? f }
             else { await hentStatus(); Haptikk.melding(.success); ferdig?() }
             travel = nil
@@ -106,13 +104,13 @@ final class PlussModell {
 
     /// Serveren sjekker Apples signatur og gir Pluss. Svarer true når Pluss er på plass (nytt eller allerede gitt).
     private func sendTilServer(_ jws: String, stille: Bool = false) async -> Bool {
-        let d = await js("return await window.__mvPluss.apple(jws)", ["jws": jws])
+        let d = await api("api/pluss/apple", ["jws": jws])
         if d["ok"] as? Bool == true { oppdater(d); return true }
         if !stille { feil = true; melding = d["melding"] as? String ?? T("Fikk ikke registrert kjøpet. Prøv «Gjenopprett kjøp» om litt.", "Couldn’t register the purchase. Try “Restore purchases” shortly.") }
         return false
     }
 
-    private func hentStatus() async { oppdater(await js("return await window.__mvPluss.status()", [:])) }
+    private func hentStatus() async { oppdater(await api("api/pluss/status")) }
 
     private func oppdater(_ d: [String: Any]) {
         if let i = d["innlogget"] as? Bool { inne = i }
@@ -122,12 +120,11 @@ final class PlussModell {
         kveldspass = d["kveldspass"] as? Int ?? 0
     }
 
-    private func js(_ kode: String, _ arg: [String: Any]) async -> [String: Any] {
-        guard let w = nett else { return ["feil": "ingen-side"] }
-        return await withCheckedContinuation { c in
-            w.callAsyncJavaScript(kode, arguments: arg, in: nil, in: .page) { res in
-                if case .success(let v) = res, let d = v as? [String: Any] { c.resume(returning: d) } else { c.resume(returning: ["feil": "server"]) }
-            }
-        }
+    /// Kall til serveren med kontoen (Konto.swift). Svaret sier også om du er logget inn.
+    private func api(_ sti: String, _ body: [String: Any]? = nil, post: Bool = false) async -> [String: Any] {
+        Konto.delt.les()
+        var d = await Konto.delt.api(sti, post: body, erPost: post, lang: engelsk ? "en" : "no")
+        d["innlogget"] = Konto.delt.innlogget
+        return d
     }
 }

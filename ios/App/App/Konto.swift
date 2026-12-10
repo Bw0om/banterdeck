@@ -1,0 +1,125 @@
+import Foundation
+import Observation
+import WebKit
+
+/// Kontoen i appen: innloggingen (Logg inn med Apple hos romverten på Cloudflare) og kallene som trenger den.
+/// Før gikk alt dette gjennom nettsiden (window.BDKonto / __mvKonto / __mvPluss); nå snakker appen med serveren selv.
+/// Innloggingen ligger der nettsiden også speiler den (Capacitor Preferences → UserDefaults), så de sidene som
+/// fortsatt er nettside ser samme konto – og den som alt er logget inn, er det fortsatt etter oppdateringen.
+@MainActor
+@Observable
+final class Konto {
+    static let delt = Konto()
+
+    /// Innloggingen hos romverten. Tom = ikke logget inn.
+    private(set) var token = ""
+    private(set) var brukernavn = ""
+    var innlogget: Bool { !token.isEmpty }
+
+    private static let oktNokkel = "CapacitorStorage.bd_session"
+    private static let brukerNokkel = "CapacitorStorage.bd_bruker"
+    @ObservationIgnored private let okt: URLSession
+
+    private init() {
+        let k = URLSessionConfiguration.default
+        k.requestCachePolicy = .reloadIgnoringLocalCacheData
+        k.timeoutIntervalForRequest = 15
+        okt = URLSession(configuration: k)
+        les()
+    }
+
+    /// Leser innloggingen fra telefonens lager. Nettsiden kan ha endret den (logget ut fra en nettside), så den som
+    /// trenger et ferskt svar kaller denne først.
+    func les() {
+        let s = Self.lagret(Self.oktNokkel)
+        // Bare kontoene hos romverten finnes i appen (sky: true); en gammel e-postinnlogging er over
+        token = s?["sky"] as? Bool == true ? (s?["access_token"] as? String ?? "") : ""
+        brukernavn = token.isEmpty ? "" : (Self.lagret(Self.brukerNokkel)?["brukernavn"] as? String ?? "")
+    }
+
+    private static func lagret(_ nokkel: String) -> [String: Any]? {
+        guard let t = UserDefaults.standard.string(forKey: nokkel), let d = t.data(using: .utf8) else { return nil }
+        return (try? JSONSerialization.jsonObject(with: d)) as? [String: Any]
+    }
+    private static func lagre(_ nokkel: String, _ v: [String: Any]?) {
+        guard let v, let d = try? JSONSerialization.data(withJSONObject: v), let t = String(data: d, encoding: .utf8) else {
+            UserDefaults.standard.removeObject(forKey: nokkel); return
+        }
+        UserDefaults.standard.set(t, forKey: nokkel)
+    }
+
+    // MARK: Kall til serveren
+
+    /// Et kall til romverten med innloggingen. Svaret er alltid en ordbok: «feil» (og «melding») når det ikke gikk,
+    /// «status» er HTTP-koden (0 = ingen kontakt).
+    func api(_ sti: String, post body: [String: Any]? = nil, erPost: Bool = false, lang: String = "no") async -> [String: Any] {
+        let en = lang == "en"
+        var r = URLRequest(url: RomKlient.sky.appendingPathComponent(sti))
+        r.httpMethod = (body != nil || erPost) ? "POST" : "GET"
+        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        r.setValue(en ? "en" : "no", forHTTPHeaderField: "x-lang")
+        if !token.isEmpty { r.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+        if let body { r.httpBody = try? JSONSerialization.data(withJSONObject: body) }
+        guard let (data, svar) = try? await okt.data(for: r) else {
+            return ["feil": "nett", "status": 0, "melding": en ? "No connection. Try again." : "Ingen kontakt. Prøv igjen."]
+        }
+        let status = (svar as? HTTPURLResponse)?.statusCode ?? 0
+        var d = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]) ?? [:]
+        d["status"] = status
+        if !(200..<300).contains(status) {
+            if (d["feil"] as? String ?? "").isEmpty { d["feil"] = "server" }
+            if (d["melding"] as? String ?? "").isEmpty { d["melding"] = en ? "Something went wrong. Try again." : "Noe gikk galt. Prøv igjen." }
+        }
+        return d
+    }
+
+    // MARK: Inn og ut
+
+    /// Logg inn med Apple: romverten sjekker Apples id-token og gir en innlogging. «brukernavn» er tomt for en ny konto.
+    func apple(idToken: String, nonce: String, lang: String) async -> [String: Any] {
+        var d = await api("api/konto/apple", post: ["id_token": idToken, "nonce": nonce], lang: lang)
+        guard let t = d["access_token"] as? String, !t.isEmpty else {
+            if (d["feil"] as? String ?? "").isEmpty { d["feil"] = "apple" }
+            return d
+        }
+        token = t
+        brukernavn = d["brukernavn"] as? String ?? ""
+        Self.lagre(Self.oktNokkel, ["access_token": t, "sky": true])
+        let id = (d["user"] as? [String: Any])?["id"] as? String ?? ""
+        Self.lagre(Self.brukerNokkel, id.isEmpty ? nil : ["id": id, "email": "", "brukernavn": brukernavn])
+        siTilNett()
+        return ["ok": true, "brukernavn": brukernavn]
+    }
+
+    /// Velg eller endre brukernavn – serveren sjekker at det er ledig
+    func settBrukernavn(_ navn: String, lang: String) async -> [String: Any] {
+        let d = await api("api/konto/brukernavn", post: ["brukernavn": navn], lang: lang)
+        guard d["ok"] as? Bool == true else { return d }
+        brukernavn = d["brukernavn"] as? String ?? navn
+        if var u = Self.lagret(Self.brukerNokkel) { u["brukernavn"] = brukernavn; Self.lagre(Self.brukerNokkel, u) }
+        siTilNett()
+        return d
+    }
+
+    func loggUt() {
+        guard innlogget else { return }
+        let gammel = token
+        Task { [okt] in
+            var r = URLRequest(url: RomKlient.sky.appendingPathComponent("api/konto/ut"))
+            r.httpMethod = "POST"
+            r.setValue("Bearer " + gammel, forHTTPHeaderField: "Authorization")
+            _ = try? await okt.data(for: r)
+        }
+        token = ""; brukernavn = ""
+        Self.lagre(Self.oktNokkel, nil); Self.lagre(Self.brukerNokkel, nil)
+        siTilNett()
+    }
+
+    /// Sidene som fortsatt er nettside leser kontoen fra nettleserlageret: de får samme innlogging som appen har.
+    /// (Faller bort sammen med nettsiden.)
+    private func siTilNett() {
+        guard let w = SkallViewController.delt?.spillNett else { return }
+        let js = "var K = window.BDKonto; if (K && K.lagre) { K.lagre(t ? { access_token: t, sky: true } : null); if (t && K.bruker) K.bruker(true); document.dispatchEvent(new CustomEvent('bd:bruker-endret')); }"
+        w.callAsyncJavaScript(js, arguments: ["t": token], in: nil, in: .page, completionHandler: nil)
+    }
+}

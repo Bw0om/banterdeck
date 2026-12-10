@@ -50,6 +50,7 @@
 		A1B2C3D4E5F60718293A4E0D /* KortLeker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4E0C /* KortLeker.swift */; };
 		A1B2C3D4E5F60718293A4F19 /* ReglerData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F18 /* ReglerData.swift */; };
 		A1B2C3D4E5F60718293A4F41 /* LekeData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F40 /* LekeData.swift */; };
+		A1B2C3D4E5F60718293A4F51 /* Konto.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F50 /* Konto.swift */; };
 		A1B2C3D4E5F60718293A4F43 /* Leker in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F42 /* Leker */; };
 		A1B2C3D4E5F60718293A4F17 /* RomStyring.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F16 /* RomStyring.swift */; };
 		A1B2C3D4E5F60718293A4F15 /* Lyd.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F14 /* Lyd.swift */; };
@@ -114,6 +115,7 @@
 		A1B2C3D4E5F60718293A4E0C /* KortLeker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KortLeker.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4F18 /* ReglerData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReglerData.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4F40 /* LekeData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LekeData.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4F50 /* Konto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Konto.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4F42 /* Leker */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Leker; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4F16 /* RomStyring.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RomStyring.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4F14 /* Lyd.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lyd.swift; sourceTree = "<group>"; };
@@ -199,6 +201,7 @@
 				A1B2C3D4E5F60718293A4E0C /* KortLeker.swift */,
 				A1B2C3D4E5F60718293A4F18 /* ReglerData.swift */,
 				A1B2C3D4E5F60718293A4F40 /* LekeData.swift */,
+				A1B2C3D4E5F60718293A4F50 /* Konto.swift */,
 				A1B2C3D4E5F60718293A4F42 /* Leker */,
 				A1B2C3D4E5F60718293A4F16 /* RomStyring.swift */,
 				A1B2C3D4E5F60718293A4F14 /* Lyd.swift */,
@@ -348,6 +351,7 @@
 				A1B2C3D4E5F60718293A4E0D /* KortLeker.swift in Sources */,
 				A1B2C3D4E5F60718293A4F19 /* ReglerData.swift in Sources */,
 				A1B2C3D4E5F60718293A4F41 /* LekeData.swift in Sources */,
+				A1B2C3D4E5F60718293A4F51 /* Konto.swift in Sources */,
 				A1B2C3D4E5F60718293A4F17 /* RomStyring.swift in Sources */,
 				A1B2C3D4E5F60718293A4F15 /* Lyd.swift in Sources */,
 				A1B2C3D4E5F60718293A4F13 /* HodeData.swift in Sources */,
