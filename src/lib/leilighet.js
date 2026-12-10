@@ -1,0 +1,134 @@
+// Leiligheten på serveren: det en konto eier (møbler, klær, dansetrinn, kjæledyr, romstørrelse) og vorskronene.
+// Appen innreder og kjøper hos seg selv og sender hele leiligheten hit. Serveren stoler ikke på tallene den får:
+// den ser hva som er nytt siden sist, regner ut prisen fra katalogen (leilighet-varer.js) og trekker fra saldoen.
+// Det som ikke er betalt for, eller som ikke kan kjøpes, blir avvist – og appen får tilbake det som faktisk gjelder.
+import VARER from './leilighet-varer.js';
+
+export const START = 5;                       // rommet er 5 × 5 ruter til å begynne med
+export const MAKS_TING = 250;                 // møbler og veggting i ett rom
+export const KRONER = { perLek: 10, vinner: 25, dagstak: 150, minSpillere: 3 };
+const SLOTTER = ['haar', 'skjegg', 'hatt', 'briller', 'hals', 'over', 'under', 'sko'];
+const tall = (x, ellers = 0) => (Number.isFinite(+x) ? Math.trunc(+x) : ellers);
+const tekst = (x, n = 40) => (typeof x === 'string' ? x.slice(0, n) : '');
+const farge = (x, ellers) => (typeof x === 'string' && /^#[0-9a-fA-F]{6}$/.test(x) ? x : ellers);
+
+/** Startpakken: et lite rom med noen få gratis møbler, null vorskroner. */
+export function nyLeilighet() {
+  return {
+    saldo: 0,
+    eid: { mobler: { sofa: 1, bord: 1, lampe: 1, plante: 1 }, plagg: [], dans: [0, 1], dyr: [], nx: START, ny: START },
+    data: null,
+  };
+}
+
+/** Plagget figuren har på i en plass («over:tee»). Samme regler som garderoben i kjernen. */
+function paa(fig, slot) {
+  const f = fig || {};
+  if (slot === 'skjegg') return f.skjegg === 1 || f.skjegg === true ? 'full' : tekst(f.skjegg) || 'ingen';
+  if (slot === 'briller') return tekst(f.briller) || 'ingen';
+  return tekst(f[slot] && f[slot].t);
+}
+
+/** Prisen for å utvide rommet fra `fra` til `til` utvidelser (hver koster mer enn den forrige). */
+function utvidPris(fra, til) { let s = 0; for (let i = fra; i < til; i++) s += VARER.utvid[0] + VARER.utvid[1] * i; return s; }
+
+/**
+ * Kontrollerer leiligheten appen sender, mot det kontoen eier. Svaret er { rad } (ny saldo, nytt eie, lagret leilighet)
+ * eller { feil } («ugyldig», «saldo», «laast»). `rad` er det som ligger på serveren fra før (eller nyLeilighet()).
+ */
+export function lagre(rad, inn) {
+  if (!inn || typeof inn !== 'object' || !inn.rom || typeof inn.rom !== 'object' || !inn.fig || typeof inn.fig !== 'object') return { feil: 'ugyldig' };
+  const eid = JSON.parse(JSON.stringify(rad.eid));
+  let pris = 0;
+  const kjop = (p) => { if (!p) return 'ugyldig'; if (p[1] === 2) return 'laast'; pris += p[0]; return ''; };
+
+  // Rommet: størrelsen, og møblene som står ute. Det som ikke står ute, ligger i Sekken – den regner serveren ut selv.
+  const nx = tall(inn.rom.nx), ny = tall(inn.rom.ny);
+  if (nx < START || ny < START || nx > VARER.maks || ny > VARER.maks) return { feil: 'ugyldig' };
+  if (nx < eid.nx || ny < eid.ny) return { feil: 'ugyldig' };
+  pris += utvidPris(eid.nx + eid.ny - 2 * START, nx + ny - 2 * START);
+  const ting = [], vegger = [], ute = {};
+  for (const m of Array.isArray(inn.rom.ting) ? inn.rom.ting : []) {
+    const k = tekst(m && m.k), x = tall(m && m.x, -1), y = tall(m && m.y, -1);
+    if (!VARER.mobler[k] || x < 0 || y < 0 || x >= nx || y >= ny) return { feil: 'ugyldig' };
+    ting.push({ k, x, y, rot: tall(m.rot) & 3, ...(m.av ? { av: 1 } : {}) }); ute[k] = (ute[k] || 0) + 1;
+  }
+  for (const w of Array.isArray(inn.rom.vegger) ? inn.rom.vegger : []) {
+    if (!w || w.t !== 'v') continue;                       // faste veggting (vindu, lys) hører ikke til startpakken
+    const k = tekst(w.k), a = +w.a, b = +w.b;
+    if (!VARER.mobler[k] || !(a >= 0 && b > a && b <= VARER.maks) || (w.v !== 'x' && w.v !== 'y')) return { feil: 'ugyldig' };
+    vegger.push({ t: 'v', k, v: w.v, a, b, ...(w.av ? { av: 1 } : {}) }); ute[k] = (ute[k] || 0) + 1;
+  }
+  if (ting.length + vegger.length > MAKS_TING) return { feil: 'ugyldig' };
+  const onsket = { ...ute };
+  for (const [k, n] of Object.entries(inn.sekk && typeof inn.sekk === 'object' ? inn.sekk : {})) if (VARER.mobler[k] && tall(n) > 0) onsket[k] = (onsket[k] || 0) + Math.min(tall(n), 99);
+  for (const [k, n] of Object.entries(onsket)) {
+    const nye = n - (eid.mobler[k] || 0);
+    if (nye <= 0) continue;
+    for (let i = 0; i < nye; i++) { const f = kjop(VARER.mobler[k]); if (f) return { feil: f }; }
+    eid.mobler[k] = n;
+  }
+
+  // Klærne: nye plagg i skapet betales, og figuren kan bare ha på seg det som er gratis eller eid
+  for (const id of Array.isArray(inn.eier) ? inn.eier.map((x) => tekst(x)) : []) {
+    if (eid.plagg.includes(id)) continue;
+    const f = kjop(VARER.plagg[id]); if (f) return { feil: f };
+    eid.plagg.push(id);
+  }
+  for (const slot of SLOTTER) {
+    const id = slot + ':' + paa(inn.fig, slot), p = VARER.plagg[id];
+    if (!p || ((p[0] > 0 || p[1] === 2) && !eid.plagg.includes(id))) return { feil: 'ugyldig' };
+  }
+
+  // Dansetrinn og kjæledyr
+  const prof = inn.prof && typeof inn.prof === 'object' ? inn.prof : {};
+  (Array.isArray(inn.dans) ? inn.dans : []).forEach((har, i) => {
+    if (!har || eid.dans.includes(i) || VARER.dans[i] == null) return;
+    if (VARER.dans[i] > 0) { pris += VARER.dans[i]; eid.dans.push(i); }   // de som må låses opp, kan ikke tas på denne måten
+  });
+  for (const id of Object.keys(prof.dyrEid && typeof prof.dyrEid === 'object' ? prof.dyrEid : {})) {
+    if (!prof.dyrEid[id] || eid.dyr.includes(id)) continue;
+    if (VARER.dyr[id] == null) return { feil: 'ugyldig' };
+    pris += VARER.dyr[id]; eid.dyr.push(id);
+  }
+  if (pris > rad.saldo) return { feil: 'saldo' };
+  eid.nx = nx; eid.ny = ny;
+
+  // Det som lagres, er serverens sannhet: saldo, eie og Sekken kommer herfra, ikke fra appen
+  const sekk = {};
+  for (const [k, n] of Object.entries(eid.mobler)) if (n - (ute[k] || 0) > 0) sekk[k] = n - (ute[k] || 0);
+  const hylle = (Array.isArray(prof.hylle) ? prof.hylle : []).slice(0, 3).map((id) => (eid.mobler[tekst(id)] ? tekst(id) : null));
+  while (hylle.length < 3) hylle.push(null);
+  const dyr = eid.dyr.includes(prof.dyr) ? prof.dyr : null;
+  const fig = JSON.parse(JSON.stringify(inn.fig)); delete fig.navn;
+  if (JSON.stringify(fig).length > 2000) return { feil: 'ugyldig' };
+  const g = Array.isArray(inn.rom.gulv) ? inn.rom.gulv : [];
+  const data = {
+    v: 1, fig, prof: { tittel: tall(prof.tittel, 1), farge: farge(prof.farge, '#F2B632'), motto: tall(prof.motto), hylle, dans: (Array.isArray(prof.dans) ? prof.dans : []).map((i) => tall(i)).filter((i) => eid.dans.includes(i)).slice(0, 9), dyr },
+    rom: { nx, ny, vegg: farge(inn.rom.vegg, '#BFEFD8'), veggM: tekst(inn.rom.veggM, 10) || undefined, gulv: [farge(g[0], '#F6E3C3'), farge(g[1], '#EED3A8')], gulvF: farge(inn.rom.gulvF, undefined), gulvM: tekst(inn.rom.gulvM, 10) || undefined,
+      innredere: 'meg', dorL: ['apen', 'ringe', 'last'].includes(inn.rom.dorL) ? inn.rom.dorL : 'apen', ting, vegger },
+  };
+  return { rad: { saldo: rad.saldo - pris, eid, data }, pris };
+}
+
+/** Det appen leser inn (APP.last): den lagrede leiligheten med saldo, klesskap, Sekk og dansetrinn fra serveren. */
+export function tilApp(rad) {
+  const d = rad.data || {}, eid = rad.eid, ute = {};
+  for (const m of [...((d.rom && d.rom.ting) || []), ...((d.rom && d.rom.vegger) || [])]) ute[m.k] = (ute[m.k] || 0) + 1;
+  const sekk = {};
+  for (const [k, n] of Object.entries(eid.mobler)) if (n - (ute[k] || 0) > 0) sekk[k] = n - (ute[k] || 0);
+  return { v: 1, ny: rad.data ? 0 : 1, saldo: rad.saldo, eier: eid.plagg, sekk, dans: VARER.dans.map((_, i) => (eid.dans.includes(i) ? 1 : 0)), dyrEid: Object.fromEntries(eid.dyr.map((id) => [id, 1])),
+    fig: d.fig || null, prof: d.prof || null, rom: d.rom || null };
+}
+
+/** Det en besøkende får se: rommet og hylla, ikke saldo eller Sekk. */
+export function tilGjest(rad) {
+  const d = rad.data || {};
+  return { fig: d.fig || null, prof: d.prof ? { tittel: d.prof.tittel, farge: d.prof.farge, motto: d.prof.motto, hylle: d.prof.hylle, dyr: d.prof.dyr } : null, rom: d.rom || null };
+}
+
+/** Vorskroner for en kveld: noe for hver lek som ble spilt, litt ekstra til kveldens vinner. Krever minst tre i rommet. */
+export function kveldskroner(antallLeker, antallSpillere, vant) {
+  if (antallSpillere < KRONER.minSpillere || antallLeker < 1) return 0;
+  return Math.min(KRONER.dagstak, antallLeker * KRONER.perLek + (vant ? KRONER.vinner : 0));
+}

@@ -135,6 +135,41 @@ const egen = 'Hvem prøver ' + Math.floor(Math.random() * 1e9);
 await rpc('bors_egen_logg', { p_tekst: egen, p_type: 'hvem' }); await rpc('bors_egen_logg', { p_tekst: egen.toUpperCase(), p_type: 'hvem' });
 x = (await rpc('admin_bors_egne')).filter((r) => r.tekst.toLowerCase() === egen.toLowerCase());
 sjekk('bors_egen_logg: samme tekst telles én rad', x.length === 1 && x[0].antall === 2, x);
+// leiligheten: startpakke, kjøp kontrollert av serveren, besøk og liker som teller én gang, vorskroner med dagstak
+{
+  const L = await import('../src/lib/leilighet.js');
+  sjekk('leilighet_hent: uten startpakke finnes den ikke', (await rpc('leilighet_hent', { p_user: A })) === null);
+  let rad = await rpc('leilighet_hent', { p_user: A, p_start: L.nyLeilighet() });
+  sjekk('leilighet_hent: startpakke', rad.saldo === 0 && rad.eid.mobler.sofa === 1 && rad.data === null && rad.pid.length === 12 && rad.besok === 0, rad);
+  const fig = { haar: { t: 'kort', f: '#1C1B1F' }, skjegg: '', hatt: { t: 'ingen' }, briller: '', hals: { t: 'ingen' }, over: { t: 'tee', f: '#FFFFFF' }, under: { t: 'shorts' }, sko: { t: 'sko' } };
+  const inn = { fig, rom: { nx: 5, ny: 5, ting: [{ k: 'sofa', x: 0, y: 1, rot: 1 }, { k: 'bord', x: 2, y: 2 }], vegger: [] }, sekk: {}, eier: [], dans: [1, 1], prof: {} };
+  let r = L.lagre(rad, inn);
+  sjekk('leilighet_skriv: første lagring', !r.feil && (await rpc('leilighet_skriv', { p_user: A, p_saldo: r.rad.saldo, p_eid: r.rad.eid, p_data: r.rad.data, p_versjon: rad.versjon })) === true);
+  sjekk('leilighet_skriv: gammel versjon avvises', (await rpc('leilighet_skriv', { p_user: A, p_saldo: 9999, p_eid: r.rad.eid, p_data: r.rad.data, p_versjon: rad.versjon })) === false);
+  sjekk('vorskroner_gi: under taket', (await rpc('vorskroner_gi', { p_user: A, p_sum: 100, p_tak: 150, p_start: L.nyLeilighet() })) === 100);
+  sjekk('vorskroner_gi: taket stopper resten', (await rpc('vorskroner_gi', { p_user: A, p_sum: 100, p_tak: 150 })) === 50 && (await rpc('vorskroner_gi', { p_user: A, p_sum: 100, p_tak: 150 })) === 0);
+  sjekk('vorskroner_gi: lager leilighet for den som ikke har', (await rpc('vorskroner_gi', { p_user: B, p_sum: 30, p_tak: 150, p_start: L.nyLeilighet() })) === 30 && (await rpc('leilighet_hent', { p_user: B })).saldo === 30);
+  rad = await rpc('leilighet_hent', { p_user: A });
+  sjekk('saldo etter opptjening', rad.saldo === 150 && rad.data.rom.ting.length === 2, rad.saldo);
+  r = L.lagre(rad, { ...inn, sekk: { stol: 1 } });
+  sjekk('kjøp av stol trekkes', !r.feil && r.pris === 60 && r.rad.saldo === 90, r);
+  sjekk('for dyrt kjøp avvises', L.lagre(rad, { ...inn, sekk: { peis: 1 } }).feil === 'saldo');
+  x = await rpc('leilighet_vis', { p_pid: rad.pid, p_gjest: B });
+  const igjen = await rpc('leilighet_vis', { p_pid: rad.pid, p_gjest: B }), selv = await rpc('leilighet_vis', { p_pid: rad.pid, p_gjest: A });
+  sjekk('leilighet_vis: besøk telles én gang per dag, ikke ditt eget', x.besok === 1 && igjen.besok === 1 && selv.besok === 1 && selv.min === true && x.min === false && x.data.rom.ting.length === 2, [x.besok, igjen.besok, selv.besok]);
+  sjekk('leilighet_vis: B har ikke lagret noe rom ennå, så den kan ikke besøkes', (await rpc('leilighet_vis', { p_pid: (await rpc('leilighet_hent', { p_user: B })).pid, p_gjest: A })) === null);
+  x = await rpc('leilighet_lik', { p_pid: rad.pid, p_gjest: B });
+  const av = await rpc('leilighet_lik', { p_pid: rad.pid, p_gjest: B });
+  sjekk('leilighet_lik: på, av, og ikke din egen', x.liker === 1 && x.likt === true && av.liker === 0 && av.likt === false && (await rpc('leilighet_lik', { p_pid: rad.pid, p_gjest: A })) === null, [x, av]);
+  await rpc('endre_brukernavn', { p_user: A, p_brukernavn: 'Leil' + Math.floor(Math.random() * 1e9) });
+  x = await rpc('leilighet_liste', { p_user: B, p_pider: [rad.pid] });
+  sjekk('leilighet_liste: A står i lobbyen og blant de populære hos B', x.lobby.length === 1 && x.lobby[0].pid === rad.pid && x.populaere.some((l) => l.pid === rad.pid) && x.lobby[0].besok === 1, x.lobby);
+  x = await rpc('leilighet_liste', { p_user: A, p_pider: [rad.pid] });
+  sjekk('leilighet_liste: aldri din egen', x.lobby.length === 0 && !x.tilfeldige.some((l) => l.pid === rad.pid));
+  x = await rpc('leilighet_pider', { p_brukere: [A, B] });
+  sjekk('leilighet_pider: bare de som har et rom', x[A] === rad.pid && x[B] === undefined, x);
+}
+
 let kastet = false; try { await rpc('finnes_ikke', {}); } catch { kastet = true; }
 sjekk('ukjent funksjon gir feil', kastet);
 console.log(feilet ? feilet + ' FEILET' : 'Alt gikk.');
