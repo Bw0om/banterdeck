@@ -9,7 +9,6 @@ import WebKit
 //
 // Gjengkvelden fra gjengkortet eies også av appen: kontoen (som fortsatt bor i nettvisningen) ber /api/gjeng om rommet,
 // og appen går inn selv, slipper inn gjester, og vinneren velger regel til lovboka herfra.
-// Rom som fortsatt åpnes av nettsiden (lenker med ?gjeng=) eies av nettsiden som før.
 
 /// Et trykk på en av rommets egne knapper fra en lek (Stua, Mer, Del ut, Inviter …). Eier appen rommet, tar RomStyring
 /// det; ellers trykkes nettsidens egen knapp (window.__mvLek.trykk), som før.

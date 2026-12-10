@@ -329,6 +329,17 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
                let k = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "k" })?.value, k.count >= 4 {
                 aapneRomKode(RomKlient.rensKode(k)); return true
             }
+            // /no/rom?gjeng=ID («Start kvelden» og varselet «kvelden starter»): appen starter kvelden eller blir med selv
+            if RomStyring.paa, sti.range(of: #"^/(no/rom|room)/?$"#, options: .regularExpression) != nil,
+               let g = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "gjeng" })?.value,
+               g.range(of: #"^[0-9a-fA-F-]{36}$"#, options: .regularExpression) != nil {
+                velg(fane: "spill")
+                if !RomStyring.delt.aktiv {
+                    startModell.engelsk = spraak == "en"
+                    startModell.startGjeng(id: g)
+                }
+                return true
+            }
             sti += (u.query.map { "?" + $0 } ?? "")
         }
         // Rommet (også «kvelden starter»-varselet, /no/rom?gjeng=…) → Spill; kontoen og gjengene → Deg; resten er lekesider
