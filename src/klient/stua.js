@@ -1,4 +1,5 @@
 import { FARGBAR } from '../lib/pynt.js';
+import { fig as nyFigur, portrettFig } from '../lib/figur-ny.js';
 // Stua: en isometrisk stue tegnet med tykk strek (se DESIGN.md). Brukes på forsiden, i rommet og på TV-en.
 // - Folk går inn døra når de blir med, kan dras rundt og rusler litt rundt av seg selv.
 // - Påskeegg: lampa kan slås av og på, TV-en roper SKÅL, den som dras til døra vil ikke gå,
@@ -261,6 +262,8 @@ const HODE_MUNN = {
 };
 /** Innholdet i et hode. uttrykk: 'vanlig' | 'oi' (store øyne, hevede bryn, åpen munn, svettedråpe) | 'flat' (litt flau munn). */
 export function hodeHtml(p, uttrykk) {
+  // Den nye figuren (samme tegning som i appen): hode og overkropp, klippet til den samme ruta som det gamle hodet (60 × 92)
+  if (p.ny) return '<svg x="-30" y="-42" width="60" height="92" viewBox="-28 -118 60 92">' + nyFigur(p.ny, 0, 0, false, 0, uttrykk === 'oi' || uttrykk === 'flat' ? { ut: uttrykk } : null) + '</svg>';
   const ALIAS = { sidebena: 'kort', quiff: 'kort', hanekam: 'kort', midtskill: 'kort', undercut: 'kort', mullet: 'lang', pannelugg: 'lang', langrett: 'lang', fletter: 'lang', tuer: 'bolle', afro: 'krus', langkrus: 'krus' };
   const oi = uttrykk === 'oi', h = p.h || B, haar = HODE_HAAR[p.haar] != null ? p.haar : (ALIAS[p.haar] || 'kort');
   const munn = oi ? HODE_MUNN.oi : uttrykk === 'flat' ? HODE_MUNN.flat : (HODE_MUNN[p.munn] || HODE_MUNN.smil);
@@ -288,11 +291,14 @@ const OYETYPE = ['vanlig', 'glad', 'blunk', 'vanlig'];
 const MUNNTYPE = ['smil', 'glis', 'tunge', 'o', 'smil'];
 function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 /** Samme person ser lik ut på alle skjermer: utseendet regnes ut fra id-en. */
-export function utseende(id, pynt) {
+export function utseende(id, pynt, fig) {
   const h = hash(String(id)), v = (n, s) => (h >>> s) % n;
   let topp = TOPP[v(TOPP.length, 0)], har = HAARF[v(HAARF.length, 5)];
   if (har === topp) har = B;
-  return medValg({ topp, hud: HUD[v(HUD.length, 9)], h: har, haar: HAARTYPE[v(HAARTYPE.length, 13)], oyne: OYETYPE[v(OYETYPE.length, 17)], munn: MUNNTYPE[v(MUNNTYPE.length, 21)] }, pynt);
+  const ut = medValg({ topp, hud: HUD[v(HUD.length, 9)], h: har, haar: HAARTYPE[v(HAARTYPE.length, 13)], oyne: OYETYPE[v(OYETYPE.length, 17)], munn: MUNNTYPE[v(MUNNTYPE.length, 21)] }, pynt);
+  // ny: den nye figuren – den lagrede fra leiligheten (fig, fra rommet) eller en fast en ut fra id-en. Hodene tegnes av den (hodeHtml).
+  ut.ny = portrettFig(fig || null, id, pynt || null);
+  return ut;
 }
 /** Tabellene hodene bygges av – appen tegner de samme hodene selv (scripts/bygg-figur.mjs lager HodeData.swift av dem). */
 export const HODE_DATA = { blekk: B, bak: HODE_BAK, haar: HODE_HAAR, munn: HODE_MUNN, topp: TOPP, hud: HUD, haarfarge: HAARF, haartype: HAARTYPE, oyetype: OYETYPE, munntype: MUNNTYPE, valg: Object.keys(HAAR) };
@@ -884,8 +890,8 @@ export function lagStua(svg, valg = {}) {
       const lagret = Array.isArray(pos[p.id]) ? pos[p.id] : null;
       if (!f) {
         const mal = lagret || ledigPlass();
-        if (forste) f = new Figur(utseende(p.figur || p.id, p.pynt), mal[0], mal[1], { id: p.id, navn: p.navn, pynt: p.pynt || null, par: !!p.par });
-        else { f = new Figur(utseende(p.figur || p.id, p.pynt), DOR[0], DOR[1], { id: p.id, navn: p.navn, pynt: p.pynt || null, par: !!p.par }); f.hjem = mal; setTimeout(() => f.gaaTil(mal, true), nye * 500); nye++; }
+        if (forste) f = new Figur(utseende(p.figur || p.id, p.pynt, p.fig), mal[0], mal[1], { id: p.id, navn: p.navn, pynt: p.pynt || null, par: !!p.par });
+        else { f = new Figur(utseende(p.figur || p.id, p.pynt, p.fig), DOR[0], DOR[1], { id: p.id, navn: p.navn, pynt: p.pynt || null, par: !!p.par }); f.hjem = mal; setTimeout(() => f.gaaTil(mal, true), nye * 500); nye++; }
         f.hjem = mal; kart.set(p.id, f); folk.push(f);
         if (!forste && p.id !== valg.meg) setTimeout(() => f.si(T('Hei!', 'Hi!'), 1400), 900 + nye * 500);
         return;
