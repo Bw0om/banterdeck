@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const html = readFileSync(new URL('./etasje/prototype.html', import.meta.url), 'utf8');
+const html = readFileSync(new URL('./etasje/prototype.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');   // samme resultat uansett linjeskift i arbeidsmappa
 let js = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
 const bytt = (a, b) => { const n = js.split(a).length - 1; if (n !== 1) throw new Error(`Fant ${n} av: ${a.slice(0, 80)}`); js = js.replace(a, () => b); };
 
@@ -44,11 +44,25 @@ globalThis.DOMPoint = function (x, y) { this.x = x; this.y = y; }; globalThis.DO
 var APPUT = { deler: [], skilt: '' }, APPSVG = {}, APPN = 1, APPANIM = {}, APPHOPP = 0;
 `;
 
-const ETTER = '\n' + readFileSync(new URL('./etasje/dor.js', import.meta.url), 'utf8');
+const ETTER = '\n' + readFileSync(new URL('./etasje/dor.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 const ut = FOR + js + ETTER;
 writeFileSync(new URL('../ios/App/App/Etasje/motor.js', import.meta.url), ut);
 console.log('motor.js skrevet:', Math.round(ut.length / 1024), 'kB');
+
+// Nettsiden og TV-en tegner samme figur: figuren og standardblokka klippes ut av prototypen til en liten modul
+const figurNett = (() => {
+  const L = readFileSync(new URL('./etasje/prototype.html', import.meta.url), 'utf8').split(/\r?\n/);
+  const linje = (start) => { const x = L.find((l) => l.startsWith(start)); if (!x) throw new Error('figur-ny: fant ikke ' + start); return x; };
+  const fra = L.findIndex((l) => l.startsWith('const ERME = ')), figStart = L.findIndex((l) => l.startsWith('function fig(')), til = L.findIndex((l, i) => i > figStart && l === '}');
+  const s0 = L.findIndex((l) => l.startsWith('/* <FIGUR-STANDARD>')), s1 = L.findIndex((l) => l.startsWith('/* </FIGUR-STANDARD>'));
+  if (fra < 0 || figStart < fra || til < 0 || s0 < 0 || s1 < s0) throw new Error('figur-ny: fant ikke figuren i prototypen');
+  return ['// LAGET AV scripts/bygg-etasje.mjs fra scripts/etasje/prototype.html – ikke rediger her.', '// Den nye figuren (samme tegning som i appen), til hodene på nettsiden og TV-en.',
+    linje('const B = '), linje('const F = '), linje('const mork = '), linje('const st = '), ...L.slice(fra, til + 1), linje('const HUD = '), linje('const HAARF = '), linje('const KLF = '), ...L.slice(s0, s1 + 1),
+    'export { fig, standardFig, portrettFig };', ''].join('\n');
+})();
+writeFileSync(new URL('../src/lib/figur-ny.js', import.meta.url), figurNett);
+console.log('figur-ny.js skrevet:', Math.round(figurNett.length / 1024), 'kB');
 
 if (process.argv.includes('--test')) {
   // Slik appen kjører kjernen: bare det som er ekte
@@ -57,6 +71,11 @@ if (process.argv.includes('--test')) {
     { const p0 = k("APP.portrett('', 'spiller-a', '')"), p1 = k("APP.portrett('', 'spiller-a', '')"), p2 = k("APP.portrett('', 'spiller-b', 'oi')"), p3 = k("APP.portrett('', 'spiller-a', 'flat')");
       const egen = k(`APP.portrett('{"hud":"#8A5A3A","haar":{"t":"bolle","f":"#1C1B1F"},"over":{"t":"topp","f":"#FFD23F"},"briller":"briller"}', 'x', '')`);
       console.log('portrett: likt hver gang:', p0 === p1 && p0.length > 500, '| oi og flat er egne:', p2 !== p0 && p3 !== p0 && p2.includes('#7CC6FE'), '| egen figur:', egen.includes('#8A5A3A') && egen.includes('#FFD23F'), '| tåler tull:', k("APP.portrett('{tull', 'y', '')").length > 500 && k("APP.portrett('{\"hud\":1}', 'y', '')").length > 500);
+      { const N = await import('../src/lib/figur-ny.js?' + Date.now()); let ulike = 0, n = 0;
+        const figs = k(`JSON.stringify(Object.entries(GARD).flatMap(([slot, g]) => g.bryter ? [] : g.ting.map((t) => { const o = { hud: "#F2C6A0", haar: { t: "lang", f: "#E8B84A" }, over: { t: "tee", f: "#FFF8EE" }, under: { t: "shorts", f: "#1C1B1F" }, sko: { t: "sko", f: "#1C1B1F" }, hatt: { t: "ingen", f: "#FF5B1F" }, hals: { t: "ingen", f: "#D8362F" }, briller: "" }; g.sett(o, t.id); return o; })))`);
+        for (const o of JSON.parse(figs)) for (const u of ['', 'oi', 'flat']) { n++; if (N.fig(N.portrettFig(o, 'x', null), 0, 0, false, 0, u ? { ut: u } : null) !== k(`APP.portrett(${JSON.stringify(JSON.stringify(o))}, 'x', '${u}')`)) ulike++; }
+        const pj = '{"fhud":"#5A3A26","fh":"#FF9CC2","ftopp":"#D8362F","haar":"hanekam","skjegg":"bart"}', gjest = k(`APP.portrett('', 'gjest', '', '${pj}')`);
+        console.log('figur-ny (nett) mot kjernen:', n, 'tegninger,', ulike, 'ulike | gjestens valg:', gjest === N.fig(N.portrettFig(null, 'gjest', JSON.parse(pj)), 0, 0, false, 0, null) && gjest.includes('#5A3A26') && gjest.includes('#FF9CC2') && gjest.includes('#D8362F') && gjest !== k("APP.portrett('', 'gjest', '')")); }
       if (process.env.PORTRETT_UT) writeFileSync(process.env.PORTRETT_UT, JSON.stringify(['spiller-a', 'spiller-b', 'vert', 'Ola', 'k3j2', 'zz9'].flatMap((n) => ['', 'oi', 'flat'].map((u) => k(`APP.portrett('', '${n}', '${u}')`))).concat(['', 'oi', 'flat'].map((u) => k(`APP.portrett('{"hud":"#8A5A3A","haar":{"t":"bolle","f":"#1C1B1F"},"over":{"t":"topp","f":"#FFD23F"},"briller":"briller","hatt":{"t":"krone","f":"#F2B92C"},"skjegg":"full"}', 'x', '${u}')`))))); }
     console.log('EKTE: rom', k('Object.keys(ROM).join()'), '|', b.ti, '| figurer', b.d.filter((d) => d[2].startsWith('f:')).length, '| møbler', k('ROM[MITT].ting.map((m) => m.k).join()'), '| står lovlig:', k("(() => { const c = ROM[MITT], alle = c.ting; let ok = true; alle.forEach((m, i) => { c.ting = alle.filter((x) => x !== m); beregn(); if (!passer(m)) ok = false; }); c.ting = alle; beregn(); return ok; })()"));
     console.log('EKTE: saldo', b.saldo, '| Sekken', k('Object.keys(sekk).length'), '| gave', JSON.stringify(b.gave), '| å besøke', bs.grupper.reduce((n, x) => n + x.rom.length, 0), '| nivå', pf.niva, 'stat', pf.stat.join(), 'venner', pf.venner.length, '| titler', pf.titler.filter((t) => t[1]).map((t) => t[0]).join(), '| merker', pf.merker.filter((m) => m[2]).length, '| dans', pf.dans.filter((d) => d[1]).length, '| dyr', pf.dyr.filter((d) => d.eid).length);

@@ -72,9 +72,10 @@ enum FigurTegner {
     /// `fig`: den nye figuren fra rommet (JSON-tekst). Da – og for alle uten lagret figur – tegner den delte kjernen hode og
     /// overkropp, så figuren er den samme i leiligheten, lobbyen og spillene. Det gamle hodet er bare reserve.
     static func png(_ id: String, pynt: JSONVerdi? = nil, fig: String = "", uttrykk: String = "", bredde: CGFloat = 96) -> String {
-        let nyNokkel: String = "ny|\(fig.isEmpty ? id : fig)|\(uttrykk)|\(Int(bredde))"
+        let valg: String = fig.isEmpty ? figTekst(pynt) : ""
+        let nyNokkel: String = "ny|\(fig.isEmpty ? id + "|" + valg : fig)|\(uttrykk)|\(Int(bredde))"
         if let b = buffer[nyNokkel] { return b }
-        if let data = EtasjeStyring.felles.motor.portrett(fig: fig, nokkel: id, uttrykk: uttrykk, bredde: bredde) {
+        if let data = EtasjeStyring.felles.motor.portrett(fig: fig, nokkel: id, uttrykk: uttrykk, bredde: bredde, pynt: valg) {
             if buffer.count > 400 { buffer.removeAll() }
             let b: String = data.base64EncodedString()
             buffer[nyNokkel] = b

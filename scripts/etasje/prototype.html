@@ -382,6 +382,32 @@ const SETT = [
   ['Old money', { over: { t: 'blazer', f: F.marine }, under: { t: 'bukse', f: F.beige }, sko: { t: 'loafers', f: F.brun }, hatt: { t: 'ingen', f: F.rust }, briller: 'runde', hals: { t: 'sloyfe', f: F.rod } }],
   ['Basseng', { over: { t: 'hawaii', f: F.rust }, under: { t: 'bade', f: F.bla }, sko: { t: 'sandaler', f: F.brun }, hatt: { t: 'solhatt', f: F.rust }, briller: 'sol', hals: { t: 'ingen', f: F.rod } }],
 ];
+/* <FIGUR-STANDARD> Deles med nettsiden (scripts/bygg-etasje.mjs lager src/lib/figur-ny.js av figuren og denne blokka). */
+const FIGUR_GRUNN = { over: { t: 'tee', f: HVIT }, under: { t: 'shorts', f: F.graa }, sko: { t: 'sko', f: HVIT } };
+const FIGUR_FRIHAAR = ['kort', 'gardin', 'pigg', 'side', 'lang', 'langlugg', 'bob', 'bolle', 'hestehale', 'krus', 'kortkrus', 'krans'];
+/* Frisyrene gjester kan velge på nettsiden (den gamle figuren), oversatt til de nye */
+const FIGUR_GAMMELT_HAAR = { kort: 'kort', lang: 'lang', krus: 'krus', hestehale: 'hestehale', bolle: 'bolle', skallet: 'ingen', sidebena: 'side', quiff: 'sleik', hanekam: 'mohawk', midtskill: 'gardin', undercut: 'kort', mullet: 'lang', pannelugg: 'langlugg', langrett: 'lang', fletter: 'fletter', tuer: 'bolle', afro: 'krus', langkrus: 'krus' };
+const FIGUR_SKJEGG = { stubb: 1, bart: 1, fipp: 1, kinn: 1, hake: 1, full: 1, snurr: 1, langt: 1 };
+const figurFarge = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : null);
+/* En spiller uten lagret figur: fast utseende ut fra nøkkelen (likt på alle skjermer), med gjestens egne valg fra nettsiden oppå */
+function standardFig(nokkel, pynt) {
+  let h = 2166136261; for (const c of String(nokkel || 'x')) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  const o = { hud: HUD[h % HUD.length], haar: { t: FIGUR_FRIHAAR[(h >>> 4) % FIGUR_FRIHAAR.length], f: HAARF[(h >>> 9) % 5] }, over: { t: 'tee', f: KLF[(h >>> 13) % KLF.length] } };
+  if (pynt && typeof pynt === 'object') {
+    if (figurFarge(pynt.fhud)) o.hud = pynt.fhud;
+    if (figurFarge(pynt.fh)) o.haar.f = pynt.fh;
+    if (figurFarge(pynt.ftopp)) o.over.f = pynt.ftopp;
+    if (FIGUR_GAMMELT_HAAR[pynt.haar]) o.haar.t = FIGUR_GAMMELT_HAAR[pynt.haar];
+    if (FIGUR_SKJEGG[pynt.skjegg]) o.skjegg = pynt.skjegg;
+  }
+  return o;
+}
+/* Figuren som skal tegnes: den lagrede (fra leiligheten) hvis den finnes, ellers den faste */
+function portrettFig(o, nokkel, pynt) {
+  const ok = o && typeof o === 'object' && figurFarge(o.hud) && o.over && typeof o.over === 'object';
+  return Object.assign(JSON.parse(JSON.stringify(FIGUR_GRUNN)), ok ? o : standardFig(nokkel, pynt));
+}
+/* </FIGUR-STANDARD> */
 const eier = new Set(['hatt:grunnl']);
 const klon = () => JSON.parse(JSON.stringify(meg0));
 const harTing = (slot, t) => (t.pris === 0 && t.sj < 2) || eier.has(slot + ':' + t.id);
