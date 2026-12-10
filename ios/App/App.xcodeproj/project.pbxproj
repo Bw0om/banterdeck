@@ -52,9 +52,13 @@
 		A1B2C3D4E5F60718293A4F41 /* LekeData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F40 /* LekeData.swift */; };
 		A1B2C3D4E5F60718293A4F51 /* Konto.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F50 /* Konto.swift */; };
 		A1B2C3D4E5F60718293A4F43 /* Leker in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F42 /* Leker */; };
+		A1B2C3D4E5F60718293A5E08 /* Etasje in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A5E07 /* Etasje */; };
 		A1B2C3D4E5F60718293A4F17 /* RomStyring.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F16 /* RomStyring.swift */; };
 		A1B2C3D4E5F60718293A4F15 /* Lyd.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F14 /* Lyd.swift */; };
 		A1B2C3D4E5F60718293A4F13 /* HodeData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F12 /* HodeData.swift */; };
+		A1B2C3D4E5F60718293A5E06 /* EtasjeSkjerm.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A5E05 /* EtasjeSkjerm.swift */; };
+		A1B2C3D4E5F60718293A5E04 /* EtasjeMotor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A5E03 /* EtasjeMotor.swift */; };
+		A1B2C3D4E5F60718293A5E02 /* SvgListe.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A5E01 /* SvgListe.swift */; };
 		A1B2C3D4E5F60718293A4F11 /* FigurTegner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F10 /* FigurTegner.swift */; };
 		A1B2C3D4E5F60718293A4F0B /* SkriveDialog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4F0A /* SkriveDialog.swift */; };
 		A1B2C3D4E5F60718293A4E0B /* KortKjerne.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4E0A /* KortKjerne.swift */; };
@@ -117,9 +121,13 @@
 		A1B2C3D4E5F60718293A4F40 /* LekeData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LekeData.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4F50 /* Konto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Konto.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4F42 /* Leker */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Leker; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A5E07 /* Etasje */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Etasje; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4F16 /* RomStyring.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RomStyring.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4F14 /* Lyd.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lyd.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4F12 /* HodeData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HodeData.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A5E05 /* EtasjeSkjerm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EtasjeSkjerm.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A5E03 /* EtasjeMotor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EtasjeMotor.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A5E01 /* SvgListe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SvgListe.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4F10 /* FigurTegner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FigurTegner.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4F0A /* SkriveDialog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkriveDialog.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4E0A /* KortKjerne.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KortKjerne.swift; sourceTree = "<group>"; };
@@ -203,9 +211,13 @@
 				A1B2C3D4E5F60718293A4F40 /* LekeData.swift */,
 				A1B2C3D4E5F60718293A4F50 /* Konto.swift */,
 				A1B2C3D4E5F60718293A4F42 /* Leker */,
+				A1B2C3D4E5F60718293A5E07 /* Etasje */,
 				A1B2C3D4E5F60718293A4F16 /* RomStyring.swift */,
 				A1B2C3D4E5F60718293A4F14 /* Lyd.swift */,
 				A1B2C3D4E5F60718293A4F12 /* HodeData.swift */,
+				A1B2C3D4E5F60718293A5E05 /* EtasjeSkjerm.swift */,
+				A1B2C3D4E5F60718293A5E03 /* EtasjeMotor.swift */,
+				A1B2C3D4E5F60718293A5E01 /* SvgListe.swift */,
 				A1B2C3D4E5F60718293A4F10 /* FigurTegner.swift */,
 				A1B2C3D4E5F60718293A4F0A /* SkriveDialog.swift */,
 				A1B2C3D4E5F60718293A4E0A /* KortKjerne.swift */,
@@ -301,6 +313,7 @@
 				504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */,
 				50B271D11FEDC1A000F3C39B /* public in Resources */,
 				A1B2C3D4E5F60718293A4F43 /* Leker in Resources */,
+				A1B2C3D4E5F60718293A5E08 /* Etasje in Resources */,
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
 				A1B2C3D4E5F60718293A4B63 /* Archivo.ttf in Resources */,
 				A1B2C3D4E5F60718293A4B9B /* PrivacyInfo.xcprivacy in Resources */,
@@ -355,6 +368,9 @@
 				A1B2C3D4E5F60718293A4F17 /* RomStyring.swift in Sources */,
 				A1B2C3D4E5F60718293A4F15 /* Lyd.swift in Sources */,
 				A1B2C3D4E5F60718293A4F13 /* HodeData.swift in Sources */,
+				A1B2C3D4E5F60718293A5E06 /* EtasjeSkjerm.swift in Sources */,
+				A1B2C3D4E5F60718293A5E04 /* EtasjeMotor.swift in Sources */,
+				A1B2C3D4E5F60718293A5E02 /* SvgListe.swift in Sources */,
 				A1B2C3D4E5F60718293A4F11 /* FigurTegner.swift in Sources */,
 				A1B2C3D4E5F60718293A4F0B /* SkriveDialog.swift in Sources */,
 				A1B2C3D4E5F60718293A4E0B /* KortKjerne.swift in Sources */,

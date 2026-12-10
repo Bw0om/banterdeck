@@ -10,6 +10,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // Simulator-sjekken: RomKlient prøver seg mot serveren og sanntid (skriver til sjekk.log)
         RomKlientSjekk.kjor()
         FigurTegner.selvtest()
+        EtasjeMotor.selvtest()
         return true
     }
 
