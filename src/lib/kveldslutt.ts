@@ -5,7 +5,7 @@ import { rpc } from './spilt';
 import { etterpaa } from './etterpaa';
 import { laasOppForKveld } from './pynt.js';
 import { kveldInn } from './lovbok';
-import { kveldskroner, nyLeilighet, KRONER } from './leilighet.js';
+import { nyLeilighet, KRONER } from './leilighet.js';
 
 /** Etter kvelden: tell kvelden på hver konto, og lås opp pynt etter kåringene. Det nye vises i oppsummeringen. */
 export async function delUtPynt(kode: string, data: any) {
@@ -21,19 +21,51 @@ export async function delUtPynt(kode: string, data: any) {
       const fikk: any = await rpc('pynt_laas_opp', { p_user: p.konto, p_ider: ider });
       if (Array.isArray(fikk) && fikk.length) nyPynt[p.id] = fikk;
     }
-    // Vorskroner for kvelden: noe for hver lek, litt ekstra til vinneren – bare når minst tre var med, og med tak per dag
-    const kroner: Record<string, number> = {};
-    const leker = (data.historikk || []).length, vinner = data.kveld && data.kveld.vinner;
-    for (const p of med) {
-      const sum = kveldskroner(leker, data.spillere.length, p.id === vinner);
-      if (!sum) continue;
-      try { const fikk = Number(await rpc('vorskroner_gi', { p_user: p.konto, p_sum: sum, p_tak: KRONER.dagstak, p_start: nyLeilighet() })) || 0; if (fikk) kroner[p.id] = fikk; }
-      catch { /* leilighetene bor bare hos Cloudflare */ }
-    }
-    const nytt = Object.keys(nyPynt).length > 0 || Object.keys(kroner).length > 0;
-    const r: any = await endreRom(kode, (d) => { d.pyntDelt = true; if (Object.keys(nyPynt).length) d.nyPynt = nyPynt; if (Object.keys(kroner).length) d.kroner = kroner; return { ok: true }; });
+    const nytt = Object.keys(nyPynt).length > 0;
+    const r: any = await endreRom(kode, (d) => { d.pyntDelt = true; if (nytt) d.nyPynt = nyPynt; return { ok: true }; });
     if (!r.feil && nytt) await varsle(kode, r.versjon);
   } catch (e) { console.warn('Pynt ble ikke delt ut:', (e as Error).message); }
+}
+
+/** Har noen med konto spilt leker de ikke har fått vorskroner for ennå? (Billig sjekk før delUtKroner.) */
+export function kronerVenter(data: any, slutt = false) {
+  const k = data.kveld, betalt = data.kronerBetalt || {};
+  if (!k || !k.spilt) return false;
+  return data.spillere.some((p: any) => (p.konto || p.bruker) && ((k.spilt[p.id] || 0) > (betalt[p.id] || 0) || (slutt && !data.kronerVinner && k.vinner === p.id)));
+}
+
+/**
+ * Vorskroner: noe for hver lek spilleren var med på (minst tre i leken, minst et minutt), og litt ekstra til kveldens vinner.
+ * Deles ut etter hver lek, så ingen er avhengig av at verten trykker «Avslutt kvelden». Hver lek betales bare én gang:
+ * lekene reserveres i rommet (kronerBetalt) før kontoene får pengene. Taket per dag ligger i databasen.
+ */
+export async function delUtKroner(kode: string, slutt = false) {
+  try {
+    let gi: { id: string; konto: string; sum: number }[] = [];
+    const r: any = await endreRom(kode, (d) => {
+      gi = [];
+      const k = d.kveld; if (!k || !k.spilt) return { feil: 'ingenting' };
+      const betalt = d.kronerBetalt || (d.kronerBetalt = {});
+      for (const p of d.spillere) {
+        const konto = p.konto || p.bruker, spilt = k.spilt[p.id] || 0; if (!konto) continue;
+        let sum = Math.max(0, spilt - (betalt[p.id] || 0)) * KRONER.perLek;
+        if (slutt && !d.kronerVinner && k.vinner === p.id && spilt > 0) sum += KRONER.vinner;
+        betalt[p.id] = spilt;
+        if (sum) gi.push({ id: p.id, konto, sum });
+      }
+      if (slutt) d.kronerVinner = true;
+      return gi.length ? { ok: true } : { feil: 'ingenting' };
+    });
+    if (r.feil || !gi.length) return;
+    const fikk: Record<string, number> = {};
+    for (const g of gi) {
+      try { const n = Number(await rpc('vorskroner_gi', { p_user: g.konto, p_sum: g.sum, p_tak: KRONER.dagstak, p_start: nyLeilighet() })) || 0; if (n) fikk[g.id] = n; }
+      catch { /* leilighetene bor bare hos Cloudflare */ }
+    }
+    if (!Object.keys(fikk).length) return;
+    const r2: any = await endreRom(kode, (d) => { const kr = d.kroner || (d.kroner = {}); for (const id in fikk) kr[id] = (kr[id] || 0) + fikk[id]; return { ok: true }; });
+    if (!r2.feil) await varsle(kode, r2.versjon);
+  } catch (e) { console.warn('Vorskroner ble ikke delt ut:', (e as Error).message); }
 }
 
 export const kveldId = (data: any, kode: string) => kode + '-' + data.laget;
@@ -90,7 +122,8 @@ export async function etterAvslutt(kode: string, data: any) {
   // Gjengkveld over: tell kvelden i lovboka (kveldens vinner får velge regel) og frigjør gjengen
   if (data.gjeng) await gjengKveldSlutt(data, kode);
   // Del ut pynt til kontoene som var med (krone til vinneren, kveldstelling osv.)
-  if (!data.pyntDelt && data.spillere.some((p: any) => p.konto || p.bruker)) etterpaa(delUtPynt(kode, data));
+  // …og vorskroner for lekene som ikke er betalt ennå, pluss vinnerbonusen
+  if (data.spillere.some((p: any) => p.konto || p.bruker)) etterpaa((async () => { if (!data.pyntDelt) await delUtPynt(kode, data); await delUtKroner(kode, true); })());
 }
 
 /** En gjengkveld som aldri ble avsluttet: rommet finnes, er ikke ferdig, men er eldre enn vinduet for «pågår nå» (20 timer). */

@@ -10,6 +10,7 @@
  */
 const POENG = [3, 2, 1];
 const MIN_TID = 60 * 1000;   // leker kortere enn et minutt teller ikke
+const MIN_MED = 3;            // vorskroner krever at minst tre var med i leken (samme som KRONER.minSpillere i leilighet.js)
 
 function navnPaa(data: any, id: string) { const p = data.spillere.find((x: any) => x.id === id); return p ? p.navn : '?'; }
 
@@ -75,6 +76,9 @@ export function lekFerdig(data: any) {
   if (!a) return;
   k.aktiv = null;
   if (Date.now() - a.t < MIN_TID) return;
+  // Hvem som var med fra start til slutt – det er disse lekene som gir vorskroner (lib/kveldslutt.ts)
+  const med = data.spillere.map((p: any) => p.id).filter((id: string) => a.start[id]);
+  if (med.length >= MIN_MED) { k.spilt = k.spilt || {}; med.forEach((id: string) => { k.spilt[id] = (k.spilt[id] || 0) + 1; }); }
   const plass = ranger(data, a);
   if (plass) giPoeng(data, a.navn, plass);
   else if (data.spillere.length >= 2) k.sporsmal = { navn: a.navn, t: Date.now() };   // verten velger vinneren selv

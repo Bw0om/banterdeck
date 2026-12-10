@@ -10,7 +10,7 @@ import { romLekGodkjent } from '../../../lib/godkjente';
 import { plussStatus } from '../../../lib/pluss';
 import { rensPynt } from '../../../lib/pynt.js';
 import { kveldInn, vinnerValg, reglerForRom, startSaldo } from '../../../lib/lovbok';
-import { etterAvslutt, endreBok, kveldData, kveldId } from '../../../lib/kveldslutt';
+import { etterAvslutt, endreBok, kveldData, kveldId, kronerVenter, delUtKroner } from '../../../lib/kveldslutt';
 export const prerender = false;
 
 const json = (d: any, status = 200) =>
@@ -189,6 +189,8 @@ export const POST: APIRoute = async ({ params, request }) => {
     if ((d.handling === 'bli-med' || d.handling === 'start') && res.data.spillere.length >= 2 && request.headers.get('authorization')) {
       etterpaa(innloggetBruker(request).then((u) => (u ? rpc('konto_rom_spilt', { p_user: u.id }) : null)));
     }
+    // En lek er ferdig: vorskroner til de som var med, uten å vente på at verten avslutter kvelden
+    if ((d.handling === 'avslutt' || d.handling === 'start') && kronerVenter(res.data)) etterpaa(delUtKroner(kode));
     // Kvelden er over: sesongtabellen, lovboka, gjengen frigjøres og pynt deles ut (lib/kveldslutt.ts)
     if (d.handling === 'avslutt-kvelden') await etterAvslutt(kode, res.data);
     // Kveldens vinner har valgt regel: skriv den inn i lovboka
