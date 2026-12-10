@@ -138,10 +138,12 @@ final class EtasjeMotor {
     }
 
     /// Skriver det som er ditt til telefonen. Rommene ligger ennå ikke på serveren, så dette er det som overlever en omstart.
-    func lagre() {
+    /// `svar` får det samme som ble skrevet (på hovedtråden), så det kan sendes til serveren.
+    func lagre(svar: ((String) -> Void)? = nil) {
         ko.async { [weak self] in
             guard let tekst = self?.tekstFra("lagre", []), tekst.count > 20, let fil = Self.lagringsfil else { return }
             try? tekst.write(to: fil, atomically: true, encoding: .utf8)
+            if let svar = svar { DispatchQueue.main.async { svar(tekst) } }
         }
     }
 

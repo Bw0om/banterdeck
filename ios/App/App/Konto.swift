@@ -52,9 +52,14 @@ final class Konto {
 
     /// Et kall til romverten med innloggingen. Svaret er alltid en ordbok: «feil» (og «melding») når det ikke gikk,
     /// «status» er HTTP-koden (0 = ingen kontakt).
-    func api(_ sti: String, post body: [String: Any]? = nil, erPost: Bool = false, lang: String = "no") async -> [String: Any] {
+    func api(_ sti: String, post body: [String: Any]? = nil, erPost: Bool = false, lang: String = "no", sporring: [String: String] = [:]) async -> [String: Any] {
         let en = lang == "en"
-        var r = URLRequest(url: RomKlient.sky.appendingPathComponent(sti))
+        var adresse: URL = RomKlient.sky.appendingPathComponent(sti)
+        if !sporring.isEmpty, var deler = URLComponents(url: adresse, resolvingAgainstBaseURL: false) {
+            deler.queryItems = sporring.map { URLQueryItem(name: $0.key, value: $0.value) }
+            adresse = deler.url ?? adresse
+        }
+        var r = URLRequest(url: adresse)
         r.httpMethod = (body != nil || erPost) ? "POST" : "GET"
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         r.setValue(en ? "en" : "no", forHTTPHeaderField: "x-lang")

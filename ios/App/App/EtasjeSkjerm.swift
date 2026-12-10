@@ -16,6 +16,21 @@ struct EtasjeGruppe: Identifiable {
     let id: String, navn: String, tom: String
     let rom: [EtasjeRad]
 
+    /// Lista fra serveren (/api/leilighet): ekte leiligheter med ekte besøkstall
+    static func fra(_ d: [String: Any]) -> [EtasjeGruppe] {
+        let navn: [(String, String, String)] = [("lobby", "I lobbyen", "Ingen andre i lobbyen har leilighet ennå."), ("tilfeldige", "Tilfeldige", "Ingen andre har leilighet ennå."),
+                                                ("populaere", "Populære", "Ingen leiligheter har fått besøk ennå."), ("lite", "Lite besøkt", "Ingen andre har leilighet ennå.")]
+        return navn.map { (g: (String, String, String)) -> EtasjeGruppe in
+            let raa: [[String: Any]] = d[g.0] as? [[String: Any]] ?? []
+            let rom: [EtasjeRad] = raa.compactMap { (r: [String: Any]) -> EtasjeRad? in
+                guard let pid = r["pid"] as? String else { return nil }
+                return EtasjeRad(id: pid, navn: r["navn"] as? String ?? "", eier: "", dor: "apen", etg: 0,
+                                 liker: (r["liker"] as? NSNumber)?.intValue ?? 0, besok: (r["besok"] as? NSNumber)?.intValue ?? 0, her: false)
+            }
+            return EtasjeGruppe(id: g.0, navn: g.1, tom: g.2, rom: rom)
+        }
+    }
+
     static func les(_ json: String) -> [EtasjeGruppe] {
         guard let data = json.data(using: .utf8), let d = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return [] }
         let grupper: [[String: Any]] = d["grupper"] as? [[String: Any]] ?? []
@@ -237,6 +252,9 @@ final class EtasjeStyring {
     var gester: [EtasjeValg] = []
     var besok: [EtasjeGruppe] = []
     var besokGruppe: String = "lobby"
+    var besokLaster: Bool = false
+    /// En kort beskjed fra serveren (ikke råd, ingen kontakt). Forsvinner av seg selv.
+    var varsel: String = ""
     var kort: EtasjeKort? = nil
     var bytte: EtasjeBytte? = nil
     var profil: EtasjeProfil? = nil
@@ -266,6 +284,12 @@ final class EtasjeStyring {
     @ObservationIgnored private var bytteNokkel: String = ""
     @ObservationIgnored private var hentetValg: Bool = false
     @ObservationIgnored private var sattNavn: String = ""
+    /// Leiligheten er hentet fra serveren. Før det sendes ingenting dit, så gammelt innhold på telefonen aldri skriver over kontoen.
+    @ObservationIgnored private var serverLest: Bool = false
+    @ObservationIgnored private var henterServer: Bool = false
+    @ObservationIgnored private var sistSendt: String = ""
+    @ObservationIgnored private var besokPid: String = ""
+    @ObservationIgnored private var varselNr: Int = 0
 
     private init() {
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.lagre() }
@@ -289,6 +313,7 @@ final class EtasjeStyring {
             }
             hentFigur()
         }
+        hentFraServer()
         if klokke == nil { planlegg(0.01) }
     }
 
@@ -333,7 +358,7 @@ final class EtasjeStyring {
         if prover != b.prover { prover = b.prover }
         if proveSum != b.proveSum { proveSum = b.proveSum }
         // Du gikk ut døra: da kommer lista over leiligheter å besøke
-        if b.oppgang && !henterBesok { aapneBesok() }
+        if b.oppgang && !henterBesok && ark == nil { aapneBesok() }
         // Byttevinduet følger kjernen: åpner når et bytte starter, oppdateres når tilbudet endres, lukker når det er over
         if b.bytte != bytteNokkel {
             bytteNokkel = b.bytte
@@ -363,25 +388,126 @@ final class EtasjeStyring {
         if klokke != nil { planlegg(0.01) }
     }
 
-    func lagre() { motor.lagre() }
+    // MARK: Serveren – leiligheten hører til kontoen
+
+    private func visVarsel(_ tekst: String) {
+        varsel = tekst
+        varselNr += 1
+        let nr: Int = varselNr
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+            if self?.varselNr == nr { self?.varsel = "" }
+        }
+    }
+
+    private static func tekst(_ d: [String: Any]) -> String? {
+        var ren: [String: Any] = d
+        ren.removeValue(forKey: "status")
+        guard JSONSerialization.isValidJSONObject(ren), let data = try? JSONSerialization.data(withJSONObject: ren) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    /// Serveren eier saldoen, klesskapet og Sekken: det den sier, leses inn i kjernen
+    private func lesInn(_ d: [String: Any]) {
+        guard let tekst = Self.tekst(d) else { return }
+        besokPid = ""
+        motor.kall("last", [tekst])
+        hentFigur()
+        vekk()
+    }
+
+    /// Henter leiligheten til kontoen. Uten kontakt brukes det som ligger på telefonen, og det prøves igjen neste gang.
+    func hentFraServer() {
+        if serverLest || henterServer { return }
+        henterServer = true
+        Task { @MainActor in
+            defer { self.henterServer = false }
+            guard Konto.delt.innlogget else { return }
+            let d: [String: Any] = await Konto.delt.api("api/konto/leilighet")
+            if d["feil"] != nil || d["v"] == nil { return }
+            self.serverLest = true
+            self.lesInn(d)
+        }
+    }
+
+    /// Lagrer på telefonen og sender leiligheten til serveren. Den kontrollerer kjøpene og trekker vorskronene;
+    /// sier den nei (ikke råd), leses det som gjelder inn igjen.
+    func lagre() {
+        motor.lagre { [weak self] tekst in self?.send(tekst) }
+    }
+
+    private func send(_ tekst: String) {
+        if !serverLest || tekst == sistSendt { return }
+        guard let data = tekst.data(using: .utf8), let kropp = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
+        Task { @MainActor in
+            guard Konto.delt.innlogget else { return }
+            let d: [String: Any] = await Konto.delt.api("api/konto/leilighet", post: kropp)
+            if (d["ok"] as? NSNumber)?.boolValue == true {
+                self.sistSendt = tekst
+                return
+            }
+            guard let gjelder = d["leilighet"] as? [String: Any] else { return }   // ingen kontakt: prøves igjen ved neste lagring
+            let feil: String = d["feil"] as? String ?? ""
+            self.visVarsel(feil == "saldo" ? "Du har ikke nok vorskroner. Det du ikke hadde råd til, er tatt bort."
+                           : feil == "laast" ? "Det kan ikke kjøpes. Leiligheten er satt tilbake."
+                           : "Leiligheten kunne ikke lagres og er satt tilbake til sist lagret.")
+            self.lesInn(gjelder)
+        }
+    }
 
     // MARK: Besøk
 
+    /// Lista over leiligheter å besøke kommer fra serveren: de som er i rommet (lobbyen) ditt, og noen å utforske
     func aapneBesok() {
         if henterBesok { return }
         henterBesok = true
-        motor.kall("besok") { [weak self] tekst in
-            self?.henterBesok = false
-            let grupper: [EtasjeGruppe] = EtasjeGruppe.les(tekst)
-            if grupper.isEmpty { return }
-            self?.besok = grupper
-            self?.ark = .besok
+        besokLaster = true
+        motor.kall("besok")
+        ark = .besok
+        Task { @MainActor in
+            let kode: String = RomKlient.delt.kode
+            let d: [String: Any] = await Konto.delt.api("api/leilighet", sporring: kode.count == 5 ? ["rom": kode] : [:])
+            self.henterBesok = false
+            self.besokLaster = false
+            self.besok = d["feil"] == nil ? EtasjeGruppe.fra(d) : []
+            if let forste = self.besok.first(where: { !$0.rom.isEmpty }), !(self.besok.first(where: { $0.id == self.besokGruppe })?.rom.isEmpty == false) {
+                self.besokGruppe = forste.id
+            }
+        }
+    }
+
+    /// Gå inn i en annens leilighet. Serveren teller besøket (ett per konto per dag).
+    func gaaInn(_ pid: String) {
+        Haptikk.trykk()
+        ark = nil
+        Task { @MainActor in
+            let d: [String: Any] = await Konto.delt.api("api/leilighet", sporring: ["id": pid])
+            guard d["feil"] == nil, let tekst = Self.tekst(d) else {
+                self.visVarsel("Fikk ikke åpnet leiligheten. Prøv igjen.")
+                return
+            }
+            self.besokPid = pid
+            self.motor.kall("besokRom", [tekst])
+            self.vekk()
+        }
+    }
+
+    /// Lik leiligheten du er på besøk i. Tallet kommer fra serveren.
+    func lik() {
+        let pid: String = besokPid
+        if pid.isEmpty { return }
+        Haptikk.trykk()
+        Task { @MainActor in
+            let d: [String: Any] = await Konto.delt.api("api/leilighet", post: ["id": pid, "lik": true])
+            guard d["feil"] == nil, let liker = (d["liker"] as? NSNumber)?.intValue, self.besokPid == pid else { return }
+            self.motor.kall("settLik", [liker, (d["likt"] as? NSNumber)?.boolValue == true])
+            self.vekk()
         }
     }
 
     /// Hjem til din egen leilighet
     func hjem() {
         ark = nil
+        besokPid = ""
         motor.kall("hjem")
         vekk()
     }
@@ -421,7 +547,10 @@ final class EtasjeStyring {
     /// Navnet ditt, slik det står over figuren
     func settNavn(_ navn: String) {
         if navn == sattNavn { return }
+        // En annen konto på samme telefon: da hentes den kontoens leilighet
+        if !sattNavn.isEmpty { serverLest = false; sistSendt = "" }
         sattNavn = navn
+        hentFraServer()
         motor.kall("navn", [navn])
         vekk()
     }
@@ -511,9 +640,7 @@ final class EtasjeStyring {
     }
     func si(_ i: Int) { Haptikk.valg(); motor.kall("klikk", ["prat", ["si": String(i)]]); vekk() }
     func gjor(_ id: String) { Haptikk.valg(); motor.kall("klikk", ["prat", ["gjor": id]]); vekk() }
-    func lik() { Haptikk.trykk(); motor.kall("klikk", ["likk", [String: String]()]) }
     func aapneGave() { Haptikk.melding(.success); motor.kall("klikk", ["gave", ["aapne": "1"]]) }
-    func gaaInn(_ id: String) { Haptikk.trykk(); ark = nil; motor.kall("gaaInn", [id]); vekk() }
     func kortValg(_ h: String) {
         motor.kall("kortValg", [h])
         if h == "venn" { hentKort(vis: false) }
@@ -747,6 +874,13 @@ struct EtasjeSkjerm: View {
     private var bunn: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !styring.gave.isEmpty { gaverad }
+            if !styring.varsel.isEmpty {
+                Text(styring.varsel).font(.archivo(13, vekt: 800)).foregroundColor(Tema.morkBlekk)
+                    .padding(.horizontal, 12).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Tema.rosa))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.blekk, lineWidth: 2))
+                    .padding(.horizontal, 16)
+            }
             Text(styring.status).font(.archivo(13, vekt: 700)).opacity(0.75)
                 .lineLimit(3).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 16)
@@ -999,7 +1133,9 @@ struct EtasjeSkjerm: View {
                 if !styring.mitt {
                     brikke("Hjem til leiligheten din", fylt: true) { Haptikk.valg(); styring.hjem() }.padding(.horizontal, 18)
                 }
-                if !grupper.contains(where: { !$0.rom.isEmpty }) {
+                if styring.besokLaster {
+                    ProgressView().frame(maxWidth: .infinity).padding(.top, 12)
+                } else if !grupper.contains(where: { !$0.rom.isEmpty }) {
                     Text("Ingen andre har leilighet ennå. Når de du spiller med lager sin, dukker de opp her.")
                         .font(.archivo(15, vekt: 700)).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 18).padding(.top, 6)
                 } else {
@@ -1028,7 +1164,7 @@ struct EtasjeSkjerm: View {
         let under: String = smaa.joined(separator: " · ")
         return Button(action: { styring.gaaInn(e.id) }) {
             HStack(spacing: 12) {
-                Text("\(e.etg)").font(.archivo(16, vekt: 900)).foregroundColor(Tema.lys)
+                Text(String(e.navn.prefix(1)).uppercased()).font(.archivo(16, vekt: 900)).foregroundColor(Tema.lys)
                     .frame(width: 34, height: 34).background(RoundedRectangle(cornerRadius: 9).fill(Tema.morkBlekk))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(e.navn).font(.archivo(17, vekt: 800)).lineLimit(1).minimumScaleFactor(0.7)
