@@ -195,6 +195,21 @@ export function figurHtml(p, pynt) {
   const venn = pynt && pynt.venn && PYNT_SVG[pynt.venn] ? `<g class="venn venn-${pynt.venn}" transform="translate(23,0)">${PYNT_SVG[pynt.venn]}</g>` : '';
   const foran = pynt && pynt.venn === 'idapanda';
   const arm = (x, dir) => `<path d="M0 0L${12 * dir} -26" stroke="${p.topp}" stroke-width="7" stroke-linecap="round"/>`;
+  // Lagene som ligger rundt hodet og tennes av bevegelsene (svette, zzz, stjerner, hjerter, vinnerkrona) – felles for gammel og ny figur
+  const lagSvette = `<path class="svette" d="M14 -66q3 5 0 7q-3-2 0-7z" fill="#7CC6FE" stroke="${B}" stroke-width="1.6"/>`, lagZzz = `<g class="zzz"><text x="14" y="-70" font-size="11" font-weight="900" fill="${B}" font-family="Archivo Variable, Archivo, sans-serif">z</text><text x="20" y="-80" font-size="9" font-weight="900" fill="${B}" font-family="Archivo Variable, Archivo, sans-serif">z</text></g>`;
+  const lagStjerner = `<g class="stjerner"><circle cx="-14" cy="-78" r="2.5" fill="#FFD23F" stroke="${B}" stroke-width="1.2"/><circle cx="14" cy="-78" r="2.5" fill="#FFD23F" stroke="${B}" stroke-width="1.2"/><circle cx="0" cy="-84" r="2.5" fill="#FFD23F" stroke="${B}" stroke-width="1.2"/></g>`;
+  const lagHjerter = `<g class="hjerter"><path d="M-14 -80l-4-4a2.4 2.4 0 0 1 4-2.6a2.4 2.4 0 0 1 4 2.6z" fill="#FF3B5C" stroke="${B}" stroke-width="1.5"/><path d="M12 -86l-3-3a2 2 0 0 1 3-2a2 2 0 0 1 3 2z" fill="#FF3B5C" stroke="${B}" stroke-width="1.5"/></g>`;
+  const lagKrone = `<path class="krone-v" d="M-14 -64l3-14 7 7 4-12 4 12 7-7 3 14z" fill="#FFD23F" ${HS}/>`;
+  // Den nye figuren (samme som i appen og i hodene): hele kroppen fra kjernen, litt forminsket så den passer der den gamle sto.
+  // Skygge, pust, hopp, snakkeboble og lagene rundt hodet virker som før. Arm-bevegelsene (skål, gitar, telefon) er ikke tegnet for den ennå.
+  if (p.ny) {
+    let ny = p.ny;
+    // Garderoben på nettsiden viser én rute per frisyre/skjegg: da er valget byttet på p etter at figuren ble regnet ut
+    if (!p.nyLagret && (p.haar !== p.nyHaar || (p.skjegg || '') !== (p.nySkjegg || ''))) ny = portrettFig(null, p.nyNokkel, Object.assign({}, p.nyPynt, { haar: p.haar, skjegg: p.skjegg || '' }));
+    const kropp = nyFigur(ny, 0, 0, false, 0).replace(/^<ellipse[^>]*\/>/, '');
+    return `<ellipse class="skygge" cx="0" cy="0" rx="16" ry="5" fill="${B}" opacity=".22"/>${foran ? '' : venn}<g class="kropp"><g class="beveg"><g class="pust"><g transform="scale(.8)">${kropp}</g>` +
+      `<g transform="translate(1.6,-7)">${lagSvette}${lagZzz}${lagStjerner}${lagHjerter}${lagKrone}</g><g class="boble-plass"></g></g></g></g>` + (foran ? venn : '');
+  }
   // .beveg bæres av bevegelsene (skål, hopp, dans …), .pust av pusten. Armene ligger med skulderen i hjørnet av boksen sin,
   // så transform-origin kan settes der. Øyne og munn finnes i flere utgaver – bare én er synlig om gangen.
   return `<ellipse class="skygge" cx="0" cy="0" rx="16" ry="5" fill="${B}" opacity=".22"/>${foran ? '' : venn}<g class="kropp"><g class="beveg"><g class="pust">` +
@@ -216,13 +231,11 @@ export function figurHtml(p, pynt) {
     `<g class="munn-s">${MUNN[p.munn]}</g>` +
     `<ellipse class="munn-o" cx="0" cy="-48.5" rx="3.2" ry="3.8" fill="${B}"/><path class="munn-b" d="M-7 -51h14q-1 8-7 8t-7-8z" fill="${B}"/>` +
     `<path class="munn-sur" d="M-6 -47q6-5 12 0" fill="none" stroke="${B}" stroke-width="2.6" stroke-linecap="round"/><path class="munn-kinn" d="M-4 -48h8" stroke="${B}" stroke-width="2.6" stroke-linecap="round"/>` +
-    `<path class="svette" d="M14 -66q3 5 0 7q-3-2 0-7z" fill="#7CC6FE" stroke="${B}" stroke-width="1.6"/>` +
-    `<g class="zzz"><text x="14" y="-70" font-size="11" font-weight="900" fill="${B}" font-family="Archivo Variable, Archivo, sans-serif">z</text><text x="20" y="-80" font-size="9" font-weight="900" fill="${B}" font-family="Archivo Variable, Archivo, sans-serif">z</text></g>` +
-    `<g class="stjerner"><circle cx="-14" cy="-78" r="2.5" fill="#FFD23F" stroke="${B}" stroke-width="1.2"/><circle cx="14" cy="-78" r="2.5" fill="#FFD23F" stroke="${B}" stroke-width="1.2"/><circle cx="0" cy="-84" r="2.5" fill="#FFD23F" stroke="${B}" stroke-width="1.2"/></g>` +
-    `<g class="hjerter"><path d="M-14 -80l-4-4a2.4 2.4 0 0 1 4-2.6a2.4 2.4 0 0 1 4 2.6z" fill="#FF3B5C" stroke="${B}" stroke-width="1.5"/><path d="M12 -86l-3-3a2 2 0 0 1 3-2a2 2 0 0 1 3 2z" fill="#FF3B5C" stroke="${B}" stroke-width="1.5"/></g>` +
+    lagSvette + lagZzz +
+    lagStjerner + lagHjerter +
     `<g class="dekk"><circle cx="-6" cy="-57" r="5.5" fill="${p.hud}" stroke="${B}" stroke-width="2.5"/><circle cx="6" cy="-57" r="5.5" fill="${p.hud}" stroke="${B}" stroke-width="2.5"/></g>` +
     `<g class="hender"><circle cx="-6" cy="-82" r="5" fill="${p.hud}" stroke="${B}" stroke-width="2.5"/><circle cx="6" cy="-82" r="5" fill="${p.hud}" stroke="${B}" stroke-width="2.5"/></g>` +
-    pyntHtml(pynt) + `<path class="krone-v" d="M-14 -64l3-14 7 7 4-12 4 12 7-7 3 14z" fill="#FFD23F" ${HS}/>` + '<g class="boble-plass"></g></g></g></g>' + (foran ? venn : '');
+    pyntHtml(pynt) + lagKrone + '<g class="boble-plass"></g></g></g></g>' + (foran ? venn : '');
 }
 /** Bevegelsene som kan låses opp (slot «beveg» i pynten): små ikoner til arket. */
 export const BEVEG_SVG = {
@@ -298,6 +311,8 @@ export function utseende(id, pynt, fig) {
   const ut = medValg({ topp, hud: HUD[v(HUD.length, 9)], h: har, haar: HAARTYPE[v(HAARTYPE.length, 13)], oyne: OYETYPE[v(OYETYPE.length, 17)], munn: MUNNTYPE[v(MUNNTYPE.length, 21)] }, pynt);
   // ny: den nye figuren – den lagrede fra leiligheten (fig, fra rommet) eller en fast en ut fra id-en. Hodene tegnes av den (hodeHtml).
   ut.ny = portrettFig(fig || null, id, pynt || null);
+  // Til figurHtml: er figuren lagret (fra leiligheten), og hva var valgt da den ble regnet ut
+  ut.nyLagret = !!(fig && fig.hud && fig.over); ut.nyNokkel = id; ut.nyPynt = pynt || null; ut.nyHaar = ut.haar; ut.nySkjegg = ut.skjegg;
   return ut;
 }
 /** Tabellene hodene bygges av – appen tegner de samme hodene selv (scripts/bygg-figur.mjs lager HodeData.swift av dem). */
