@@ -231,9 +231,18 @@ final class PyModell: HarFigurer {
     @ObservationIgnored private var startet = false
     /// Rommet klokka sist ble stilt etter: servertiden i et svar gjelder bare idet svaret kommer
     @ObservationIgnored private var klokkeVersjon = -1
+    /// Klokka nettsiden drev (pyDriv): ett kort i pyramiden hvert tiende sekund
+    private let klokke = LekKlokke()
     @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
 
-    init() { kobling.endret = { [weak self] in self?.bygg() } }
+    init() {
+        kobling.endret = { [weak self] in self?.bygg() }
+        // Sluttknappene («Spill igjen») tegnes som blokker: trykkene skal hit, ikke til nettsidens knapper
+        blokker.rom = { [weak self] g, attrs in
+            let m = self
+            Task { @MainActor in m?.trykk(g, attrs) }
+        }
+    }
 
     func sett(_ dict: [String: Any]) {
         sist = dict
@@ -252,7 +261,7 @@ final class PyModell: HarFigurer {
 
     /// Leken er over på denne telefonen
     func slipp() {
-        kobling.slipp(); avslTimer?.cancel(); avslTimer = nil
+        kobling.slipp(); klokke.stopp(); avslTimer?.cancel(); avslTimer = nil
         d = nil; sist = [:]; avslSett = []; avslNaa = nil; avslTil = 0; startet = false; klokkeVersjon = -1
     }
 
@@ -260,6 +269,7 @@ final class PyModell: HarFigurer {
     private func bygg() {
         var dict: [String: Any]? = nil
         if let t = kobling.tilstand("pyramiden") {
+            klokke.start(hvert: 1) { [weak self] in self?.tikk() }
             if t.versjon != klokkeVersjon {
                 klokkeVersjon = t.versjon
                 if t.naa > 0 { avvik = t.naa - Date().timeIntervalSince1970 * 1000 }
@@ -293,12 +303,24 @@ final class PyModell: HarFigurer {
 
     func naaMs() -> Double { Date().timeIntervalSince1970 * 1000 + avvik }
 
-    /// «Legg på et kort» og LØGN! går rett til rommet. Resten er nettsidens knapper.
+    /// Neste kort snus når vinduet er ute – verten først, de andre halvannet sekund etter (pyDriv i rom.js)
+    private func tikk() {
+        guard let t = kobling.tilstand("pyramiden"), let s = t.spill, s["ferdig"]?.bool != true else { return }
+        let snudd: Double = s["snuddVed"]?.tall ?? 0
+        let vindu: Double = s["vindu"]?.tall ?? 0
+        let vent: Double = t.jegErVert ? 0 : 1500
+        guard vindu > 0, naaMs() - snudd >= vindu + vent else { return }
+        let handling: [String: Any] = ["handling": "snu"]
+        Task { _ = try? await kobling.rom.gjor(handling) }
+    }
+
+    /// «Legg på et kort», LØGN! og «Spill igjen» går rett til rommet. Stua, Mer, Del ut og rommets sluttvalg eier nettsiden.
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
         let h: [String: Any]
         if g == "py-legg", let i = Int(attrs["i"] ?? "") { h = ["handling": g, "i": i] }
         else if g == "utfordre", let paa = attrs["paa"], !paa.isEmpty { h = ["handling": g, "paa": paa] }
+        else if let s = sluttHandling(g) { h = s }
         else { kobling.trykkNett(g, attrs); return }
         Task {
             let ok = await kobling.gjor(h, ellers: g, attrs)

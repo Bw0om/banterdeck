@@ -820,6 +820,7 @@ export function startRom(LEKNAVN, LANG) {
   var sistSkjerm = '', autoLagBrukt = false;
   function meldSkjerm(skjerm, ekstra) {
     ekstra = ekstra || {};
+    ekstra.lyd = lyd.paa;   // appen spiller lekenes lyder selv (Lyd.swift) og følger bryteren i Mer-menyen
     // Den native forsiden med stua i hull gjelder bare startskjermen – alt annet tegnes uten den
     document.documentElement.classList.toggle('start-nativ', harSkall() && skjerm === 'start' && !!document.getElementById('romStartStua'));
     var sp = tilstand && tilstand.spill;

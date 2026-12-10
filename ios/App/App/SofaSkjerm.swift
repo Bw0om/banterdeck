@@ -262,11 +262,8 @@ final class EnModell {
         withAnimation(.spring(response: 0.42, dampingFraction: 0.8)) { d = ny }
     }
 
-    /// Nettsidens lyd (lyden bor fortsatt der)
-    private func lyd(_ n: String, _ tall: Int? = nil) {
-        let arg: String = tall == nil ? "'\(n)'" : "'\(n)', \(tall ?? 0)"
-        nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.lyd && window.__mvLek.lyd(\(arg))", completionHandler: nil)
-    }
+    /// Appen spiller lyden selv (Lyd.swift)
+    private func lyd(_ n: String, _ tall: Int? = nil) { Lyd.spill(n, tall: tall) }
 
     /// 3 – 2 – 1 – rop: telefonen teller selv
     private func tellNed() {

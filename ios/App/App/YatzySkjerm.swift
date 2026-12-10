@@ -244,7 +244,14 @@ final class YzModell {
     @ObservationIgnored private var strykTimer: Task<Void, Never>? = nil
     @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
 
-    init() { kobling.endret = { [weak self] in self?.bygg() } }
+    init() {
+        kobling.endret = { [weak self] in self?.bygg() }
+        // Sluttknappene («Spill igjen») tegnes som blokker: trykkene skal hit, ikke til nettsidens knapper
+        blokker.rom = { [weak self] g, attrs in
+            let m = self
+            Task { @MainActor in m?.trykk(g, attrs) }
+        }
+    }
 
     func sett(_ dict: [String: Any]) {
         sist = dict
@@ -292,7 +299,7 @@ final class YzModell {
         d = ny
     }
 
-    /// Kast, hold, føring og stryk går rett til rommet. Stua, Mer og sluttknappene eier nettsiden.
+    /// Kast, hold, føring, stryk og «Spill igjen» går rett til rommet. Stua, Mer og rommets sluttvalg eier nettsiden.
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
         var handling: [String: Any] = [:]
@@ -302,6 +309,8 @@ final class YzModell {
             handling["handling"] = g; handling["i"] = i
         } else if g == "yz-felt", let f = attrs["f"], !f.isEmpty {
             handling["handling"] = g; handling["f"] = f
+        } else if let s = sluttHandling(g) {
+            handling = s
         } else {
             kobling.trykkNett(g, attrs); return
         }

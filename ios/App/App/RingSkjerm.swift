@@ -362,7 +362,8 @@ final class RofModell {
         holder(draT, sp, d.nr)
     }
     func lukk() { guard let d = d else { return }; skjultNr = d.nr; ute = false; slag.impactOccurred(); js("window.__mvRof && window.__mvRof.lukk()") }
-    func lyd(_ n: String) { js("window.__mvRof && window.__mvRof.lyd('\(n)')") }
+    /// Appen spiller lyden selv (Lyd.swift). «knirk» (ringen som tøyes) har ingen lydfil ennå og er stille i appen.
+    func lyd(_ n: String) { Lyd.spill(n) }
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         slag.impactOccurred()
         // Makkervalget går rett til rommet. Stua, Mer og «Del ut» eier nettsiden.

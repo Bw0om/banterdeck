@@ -359,6 +359,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     func skjerm(_ d: [String: Any], fra: UIViewController?) {
         guard let i = fane(for: fra), let v = visninger[i], let side = viewControllers?[i] else { return }
         let hva = d["skjerm"] as? String ?? ""
+        if let l = d["lyd"] as? Bool { Lyd.paa = l }
         // Deg-fanen: den native skjermen ligger over kontosiden så lenge den står på forsiden sin (profil); dypere sider er nettsiden
         if faner[i] == "deg" {
             let vis = hva == "deg" && (d["visning"] as? String ?? "profil") == "profil"

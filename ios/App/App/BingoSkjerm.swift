@@ -109,7 +109,14 @@ final class BgModell {
     @ObservationIgnored private var klokkeVersjon = -1
     @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
 
-    init() { kobling.endret = { [weak self] in self?.bygg() } }
+    init() {
+        kobling.endret = { [weak self] in self?.bygg() }
+        // Sluttknappene («Spill igjen») tegnes som blokker: trykkene skal hit, ikke til nettsidens knapper
+        blokker.rom = { [weak self] g, attrs in
+            let m = self
+            Task { @MainActor in m?.trykk(g, attrs) }
+        }
+    }
 
     func sett(_ dict: [String: Any]) {
         sist = dict
@@ -149,12 +156,13 @@ final class BgModell {
     /// Millisekunder siden skjermen ble bygd (servertid)
     func siden(_ d: BgData) -> Double { d.naa > 0 ? naaMs() - d.naa : 0 }
 
-    /// Klattene og «Bytt brett» går rett til rommet. Resten er nettsidens knapper.
+    /// Klattene, «Bytt brett» og «Spill igjen» går rett til rommet. Stua, Mer og rommets sluttvalg eier nettsiden.
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
         let h: [String: Any]
         if g == "merk", let i = Int(attrs["i"] ?? "") { h = ["handling": "merk", "i": i] }
         else if g == "bg-nytt" { h = ["handling": "nytt-brett"] }
+        else if let s = sluttHandling(g) { h = s }
         else { kobling.trykkNett(g, attrs); return }
         Task {
             let ok = await kobling.gjor(h, ellers: g, attrs)

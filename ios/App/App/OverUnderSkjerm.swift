@@ -95,7 +95,9 @@ final class OuModell: HarFigurer {
     @ObservationIgnored private var sender = false
     @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
 
-    init() { kobling.endret = { [weak self] in self?.bygg() } }
+    /// «Hva nå?» til slutt: bygges av rommet og sendes rett dit (HvaNaa i OverUnderSkjerm.swift)
+    private let hvaNaa = HvaNaa("overunder", igjen: ("Spill igjen", "Play again"), under: ("Ny stokk – teller i kvelden", "New deck – counts tonight"))
+    init() { kobling.endret = { [weak self] in self?.bygg() }; hvaNaa.blokker = blokker }
 
     func sett(_ dict: [String: Any]) {
         sist = dict
@@ -107,10 +109,11 @@ final class OuModell: HarFigurer {
     }
 
     /// Leken er over på denne telefonen
-    func slipp() { kobling.slipp(); d = nil; sist = [:]; sender = false }
+    func slipp() { kobling.slipp(); hvaNaa.nullstill(); d = nil; sist = [:]; sender = false }
 
     /// Rommet når det er hentet og viser Over eller under – ellers skjermen nettsiden sendte
     private func bygg() {
+        hvaNaa.oppdater(koblet: kobling.direkte)
         let ny: OuData
         if let t = kobling.tilstand("overunder") { ny = OuData(rom: t, hoder: kobling.hoder) }
         else if !sist.isEmpty { ny = OuData(sist) }
@@ -142,7 +145,7 @@ final class OuModell: HarFigurer {
         }
     }
 
-    /// Stua og Mer: nettsidens egne knapper
+    /// Stua og Mer i topplinjen: rommets egne knapper, som nettsiden fortsatt eier
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
         kobling.trykkNett(g, attrs)

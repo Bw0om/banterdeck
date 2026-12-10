@@ -204,7 +204,11 @@ final class QzModell: HarFigurer {
     @ObservationIgnored private var sender = false
     @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
 
-    init() { kobling.endret = { [weak self] in self?.bygg() } }
+    /// «Hva nå?» til slutt: bygges av rommet og sendes rett dit (HvaNaa i OverUnderSkjerm.swift)
+    private let hvaNaa = HvaNaa("quiz", igjen: ("Spill igjen", "Play again"), under: ("Nye kategorier – kongene beholder kronene", "New categories – the kings keep their crowns"))
+    /// Klokka er ute (trekk og spørsmål): sier fra til rommet selv
+    private let fristVakt = RomVakt()
+    init() { kobling.endret = { [weak self] in self?.bygg() }; hvaNaa.blokker = blokker }
 
     func sett(_ dict: [String: Any]) {
         sist = dict
@@ -221,13 +225,16 @@ final class QzModell: HarFigurer {
     }
 
     /// Leken er over på denne telefonen
-    func slipp() { kobling.slipp(); d = nil; sist = [:]; sender = false; avvikFra = 0 }
+    func slipp() { kobling.slipp(); hvaNaa.nullstill(); fristVakt.stopp(); d = nil; sist = [:]; sender = false; avvikFra = 0 }
 
     /// Rommet når det er hentet og viser Kategorikongen – ellers skjermen nettsiden sendte
     private func bygg() {
+        hvaNaa.oppdater(koblet: kobling.direkte)
         let ny: QzData
         if let t = kobling.tilstand("quiz") {
             if t.naa > 0 && t.naa != avvikFra { avvikFra = t.naa; avvik = t.naa - Date().timeIntervalSince1970 * 1000 }
+            let fase: String = t.spill?["fase"]?.tekst ?? ""
+            fristVakt.frist(fase == "trekk" || fase == "spm" ? (t.spill?["frist"]?.tall ?? 0) : 0, avvik: avvik)
             ny = QzData(rom: t, hoder: kobling.hoder)
         } else if !sist.isEmpty {
             ny = QzData(sist)
@@ -261,7 +268,7 @@ final class QzModell: HarFigurer {
         }
     }
 
-    /// Stua og Mer: nettsidens egne knapper
+    /// Stua og Mer i topplinjen: rommets egne knapper, som nettsiden fortsatt eier
     func trykk(_ g: String, _ attrs: [String: String] = [:], tung: Bool = false) {
         Haptikk.trykk(tung ? .medium : .light)
         kobling.trykkNett(g, attrs)

@@ -198,7 +198,14 @@ final class SdModell: HarFigurer {
     @ObservationIgnored private var klokkeVersjon = -1
     @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
 
-    init() { kobling.endret = { [weak self] in self?.bygg() } }
+    init() {
+        kobling.endret = { [weak self] in self?.bygg() }
+        // Sluttknappene («Spill igjen») tegnes som blokker: trykkene skal hit, ikke til nettsidens knapper
+        blokker.rom = { [weak self] g, attrs in
+            let m = self
+            Task { @MainActor in m?.trykk(g, attrs) }
+        }
+    }
 
     func sett(_ dict: [String: Any]) {
         sist = dict
@@ -241,12 +248,13 @@ final class SdModell: HarFigurer {
     /// Sekunder igjen å skrive (samme regning som nettsidens rfIgjen)
     func igjen(_ frist: Double) -> Int { max(0, Int(ceil((frist - 3000 - naaMs()) / 1000))) }
 
-    /// Klokka, stokkingen, «Trekk neste» og Skammekrok-stemmene går rett til rommet. Resten er nettsidens knapper.
+    /// Klokka, stokkingen, «Trekk neste», Skammekrok-stemmene og «Ny skriverunde»/«Samme bunke igjen» går rett til rommet.
+    /// Mottakeren, setningsstarterne, «Ta med kort» og «Lagre kortene» hører til nettsidens skrivefelt og lager.
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
         var h: [String: Any] = ["handling": g]
         switch g {
-        case "startklokke", "stokk", "rf-kast", "rf-kast-avbryt": break
+        case "startklokke", "stokk", "rf-kast", "rf-kast-avbryt", "nytt", "rf-igjen", "runde": break
         case "neste": if let p = attrs["pos"], let pos = Int(p) { h["pos"] = pos }
         case "rf-kast-stem": h["ja"] = attrs["ja"] == "1"
         default: kobling.trykkNett(g, attrs); return

@@ -606,6 +606,16 @@ final class LekKobling {
         } else if !koblet {
             hentPlass()
         }
+        fyllHoder()
+    }
+
+    /// Hodene appen tegner selv (FigurTegner) for dem nettsiden ikke har sendt bilde av
+    private func fyllHoder() {
+        guard let t = rom.tilstand else { return }
+        var mangler: Bool = false
+        for p in t.spillere where (hoder[p.id]?["n"] ?? "").isEmpty { mangler = true }
+        guard mangler else { return }
+        for (id, h) in FigurTegner.hoder(t) where (hoder[id]?["n"] ?? "").isEmpty { hoder[id] = h }
     }
 
     /// Rommet når det er hentet og viser denne leken (`type` som i rom.ts)
@@ -636,15 +646,12 @@ final class LekKobling {
         nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
     }
 
-    /// Nettsidens lyd for en egen, åpen handling (eldre rom.js har ikke __mvLek.lyd: da blir det stille)
-    func lyd(_ n: String) {
-        guard let data = try? JSONSerialization.data(withJSONObject: [n]), let json = String(data: data, encoding: .utf8) else { return }
-        nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.lyd && window.__mvLek.lyd.apply(null, \(json))", completionHandler: nil)
-    }
+    /// Lyden for en egen, åpen handling – appen spiller den selv (Lyd.swift)
+    func lyd(_ n: String, tall: Int? = nil) { Lyd.spill(n, tall: tall) }
 
     private func koble(_ kode: String, _ meg: RomKlient.Meg, _ lang: String) {
         koblet = true
-        rom.endret = { [weak self] _ in MainActor.assumeIsolated { self?.endret() } }
+        rom.endret = { [weak self] _ in MainActor.assumeIsolated { self?.fyllHoder(); self?.endret() } }
         rom.bruk(kode: kode, meg: meg, lang: lang)
     }
 

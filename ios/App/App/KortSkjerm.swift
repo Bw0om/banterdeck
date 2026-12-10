@@ -4,8 +4,8 @@ import WebKit
 
 /// Kortlekene («Jeg har aldri», «Nødt eller sannhet» …) som native skjerm. Nettsiden oversetter sin egen skjerm til
 /// enkle blokker (rom.js skjermBlokker): topp, kort, knapper, benk med hodene, dom, søyler, tekst – og denne tegner dem
-/// i appens stil. Lekene i KortLeker.swift leser rommet selv og bygger de samme blokkene (KortKjerne.swift);
-/// for resten går trykkene tilbake til nettsidens egne knapper (window.__mvLek.trykk).
+/// i appens stil. Lekene i KortLeker.swift leser rommet selv og bygger de samme blokkene (KortKjerne.swift): da går
+/// trykk, skriving og stemmer rett til rommet. For resten går de tilbake til nettsidens egne knapper (window.__mvLek).
 @Observable
 final class KortModell: HarFigurer {
     var blokker: [[String: Any]] = []
@@ -16,6 +16,8 @@ final class KortModell: HarFigurer {
     @ObservationIgnored weak var nett: WKWebView?
     /// Kortlekene som leser rommet selv (KortRom): trykkene går dit i stedet for til nettsidens knapper
     @ObservationIgnored var rom: ((String, [String: String]) -> Void)? = nil
+    /// Skriveknappen i de samme lekene: KortRom åpner iPhonens dialog og sender svaret selv
+    @ObservationIgnored var skriv: (([String: Any]) -> Void)? = nil
 
     func sett(_ d: [String: Any]) {
         if let n = (d["naa"] as? NSNumber)?.doubleValue, n > 0 { avvik = n - Date().timeIntervalSince1970 * 1000 }
@@ -27,10 +29,11 @@ final class KortModell: HarFigurer {
     func igjen(_ frist: Double) -> Int { max(0, Int(ceil((frist - 1500 - (Date().timeIntervalSince1970 * 1000 + avvik)) / 1000))) }
 
 
-    @ObservationIgnored var skjemaId = ""
+    /// Skriveblokka som står på skjermen nå (den store knappen har ikke plass til hele blokka)
+    @ObservationIgnored var skjemaBlokk: [String: Any] = [:]
     func trykk(_ k: [String: Any]) {
         guard let g = k["g"] as? String, !g.isEmpty else { return }
-        if g == "__skjema" { skjema(skjemaId); return }
+        if g == "__skjema" { skjema(skjemaBlokk); return }
         Haptikk.trykk()
         let attrs = k["attrs"] as? [String: String] ?? [:]
         if let rom { rom(g, attrs); return }
@@ -38,15 +41,19 @@ final class KortModell: HarFigurer {
         nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
     }
     func trykk(_ g: String) { trykk(["g": g]) }
-    /// Skriving (Ukjent avsender, Skrøna …): nettsidens skjema åpnes som iPhone-dialog
-    func skjema(_ id: String) {
+    /// Skriving (Ukjent avsender, Skrøna …): iPhonens dialog. Leser leken rommet selv («g» i blokka), sender appen svaret;
+    /// ellers åpnes nettsidens skjema («id»).
+    func skjema(_ b: [String: Any]) {
         Haptikk.trykk()
+        if let skriv, let g = b["g"] as? String, !g.isEmpty { skriv(b); return }
+        let id: String = b["id"] as? String ?? ""
         guard let data = try? JSONSerialization.data(withJSONObject: [id]), let json = String(data: data, encoding: .utf8) else { return }
         nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.skjema(\(json)[0])", completionHandler: nil)
     }
     /// Løgnhalsen: trykk = stemme, hold = helt sikker
     func stem(_ paa: String, sikker: Bool) {
         Haptikk.trykk(sikker ? .heavy : .light)
+        if let rom { rom("lh-stem", ["paa": paa, "sikker": sikker ? "1" : "0"]); return }
         guard let data = try? JSONSerialization.data(withJSONObject: [paa, sikker]), let json = String(data: data, encoding: .utf8) else { return }
         nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.stem.apply(null, \(json))", completionHandler: nil)
     }
@@ -298,11 +305,11 @@ struct BlokkListe: View {
 
     /// Skriving: én knapp som åpner iPhonens dialog med skjemaets felter
     private func skjema(_ b: [String: Any]) -> some View {
-        let liten = b["liten"] as? Bool ?? false, id = s(b, "id")
-        m.skjemaId = id
+        let liten = b["liten"] as? Bool ?? false
+        if !liten { m.skjemaBlokk = b }
         return Group {
             if liten {
-                Button(action: { m.skjema(id) }) { Text(s(b, "knapp").isEmpty ? s(b, "tekst") : s(b, "knapp")).font(.archivo(14, vekt: 700)).underline().opacity(0.8).padding(.vertical, 4) }.buttonStyle(.plain)
+                Button(action: { m.skjema(b) }) { Text(!s(b, "lenke").isEmpty ? s(b, "lenke") : s(b, "knapp").isEmpty ? s(b, "tekst") : s(b, "knapp")).font(.archivo(14, vekt: 700)).underline().opacity(0.8).padding(.vertical, 4) }.buttonStyle(.plain)
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     if !s(b, "tekst").isEmpty { Text(s(b, "tekst")).font(.archivo(15, vekt: 600)).opacity(0.8) }
