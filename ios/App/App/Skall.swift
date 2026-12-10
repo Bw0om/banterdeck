@@ -794,7 +794,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         }
     }
 
-    /// «Spill i rommet» fra en lekeside: appen lager rommet selv når navnet er kjent (ellers står startskjermen klar). Leken velges i rommet.
+    /// «Spill i rommet» fra en lekeside: appen lager rommet selv når navnet er kjent (ellers står startskjermen klar). Leken står øverst i rommet.
     private func lekRom() {
         guard RomStyring.paa else {
             // Uten appens egne rom (simulator-sjekken): nettsiden lager rommet med leken valgt, som før
@@ -803,6 +803,9 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
             return
         }
         velg(fane: "spill")
+        // Leken du kom fra står øverst i rommet
+        let valgt: String = URLComponents(string: lekesideModell.romHref)?.queryItems?.first(where: { $0.name == "lek" })?.value ?? ""
+        RomStyring.delt.lobby.onsket = valgt
         if RomStyring.delt.aktiv { return }   // du er alt i et rom: der er du nå
         startModell.engelsk = spraak == "en"
         if !startModell.navn.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { startModell.lagRom() }

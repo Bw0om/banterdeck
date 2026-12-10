@@ -141,6 +141,8 @@ final class RomLobbyModell {
     /// Leken som er på vei til å starte (id), ellers tom
     var travel = ""
     var feil = ""
+    /// Leken du kom fra («Spill i rommet» på en lekeside): den står øverst i lista. Tom ellers.
+    var onsket = ""
 
     func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
 
@@ -168,6 +170,7 @@ final class RomLobbyModell {
         if nye != folk { folk = nye }
         var l: [RomLek] = []
         for x in liste?.liste ?? [] { if let lek = RomLek(x) { l.append(lek) } }
+        if !onsket.isEmpty, let i = l.firstIndex(where: { $0.id == onsket }), i > 0 { let forst: RomLek = l.remove(at: i); l.insert(forst, at: 0) }
         if l != leker { leker = l }
     }
 
@@ -343,6 +346,7 @@ final class RomStyring {
         sistNokkel = ""
         gjengSjekket = ""
         lobby.gjengStatus = ""
+        lobby.onsket = ""
         rom.glem()
         Utdeling.delt.n = 0
         UIApplication.shared.isIdleTimerDisabled = false
