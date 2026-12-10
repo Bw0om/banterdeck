@@ -52,6 +52,17 @@ export function startRom(LEKNAVN, LANG) {
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function les(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
   function skriv(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  /** Figuren en gjest har valgt på startskjermen (jente, gutt eller ingen av delene) – sendes med når hen blir med */
+  function minFigur() { var k = les('bd_figur'); return KROPPER.indexOf(k) !== -1 ? { kropp: k } : {}; }
+  /** Tre ruter under navnefeltet: hele figuren som jente, gutt og nøytral */
+  function figurValg(navn) {
+    var naa = minFigur().kropp || '';
+    return '<p class="rom-figurvalg-t">' + T('Figuren din', 'Your figure') + '</p><div class="rom-figurvalg" role="group" aria-label="' + T('Figuren din', 'Your figure') + '">' + KROPPER.concat(['']).map(function (k) {
+      return '<button type="button" class="rom-figur' + (k === naa ? ' paa' : '') + '" data-figur="' + k + '" aria-pressed="' + (k === naa) + '">' +
+        '<svg class="figur" viewBox="-26 -88 52 90" aria-hidden="true">' + figurHtml(utseende(navn || 'deg', { kropp: k || null }), {}) + '</svg>' +
+        '<small>' + (k === 'jente' ? T('Jente', 'Girl') : k === 'gutt' ? T('Gutt', 'Boy') : T('Nøytral', 'Neutral')) + '</small></button>';
+    }).join('') + '</div>';
+  }
   function toast(t) {
     var el = document.getElementById('toast'); if (!el) return;
     el.textContent = t; el.classList.add('show');
@@ -696,6 +707,7 @@ export function startRom(LEKNAVN, LANG) {
           '<input id="romKode" class="rom-kodefelt" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next" maxlength="6" placeholder="ABCD" value="' + esc(kode) + '"></div>' +
           '<label for="romNavn1"' + (medKode ? '' : ' hidden') + '>' + T('Navnet ditt', 'Your name') + '</label>' +
           '<input id="romNavn1"' + (medKode ? '' : ' hidden') + ' maxlength="20" autocomplete="nickname" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="' + T('F.eks. Jonas', 'E.g. Alex') + '" value="' + esc(navn) + '">' +
+          (medKode && !innlogget() ? figurValg(navn) : '') +
           '<button class="btn gold rom-knapp" type="submit">' + T('Bli med', 'Join') + '</button>' +
           (medKode ? '<p class="rom-alder">' + T('Ved å bli med bekrefter du at du er over 18. Drikk med vett – og aldri kjør etterpå.', 'By joining you confirm you’re over 18. Drink responsibly – and never drive afterwards.') + '</p>' +
             '<p class="small rom-annet"><button type="button" class="linkbtn" id="visKode">' + T('Feil kode?', 'Wrong code?') + '</button> · <button type="button" class="linkbtn" id="visLag">' + T('Lag et eget rom', 'Create your own room') + '</button></p>' : '') +
@@ -705,6 +717,7 @@ export function startRom(LEKNAVN, LANG) {
           (ln ? '<h2>' + T('Lag rom for ', 'Create a room for ') + esc(ln) + '</h2>' : '') +
           '<label for="romNavn2">' + T('Navnet ditt', 'Your name') + '</label>' +
           '<input id="romNavn2" maxlength="20" autocomplete="nickname" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="' + T('F.eks. Maria', 'E.g. Sam') + '" value="' + esc(navn) + '">' +
+          (innlogget() ? '' : figurValg(navn)) +
           '<button class="btn gold rom-knapp" type="submit">' + T('Lag rom', 'Create room') + '</button>' +
           (medKode ? '<p class="rom-alder">' + T('Ved å lage et rom bekrefter du at du er over 18.', 'By creating a room you confirm you’re over 18.') + '</p>' : '') +
         '</form>' +
@@ -728,6 +741,12 @@ export function startRom(LEKNAVN, LANG) {
       });
       root.classList.add('navn-kjent');
     }
+    root.querySelectorAll('.rom-figur').forEach(function (b) {
+      b.addEventListener('click', function () {
+        skriv('bd_figur', b.dataset.figur || '');
+        root.querySelectorAll('.rom-figur').forEach(function (x) { var paa = x.dataset.figur === b.dataset.figur; x.classList.toggle('paa', paa); x.setAttribute('aria-pressed', paa); });
+      });
+    });
     var vk = document.getElementById('visKode');
     if (vk) vk.addEventListener('click', visKodefelt);
     if (medKode) kikk();
@@ -741,7 +760,7 @@ export function startRom(LEKNAVN, LANG) {
       if (!n) return Promise.resolve({ feil: T('Skriv inn navnet ditt.', 'Enter your name.') });
       skriv('bd_mittnavn', n);
       if (alder) { try { localStorage.setItem('la_age_ok', '1'); } catch (x) {} }
-      return api('POST', romSti(k), { handling: 'bli-med', navn: n, lang: LANG }).then(function (d) {
+      return api('POST', romSti(k), { handling: 'bli-med', navn: n, lang: LANG, figur: minFigur() }).then(function (d) {
         kode = k; meg = { id: d.id, pollett: d.pollett }; skriv('bd_rom_' + kode, meg); settAdresse(kode); ta(d); planlegg();
         return { ok: true, kode: k };
       }, function (err) { return { feil: err.message }; });
@@ -752,7 +771,7 @@ export function startRom(LEKNAVN, LANG) {
       if (!n) return Promise.resolve({ feil: T('Skriv inn navnet ditt.', 'Enter your name.') });
       skriv('bd_mittnavn', n);
       if (alder) { try { localStorage.setItem('la_age_ok', '1'); } catch (x) {} }
-      return api('POST', romSti(''), { navn: n, lek: onsketLek, modus: onsketModus, lang: LANG }).then(function (d) {
+      return api('POST', romSti(''), { navn: n, lek: onsketLek, modus: onsketModus, lang: LANG, figur: minFigur() }).then(function (d) {
         kode = d.kode; meg = { id: d.id, pollett: d.pollett }; skriv('bd_rom_' + kode, meg); settAdresse(kode);
         versjon = 0; hent();
         return { ok: true, kode: d.kode };

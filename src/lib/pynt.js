@@ -131,6 +131,9 @@ export function rensPynt(valg, laast, naa) {
   return ut;
 }
 
+/** Det en gjest uten konto kan velge når hen blir med: bare det som er gratis (kropp, frisyre, skjegg, farger). */
+export function gjestPynt(valg) { const ut = rensPynt(valg, []); delete ut.rom; return ut; }
+
 /**
  * Hva som låses opp når kvelden er over. kaaringer: [{kode, id}] (kode = vinner/torst/slapp/ring/bors/quiz/gavmild/mobbet),
  * spillere: [{id, konto}], kvelder: {konto: antall kvelder etter denne}. Gir {konto: [pynt-id …]}.

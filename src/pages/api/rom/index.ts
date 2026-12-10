@@ -3,7 +3,7 @@ import type { APIRoute } from 'astro';
 import { lagRom, endreRom, rensNavn, lekelisteFor, loggRom, rensLang } from '../../../lib/rom';
 import { rpc } from '../../../lib/spilt';
 import { innloggetBruker, laastFor, erTester } from '../../../lib/konto';
-import { rensPynt } from '../../../lib/pynt.js';
+import { rensPynt, gjestPynt } from '../../../lib/pynt.js';
 export const prerender = false;
 
 const json = (d: any, status = 200) =>
@@ -22,6 +22,9 @@ export const POST: APIRoute = async ({ request }) => {
     // Testere (admin-kontoene og simulatorsjekken) ser også lekene som ikke er sluppet ennå
     const tester = await erTester(request).catch(() => false);
     const { kode, spiller } = await lagRom(navn, String(d.lek || '').slice(0, 30), String(d.modus || ''), lang, tester);
+    // Vert uten konto: figuren hen valgte da hen skrev navnet sitt (en innlogget vert får kontoens pynt under)
+    const gjest = gjestPynt(d.figur);
+    if (Object.keys(gjest).length) { try { await endreRom(kode, (data) => { const v = data.spillere[0]; if (v) v.pynt = gjest; return { ok: true }; }); } catch { /* rommet virker uten */ } }
     // Innlogget vert: figuren tar med seg pynten sin, og kvelden teller på kontoen
     if (request.headers.get('authorization')) {
       try {

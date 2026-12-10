@@ -8,7 +8,7 @@ import { etterpaa } from '../../../lib/etterpaa';
 import { innloggetBruker, laastFor, erTester, harTesterNokkel } from '../../../lib/konto';
 import { romLekGodkjent } from '../../../lib/godkjente';
 import { plussStatus } from '../../../lib/pluss';
-import { rensPynt } from '../../../lib/pynt.js';
+import { rensPynt, gjestPynt } from '../../../lib/pynt.js';
 import { kveldInn, vinnerValg, reglerForRom, startSaldo } from '../../../lib/lovbok';
 import { etterAvslutt, endreBok, kveldData, kveldId } from '../../../lib/kveldslutt';
 export const prerender = false;
@@ -158,6 +158,8 @@ export const POST: APIRoute = async ({ params, request }) => {
         const r: any = blimed(data, navn, bLang);
         if (!r.feil && d._konto) { r.spiller.konto = d._konto; startSaldoFor(data, r.spiller.id, d._startKr); }
         if (!r.feil && d._pynt) r.spiller.pynt = d._pynt;
+        // Gjest uten konto: figuren hen valgte da hen skrev navnet sitt
+        else if (!r.feil) { const g = gjestPynt(d.figur); if (Object.keys(g).length) r.spiller.pynt = g; }
         if (!r.feil && d._bruker) { r.spiller.bruker = d._bruker; r.spiller.kvelder = d._kvelder || 0; r.spiller.laast = d._laast || []; }
         if (r.feil) return r;
         meg = r.spiller; ny = r.spiller;

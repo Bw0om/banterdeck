@@ -111,6 +111,14 @@ struct DegSkjerm: View {
 
                 figurKort
 
+                // Uten konto: figuren velges her (med konto ligger valget i «Figuren din»)
+                if !m.innlogget {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(m.T("Figuren din i rommet", "Your figure in the room").uppercased()).font(.archivo(12, vekt: 900)).opacity(0.55).padding(.leading, 4)
+                        KroppValg(navn: m.navn, engelsk: m.engelsk)
+                    }
+                }
+
                 gruppe(m.T("Innstillinger", "Settings")) {
                     // Navnet i rommet: skrives rett i rada, lagres når du går ut av feltet
                     HStack {

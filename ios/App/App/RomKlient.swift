@@ -211,10 +211,18 @@ final class RomKlient {
 
     // MARK: Inn i et rom
 
+    /// Figuren du valgte under navnet ditt (jente, gutt eller tom = nøytral). Sendes med når du lager rom eller blir med;
+    /// en innlogget konto bruker det som er valgt i «Figuren din» i stedet.
+    static var kropp: String {
+        get { UserDefaults.standard.string(forKey: "mv_figur") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: "mv_figur") }
+    }
+    private var figur: [String: String] { Self.kropp.isEmpty ? [:] : ["kropp": Self.kropp] }
+
     /// Lager et nytt rom med deg som vert
     @discardableResult
     func lagRom(navn: String, lek: String = "", modus: String = "") async throws -> RomTilstand {
-        let data = try await be("POST", "api/rom", body: ["navn": navn, "lang": lang, "lek": lek, "modus": modus])
+        let data = try await be("POST", "api/rom", body: ["navn": navn, "lang": lang, "lek": lek, "modus": modus, "figur": figur])
         guard let data, let svar = try? JSONDecoder().decode(NyttRom.self, from: data), !svar.kode.isEmpty else {
             throw RomFeil(kode: "server", melding: tekst("Fikk ikke laget rommet.", "Couldn't create the room."), status: 0)
         }
@@ -229,7 +237,7 @@ final class RomKlient {
     @discardableResult
     func bliMed(kode ny: String, navn: String) async throws -> RomTilstand {
         let k = Self.rensKode(ny)
-        let data = try await be("POST", "api/rom/" + k, body: ["handling": "bli-med", "navn": navn, "lang": lang])
+        let data = try await be("POST", "api/rom/" + k, body: ["handling": "bli-med", "navn": navn, "lang": lang, "figur": figur])
         guard let data, let id = try? JSONDecoder().decode(NyttRom.Plass.self, from: data) else {
             throw RomFeil(kode: "server", melding: tekst("Fikk ikke blitt med.", "Couldn't join."), status: 0)
         }

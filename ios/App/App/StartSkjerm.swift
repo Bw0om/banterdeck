@@ -267,6 +267,8 @@ struct StartSkjerm: View {
                                 .padding(.horizontal, 14).frame(height: 56)
                                 .background(RoundedRectangle(cornerRadius: 14).fill(papir))
                                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(blekk, lineWidth: 3))
+                            Text(m.T("Figuren din", "Your figure")).font(.archivo(14, vekt: 800)).padding(.top, 4)
+                            KroppValg(navn: m.navn, engelsk: m.engelsk)
                         }
                     }
 
@@ -450,3 +452,39 @@ private struct TrykkStil: ButtonStyle {
     }
 }
 
+
+/// Jente, gutt eller nøytral: tre ruter med hodet ditt i hver utgave. Valget huskes på telefonen (RomKlient.kropp) og
+/// følger med inn i rommet. Brukes under navnefeltet på startskjermen og under Deg for den som ikke er logget inn.
+struct KroppValg: View {
+    let navn: String
+    let engelsk: Bool
+    @State private var valgt: String = RomKlient.kropp
+
+    var body: some View {
+        HStack(spacing: 8) {
+            rute("jente", engelsk ? "Girl" : "Jente")
+            rute("gutt", engelsk ? "Boy" : "Gutt")
+            rute("", engelsk ? "Neutral" : "Nøytral")
+        }
+    }
+
+    private func rute(_ k: String, _ tekst: String) -> some View {
+        let paa: Bool = valgt == k
+        let n: String = navn.trimmingCharacters(in: .whitespaces)
+        let pynt: JSONVerdi? = k.isEmpty ? nil : .objekt(["kropp": .tekst(k)])
+        let bilde: UIImage? = FigurData.bilde(FigurTegner.png(n.isEmpty ? "deg" : n, pynt: pynt, bredde: 48))
+        return Button(action: { Haptikk.valg(); valgt = k; RomKlient.kropp = k }) {
+            VStack(spacing: 2) {
+                if let b = bilde { Image(uiImage: b).resizable().scaledToFit().frame(height: 62) }
+                Text(tekst).font(.archivo(13, vekt: 800))
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 8)
+            .foregroundColor(paa ? morkBlekk : blekk)
+            .background(RoundedRectangle(cornerRadius: 12).fill(paa ? gul : Tema.kort))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(blekk, lineWidth: paa ? 3 : 2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("figur-" + (k.isEmpty ? "noytral" : k))
+        .accessibilityAddTraits(paa ? .isSelected : [])
+    }
+}

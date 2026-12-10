@@ -1876,6 +1876,14 @@ body:not(.humor) .tool.dice{display:none}
 .rom-verktoy-rad small{font-size:13px;color:var(--muted);line-height:1.35}
 @media (hover:hover) and (pointer:fine){.rom-verktoy-rad:hover{background:rgb(var(--ink-rgb) / .04)}}
 .rom-boks.skjult-lag{display:none}
+/* Figuren en gjest velger under navnet sitt: jente, gutt eller nøytral */
+.rom-figurvalg-t{font-size:14px;font-weight:600;margin:4px 0 0}
+.rom-figurvalg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rom-figur{appearance:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px 8px;min-height:44px;cursor:pointer;color:var(--ink);background:var(--card);border:2.5px solid var(--ink);border-radius:12px;font:inherit}
+.rom-figur svg{width:52px;height:90px;overflow:visible}
+.rom-figur small{font-weight:800;font-size:13px}
+.rom-figur.paa{background:var(--gul);color:var(--blekk)}
+
 .rom-annet{margin:10px 0 0;text-align:center}
 .rom-slik{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 6px;padding:0;counter-reset:slik}
 .rom-slik li{counter-increment:slik;padding:12px 10px;border-radius:16px;background:var(--card);border:1px solid var(--border);text-align:center}
