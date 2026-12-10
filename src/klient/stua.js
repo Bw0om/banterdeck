@@ -190,6 +190,36 @@ function pyntHtml(pynt) {
   });
   return ut;
 }
+/* Bevegelsene til den nye figuren: de samme klassene som den gamle (arm-h, arm-v, gitar, tlf, hender, dekk, oyne-*, munn-* …),
+   så CSS-en i stua.css spiller dem av uten endring. Tegnet i kjernens mål: skuldrene står i (±11, -53), hodet har sine egne mål
+   (øynene i x -0.9 og 10.1, y -71; munnen rundt x 4.6, y -64.5). Kjernen gir hvilearmene klassene arm-ro-h/arm-ro-v, så de kan
+   skjules mens en løftet arm vises. Hver arm har skulderen i hjørnet av boksen sin (transform-origin i stua.css). */
+const UTEN_ERME = { topp: 1, paljett: 1, singlet: 1 };
+function nyLag(o) {
+  const hud = o.hud, erme = o.over && !UTEN_ERME[o.over.t] ? o.over.f : null;
+  const arm = (dx, dy) => `<path d="M0 0L${dx} ${dy}" stroke="${B}" stroke-width="8.6" stroke-linecap="round"/><path d="M0 0L${dx} ${dy}" stroke="${hud}" stroke-width="6" stroke-linecap="round"/>` +
+    (erme ? `<path d="M0 0L${(dx * .38).toFixed(1)} ${(dy * .38).toFixed(1)}" stroke="${erme}" stroke-width="6" stroke-linecap="round"/>` : '') +
+    `<circle cx="${dx}" cy="${dy}" r="3.4" fill="${hud}" stroke="${B}" stroke-width="2"/>`;
+  const haand = (x, y) => `<circle cx="${x}" cy="${y}" r="3.6" fill="${hud}" stroke="${B}" stroke-width="2"/>`;
+  const foran =
+    `<g class="gitar"><path d="M-19 -33L21 -51" stroke="#7A4A2A" stroke-width="3.4" stroke-linecap="round"/><path d="M18 -50l5 -2" stroke="${B}" stroke-width="4" stroke-linecap="round"/>` +
+    `<ellipse cx="-12" cy="-35" rx="9" ry="7" fill="#FF5B1F" stroke="${B}" stroke-width="2.3"/><circle cx="-10" cy="-36" r="2.2" fill="${B}"/>${haand(-6, -40)}${haand(12, -46)}</g>` +
+    `<g class="tlf"><rect x="-1" y="-53" width="9" height="13" rx="2" fill="${B}"/><rect x=".5" y="-51.4" width="6" height="9" rx="1" fill="#7CC6FE"/>${haand(3.5, -40)}</g>` +
+    `<g class="arm-v"><g transform="translate(-11,-53)">${arm(-10, -21)}<path class="horn" d="M-12.6 -23v-7M-7.6 -23v-7" stroke="${B}" stroke-width="2.6" stroke-linecap="round"/></g></g>` +
+    `<g class="arm-h"><g transform="translate(11,-53)">${arm(10, -21)}<rect x="7" y="-37" width="10" height="13" rx="2" fill="#FFB020" stroke="${B}" stroke-width="2.2"/><path d="M9.5 -34v7" stroke="#FFF8EE" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>` +
+    `<g class="skum"><circle cx="10" cy="-40" r="2.4" fill="#FFF8EE" stroke="${B}" stroke-width="1.4"/><circle cx="15" cy="-42.5" r="1.9" fill="#FFF8EE" stroke="${B}" stroke-width="1.4"/></g></g></g>` +
+    `<g class="hender">${haand(-3.5, -97)}${haand(7.5, -97)}</g>`;
+  const ansikt =
+    `<path class="gronn" d="M-12 -70h24v4q0 7 -7 7h-10q-7 0 -7 -7z" fill="#7BC96F"/>` +
+    `<g class="rodme"><ellipse cx="-4" cy="-66" rx="3.2" ry="1.9" fill="#FF3B5C" opacity=".7"/><ellipse cx="11" cy="-66" rx="2.6" ry="1.9" fill="#FF3B5C" opacity=".7"/></g>` +
+    `<g class="oyne-g"><path d="M-3.9 -70q3 -4 6 0M7.6 -70q2.5 -4 5 0" fill="none" stroke="${B}" stroke-width="1.8" stroke-linecap="round"/></g>` +
+    `<g class="oyne-h"><path d="M-.9 -68.4l-2.8-2.8a1.7 1.7 0 0 1 2.8-1.9a1.7 1.7 0 0 1 2.8 1.9zM10.1 -68.4l-2.5-2.6a1.5 1.5 0 0 1 2.5-1.7a1.5 1.5 0 0 1 2.5 1.7z" fill="#FF3B5C" stroke="${B}" stroke-width="1.1"/></g>` +
+    `<g class="oyne-s"><path d="M-3.4 -71a2.5 2.5 0 1 0 2.5-2.5a1.6 1.6 0 1 0 1.2 1.6M7.9 -71a2.2 2.2 0 1 0 2.2-2.2a1.4 1.4 0 1 0 1 1.4" fill="none" stroke="${B}" stroke-width="1.3"/></g>` +
+    `<ellipse class="munn-o" cx="4.6" cy="-63.6" rx="2.2" ry="2.6" fill="${B}"/><path class="munn-b" d="M.6 -65.6h8q-.6 4.8 -4 4.8t-4 -4.8z" fill="${B}"/>` +
+    `<path class="munn-sur" d="M1.6 -63q3 -2.6 6 0" fill="none" stroke="${B}" stroke-width="1.8" stroke-linecap="round"/><path class="munn-kinn" d="M2.1 -64.4h5" stroke="${B}" stroke-width="1.8" stroke-linecap="round"/>` +
+    `<g class="dekk">${[[-.9, 5], [10.1, 4.4]].map(([x, w]) => `<path d="M${x - w} -67.5v-6.5q0-3 ${w / 2}-3q0-1.2 ${w / 2}-1.2t${w / 2} 1.2q${w / 2} 0 ${w / 2} 3v6.5q0 2-2 2h-${2 * w - 4}q-2 0-2-2z" fill="${hud}" stroke="${B}" stroke-width="1.8" stroke-linejoin="round"/><path d="M${x - w / 3} -74v4M${x + w / 3} -74v4" stroke="${B}" stroke-width="1" stroke-linecap="round" opacity=".5"/>`).join('')}</g>`;
+  return { foran, ansikt };
+}
 export function figurHtml(p, pynt) {
   p = medValg(p, pynt);
   const venn = pynt && pynt.venn && PYNT_SVG[pynt.venn] ? `<g class="venn venn-${pynt.venn}" transform="translate(23,0)">${PYNT_SVG[pynt.venn]}</g>` : '';
@@ -201,12 +231,12 @@ export function figurHtml(p, pynt) {
   const lagHjerter = `<g class="hjerter"><path d="M-14 -80l-4-4a2.4 2.4 0 0 1 4-2.6a2.4 2.4 0 0 1 4 2.6z" fill="#FF3B5C" stroke="${B}" stroke-width="1.5"/><path d="M12 -86l-3-3a2 2 0 0 1 3-2a2 2 0 0 1 3 2z" fill="#FF3B5C" stroke="${B}" stroke-width="1.5"/></g>`;
   const lagKrone = `<path class="krone-v" d="M-14 -64l3-14 7 7 4-12 4 12 7-7 3 14z" fill="#FFD23F" ${HS}/>`;
   // Den nye figuren (samme som i appen og i hodene): hele kroppen fra kjernen, litt forminsket så den passer der den gamle sto.
-  // Skygge, pust, hopp, snakkeboble og lagene rundt hodet virker som før. Arm-bevegelsene (skål, gitar, telefon) er ikke tegnet for den ennå.
+  // Skygge, pust, hopp, snakkeboble og lagene rundt hodet virker som før; armer, gitar, telefon, hender og ansikt kommer fra nyLag.
   if (p.ny) {
     let ny = p.ny;
     // Garderoben på nettsiden viser én rute per frisyre/skjegg: da er valget byttet på p etter at figuren ble regnet ut
     if (!p.nyLagret && (p.haar !== p.nyHaar || (p.skjegg || '') !== (p.nySkjegg || ''))) ny = portrettFig(null, p.nyNokkel, Object.assign({}, p.nyPynt, { haar: p.haar, skjegg: p.skjegg || '' }));
-    const kropp = nyFigur(ny, 0, 0, false, 0).replace(/^<ellipse[^>]*\/>/, '');
+    const kropp = nyFigur(ny, 0, 0, false, 0, { lag: nyLag(ny) }).replace(/^<ellipse[^>]*\/>/, '');
     return `<ellipse class="skygge" cx="0" cy="0" rx="16" ry="5" fill="${B}" opacity=".22"/>${foran ? '' : venn}<g class="kropp"><g class="beveg"><g class="pust"><g transform="scale(.8)">${kropp}</g>` +
       `<g transform="translate(1.6,-7)">${lagSvette}${lagZzz}${lagStjerner}${lagHjerter}${lagKrone}</g><g class="boble-plass"></g></g></g></g>` + (foran ? venn : '');
   }
@@ -699,7 +729,8 @@ export function lagStua(svg, valg = {}) {
     const pup = this.g.querySelector('.pupiller'); if (!pup) return;
     if (annen && annen !== this) {
       const dx = (annen.x.v - annen.y.v) - (this.x.v - this.y.v), dy = (annen.x.v + annen.y.v) - (this.x.v + this.y.v);
-      pup.style.transform = 'translate(' + (Math.sign(dx) * 2) + 'px,' + (Math.sign(dy) * 1.2 - 0.6) + 'px)';
+      const k = this.p.ny ? .55 : 1; // den nye figuren har mindre øyne
+      pup.style.transform = 'translate(' + (Math.sign(dx) * 2 * k) + 'px,' + ((Math.sign(dy) * 1.2 - 0.6) * k) + 'px)';
     } else pup.style.transform = '';
     clearTimeout(this.blikkT); if (annen) this.blikkT = setTimeout(() => { pup.style.transform = ''; }, ms || 2600);
   };

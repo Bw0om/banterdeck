@@ -2306,10 +2306,23 @@ button.vl-bane:active{transform:translate(2px,2px)}
 .reak-linje .reak-ekstra{display:none;gap:4px}
 .reak-linje.aapen .reak-ekstra{display:inline-flex}
 .reak-linje.aapen>button[data-g=reager]{display:none}
+/* Den nye figuren: hvilearmene (arm-ro-h/-v fra kjernen) blir borte mens en løftet arm, hender eller gitar vises */
+@keyframes figRo{0%,100%{opacity:1}12%,88%{opacity:0}}
+.figur.m-skal .arm-ro-h{animation:figRo 1200ms both}
+.figur.m-slurk .arm-ro-h{animation:figRo 1500ms both}
+.figur.m-rock .arm-ro-v,.figur.v-tlf .arm-ro-v{animation:figRo 1400ms both}
+.figur.v-tlf .arm-ro-v{animation-duration:2200ms}
+.figur.m-vink .arm-ro-v{animation:figRo 1300ms both}
+.figur.v-klo .arm-ro-v{animation:figRo 1600ms both}
+.figur.m-trekk .arm-ro{animation:figRo 1000ms both}
+.figur.m-klapp .arm-ro{animation:figRo 1000ms both}
+.figur.m-gjem .arm-ro{animation:figRo 1500ms both}
+.figur.m-gitar .arm-ro{animation:figRo 1500ms both}
+.figur.m-dans .arm-ro{opacity:0}
 .figur-preview.figur .beveg,.figur-preview.figur .pust{transform-origin:50% 100%}
 .tv-pall{margin-top:2vh;width:min(60vw,760px)}
 @media (prefers-reduced-motion:reduce){
-  .figur .beveg,.figur .pust,.figur .oyne,.figur .arm-h,.figur .arm-v,.figur .hender,.figur .dekk,.figur .hjerter,.figur .zzz,.figur .tlf,.figur .gitar,.figur .stjerner,.figur .skum,.figur .svette,.stua-disco *{animation:none !important}
+  .figur .beveg,.figur .pust,.figur .oyne,.figur .arm-h,.figur .arm-v,.figur .arm-ro,.figur .hender,.figur .dekk,.figur .hjerter,.figur .zzz,.figur .tlf,.figur .gitar,.figur .stjerner,.figur .skum,.figur .svette,.stua-disco *{animation:none !important}
   .figur .pupiller{transition:none}
 }
 

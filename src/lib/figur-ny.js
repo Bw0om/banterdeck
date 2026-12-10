@@ -9,7 +9,7 @@ const ERME = { fotball: 9, trening: 22, allvaer: 22, band: 9, batikk: 9, paljett
 const TETT = { hijab: 1, turban: 1, russelue: 1, nisselue: 1, viking: 1, caps: 1, lue: 1, botte: 1, cowboy: 1, solhatt: 1, floss: 1 };
 /* retning: 0 = mot deg til høyre, 1 = mot deg til venstre, 2 = fra deg til venstre, 3 = fra deg til høyre. sitt: 0..1 */
 function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
-  const PH = pose ? pose.h : null, PV = pose ? pose.v : null, UT = (pose && pose.ut) || ''; /* UT: '' | 'oi' (store øyne, åpen munn) | 'flat' – brukes av portrettene i spillene */
+  const PH = pose ? pose.h : null, PV = pose ? pose.v : null, UT = (pose && pose.ut) || '', LAG = !!(pose && pose.lag); /* LAG: stua-klassene (arm-ro, oyne, pupiller, munn-s) som CSS-bevegelsene på nettsiden styrer. UT: '' | 'oi' (store øyne, åpen munn) | 'flat' – brukes av portrettene i spillene */
   const bak = retning >= 2, snu = retning === 1 || retning === 2;
   const s = gaar ? Math.sin(fase) : 0, hopp = gaar ? -Math.abs(Math.cos(fase)) * 1.8 : 0;
   const S = (w = 2.3) => st(w);
@@ -64,7 +64,8 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
     if (b) u += hd(b);
   }
   u += bak ? bein(-9, s * 24, 0) + bein(1, -s * 24, 0) : bein(2, -s * 4, 1.5 + Math.max(0, -s) * 5) + bein(-8, s * 4, Math.max(0, s) * 5);
-  let kr = bak ? arm(-15.5, PV ?? -s * 26) : arm(8, PH ?? s * 13);
+  const ro = (x, k) => (LAG ? `<g class="arm-ro ${k}">${x}</g>` : x);
+  let kr = bak ? arm(-15.5, PV ?? -s * 26) : ro(arm(8, PH ?? s * 13), 'arm-ro-h');
   if (!bak && ov.t === 'hette') kr += r(c - 10, -61, 20, 9, ov.f, 4.5);
   if (!bak && (ov.t === 'boble' || ov.t === 'allvaer' || ov.t === 'trening')) kr += r(c - 7.5, -60, 15, 7, ov.f, 3.5);
   if (kjole) kr += `<path d="M-9 -56h18q2 0 2 2v21l5 14q.6 2-1.5 2h-29q-2.1 0-1.5-2l5-14v-21q0-2 2-2z" fill="${ov.f}" ${S()}/><path d="${bak ? 'M5 -55h4q1.5 0 1.5 1.5v20.5l4.6 13h-6z' : 'M-5 -55h-4q-1.5 0-1.5 1.5v20.5l-4.6 13h6z'}" fill="${B}" opacity=".16"/><path d="M-11 -37h22" ${S(1.6)}/>`;
@@ -104,7 +105,7 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
     kr += '</g>';
   } else if (ov.t === 'hette') kr += r(-8.5, -60, 17, 11, ov.f, 5.5);
   else if (ov.t === 'boble' || ov.t === 'allvaer' || ov.t === 'trening') kr += r(-7.5, -60, 15, 7, ov.f, 3.5);
-  kr += bak ? arm(9.5, PH ?? s * 26) : arm(-14, PV ?? -s * 13);
+  kr += bak ? arm(9.5, PH ?? s * 26) : ro(arm(-14, PV ?? -s * 13), 'arm-ro-v');
   kr += `<rect x="${c - 3.5}" y="-60" width="7" height="6" fill="${o.hud}" ${S()}/>`;
   /* Rundt halsen: festes til halsen og følger kroppen i alle retninger */
   if (hals) {
@@ -193,7 +194,7 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
     if (sg === 'kinn') hode += p('M-13.4 -73L-13.7 -66Q-13.4 -61 -9 -59.4Q-5.6 -61 -5 -64.6Q-8.6 -66 -11 -70.5z', sf) + p('M13 -73L13 -66Q12.6 -62.4 10.6 -61Q9.4 -63.6 10.4 -67.4Q11.6 -69.6 13 -73z', sf);
     if (sg === 'hake') hode += p('M-13.4 -71L-13.7 -66Q-13.2 -57.8 -4.4 -57.3q2.2 1.5 4.5 .2q2.3 1.4 4.5 -.2Q13.2 -57.8 13.7 -66L13.4 -71Q12.6 -66 10.4 -62.4Q7 -60.4 4.6 -60.6Q-2 -60 -7 -61.6Q-10.6 -64 -11.4 -69z', sf);
     if (sg === 'full' || sg === 'langt' || sg === 'fipp') hode += `<ellipse cx="${2 + d}" cy="-63.5" rx="3.2" ry="1.6" fill="${o.hud}"/>`;
-    hode += pose && pose.lukk ? `<path d="M${e1 - 3.2} -70.4q3.2 2.8 6.4 0M${e2 - 2.5} -70.4q2.5 2.8 5 0" fill="none" ${S(1.6)}/><path d="M${e2 - 3.6} -68.2q1.7 .9 .2 2.2" fill="none" ${S(1.2)}/>` : `<ellipse cx="${e1}" cy="-71" rx="3.2" ry="3.8" fill="#fff" ${S(1.4)}/><ellipse cx="${e2}" cy="-71" rx="2.5" ry="3.8" fill="#fff" ${S(1.4)}/><circle cx="${e1 + 1}" cy="-70.6" r="1.9" fill="${B}"/><circle cx="${e2 + .5}" cy="-70.6" r="1.7" fill="${B}"/><circle cx="${e1 + 1.6}" cy="-71.4" r=".7" fill="#fff"/><circle cx="${e2 + 1}" cy="-71.4" r=".6" fill="#fff"/><path d="M${e2 - 3.6} -68.2q1.7 .9 .2 2.2" fill="none" ${S(1.2)}/>`;
+    hode += pose && pose.lukk ? `<path d="M${e1 - 3.2} -70.4q3.2 2.8 6.4 0M${e2 - 2.5} -70.4q2.5 2.8 5 0" fill="none" ${S(1.6)}/><path d="M${e2 - 3.6} -68.2q1.7 .9 .2 2.2" fill="none" ${S(1.2)}/>` : (LAG ? '<g class="oyne"><g class="oyne-v">' : '') + `<ellipse cx="${e1}" cy="-71" rx="3.2" ry="3.8" fill="#fff" ${S(1.4)}/><ellipse cx="${e2}" cy="-71" rx="2.5" ry="3.8" fill="#fff" ${S(1.4)}/>` + (LAG ? '<g class="pupiller">' : '') + `<circle cx="${e1 + 1}" cy="-70.6" r="1.9" fill="${B}"/><circle cx="${e2 + .5}" cy="-70.6" r="1.7" fill="${B}"/><circle cx="${e1 + 1.6}" cy="-71.4" r=".7" fill="#fff"/><circle cx="${e2 + 1}" cy="-71.4" r=".6" fill="#fff"/>` + (LAG ? '</g></g></g>' : '') + `<path d="M${e2 - 3.6} -68.2q1.7 .9 .2 2.2" fill="none" ${S(1.2)}/>`;
     if (UT === 'oi') hode += `<ellipse cx="${e1}" cy="-71.3" rx="3.4" ry="4.7" fill="#fff" ${S(1.4)}/><ellipse cx="${e2}" cy="-71.3" rx="2.7" ry="4.7" fill="#fff" ${S(1.4)}/><circle cx="${e1 + .6}" cy="-71" r="1.25" fill="${B}"/><circle cx="${e2 + .4}" cy="-71" r="1.15" fill="${B}"/><path d="M${e1 - 3} -78.2q3 -2.2 6 -.6M${e2 - 2.4} -78.6q2.4 -1.8 5 -.2" fill="none" ${S(1.3)}/><path d="M-10 -82.5q2.4 3.2 0 5q-2.4 -1.8 0 -5z" fill="#7CC6FE" ${S(1)}/>`;
     if (o.vipper) hode += `<path d="M${e1 - 2.4} -74l-2-1.6M${e1 - .4} -75l-.7-2.2M${e2 + 2.2} -74l1.8-1.6M${e2 + .4} -75l.7-2.2" fill="none" ${S(1.1)}/>`;
     if (o.briller === 'briller') hode += `<rect x="${e1 - 4.8}" y="-75.5" width="9.5" height="9" rx="3" fill="#fff" fill-opacity=".25" ${S(1.5)}/><rect x="${e2 - 3.7}" y="-75.5" width="7.3" height="9" rx="3" fill="#fff" fill-opacity=".25" ${S(1.5)}/><path d="M${e1 - 4.8} -72h-5.5" ${S(1.3)}/>`;
@@ -206,7 +207,8 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
     if (sg === 'bart') hode += p('M4.6 -66.8q-2.6 -1.2 -5 .5q-1.6 1.2 -3.2 .3q1 3 4.6 2.2q2.2 -.5 3.6 -1.6q1.4 1.1 3.2 1.5q3 .7 3.8 -2.1q-1.4 .8 -2.6 -.3q-2 -1.7 -4.4 -.5z', sf, 1.3);
     if (sg === 'snurr') { const sn = 'M4.6 -65.8q-3.6 2.2 -7 -.2q-1.4 -1 -2 -1.6M4.6 -65.8q3 2.2 5.6 -.2q1.2 -1 1.6 -1.8'; hode += `<path d="${sn}" fill="none" stroke="${B}" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/><path d="${sn}" fill="none" stroke="${sf}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>`; }
     const my = sg === 'bart' || sg === 'snurr' ? 62.9 : sg === 'full' || sg === 'langt' || sg === 'fipp' ? 64.2 : 64.5;
-    hode += UT === 'oi' ? `<ellipse cx="${2 + d}" cy="${-my + 1}" rx="2.1" ry="2.4" fill="${B}"/>` : UT === 'flat' ? `<path d="M${-1 + d} ${-my + 1.2}h6" fill="none" ${S(1.8)}/>` : `<path d="M${-1 + d} -${my}q3 2.6 6 0" fill="none" ${S(1.8)}/>`;
+    hode += UT === 'oi' ? `<ellipse cx="${2 + d}" cy="${-my + 1}" rx="2.1" ry="2.4" fill="${B}"/>` : UT === 'flat' ? `<path d="M${-1 + d} ${-my + 1.2}h6" fill="none" ${S(1.8)}/>` : (LAG ? '<g class="munn-s">' : '') + `<path d="M${-1 + d} -${my}q3 2.6 6 0" fill="none" ${S(1.8)}/>` + (LAG ? '</g>' : '');
+    if (LAG && pose.lag.ansikt) hode += pose.lag.ansikt;
     if (o.leppe) hode += `<path d="M${-1 + d} -64.3q1.6 -1.6 3 -.6q1.4 -1 3 .6q-3 3.6 -6 0z" fill="${F.rod}" ${S(.9)}/>`;
     if (o.skygge) hode += `<path d="M${e1 - 3} -73q3 -4.6 6 0" fill="none" stroke="${F.bla}" stroke-width="2" stroke-linecap="round" opacity=".85"/><path d="M${e2 - 2.4} -73q2.4 -4.6 4.8 0" fill="none" stroke="${F.bla}" stroke-width="2" stroke-linecap="round" opacity=".85"/>`;
     if (o.ore && !(hatt && hatt.t === 'hijab')) hode += `<circle cx="-12.2" cy="-64.4" r="2.3" fill="none" stroke="${B}" stroke-width="2.8"/><circle cx="-12.2" cy="-64.4" r="2.3" fill="none" stroke="${F.gull}" stroke-width="1.3"/>`;
@@ -236,7 +238,7 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
       partyhatt: apen(p('M-7.5 -83l7.5 -20 7.5 20z', hfg) + `<path d="M-5 -89.5l9.4 -2.6M-2.6 -96l5 -1.4" stroke="${HVIT}" stroke-width="1.8"/><circle cx="0" cy="-104" r="2.8" fill="${F.gul}" ${S(1.3)}/>`),
     })[hatt.t] || '';
   }
-  u += hd(hode) + HAAND;
+  u += hd(hode) + HAAND + (LAG && pose.lag.foran ? pose.lag.foran : '');
   if (sitt) u = `<g transform="translate(0 ${(13 * sitt).toFixed(1)})">${u}</g>`;
   return snu ? `<g transform="scale(-1 1)">${u}</g>` : u;
 }
