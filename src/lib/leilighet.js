@@ -127,4 +127,20 @@ export function tilGjest(rad) {
   return { fig: d.fig || null, prof: d.prof ? { tittel: d.prof.tittel, farge: d.prof.farge, motto: d.prof.motto, hylle: d.prof.hylle, dyr: d.prof.dyr } : null, rom: d.rom || null };
 }
 
-
+/**
+ * Figuren slik de andre i rommet får den: bare kjente felt, korte og ufarlige verdier (de havner i SVG hos alle som ser på).
+ * null = ingen lagret figur, da tegnes en fast figur ut fra spillerens nøkkel.
+ */
+const FIG_PAR = ['haar', 'over', 'under', 'sko', 'hatt', 'hals'], FIG_ORD = ['briller', 'skjegg'], FIG_BRYTER = ['bart', 'vipper', 'fregner', 'leppe', 'skygge', 'ore', 'hoere', 'arr'];
+const figOrd = (v) => (typeof v === 'string' && /^[a-z0-9]{0,16}$/i.test(v) ? v : null);
+const figFarge = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : null);
+export function rensFig(fig) {
+  if (!fig || typeof fig !== 'object') return null;
+  const hud = figFarge(fig.hud); if (!hud) return null;
+  const ut = { hud };
+  for (const k of FIG_PAR) { const x = fig[k]; if (x && typeof x === 'object') { const t = figOrd(x.t), f = figFarge(x.f); if (t !== null && f) ut[k] = { t, f }; } }
+  if (!ut.over || !ut.over.t) return null;
+  for (const k of FIG_ORD) { const v = fig[k] === 1 || fig[k] === true ? (k === 'skjegg' ? 'full' : '') : figOrd(fig[k]); if (v) ut[k] = v; }
+  for (const k of FIG_BRYTER) if (fig[k]) ut[k] = 1;
+  return ut;
+}

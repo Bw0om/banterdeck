@@ -9,6 +9,7 @@ import { innloggetBruker, laastFor, erTester, harTesterNokkel } from '../../../l
 import { romLekGodkjent } from '../../../lib/godkjente';
 import { plussStatus } from '../../../lib/pluss';
 import { rensPynt } from '../../../lib/pynt.js';
+import { rensFig } from '../../../lib/leilighet.js';
 import { kveldInn, vinnerValg, reglerForRom, startSaldo } from '../../../lib/lovbok';
 import { etterAvslutt, endreBok, kveldData, kveldId, kronerVenter, delUtKroner } from '../../../lib/kveldslutt';
 export const prerender = false;
@@ -72,7 +73,7 @@ export const POST: APIRoute = async ({ params, request }) => {
   // Språk før vi vet hvem spilleren er: body.lang (bli-med), ellers x-lang-headeren
   const bLang: Sprak = d.lang === 'en' || d.lang === 'no' ? d.lang : hLang;
   // Pluss sjekkes her på serveren – aldri på det nettleseren påstår
-  delete d._plussTil; delete d._gjeng; delete d._konto; delete d._lov; delete d._ble; delete d._borsFri; delete d._venter; delete d._medlem; delete d._regler; delete d._start; delete d._startKr; delete d._pynt; delete d._bruker; delete d._kvelder; delete d._laast; delete d._tester;
+  delete d._plussTil; delete d._fig; delete d._gjeng; delete d._konto; delete d._lov; delete d._ble; delete d._borsFri; delete d._venter; delete d._medlem; delete d._regler; delete d._start; delete d._startKr; delete d._pynt; delete d._bruker; delete d._kvelder; delete d._laast; delete d._tester;
   // Gjengen sjekkes også her: verten må være innlogget og med i gjengen
   if (d.handling === 'gjeng' && d.gjengId) {
     try {
@@ -87,7 +88,10 @@ export const POST: APIRoute = async ({ params, request }) => {
   if ((d.handling === 'bli-med' || d.handling === 'min-pynt' || d.handling === 'gjeng-meg' || d.handling === 'gjeng') && request.headers.get('authorization')) {
     try {
       const u = await innloggetBruker(request);
-      if (u) { d._bruker = u.id; const ph: any = await rpc('pynt_hent', { p_user: u.id }); if (ph) { const laast = await laastFor(u.id, Array.isArray(ph.laast) ? ph.laast : []); d._pynt = rensPynt(ph.valgt, laast); d._kvelder = Number(ph.kvelder) || 0; d._laast = laast; } }
+      if (u) { d._bruker = u.id; const ph: any = await rpc('pynt_hent', { p_user: u.id }); if (ph) { const laast = await laastFor(u.id, Array.isArray(ph.laast) ? ph.laast : []); d._pynt = rensPynt(ph.valgt, laast); d._kvelder = Number(ph.kvelder) || 0; d._laast = laast; }
+        // …og den nye figuren (klær, hår, hatt) fra leiligheten sin
+        try { const le: any = await rpc('leilighet_hent', { p_user: u.id }); const f = le && le.data ? rensFig(le.data.fig) : null; if (f) d._fig = f; } catch { /* leilighetene bor bare hos Cloudflare */ }
+      }
     } catch { /* uten pynt */ }
   }
   // Gjengkveld: medlemmer kommer rett inn, alle andre venter på å bli sluppet inn
@@ -154,10 +158,11 @@ export const POST: APIRoute = async ({ params, request }) => {
         if (d._venter) { const v: any = venteInn(data, navn, bLang); vent = v.spiller; return { ok: true }; }
         // Medlem som allerede er i rommet (f.eks. på en annen telefon): samme plass igjen
         const fra = d._konto ? data.spillere.find((p: any) => p.konto === d._konto) : null;
-        if (fra) { meg = fra; ny = fra; if (d._pynt) fra.pynt = d._pynt; return { ok: true }; }
+        if (fra) { meg = fra; ny = fra; if (d._pynt) fra.pynt = d._pynt; if (d._fig) fra.fig = d._fig; return { ok: true }; }
         const r: any = blimed(data, navn, bLang);
         if (!r.feil && d._konto) { r.spiller.konto = d._konto; startSaldoFor(data, r.spiller.id, d._startKr); }
         if (!r.feil && d._pynt) r.spiller.pynt = d._pynt;
+        if (!r.feil && d._fig) r.spiller.fig = d._fig;
         if (!r.feil && d._bruker) { r.spiller.bruker = d._bruker; r.spiller.kvelder = d._kvelder || 0; r.spiller.laast = d._laast || []; }
         if (r.feil) return r;
         meg = r.spiller; ny = r.spiller;
