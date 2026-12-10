@@ -127,8 +127,4 @@ export function tilGjest(rad) {
   return { fig: d.fig || null, prof: d.prof ? { tittel: d.prof.tittel, farge: d.prof.farge, motto: d.prof.motto, hylle: d.prof.hylle, dyr: d.prof.dyr } : null, rom: d.rom || null };
 }
 
-/** Vorskroner for en kveld: noe for hver lek som ble spilt, litt ekstra til kveldens vinner. Krever minst tre i rommet. */
-export function kveldskroner(antallLeker, antallSpillere, vant) {
-  if (antallSpillere < KRONER.minSpillere || antallLeker < 1) return 0;
-  return Math.min(KRONER.dagstak, antallLeker * KRONER.perLek + (vant ? KRONER.vinner : 0));
-}
+
