@@ -5,41 +5,29 @@ import fs from 'node:fs';
 import AdSlot from '../AdSlot.astro';
 import GameTool from '../GameTool.astro';
 import DigitalLek from '../DigitalLek.astro';
-import DECKS from '../../data/decks.json';
-import { ROMLEK, romLenke, romLenkeGodkjent } from '../../lib/romlenke';
-import { PLUSS_SLUGS } from '../../lib/plussleker';
+import { romLenke } from '../../lib/romlenke';
 import { lekebilde } from '../../lib/illustrasjon';
-import { niva, provIAppen, HOOK } from '../../lib/niva';
-import { gamesFor, gameHref, t, trules } from '../../lib/content';
+import { niva } from '../../lib/niva';
+import { gamesFor, gameHref, t } from '../../lib/content';
 import { ui, path, type Lang } from '../../lib/i18n';
+import { lekFlagg, lekeside, NIVA_TEKST } from '../../lib/lekedata';
 const { game, lang = 'en' } = Astro.props as { game: any; lang?: Lang };
 const L = ui(lang);
-// Verktøy, rom og Pluss finnes på norsk og engelsk – men ikke for rent norske leker på engelsk side.
-const verktoySprak = lang === 'no' || (lang === 'en' && !game.only && !(game.group && game.group.only));
-const iRom = verktoySprak && ['pekeleken','jeg-har-aldri','enten-eller','kategorier','nodt-eller-sannhet','rygg-mot-rygg','ring-of-fire','forraeder','drikke-bingo','regelfabrikken','to-sannheter-og-en-logn','sannhet-eller-drikk','tanken-bak-sangen','over-eller-under','veddelopet','pyramiden','president','gris','bussruta','drikke-yatzy','nyhetsrunden','hvem-skrev-det','bloffquizen','samme-svar','spionen','hvem-er-jeg','skal-refleksen','hemmelig-oppdrag'].includes(game.slug) && romLenkeGodkjent(game.slug);   // bare leker som er sluppet (lib/godkjente.ts)
-const DIGITAL = ['power-hour','snurr-flasken','drikke-yatzy','to-sannheter-og-en-logn','over-eller-under','fuck-the-dealer','krig','veddelopet','bussruta','terningen-bestemmer','21-med-terninger','opus','regelfabrikken','pyramiden','president','gris'];
-const harVerktoy = verktoySprak && (!!(DECKS as any)[game.slug] || game.slug === 'drikke-bingo' || DIGITAL.includes(game.slug));
-const name = t(game.name, lang);
-const plussLek = verktoySprak && PLUSS_SLUGS.includes(game.slug);
-const rules: string[] = trules(game, lang);
-// Hvor mye appen betyr for leken – rene regelleker får forslag om en lek som spilles i appen
+// Verktøy, rom og Pluss finnes på norsk og engelsk – men ikke for rent norske leker på engelsk side (lib/lekedata.ts).
+const { verktoySprak, iRom, harVerktoy, plussLek } = lekFlagg(game, lang);
+// Innholdet er det samme som den native lekesiden i appen får (lib/lekedata.ts)
+const LS = lekeside(game, lang);
+const name = LS.navn;
 const lekNiva = niva(game.slug);
-const forslag = lekNiva === 'regler' ? provIAppen(game, gamesFor(lang)) : [];
 const NIVA_IKON: Record<string, string> = { rom: 'telefon', app: 'kort', regler: 'ordbok' };
-const NIVA_TEKST: Record<string, [string, string]> = { rom: ['Spilles fra hver sin telefon', 'Played from your own phones'], app: ['Telefonen er kortstokken', 'The phone is the deck'], regler: ['Bare regler', 'Just the rules'] };
-
-const blocks: { type: 'p' | 'ul'; items: string[] }[] = [];
-for (const r of rules) {
-  if (r.startsWith('b|')) {
-    const last = blocks[blocks.length - 1];
-    if (last && last.type === 'ul') last.items.push(r.slice(2));
-    else blocks.push({ type: 'ul', items: [r.slice(2)] });
-  } else blocks.push({ type: 'p', items: [r] });
-}
-const description = `${name} – ${lang === 'no' ? 'regler for drikkeleken' : 'drinking game rules'}. ${t(game.gear, lang)}. ${game.pl} ${L.players}.`;
-const copyText = name + '\n' + rules.map((r) => r.replace(/^b\|/, '• ')).join('\n');
+const blocks = LS.regler;
+const copyText = LS.kopier;
+// Hvor mye appen betyr for leken – rene regelleker får forslag om en lek som spilles i appen
+const forslag = LS.forslag;
 // Samme gruppe først – en liste over alle 38 blir bare støy
-const others = gamesFor(lang).filter((x) => x.slug !== game.slug && x.group.id === game.group.id);
+const others = LS.flere;
+const bildeAv = (href: string) => lekebilde(gamesFor(lang).find((x) => gameHref(x, (p) => path(lang, p), lang) === href));
+const description = `${name} – ${lang === 'no' ? 'regler for drikkeleken' : 'drinking game rules'}. ${t(game.gear, lang)}. ${game.pl} ${L.players}.`;
 // Delingsbilde per lek (laget på forhånd i public/og/lek). Nye leker får standardbildet.
 const bilde = fs.existsSync(`public/og/lek/${game.slug}.jpg`) ? `/og/lek/${game.slug}.jpg` : '/og/drikkeleker.jpg';
 const side = new URL(Astro.url.pathname, Astro.site).toString();
@@ -95,10 +83,10 @@ const jsonLd = JSON.stringify([{
       <p class="rom-etikett">{lang === 'en' ? 'Like this game?' : 'Liker dere denne?'}</p>
       <h2>{lang === 'en' ? 'Try one you play from your own phones' : 'Prøv en dere spiller fra hver deres telefon'}</h2>
       <div class="prov-appen-leker">
-        {forslag.map((x: any) => (
-          <a href={gameHref(x, (p) => path(lang, p), lang)}>
-            <Fragment set:html={lekebilde(x)} />
-            <span><b>{t(x.name, lang)}</b><small>{HOOK[x.slug] ? HOOK[x.slug][lang === 'en' ? 1 : 0] : ''}</small></span>
+        {forslag.map((x) => (
+          <a href={x.href}>
+            <Fragment set:html={bildeAv(x.href)} />
+            <span><b>{x.navn}</b><small>{x.hook}</small></span>
           </a>
         ))}
       </div>
@@ -154,22 +142,7 @@ const jsonLd = JSON.stringify([{
   )}
   <span hidden data-spilt={`lek:${game.slug}`}></span>
 
-  <script is:inline define:vars={{ LEKESIDE: {
-    skjerm: 'lekeside', slug: game.slug, navn: name, fra: game.fra || '', niva: lekNiva, nivaTekst: NIVA_TEKST[lekNiva][lang === 'en' ? 1 : 0],
-    pl: `${game.pl} ${lang === 'no' ? 'spillere' : 'players'}`, utstyr: t(game.gear, lang), gruppe: t(game.group.title, lang),
-    iRom: iRom, romHref: iRom ? romLenke(game.slug, '', lang) : '', harVerktoy: harVerktoy, pluss: plussLek,
-    link: game.link ? { href: game.link.href, label: game.link.label } : null, kopier: copyText,
-    regler: blocks, forslag: forslag.map((x: any) => ({ href: gameHref(x, (p) => path(lang, p), lang), navn: t(x.name, lang), hook: HOOK[x.slug] ? HOOK[x.slug][lang === 'en' ? 1 : 0] : '' })),
-    flere: others.map((x) => ({ href: gameHref(x, (p) => path(lang, p), lang), navn: t(x.name, lang), pl: `${x.pl} ${lang === 'no' ? 'spillere' : 'players'}` })),
-    tekst: lang === 'en' ? {
-      tilbake: 'Back', sendtInn: 'Submitted by', alkfri: 'Alcohol-free mode', rom: 'Play in the room', enTelefon: 'Just one phone', start: 'Start the game',
-      slik: 'How to play', kopier: L.copyRules, kopiert: L.copied, likerDere: 'Like this game?', provEn: 'Try one you play from your own phones', lagRom: 'Create a room – it’s free',
-      flere: `${L.moreGames}: ${t(game.group.title, lang).toLowerCase()}`, alle: L.allGames, pluss: 'Pluss', plussTekst: `Play ${name} on your phone with mittvors pluss. The rules are free.`,
-    } : {
-      tilbake: 'Tilbake', sendtInn: 'Sendt inn av', alkfri: 'Alkoholfri modus', rom: 'Spill i rommet', enTelefon: 'Bare én telefon', start: 'Start leken',
-      slik: 'Slik spiller dere', kopier: L.copyRules, kopiert: L.copied, likerDere: 'Liker dere denne?', provEn: 'Prøv en dere spiller fra hver deres telefon', lagRom: 'Lag et rom – det er gratis',
-      flere: `${L.moreGames}: ${t(game.group.title, lang).toLowerCase()}`, alle: L.allGames, pluss: 'Pluss', plussTekst: `Spill ${name} på mobilen med mittvors pluss. Reglene er gratis.`,
-    } }, ROM_FANE: lang === 'en' ? '/room' : '/no/rom', LEKER_SIDE: path(lang, '/drinking-games') }}>
+  <script is:inline define:vars={{ LEKESIDE: LS, ROM_FANE: lang === 'en' ? '/room' : '/no/rom', LEKER_SIDE: path(lang, '/drinking-games') }}>
     /* Appen med Swift-skall: lekesiden er native (ios/App/App/LekesideSkjerm.swift). Siden gir innholdet dit (reglene, knappene, bildene som PNG),
        og gjør jobben når du trykker: rommet, kortbunken, alkoholfri, kopier. Samme mønster som lekelista (GamesIndex.astro). */
     (function start() {
@@ -250,9 +223,9 @@ const jsonLd = JSON.stringify([{
     </div>
     <ul class="lek-flere-rad" role="list">
       {others.map((x) => (
-        <li><a href={gameHref(x, (p) => path(lang, p), lang)}>
-          <Fragment set:html={lekebilde(x)} />
-          <b>{t(x.name, lang)}</b><small>{x.pl} {lang === 'no' ? 'spillere' : 'players'}</small>
+        <li><a href={x.href}>
+          <Fragment set:html={bildeAv(x.href)} />
+          <b>{x.navn}</b><small>{x.pl}</small>
         </a></li>
       ))}
     </ul>

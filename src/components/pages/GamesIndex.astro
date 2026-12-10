@@ -5,39 +5,15 @@ import Base from '../../layouts/Base.astro';
 import AdSlot from '../AdSlot.astro';
 import Icon from '../Icon.astro';
 import PopulaertNaa from '../PopulaertNaa.astro';
-import { spill, gamesFor, gameHref, langGroups, t } from '../../lib/content';
 import { ui, path, type Lang } from '../../lib/i18n';
-import { PLUSS_SLUGS } from '../../lib/plussleker';
-import { niva, HOOK, spillere } from '../../lib/niva';
 import { lekebilde } from '../../lib/illustrasjon';
+import { lekeliste, lekerTekst } from '../../lib/lekedata';
 const { lang = 'en' } = Astro.props as { lang?: Lang };
 const L = ui(lang);
 const no = lang === 'no';
-const PL = new Set(PLUSS_SLUGS);
-const synlige = gamesFor(lang);
-const gruppeNavn: Record<string, string> = Object.fromEntries(langGroups(spill, lang).map((g: any) => [g.id, t(g.title, lang)]));
-// Rekkefølgen i toppen: de som får folk hekta først
-const TOPP = ['spionen', 'hvem-skrev-det', 'bloffquizen', 'pekeleken', 'nyhetsrunden', 'ring-of-fire', 'forraeder', 'regelfabrikken', 'samme-svar',
-  'pyramiden', 'bussruta', 'hvem-er-jeg', 'to-sannheter-og-en-logn', 'drikke-bingo', 'skal-refleksen', 'jeg-har-aldri', 'president', 'gris'];
-const rang = (s: string) => { const i = TOPP.indexOf(s); return i === -1 ? 99 : i; };
-/** Første setning av reglene, som kort beskrivelse. */
-function kort(g: any) {
-  const r = (g.rules && (g.rules[lang] || g.rules.no)) || [];
-  const f = String((r.find((x: string) => !x.startsWith('b|')) || r[0] || '')).replace(/^b\|/, '');
-  const s = f.split(/(?<=[.!?])\s/)[0] || f;
-  return s.length > 110 ? s.slice(0, 107).trimEnd() + '…' : s;
-}
-const leker = synlige.map((g: any) => {
-  const [min, maks] = spillere(g.pl);
-  const n = niva(g.slug);
-  return { g, slug: g.slug, navn: t(g.name, lang), niva: n, href: gameHref(g, (p) => path(lang, p), lang), bilde: lekebilde(g),
-    om: HOOK[g.slug] ? HOOK[g.slug][no ? 0 : 1] : kort(g), utstyr: t(g.gear, lang), pl: g.pl, min, maks, gruppe: g.group.id,
-    gruppeNavn: gruppeNavn[g.group.id] || '', pluss: PL.has(g.slug) };
-});
-const rom = leker.filter((x) => x.niva === 'rom').sort((a, b) => rang(a.slug) - rang(b.slug));
-const app = leker.filter((x) => x.niva === 'app').sort((a, b) => rang(a.slug) - rang(b.slug) || a.navn.localeCompare(b.navn, 'nb'));
-const regler = leker.filter((x) => x.niva === 'regler').sort((a, b) => a.navn.localeCompare(b.navn, 'nb'));
-const q = (x: any) => `${t(x.g.name, 'no')} ${t(x.g.name, 'en')} ${x.utstyr} ${x.gruppeNavn}`.toLowerCase();
+// Lista (rekkefølge, nivå, søkeord) er den samme som appen har med seg (lib/lekedata.ts)
+const { synlige, rom, app, regler } = lekeliste(lang);
+const q = (x: any) => x.q;
 const searchPh = no ? 'Søk etter lek eller utstyr …' : 'Search games or equipment…';
 const romSti = no ? '/no/rom' : '/room';
 ---
@@ -80,7 +56,7 @@ const romSti = no ? '/no/rom' : '/room';
     <div class="lk-store">
       {rom.map((x) => (
         <a class="lk-kort" href={x.href} data-q={q(x)} data-niva="rom" data-min={x.min} data-maks={x.maks} data-pluss={x.pluss ? '1' : '0'}>
-          <Fragment set:html={x.bilde} />
+          <Fragment set:html={lekebilde(x.g)} />
           <span class="lk-tekst">
             <b>{x.navn}</b>
             <span class="lk-meta"><span class="lk-pl"><Icon name="gjeng" size={14} />{x.pl}</span>{x.pluss ? <i class="pluss"><Icon name="gnist" size={12} />Pluss</i> : <i class="gratis">{no ? 'Gratis' : 'Free'}</i>}</span>
@@ -102,7 +78,7 @@ const romSti = no ? '/no/rom' : '/room';
     <div class="lk-mellom">
       {app.map((x) => (
         <a class="lk-rad" href={x.href} data-q={q(x)} data-niva="app" data-min={x.min} data-maks={x.maks} data-pluss={x.pluss ? '1' : '0'}>
-          <Fragment set:html={x.bilde} />
+          <Fragment set:html={lekebilde(x.g)} />
           <span class="lk-tekst"><b>{x.navn}</b><span class="lk-meta"><span class="lk-pl"><Icon name="gjeng" size={14} />{x.pl}</span><span>{x.gruppeNavn}</span>{x.pluss && <i class="pluss"><Icon name="gnist" size={12} />Pluss</i>}</span></span>
         </a>
       ))}
@@ -136,13 +112,7 @@ const romSti = no ? '/no/rom' : '/room';
     </p>
   )}
 
-  <script is:inline define:vars={{ LEKER_TEKST: {
-    tittel: L.gamesTitle, sok: searchPh, alle: no ? 'Alle' : 'All', rom: no ? 'I appen' : 'In the app', app: no ? 'Telefonen hjelper' : 'Phone helps', regler: no ? 'Bare regler' : 'Just rules',
-    forTo: no ? 'For to' : 'For two', seks: no ? '6 eller flere' : '6 or more', bareGratis: no ? 'Bare gratis' : 'Free only', alkfri: no ? 'Alkoholfri' : 'Alcohol-free',
-    romH2: no ? 'Spill fra hver sin telefon' : 'Play from your own phones', romP: no ? 'Én lager et rom, resten blir med på koden.' : 'One person creates a room, everyone else joins with the code.',
-    appH2: no ? 'Telefonen er kortstokken' : 'The phone is the deck', appP: no ? 'Én telefon på bordet – dere trenger ikke noe annet.' : 'One phone on the table – you don’t need anything else.',
-    reglerH2: no ? 'Klassikere – bare regler' : 'Classics – just the rules', reglerP: no ? 'Kopper, baller og konkurranseinstinkt.' : 'Cups, balls and competitive spirit.',
-    ingen: L.noResults, pluss: 'Pluss', gratis: no ? 'Gratis' : 'Free', alderTittel: L.gateTitle, alderTekst: L.gateBody, alderJa: L.gateYes, alderNei: L.gateNo } }}>
+  <script is:inline define:vars={{ LEKER_TEKST: lekerTekst(lang) }}>
     /* Appen med Swift-skall: lista er native (ios/App/App/LekerSkjerm.swift). Siden gir lista og bildene (PNG) dit, og åpner lekesiden når du trykker. */
     (function start() {
       window.__mvLekerStatus = 'start ' + document.readyState;

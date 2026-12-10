@@ -3,8 +3,9 @@ import UIKit
 import WebKit
 
 /// Lekesiden native: bildet, navnet, fakta, «Spill i rommet» / «Bare én telefon», reglene og flere leker i samme gruppe.
-/// Innholdet kommer fra nettsiden (Game.astro, mv-skjerm «lekeside», bildene som PNG); trykkene går tilbake via window.__mvLekeside.
+/// Innholdet ligger i appen (LekeData: Leker/leker.json, samme innhold som Game.astro lager), og trykkene gjør appen selv (Skall.swift).
 /// Kortbunken («Bare én telefon») er fortsatt nettsiden: da trekker denne skjermen seg til side til siden sier «lekeside» igjen.
+/// Mangler leken i app-pakken, kommer innholdet fra nettsiden som før (mv-skjerm «lekeside», trykkene via window.__mvLekeside).
 struct LekesideRegel: Identifiable {
     let id: Int
     let type: String       // «p» eller «ul»
@@ -14,12 +15,14 @@ struct LekesideRegel: Identifiable {
 struct LekesideLek: Identifiable {
     let id: String         // adressen
     let navn: String, pl: String, hook: String
+    let slug: String       // leken i LekeData – «» om siden er nettsidens
     var bilde: UIImage?
     init?(_ d: [String: Any]) {
         guard let href = d["href"] as? String, let navn = d["navn"] as? String else { return nil }
         id = href; self.navn = navn
         pl = d["pl"] as? String ?? ""; hook = d["hook"] as? String ?? ""
-        bilde = FigurData.bilde(d["png"] as? String)
+        slug = d["slug"] as? String ?? ""
+        bilde = LekeData.bilde(d["bilde"] as? String) ?? FigurData.bilde(d["png"] as? String)
     }
 }
 
@@ -46,6 +49,12 @@ final class LekesideModell {
     var engelsk = false
     @ObservationIgnored weak var nett: WKWebView?
     @ObservationIgnored private var sistPng = ""
+    /// Siden er appens egen (LekeData): trykkene går til skallet (handling) – ellers gjør nettsiden jobben
+    @ObservationIgnored var egen = false
+    @ObservationIgnored var handling: ((String) -> Void)?
+    @ObservationIgnored private(set) var href = ""
+    @ObservationIgnored private(set) var romHref = ""
+    @ObservationIgnored private(set) var kopierTekst = ""
 
     func t(_ k: String) -> String { tekst[k] ?? k }
 
@@ -69,6 +78,20 @@ final class LekesideModell {
         forslag = slaaSammen((d["forslag"] as? [[String: Any]] ?? []).compactMap(LekesideLek.init), forslag)
         flere = slaaSammen((d["flere"] as? [[String: Any]] ?? []).compactMap(LekesideLek.init), flere)
         if let p = d["png"] as? String, !p.isEmpty, p != sistPng { sistPng = p; bilde = FigurData.bilde(p) }
+        if let b = LekeData.bilde(d["bilde"] as? String) { bilde = b }
+        href = d["href"] as? String ?? ""
+        romHref = d["romHref"] as? String ?? ""
+        kopierTekst = d["kopier"] as? String ?? ""
+    }
+
+    /// Lekesiden fra appen selv. false = leken har ikke en side i app-pakken.
+    func lastEgen(_ slug: String, lang: String) -> Bool {
+        guard var d: [String: Any] = LekeData.side(slug, lang: lang) else { return false }
+        d["alkfri"] = LekeData.alkfri
+        egen = true
+        engelsk = lang == "en"
+        sett(d)
+        return true
     }
     private func slaaSammen(_ nye: [LekesideLek], _ gamle: [LekesideLek]) -> [LekesideLek] {
         let g = Dictionary(gamle.map { ($0.id, $0.bilde) }, uniquingKeysWith: { a, _ in a })
@@ -81,14 +104,30 @@ final class LekesideModell {
         if let a = arg, let data = try? JSONSerialization.data(withJSONObject: [a]), let s = String(data: data, encoding: .utf8) { json = s + "[0]" }
         nett?.evaluateJavaScript("window.__mvLekeside && window.__mvLekeside.\(kall)(\(json))", completionHandler: nil)
     }
-    func tilbake() { Haptikk.valg(); js("tilbake") }
-    func rom() { Haptikk.trykk(.medium); js("rom") }
-    func verktoy() { Haptikk.trykk(); js("verktoy") }
-    func settAlkfri(_ v: Bool) { Haptikk.valg(); js("alkfri", v) }
-    func kopier() { Haptikk.melding(.success); js("kopier") }
-    func aapneLenke() { Haptikk.valg(); js("lenke") }
-    func gaa(_ l: LekesideLek) { Haptikk.valg(); js("gaa", l.id) }
-    func lagRom() { Haptikk.trykk(.medium); js("gaa", engelsk ? "/room" : "/no/rom") }
+    func tilbake() { Haptikk.valg(); if egen { handling?("tilbake") } else { js("tilbake") } }
+    func rom() { Haptikk.trykk(.medium); if egen { handling?("rom") } else { js("rom") } }
+    func verktoy() { Haptikk.trykk(); if egen { handling?("verktoy") } else { js("verktoy") } }
+    func settAlkfri(_ v: Bool) {
+        Haptikk.valg()
+        guard egen else { js("alkfri", v); return }
+        LekeData.alkfri = v
+        handling?("alkfri")
+    }
+    func kopier() {
+        Haptikk.melding(.success)
+        if egen { handling?("kopier") } else { js("kopier") }
+    }
+    func aapneLenke() {
+        Haptikk.valg()
+        if egen { handling?("lenke") } else { js("lenke") }
+    }
+    func gaa(_ l: LekesideLek) {
+        Haptikk.valg()
+        if !egen { js("gaa", l.id) }
+        else if !l.slug.isEmpty { handling?("lek:" + l.slug) }
+        else { handling?("nett:" + l.id) }
+    }
+    func lagRom() { Haptikk.trykk(.medium); if egen { handling?("rom") } else { js("gaa", engelsk ? "/room" : "/no/rom") } }
 }
 
 struct LekesideSkjerm: View {
@@ -291,6 +330,7 @@ struct LekesideSkjerm: View {
             }
             .padding(.bottom, 110)   // plass til fanelinja
         }
+        .id(m.slug)   // en annen lek i samme skjerm («Flere leker»): start øverst
         .background(papir.ignoresSafeArea())
         .foregroundColor(blekk)
         .offset(x: kantDrag)
