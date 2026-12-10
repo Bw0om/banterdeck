@@ -211,9 +211,47 @@ final class TsModell: HarFigurer {
             if !ok { Haptikk.melding(.error) }
         }
     }
-    /// Skrivingen: nettsidens skjema (tre felt + løgnen) åpnes som iPhone-dialog
+    /// Skrivingen: tre kort i iPhonens dialog, så «hvilken er løgnen?» – og rett til rommet (pastander).
+    /// Uten plass i rommet: nettsidens skjema.
     func skjema(_ id: String) {
         Haptikk.trykk()
+        if kobling.direkte {
+            let en: Bool = kobling.rom.lang == "en"
+            let plasser: [String] = en ? ["Something true …", "Something else true …", "Or a lie …"] : ["Noe sant …", "Noe sant til …", "Eller en løgn …"]
+            var felter: [SkriveDialog.Felt] = []
+            for i in 0..<3 { felter.append(SkriveDialog.Felt(navn: "p\(i)", plass: plasser[i], maks: 120, verdi: "")) }
+            let avbryt: String = en ? "Cancel" : "Avbryt"
+            SkriveDialog.vis(tittel: en ? "Three things about you" : "Tre ting om deg", felter: felter, knapp: en ? "Next" : "Videre", avbryt: avbryt) { [weak self] svar in
+                guard let self else { return }
+                let p: [String] = (0..<3).map { String((svar["p\($0)"] ?? "").prefix(120)) }
+                if p.contains(where: { $0.isEmpty }) {
+                    Haptikk.melding(.warning)
+                    SkallViewController.delt?.visToast(en ? "Write three statements and mark the lie." : "Skriv tre påstander og merk løgnen.")
+                    return
+                }
+                // Hvilken er løgnen? Et eget valg etter teksten, som i skallets skjemadialog
+                let valg = UIAlertController(title: en ? "Which one is the lie?" : "Hvilken er løgnen?", message: nil, preferredStyle: .actionSheet)
+                for i in 0..<3 {
+                    let tekst: String = p[i].count > 60 ? String(p[i].prefix(60)) + "…" : p[i]
+                    valg.addAction(UIAlertAction(title: tekst, style: .default) { [weak self] _ in
+                        MainActor.assumeIsolated {
+                            guard let self else { return }
+                            let h: [String: Any] = ["handling": "pastander", "p": p, "logn": i]
+                            Task { @MainActor in
+                                let ok: Bool = await self.kobling.gjor(h, ellers: "")
+                                if !ok { Haptikk.melding(.error) }
+                            }
+                        }
+                    })
+                }
+                valg.addAction(UIAlertAction(title: avbryt, style: .cancel))
+                guard let skall = SkallViewController.delt else { return }
+                valg.popoverPresentationController?.sourceView = skall.view
+                valg.popoverPresentationController?.sourceRect = CGRect(x: skall.view.bounds.midX, y: skall.view.bounds.midY, width: 1, height: 1)
+                (skall.presentedViewController ?? skall).present(valg, animated: true)
+            }
+            return
+        }
         guard let data = try? JSONSerialization.data(withJSONObject: [id]), let json = String(data: data, encoding: .utf8) else { return }
         nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.skjema(\(json)[0])", completionHandler: nil)
     }

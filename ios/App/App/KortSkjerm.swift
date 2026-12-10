@@ -37,8 +37,7 @@ final class KortModell: HarFigurer {
         Haptikk.trykk()
         let attrs = k["attrs"] as? [String: String] ?? [:]
         if let rom { rom(g, attrs); return }
-        guard let data = try? JSONSerialization.data(withJSONObject: [g, attrs]), let json = String(data: data, encoding: .utf8) else { return }
-        nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
+        romTrykk(nett, g, attrs)
     }
     func trykk(_ g: String) { trykk(["g": g]) }
     /// Skriving (Ukjent avsender, Skrøna …): iPhonens dialog. Leser leken rommet selv («g» i blokka), sender appen svaret;

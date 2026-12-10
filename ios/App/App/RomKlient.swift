@@ -171,8 +171,16 @@ final class RomKlient {
 
     /// Innloggingen (Supabase access token), så serveren kan sjekke Pluss, pynt og gjeng
     @ObservationIgnored var token: (() -> String?)? = nil
+    /// Innloggingen når appen eier rommet (RomStyring): `sky` = kontoen bor hos romverten (Logg inn med Apple), og
+    /// innloggingen sendes bare dit den hører hjemme
+    @ObservationIgnored var innlogging: (token: String, sky: Bool)? = nil
     /// Kalles hver gang rommet er nytt
     @ObservationIgnored var endret: ((RomTilstand) -> Void)? = nil
+    /// Appen eier rommet selv (RomStyring): får hvert nytt rom ved siden av leken som står på skjermen, og klienten
+    /// fortsetter å følge rommet når en lek slipper det
+    @ObservationIgnored var eier: ((RomTilstand) -> Void)? = nil
+    /// Rommet er borte eller du er ute av det (bare når appen eier rommet)
+    @ObservationIgnored var eierUte: (() -> Void)? = nil
     /// Hvor mange ganger sanntid har sagt fra (selvtesten bruker det)
     @ObservationIgnored private(set) var sanntidVarsler = 0
     @ObservationIgnored private let husk: Bool
@@ -315,6 +323,7 @@ final class RomKlient {
         meg = nil
         tilstand = nil
         kode = ""
+        eierUte?()
     }
 
     /// Slutter å lytte og spørre (rommet og plassen beholdes)
@@ -347,7 +356,8 @@ final class RomKlient {
         r.setValue(lang, forHTTPHeaderField: "x-lang")
         if !lekerLang.isEmpty && lekerKode == kode { r.setValue(lekerLang, forHTTPHeaderField: "x-leker") }
         if metode == "GET", let m = meg { r.setValue(m.id, forHTTPHeaderField: "x-spiller"); r.setValue(m.pollett, forHTTPHeaderField: "x-pollett") }
-        if metode == "POST", !hosSky, let t = token?(), !t.isEmpty { r.setValue("Bearer " + t, forHTTPHeaderField: "Authorization") }
+        if metode == "POST", let inn = innlogging, !inn.token.isEmpty, inn.sky == hosSky { r.setValue("Bearer " + inn.token, forHTTPHeaderField: "Authorization") }
+        else if metode == "POST", !hosSky, let t = token?(), !t.isEmpty { r.setValue("Bearer " + t, forHTTPHeaderField: "Authorization") }
         if let body { r.httpBody = try JSONSerialization.data(withJSONObject: body) }
         let data: Data, svar: URLResponse
         do { (data, svar) = try await okt.data(for: r) }
@@ -378,6 +388,7 @@ final class RomKlient {
         if let gammel = tilstand, gammel.versjon > t.versjon { return gammel }
         tilstand = t
         endret?(t)
+        eier?(t)
         return t
     }
 
@@ -628,7 +639,7 @@ final class LekKobling {
     func slipp() {
         koblet = false
         rom.endret = nil
-        rom.stopp()
+        if rom.eier == nil { rom.stopp() }   // eier appen rommet, følger den det videre (lobbyen, neste lek)
     }
 
     /// Sender handlingen rett til rommet. Uten plass i rommet trykkes nettsidens egen knapp (`ellers`), som før.
@@ -641,10 +652,7 @@ final class LekKobling {
     }
 
     /// Trykker en av nettsidens egne knapper (stua, mer, sluttknappene – det som hører til rommet, ikke leken)
-    func trykkNett(_ g: String, _ attrs: [String: String] = [:]) {
-        guard let data = try? JSONSerialization.data(withJSONObject: [g, attrs]), let json = String(data: data, encoding: .utf8) else { return }
-        nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
-    }
+    func trykkNett(_ g: String, _ attrs: [String: String] = [:]) { romTrykk(nett, g, attrs) }
 
     /// Lyden for en egen, åpen handling – appen spiller den selv (Lyd.swift)
     func lyd(_ n: String, tall: Int? = nil) { Lyd.spill(n, tall: tall) }

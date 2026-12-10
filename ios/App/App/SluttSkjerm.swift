@@ -22,8 +22,7 @@ final class SluttModell: HarFigurer {
     private func json(_ x: Any) -> String? { (try? JSONSerialization.data(withJSONObject: x)).flatMap { String(data: $0, encoding: .utf8) } }
     func trykk(_ g: String, _ attrs: [String: String] = [:]) {
         Haptikk.trykk()
-        guard let j = json([g, attrs]) else { return }
-        js("window.__mvLek && window.__mvLek.trykk.apply(null, \(j))")
+        romTrykk(nett, g, attrs)   // appens eget rom: RomStyring tar knappen; ellers nettsidens
     }
     func lenke(_ href: String) {
         Haptikk.valg()

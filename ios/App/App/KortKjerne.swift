@@ -211,7 +211,10 @@ enum KortLeker {
     static func felles(_ g: String, _ attrs: [String: String], _ k: LekKontekst) -> [String: Any]? {
         switch g {
         case "runde": return k.vert ? ["handling": "runde"] : nil
-        case "kort-igjen", "aldri-igjen": return k.vert ? ["handling": "kort-igjen"] : nil
+        case "kort-igjen", "aldri-igjen":
+            // Kortene telefonen har sett følger med, så de nye kortene er nye
+            let sett: [String] = SetteKort.liste(k.s["lek"]?.tekst ?? "")
+            return k.vert ? ["handling": "kort-igjen", "sett": sett] : nil
         case "avslutt", "avslutt-kvelden":
             guard k.vert else { return nil }
             // Trykk to ganger: det første spør, det andre gjør det
@@ -460,9 +463,7 @@ final class HvaNaa {
 
     /// Rommets egen knapp på nettsiden: bare for det som trenger noe nettsiden har (Pluss-tilbudet)
     private func nettTrykk(_ g: String, _ attrs: [String: String]) {
-        let pakke: [Any] = [g, attrs]
-        guard let data = try? JSONSerialization.data(withJSONObject: pakke), let json = String(data: data, encoding: .utf8) else { return }
-        blokker?.nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
+        romTrykk(blokker?.nett, g, attrs)
     }
 
     private func trykk(_ g: String, _ attrs: [String: String]) {

@@ -45,6 +45,9 @@ final class StartModell {
     @ObservationIgnored private var sistPlass = ""
 
     init() {
+        // Navnet huskes på telefonen (før: bare i nettsidens lager)
+        let husket: String = RomStyring.navn
+        if !husket.isEmpty { navn = husket; navnKjent = true }
         // Rommet bor på serveren: uten nett får du en kort beskjed i stedet for en nettfeil
         nettVakt.pathUpdateHandler = { [weak self] sti in DispatchQueue.main.async { self?.harNett = sti.status == .satisfied } }
         nettVakt.start(queue: DispatchQueue(label: "no.mittvors.nett"))
@@ -89,7 +92,29 @@ final class StartModell {
         guard travel == nil, !utenNett else { return }
         let n = navn.trimmingCharacters(in: .whitespacesAndNewlines)
         if n.isEmpty { feil = T("Skriv inn navnet ditt.", "Enter your name."); Haptikk.melding(.warning); return }
-        kjor("lag", "return await window.__mvStart.lag(navn)", ["navn": n])
+        guard RomStyring.paa else { kjor("lag", "return await window.__mvStart.lag(navn)", ["navn": n]); return }
+        iRom("lag") { lang in try await RomStyring.delt.lag(navn: n, lang: lang) }
+    }
+
+    /// Appen lager rommet / går inn i det selv (RomStyring). Går det bra, bytter RomStyring skjerm; ellers vises feilen her.
+    private func iRom(_ hva: String, _ gjor: @escaping @MainActor (String) async throws -> Void) {
+        let n = navn.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !n.isEmpty { RomStyring.navn = n }
+        Haptikk.trykk(.medium)
+        feil = ""; travel = hva
+        let lang: String = engelsk ? "en" : "no"
+        Task { @MainActor [weak self] in
+            do {
+                try await gjor(lang)
+                Haptikk.melding(.success)
+            } catch {
+                let f: RomFeil? = error as? RomFeil
+                self?.feil = f?.melding ?? self?.T("Fikk ikke kontakt. Prøv igjen.", "Couldn’t connect. Try again.") ?? ""
+                if f?.kode == "navn" { self?.navnKjent = false }   // navnet mangler: feltet kommer fram
+                Haptikk.melding(.error)
+            }
+            self?.travel = nil
+        }
     }
 
     func bliMed() {
@@ -97,7 +122,8 @@ final class StartModell {
         let k = kode.uppercased().filter { $0.isLetter || $0.isNumber }, n = navn.trimmingCharacters(in: .whitespacesAndNewlines)
         if k.count < 4 { feil = T("Skriv inn koden fra verten.", "Enter the code from the host."); Haptikk.melding(.warning); return }
         if n.isEmpty { feil = T("Skriv inn navnet ditt.", "Enter your name."); Haptikk.melding(.warning); return }
-        kjor("bli", "return await window.__mvStart.bliMed(kode, navn)", ["kode": k, "navn": n])
+        guard RomStyring.paa else { kjor("bli", "return await window.__mvStart.bliMed(kode, navn)", ["kode": k, "navn": n]); return }
+        iRom("bli") { lang in try await RomStyring.delt.bliMed(kode: k, navn: n, lang: lang) }
     }
 
     /// Gjengkortet: kvelden starter med ett trykk (eller du blir med i den som pågår). Navnet må være kjent – ellers kommer feltet fram.
@@ -109,10 +135,24 @@ final class StartModell {
     }
 
     func fortsettRom() {
-        guard travel == nil, let w = nett else { return }
+        guard travel == nil else { return }
         Haptikk.trykk(.medium)
         travel = "fortsett"
-        w.evaluateJavaScript("window.__mvStart && window.__mvStart.fortsett()", completionHandler: nil)
+        let k: String = fortsett
+        let lang: String = engelsk ? "en" : "no"
+        Task { @MainActor [weak self] in
+            // Rommet appen selv var i: plassen ligger på telefonen. Ellers er det nettsidens rom (gjengkveld), og den tar deg tilbake.
+            if RomStyring.paa, RomKlient.lagretPlass(RomKlient.rensKode(k)) != nil {
+                let ok: Bool = await RomStyring.delt.fortsett(kode: k, lang: lang)
+                if !ok {
+                    self?.fortsett = ""
+                    self?.feil = self?.T("Rommet finnes ikke lenger.", "That room is gone.") ?? ""
+                }
+                self?.travel = nil
+            } else {
+                self?.nett?.evaluateJavaScript("window.__mvStart && window.__mvStart.fortsett()", completionHandler: nil)
+            }
+        }
     }
 
     /// Koden speiles til stua: TV-en viser den, og en ny gjest går inn døra for hver bokstav

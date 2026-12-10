@@ -1,0 +1,846 @@
+import SwiftUI
+import UIKit
+import WebKit
+
+// Appen eier rommet selv. Før laget nettsiden rommet (window.__mvStart), fulgte det og sa hvilken skjerm som skulle vises
+// (mv-skjerm); nå gjør RomStyring det med RomKlient: lag rom, bli med, tilbake til rommet, lobbyen med lekene, hvilken
+// lek som står på skjermen, og rommets egne knapper (Stua, Mer, Del ut, Inviter, Forlat). Lekeskjermene er de samme –
+// de leser rommet selv (LekKobling) og får bare plassen i rommet herfra.
+//
+// Rom som fortsatt åpnes av nettsiden (gjengkveld fra gjengkortet, lenker med ?gjeng=) eies av nettsiden som før.
+
+/// Et trykk på en av rommets egne knapper fra en lek (Stua, Mer, Del ut, Inviter …). Eier appen rommet, tar RomStyring
+/// det; ellers trykkes nettsidens egen knapp (window.__mvLek.trykk), som før.
+func romTrykk(_ nett: WKWebView?, _ g: String, _ attrs: [String: String] = [:]) {
+    MainActor.assumeIsolated {
+        if RomStyring.delt.aktiv { RomStyring.delt.trykk(g, attrs); return }
+        let pakke: [Any] = [g, attrs]
+        guard let data = try? JSONSerialization.data(withJSONObject: pakke), let json = String(data: data, encoding: .utf8) else { return }
+        nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.trykk.apply(null, \(json))", completionHandler: nil)
+    }
+}
+
+/// «Slik spiller dere»: reglene til leken som står på skjermen (ReglerData.swift, laget av scripts/bygg-regler.mjs)
+enum Regler {
+    private static func sann(_ v: JSONVerdi?) -> Bool {
+        guard let v else { return false }
+        return v != .null && v != .bool(false)
+    }
+
+    /// Nøkkelen i regeltabellen (reglerNokkel i rom.js)
+    static func nokkel(_ s: JSONVerdi) -> String {
+        let type: String = s["type"]?.tekst ?? ""
+        guard type == "kort" else { return type }
+        let lek: String = s["lek"]?.tekst ?? ""
+        if lek == "ring-of-fire" { return sann(s["ring"]) ? "ringr" : "ring" }
+        if sann(s["pek"]) { return "pekeleken" }
+        if sann(s["aldri"]) || sann(s["svarPaa"]) { return "aldri" }
+        if sann(s["ee"]) || lek == "enten-eller" { return "enten" }
+        if sann(s["rr"]) || lek == "rygg-mot-rygg" { return "rygg" }
+        if sann(s["ns"]) || lek == "nodt-eller-sannhet" { return "nodt" }
+        if sann(s["kb"]) || lek == "kategorier" { return "kategori" }
+        if sann(s["lb"]) || lek == "tanken-bak-sangen" { return "lat" }
+        return "kort"
+    }
+
+    static func liste(_ s: JSONVerdi, engelsk: Bool) -> [String] {
+        var ut: [String] = []
+        for par in ReglerData.regler[nokkel(s)] ?? [] where par.count == 2 { ut.append(engelsk ? par[1] : par[0]) }
+        return ut
+    }
+}
+
+/// Kortene denne telefonen har sett (bd_sett i rom.js), så neste kveld gir nye kort først. Sendes med når verten
+/// starter en lek eller deler ut kortene på nytt.
+enum SetteKort {
+    private static let nokkel: String = "mv_sett"
+    private static func alle() -> [String: [String]] { UserDefaults.standard.dictionary(forKey: nokkel) as? [String: [String]] ?? [:] }
+
+    static func liste(_ lek: String) -> [String] { Array((alle()[lek] ?? []).suffix(1500)) }
+
+    static func merk(_ lek: String, _ id: String) {
+        guard !lek.isEmpty, !id.isEmpty else { return }
+        var x: [String: [String]] = alle()
+        var l: [String] = x[lek] ?? []
+        guard !l.contains(id) else { return }
+        l.append(id)
+        if l.count > 1500 { l.removeFirst(l.count - 1500) }
+        x[lek] = l
+        UserDefaults.standard.set(x, forKey: nokkel)
+    }
+}
+
+/// En lek i lobbyens liste (lekelista fra serveren: id, navn, om, moduser, pluss, test)
+struct RomLek: Identifiable, Equatable {
+    struct Modus: Identifiable, Equatable {
+        let v: String
+        let t: String
+        var id: String { v }
+    }
+    let id: String
+    let navn: String
+    let om: String
+    let moduser: [Modus]
+    let pluss: Bool
+    let test: Bool
+
+    init?(_ j: JSONVerdi) {
+        guard let id = j["id"]?.tekst, !id.isEmpty, let navn = j["navn"]?.tekst, j["skjult"]?.bool != true else { return nil }
+        self.id = id
+        self.navn = navn
+        om = j["om"]?.tekst ?? ""
+        var m: [Modus] = []
+        for x in j["moduser"]?.liste ?? [] {
+            if let v = x["v"]?.tekst, let t = x["t"]?.tekst { m.append(Modus(v: v, t: t)) }
+        }
+        moduser = m
+        pluss = j["pluss"]?.bool ?? false
+        test = j["test"]?.bool ?? false
+    }
+}
+
+/// En i rommet, slik lobbyen og Stua-arket viser dem
+struct RomFolk: Identifiable, Equatable {
+    let id: String
+    let navn: String
+    let png: String
+    let slurker: Int
+    let vert: Bool
+    let meg: Bool
+}
+
+@MainActor
+@Observable
+final class RomLobbyModell {
+    var kode = ""
+    var engelsk = false
+    var erVert = false
+    var vertNavn = ""
+    var folk: [RomFolk] = []
+    var leker: [RomLek] = []
+    /// Kvelden er avsluttet (verten kan starte en ny lek)
+    var ferdig = false
+    /// Gjengkveld: du venter på å bli sluppet inn
+    var venter = false
+    var pluss = false
+    /// Leken som er på vei til å starte (id), ellers tom
+    var travel = ""
+    var feil = ""
+
+    func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
+
+    func sett(_ t: RomTilstand, leker liste: JSONVerdi?, lang: String) {
+        engelsk = lang == "en"
+        if kode != t.kode { kode = t.kode; feil = "" }
+        erVert = t.jegErVert
+        vertNavn = t.spiller(t.vert)?.navn ?? ""
+        ferdig = (t.raa["ferdig"]?.tall ?? 0) > 0
+        venter = t.venter
+        pluss = t.raa["pluss"]?.objekt != nil
+        let hoder: [String: [String: String]] = FigurTegner.hoder(t)
+        var nye: [RomFolk] = []
+        for p in t.spillere {
+            nye.append(RomFolk(id: p.id, navn: p.navn, png: hoder[p.id]?["n"] ?? "", slurker: p.slurker, vert: p.id == t.vert, meg: p.id == t.meg))
+        }
+        if nye != folk { folk = nye }
+        var l: [RomLek] = []
+        for x in liste?.liste ?? [] { if let lek = RomLek(x) { l.append(lek) } }
+        if l != leker { leker = l }
+    }
+
+    /// Verten starter en lek
+    func start(_ l: RomLek, modus: String) {
+        guard travel.isEmpty else { return }
+        travel = l.id
+        feil = ""
+        Haptikk.trykk(.medium)
+        let handling: [String: Any] = ["handling": "start", "lek": l.id, "modus": modus, "sett": SetteKort.liste(l.id)]
+        Task {
+            // Pluss-lekene: serveren sjekker kontoen til verten når leken starter
+            await RomStyring.delt.hentInnlogging()
+            do {
+                _ = try await RomKlient.delt.gjor(handling)
+                Haptikk.melding(.success)
+            } catch {
+                let f: RomFeil? = error as? RomFeil
+                feil = f?.melding ?? T("Fikk ikke startet leken.", "Couldn’t start the game.")
+                Haptikk.melding(.error)
+                // Leken krever Pluss hos verten: tilbudet kommer opp. Etter kjøpet starter neste trykk leken.
+                if f?.kode == "pluss" { SkallViewController.delt?.visPlussFraRom() }
+            }
+            travel = ""
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class RomStyring {
+    static let delt = RomStyring()
+
+    /// Appen lager og følger rommene selv. Simulator-sjekken (MV_SJEKK=1) går fortsatt gjennom nettsidens rom til
+    /// trykktestene er skrevet om, med mindre MV_EGETROM=1.
+    nonisolated static let paa: Bool = {
+        let env: [String: String] = ProcessInfo.processInfo.environment
+        return env["MV_SJEKK"] != "1" || env["MV_EGETROM"] == "1"
+    }()
+
+    /// Rommet eies av appen akkurat nå (laget eller åpnet fra den native forsiden)
+    private(set) var aktiv = false
+    let lobby = RomLobbyModell()
+    /// Skallet viser skjermen («start», «romlobby», «ou», «kort» …) med dataene lekene trenger (plassen i rommet)
+    @ObservationIgnored var vis: ((String, [String: Any]) -> Void)? = nil
+    @ObservationIgnored private var sistNokkel = ""
+    @ObservationIgnored private weak var ark: UIViewController?
+    /// Til lydene som følger rommet: var det min tur, hvilken fase, og hvor mange slurker hadde jeg sist
+    @ObservationIgnored private var varMinTur = false
+    @ObservationIgnored private var sisteFase = ""
+    @ObservationIgnored private var sisteSlurker = -1
+    /// Ring of Fire: trekket der du la bort det siste kortet (rofSkjult i rom.js) – da vises kortskjermen med «Hva nå?»
+    @ObservationIgnored private var ringSkjult = -1
+    private var rom: RomKlient { RomKlient.delt }
+
+    /// Rommet du var i sist (koden), så forsiden kan tilby veien tilbake
+    nonisolated static var sistRom: String {
+        get { UserDefaults.standard.string(forKey: "mv_sist_rom") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: "mv_sist_rom") }
+    }
+    /// Navnet ditt, husket på telefonen
+    nonisolated static var navn: String {
+        get { UserDefaults.standard.string(forKey: "mv_navn") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: "mv_navn") }
+    }
+
+    private func T(_ no: String, _ en: String) -> String { rom.lang == "en" ? en : no }
+
+    // MARK: Inn og ut av rommet
+
+    func lag(navn: String, lang: String) async throws {
+        overta(lang)
+        do {
+            let t: RomTilstand = try await rom.lagRom(navn: navn)
+            inne(t)
+        } catch {
+            slippOmUte()
+            throw error
+        }
+    }
+
+    /// Blir med i rommet – eller går tilbake til plassen din om telefonen husker den
+    func bliMed(kode: String, navn: String, lang: String) async throws {
+        let k: String = RomKlient.rensKode(kode)
+        overta(lang)
+        if RomKlient.lagretPlass(k) != nil, await rom.fortsett(kode: k), let t = rom.tilstand {
+            inne(t)
+            return
+        }
+        do {
+            let t: RomTilstand = try await rom.bliMed(kode: k, navn: navn)
+            inne(t)
+        } catch {
+            slippOmUte()
+            throw error
+        }
+    }
+
+    /// Tilbake til rommet du var i. Nei hvis rommet er borte eller telefonen ikke husker plassen.
+    func fortsett(kode: String, lang: String) async -> Bool {
+        let k: String = RomKlient.rensKode(kode)
+        overta(lang)
+        if await rom.fortsett(kode: k), let t = rom.tilstand {
+            inne(t)
+            return true
+        }
+        slippOmUte()
+        if Self.sistRom == k { Self.sistRom = "" }
+        return false
+    }
+
+    /// Ut av rommet på denne telefonen, tilbake til forsiden
+    func forlat(melding: String = "") {
+        guard aktiv else { return }
+        aktiv = false
+        rom.eier = nil
+        rom.eierUte = nil
+        Self.sistRom = ""
+        sistNokkel = ""
+        rom.glem()
+        Utdeling.delt.n = 0
+        UIApplication.shared.isIdleTimerDisabled = false
+        ark?.dismiss(animated: true)
+        vis?("start", ["melding": melding])
+    }
+
+    private func overta(_ lang: String) {
+        rom.lang = lang == "en" ? "en" : "no"
+        rom.eier = { [weak self] t in MainActor.assumeIsolated { self?.oppdater(t) } }
+        // Rommet er utløpt eller du er fjernet fra det: tilbake til forsiden med beskjeden fra serveren
+        rom.eierUte = { [weak self] in
+            MainActor.assumeIsolated {
+                let grunn: String = RomKlient.delt.feil?.melding ?? ""
+                self?.forlat(melding: grunn)
+            }
+        }
+    }
+
+    private func slippOmUte() {
+        guard !aktiv else { return }
+        rom.eier = nil
+        rom.eierUte = nil
+    }
+
+    private func inne(_ t: RomTilstand) {
+        aktiv = true
+        Self.sistRom = rom.kode
+        sistNokkel = ""
+        varMinTur = false; sisteFase = ""; sisteSlurker = -1; ringSkjult = -1
+        oppdater(t)
+        Task { await hentInnlogging() }
+    }
+
+    /// Innloggingen fra kontoen, så serveren kan sjekke Pluss når verten starter en lek. Kontoen bor fortsatt i
+    /// nettvisningen i Spill-fanen (BDKonto) til den er flyttet inn i appen; uten konto sendes ingenting.
+    func hentInnlogging() async {
+        guard let w = SkallViewController.delt?.spillNett else { return }
+        let js: String = "var s = window.BDKonto && window.BDKonto.les(); return s && s.access_token ? { t: String(s.access_token), sky: !!s.sky } : null;"
+        let svar: (String, Bool)? = await withCheckedContinuation { (k: CheckedContinuation<(String, Bool)?, Never>) in
+            w.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { res in
+                if case .success(let v) = res, let d = v as? [String: Any], let t = d["t"] as? String, !t.isEmpty {
+                    k.resume(returning: (t, d["sky"] as? Bool ?? false))
+                } else {
+                    k.resume(returning: nil)
+                }
+            }
+        }
+        if let svar { rom.innlogging = (token: svar.0, sky: svar.1) } else { rom.innlogging = nil }
+    }
+
+    // MARK: Hvilken skjerm rommet står på
+
+    /// Samme valg som nettsiden gjorde (rom.js): lekens type avgjør skjermen, uten lek er det lobbyen
+    static func skjerm(for t: RomTilstand, ringSkjult: Int = -1) -> String {
+        guard let s = t.spill, s != .null else {
+            // Kvelden er avsluttet: oppsummeringen. I venterommet til en gjengkveld vises lobbyen (med beskjeden der).
+            return (t.raa["ferdig"]?.tall ?? 0) > 0 && !t.venter ? "slutt" : "romlobby"
+        }
+        let type: String = s["type"]?.tekst ?? ""
+        if type == "kort", s["pek"]?.bool == true { return "lek" }
+        let egne: [String: String] = [
+            "veddelopet": "vl", "yatzy": "yz", "pyramiden": "py", "bussruta": "br", "president": "pr", "gris": "gr", "bingo": "bg",
+            "tosannheter": "ts", "regelfabrikken": "sd", "overunder": "ou", "opus": "op", "dealer": "ftd", "quiz": "qz",
+            "nyhetsrunden": "nr", "pannekort": "pk2", "skal": "sk", "en": "en",
+        ]
+        if let e = egne[type] { return e }
+        if let ring = s["ring"], ring != .null, ring != .bool(false) {
+            // Ringen er ferdig og det siste kortet er lagt bort: kortskjermen tar over
+            let lagtBort: Bool = s["ferdig"]?.bool == true && Int(s["nr"]?.tall ?? 0) == ringSkjult
+            if !lagtBort { return "rof" }
+        }
+        return "kort"
+    }
+
+    /// Er det jeg som skal gjøre noe i en lek der turen går på rundgang (erMinTur i rom.js)
+    private static func minTur(_ t: RomTilstand) -> Bool {
+        guard let s = t.spill, s != .null, let m = t.meg else { return false }
+        switch s["type"]?.tekst ?? "" {
+        case "bussruta":
+            let fase: Int = Int(s["fase"]?.tall ?? 0)
+            let iBussen: Bool = fase == 3 && s["buss"]?.tekst == m && (s["bussRekke"]?.tall ?? 0) < (s["maal"]?.tall ?? 0)
+            return (fase == 1 && s["aktiv"]?.tekst == m) || iBussen
+        case "yatzy": return s["ferdig"]?.bool != true && s["aktiv"]?.tekst == m
+        case "overunder", "president": return s["tur"]?.tekst == m
+        case "opus": return s["holder"]?.tekst == m
+        case "tosannheter": return s["fase"]?.tekst == "skriv" && s["aktiv"]?.tekst == m
+        case "forraeder": return s["fase"]?.tekst == "svar" && s["aktiv"]?.tekst == m
+        default: return false
+        }
+    }
+
+    /// Lydene som følger rommet (ta() og sjekkSlurker() i rom.js): din tur, svaret avsløres, og «drikk!» når du får slurker.
+    /// Det første svaret etter at du kom inn gir ingen lyd – da er ingenting nytt.
+    private func lyder(_ t: RomTilstand) {
+        let forste: Bool = sisteSlurker < 0
+        let tur: Bool = Self.minTur(t)
+        if tur && !varMinTur && !forste { Lyd.spill("tur") }
+        varMinTur = tur
+        var fase: String = ""
+        var konge: Bool = false
+        if let s = t.spill, s != .null {
+            fase = (s["type"]?.tekst ?? "") + ":" + (s["fase"]?.tekst ?? "") + ":\(Int(s["i"]?.tall ?? 0))"
+            konge = s["type"]?.tekst == "quiz" && s["nyKonge"] != nil && s["nyKonge"] != .null && s["nyKonge"] != .bool(false)
+        }
+        let avslort: [String] = ["nyhetsrunden:svar", "quiz:svar", "mest:resultat", "forraeder:avslort", "tosannheter:avslort"]
+        if !forste, fase != sisteFase, avslort.contains(where: { fase.hasPrefix($0) }) { Lyd.spill(konge ? "fanfare" : "svar") }
+        sisteFase = fase
+        let slurker: Int = t.spiller(t.meg)?.slurker ?? 0
+        let nye: Int = slurker - sisteSlurker
+        if !forste, nye > 0, nye < 60 {
+            Lyd.spill("slurk")
+            Haptikk.melding(.warning)
+            let alkoholfri: Bool = t.raa["alkoholfri"]?.bool == true
+            let hva: String = alkoholfri ? (nye == 1 ? T("straffepoeng", "point") : T("straffepoeng", "points")) : (nye == 1 ? T("slurk", "sip") : T("slurker", "sips"))
+            SkallViewController.delt?.visToast((alkoholfri ? T("⚠️ STRAFFEPOENG! ", "⚠️ PENALTY! ") : T("🍺 DRIKK! ", "🍺 DRINK! ")) + "\(nye) " + hva)
+        }
+        sisteSlurker = slurker
+    }
+
+    private func oppdater(_ t: RomTilstand) {
+        guard aktiv else { return }
+        lobby.sett(t, leker: rom.leker, lang: rom.lang)
+        lyder(t)
+        // Kortet som står på skjermen er sett
+        if let s = t.spill, s["type"]?.tekst == "kort", let lek = s["lek"]?.tekst, let id = s["kort"]?["id"]?.tekst { SetteKort.merk(lek, id) }
+        // «Del ut N» i toppen av lekene, og skjermen holdes våken bare mens en lek pågår
+        Utdeling.delt.tekst = T("Del ut", "Hand out")
+        let gi: Int = t.spiller(t.meg)?.gi ?? 0
+        if Utdeling.delt.n != gi { Utdeling.delt.n = gi }
+        let iLek: Bool = t.spill != nil && t.spill != .null
+        if UIApplication.shared.isIdleTimerDisabled != iLek { UIApplication.shared.isIdleTimerDisabled = iLek }
+        let hva: String = Self.skjerm(for: t, ringSkjult: ringSkjult)
+        let lek: String = t.spill?["lek"]?.tekst ?? t.spill?["type"]?.tekst ?? ""
+        // Oppsummeringen tegnes på nytt når tallene endrer seg (noen går, kvelden avsluttes en gang til)
+        let nokkel: String = hva == "slutt" ? "slutt|\(t.versjon)" : hva + "|" + lek
+        guard nokkel != sistNokkel else { return }
+        sistNokkel = nokkel
+        var d: [String: Any] = hva == "slutt" ? sluttData(t) : [:]
+        d["naa"] = NSNumber(value: t.naa)
+        if let m = rom.meg {
+            let plass: [String: Any] = ["kode": rom.kode, "id": m.id, "pollett": m.pollett, "lang": rom.lang]
+            d["rom"] = plass
+        }
+        // «Slik spiller dere» når en lek starter (ReglerArk)
+        for (k, v) in reglerData(t) { d[k] = v }
+        SjekkLogg.skriv("romstyring: \(nokkel)")
+        vis?(hva, d)
+    }
+
+    /// Kveldens oppsummering (sluttData i rom.js): tallene, kåringene fra serveren og slurketavla. Gjengens lovbok og
+    /// garderoben hører til gjengkvelder og kontoen, som nettsiden fortsatt åpner.
+    private func sluttData(_ t: RomTilstand) -> [String: Any] {
+        let hoder: [String: [String: String]] = FigurTegner.hoder(t)
+        var sumSlurker: Int = 0
+        var sumSendt: Int = 0
+        for p in t.raa["spillere"]?.liste ?? [] {
+            sumSlurker += Int(p["slurker"]?.tall ?? 0)
+            sumSendt += Int(p["sendt"]?.tall ?? 0)
+        }
+        // Lekene i kveld, med ×N for dem som ble spilt flere ganger
+        var antall: [String: Int] = [:]
+        var rekke: [String] = []
+        for x in t.raa["historikk"]?.liste ?? [] {
+            guard let n = x.tekst, !n.isEmpty else { continue }
+            if antall[n] == nil { rekke.append(n) }
+            antall[n, default: 0] += 1
+        }
+        var leker: [String] = []
+        for n in rekke {
+            let ganger: Int = antall[n] ?? 1
+            leker.append(ganger > 1 ? n + " ×\(ganger)" : n)
+        }
+        let ferdig: Double = t.raa["ferdig"]?.tall ?? t.naa
+        let laget: Double = t.raa["laget"]?.tall ?? ferdig
+        let minutter: Int = max(1, Int(((ferdig - laget) / 60000).rounded()))
+        let tid: String = minutter >= 60 ? "\(minutter / 60)" + T("t ", "h ") + "\(minutter % 60)m" : "\(minutter) min"
+        let f = DateFormatter()
+        f.locale = Locale(identifier: rom.lang == "en" ? "en_GB" : "nb_NO")
+        f.setLocalizedDateFormatFromTemplate("EEEEdMMMM")
+        let dag: String = f.string(from: Date(timeIntervalSince1970: ferdig / 1000))
+        var kaaring: [[String: Any]] = []
+        for x in t.raa["kaaringer"]?.liste ?? [] {
+            let rad: [String: Any] = ["ikon": x["ikon"]?.tekst ?? "", "tittel": x["tittel"]?.tekst ?? "", "navn": x["navn"]?.tekst ?? "", "tall": x["tall"]?.tekst ?? ""]
+            kaaring.append(rad)
+        }
+        var rangert: [[String: Any]] = []
+        for p in t.spillere.sorted(by: { $0.slurker > $1.slurker }) {
+            let rad: [String: Any] = ["id": p.id, "navn": p.navn, "slurker": p.slurker, "meg": p.id == t.meg, "png": hoder[p.id]?["n"] ?? ""]
+            rangert.append(rad)
+        }
+        let tall: [[String: Any]] = [
+            ["tall": "\(sumSlurker)", "tekst": T("slurker til sammen", "sips in total")],
+            ["tall": "\(leker.count)", "tekst": T("leker spilt", "games played")],
+            ["tall": "\(sumSendt)", "tekst": T("🍺 sendt", "🍺 sent")],
+            ["tall": tid, "tekst": T("i rommet", "in the room")],
+        ]
+        var d: [String: Any] = [:]
+        d["etikett"] = T("Kvelden er over", "The night is over")
+        d["tittel"] = T("Kveldens oppsummering", "Tonight’s recap")
+        d["dato"] = String(dag.prefix(1)).uppercased() + String(dag.dropFirst())
+        d["erVert"] = t.jegErVert
+        d["tall"] = tall
+        d["kaaring"] = kaaring
+        d["lekerTekst"] = leker.isEmpty ? "" : T("Dere spilte: ", "You played: ") + leker.joined(separator: ", ")
+        d["tavleTittel"] = T("Slurketavla", "Sip board")
+        d["rangert"] = rangert
+        d["del"] = T("Del kvelden", "Share the night")
+        d["fortsett"] = t.jegErVert ? T("Fortsett kvelden", "Keep the night going") : ""
+        d["forlat"] = T("Forlat rommet", "Leave the room")
+        return d
+    }
+
+    /// Deler kvelden som tekst (story-bildet tegnes fortsatt bare av nettsiden)
+    private func delKvelden() {
+        guard let t = rom.tilstand else { return }
+        var sum: Int = 0
+        for p in t.spillere { sum += p.slurker }
+        let leker: Int = t.raa["historikk"]?.liste?.count ?? 0
+        let tekst: String = T("Vors med mittvors: \(leker) leker og \(sum) slurker 🍻", "Pre-drinks with mittvors: \(leker) games and \(sum) sips 🍻")
+        SkallViewController.delt?.del(tekst: tekst, url: "https://mittvors.no")
+    }
+
+    /// Reglene til leken som pågår, slik ReglerArk vil ha dem (tom uten lek eller uten regler)
+    private func reglerData(_ t: RomTilstand) -> [String: Any] {
+        guard let s = t.spill, s != .null else { return [:] }
+        let regler: [String] = Regler.liste(s, engelsk: rom.lang == "en")
+        guard !regler.isEmpty else { return [:] }
+        let lek: String = s["lek"]?.tekst ?? s["type"]?.tekst ?? ""
+        var navn: String = s["navn"]?.tekst ?? ""
+        for x in rom.leker?.liste ?? [] where x["id"]?.tekst == lek { navn = x["navn"]?.tekst ?? navn }
+        let d: [String: Any] = ["regler": regler, "lekNokkel": lek, "lekNavn": navn,
+                                "reglerTittel": T("Slik spiller dere", "How to play"), "reglerKnapp": T("Vi er klare", "We’re ready")]
+        return d
+    }
+
+    /// Ring of Fire: kortet for trekk `nr` er lagt bort
+    func ringLukket(_ nr: Int) {
+        ringSkjult = nr
+        if let t = rom.tilstand { oppdater(t) }
+    }
+
+    // MARK: Rommets egne knapper
+
+    func trykk(_ g: String, _ attrs: [String: String] = [:]) {
+        switch g {
+        case "mer-ark": visMer()
+        case "stua-ark": visArk(RomStuaArk(m: lobby))
+        case "del-ut", "send-velg": visDelUt()
+        case "del": inviter()
+        case "del-kveld": delKvelden()
+        case "fortsett-kvelden":
+            let h: [String: Any] = ["handling": "fortsett-kvelden"]
+            gjor(h)
+        case "forlat": spoer(T("Forlate rommet?", "Leave the room?"), T("Forlat", "Leave")) { [weak self] in self?.forlat() }
+        default: SjekkLogg.skriv("romstyring: «\(g)» har ingen native knapp ennå")
+        }
+    }
+
+    func inviter() {
+        guard !rom.kode.isEmpty else { return }
+        let tekst: String = T("Bli med på mittvors! Kode: ", "Join me on mittvors! Code: ") + rom.kode
+        SkallViewController.delt?.del(tekst: tekst, url: "https://mittvors.no/" + rom.kode)
+    }
+
+    /// Sender en handling til rommet og sier fra nederst på skjermen om den ikke gikk
+    private func gjor(_ handling: [String: Any]) {
+        Task {
+            do { _ = try await rom.gjor(handling) }
+            catch {
+                Haptikk.melding(.error)
+                let grunn: String = (error as? RomFeil)?.melding ?? T("Det gikk ikke.", "That didn’t work.")
+                SkallViewController.delt?.visToast(grunn)
+            }
+        }
+    }
+
+    /// Mer: lyd, inviter, og vertens valg (avslutt leken / kvelden) – iPhonens egen meny
+    private func visMer() {
+        guard let s = SkallViewController.delt, let t = rom.tilstand else { return }
+        let a = UIAlertController(title: T("Rom ", "Room ") + rom.kode, message: nil, preferredStyle: .actionSheet)
+        let lydTekst: String = Lyd.paa ? T("Slå av lyden", "Turn sound off") : T("Slå på lyden", "Turn sound on")
+        a.addAction(UIAlertAction(title: lydTekst, style: .default) { _ in Lyd.paa.toggle() })
+        a.addAction(UIAlertAction(title: T("Inviter", "Invite"), style: .default) { [weak self] _ in self?.inviter() })
+        let iLek: Bool = t.spill != nil && t.spill != .null
+        let regler: [String: Any] = reglerData(t)
+        if !regler.isEmpty {
+            a.addAction(UIAlertAction(title: T("Slik spiller dere", "How to play"), style: .default) { _ in
+                SkallViewController.delt?.visReglerFraRom(regler)
+            })
+        }
+        if t.jegErVert {
+            if iLek {
+                a.addAction(UIAlertAction(title: T("Avslutt leken", "End the game"), style: .default) { [weak self] _ in
+                    let h: [String: Any] = ["handling": "avslutt"]
+                    self?.gjor(h)
+                })
+            }
+            a.addAction(UIAlertAction(title: T("Avslutt kvelden", "End the night"), style: .default) { [weak self] _ in
+                guard let hva = self else { return }
+                hva.spoer(hva.T("Avslutte kvelden for alle?", "End the night for everyone?"), hva.T("Avslutt kvelden", "End the night")) {
+                    let h: [String: Any] = ["handling": "avslutt-kvelden"]
+                    hva.gjor(h)
+                }
+            })
+        }
+        a.addAction(UIAlertAction(title: T("Forlat rommet", "Leave the room"), style: .destructive) { [weak self] _ in
+            guard let hva = self else { return }
+            hva.spoer(hva.T("Forlate rommet?", "Leave the room?"), hva.T("Forlat", "Leave")) { hva.forlat() }
+        })
+        a.addAction(UIAlertAction(title: T("Avbryt", "Cancel"), style: .cancel))
+        a.popoverPresentationController?.sourceView = s.view
+        a.popoverPresentationController?.sourceRect = CGRect(x: s.view.bounds.maxX - 40, y: 60, width: 1, height: 1)
+        Haptikk.valg()
+        (s.presentedViewController ?? s).present(a, animated: true)
+    }
+
+    /// Ett spørsmål før noe som ikke kan angres
+    private func spoer(_ tittel: String, _ ja: String, _ gjor: @escaping @MainActor () -> Void) {
+        guard let s = SkallViewController.delt else { return }
+        let a = UIAlertController(title: tittel, message: nil, preferredStyle: .alert)
+        a.addAction(UIAlertAction(title: T("Avbryt", "Cancel"), style: .cancel))
+        a.addAction(UIAlertAction(title: ja, style: .destructive) { _ in MainActor.assumeIsolated { gjor() } })
+        (s.presentedViewController ?? s).present(a, animated: true)
+    }
+
+    private func visDelUt() {
+        guard let t = rom.tilstand else { return }
+        let gi: Int = t.spiller(t.meg)?.gi ?? 0
+        guard gi > 0 else { return }
+        let andre: [RomFolk] = lobby.folk.filter { !$0.meg }
+        visArk(DelUtArk(folk: andre, gi: gi, engelsk: rom.lang == "en") { [weak self] fordeling in
+            var liste: [[String: Any]] = []
+            for (id, n) in fordeling where n > 0 { liste.append(["id": id, "n": n]) }
+            self?.ark?.dismiss(animated: true)
+            guard !liste.isEmpty else { return }
+            Lyd.spill("slurk")
+            let h: [String: Any] = ["handling": "del-ut", "liste": liste]
+            self?.gjor(h)
+        })
+    }
+
+    private func visArk<V: View>(_ innhold: V) {
+        guard let s = SkallViewController.delt else { return }
+        let h = UIHostingController(rootView: innhold)
+        if let sp = h.sheetPresentationController {
+            sp.detents = [.medium(), .large()]
+            sp.prefersGrabberVisible = true
+        }
+        ark = h
+        Haptikk.valg()
+        (s.presentedViewController ?? s).present(h, animated: true)
+    }
+}
+
+// MARK: - Lobbyen
+
+/// Lobbyen når appen eier rommet: romkoden og «Inviter» øverst, alle som er her, og lekene verten kan starte.
+/// (Stua med figurene som går rundt er fortsatt nettsidens – her står de på rekke til stua er tegnet i appen.)
+struct RomLobbySkjerm: View {
+    var m: RomLobbyModell
+
+    var body: some View {
+        VStack(spacing: 0) {
+            topp.padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 10)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    folk
+                    if m.venter {
+                        beskjed(m.T("Venter på å bli sluppet inn", "Waiting to be let in"))
+                    } else {
+                        if m.ferdig { beskjed(m.T("Kvelden er over – takk for i kveld!", "The night is over – thanks for tonight!")) }
+                        if m.erVert { leker } else if !m.ferdig { beskjed(m.vertNavn + m.T(" velger lek", " is picking a game")) }
+                    }
+                    if !m.feil.isEmpty {
+                        Text(m.feil).font(.archivo(14, vekt: 700)).foregroundColor(Tema.rust).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Button(action: { RomStyring.delt.trykk("forlat") }) {
+                        Text(m.T("Forlat rommet", "Leave the room")).font(.archivo(14, vekt: 700)).underline().opacity(0.7)
+                    }
+                    .buttonStyle(.plain).frame(maxWidth: .infinity).padding(.top, 6)
+                    .accessibilityIdentifier("forlat")
+                }
+                .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 30)
+            }
+        }
+        .background(Tema.papir.ignoresSafeArea())
+        .foregroundColor(Tema.blekk)
+    }
+
+    private var topp: some View {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(m.T("Romkode", "Room code").uppercased()).font(.archivo(11, vekt: 900)).opacity(0.6)
+                Text(m.kode).font(.archivo(34, vekt: 900)).tracking(3)
+                    .padding(.horizontal, 10).padding(.vertical, 2)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Tema.gul)).foregroundColor(Tema.morkBlekk)
+                    .accessibilityIdentifier("romkode")
+                Text(m.folk.count == 1 ? m.T("Bare du så langt", "Just you so far") : "\(m.folk.count)" + m.T(" i rommet", " in the room"))
+                    .font(.archivo(13, vekt: 700)).opacity(0.75).padding(.top, 2)
+            }
+            Spacer()
+            Button(action: { RomStyring.delt.inviter() }) {
+                HStack(spacing: 6) {
+                    Image(systemName: "square.and.arrow.up").font(.system(size: 15, weight: .bold))
+                    Text(m.T("Inviter", "Invite").uppercased()).font(.archivo(15, vekt: 900))
+                }
+                .padding(.horizontal, 16).frame(height: 48).foregroundColor(Tema.morkBlekk)
+                .background(ZStack {
+                    RoundedRectangle(cornerRadius: 12).fill(Tema.morkBlekk).offset(x: 3, y: 3)
+                    RoundedRectangle(cornerRadius: 12).fill(Tema.gul)
+                    RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 2.5)
+                })
+            }
+            .buttonStyle(.plain)
+            Button(action: { RomStyring.delt.trykk("mer-ark") }) {
+                Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).frame(width: 44, height: 48)
+            }
+            .buttonStyle(.plain).accessibilityLabel(m.T("Mer", "More"))
+        }
+    }
+
+    /// Alle i rommet: hode og navn, så mange per linje som får plass
+    private var folk: some View {
+        LazyVGrid(columns: benkKolonner(76, avstand: 8), alignment: .leading, spacing: 10) {
+            ForEach(m.folk) { p in
+                VStack(spacing: 2) {
+                    Figur(p.png, 58)
+                    Text(p.navn).font(.archivo(12, vekt: 800)).lineLimit(1).minimumScaleFactor(0.7)
+                    if p.vert { Text(m.T("VERT", "HOST")).font(.archivo(9, vekt: 900)).foregroundColor(Tema.rust) }
+                }
+                .frame(width: 76)
+            }
+        }
+    }
+
+    private func beskjed(_ tekst: String) -> some View {
+        Text(tekst).font(.archivo(20, vekt: 900)).multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity).padding(.vertical, 14)
+    }
+
+    private var leker: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(m.T("Velg lek", "Pick a game").uppercased()).font(.archivo(12, vekt: 900)).opacity(0.6)
+            ForEach(m.leker) { l in lekKort(l) }
+        }
+    }
+
+    private func lekKort(_ l: RomLek) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text(l.navn).font(.archivo(19, vekt: 900)).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                if l.pluss { merke("PLUSS") }
+                if l.test { merke("TEST") }
+            }
+            if !l.om.isEmpty {
+                Text(l.om).font(.archivo(14, vekt: 500)).opacity(0.8).fixedSize(horizontal: false, vertical: true)
+            }
+            startKnapp(l)
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Tema.kort))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.blekk, lineWidth: 2.5))
+    }
+
+    private func merke(_ t: String) -> some View {
+        Text(t).font(.archivo(10, vekt: 900)).padding(.horizontal, 7).padding(.vertical, 3)
+            .background(Capsule().fill(Tema.gul)).foregroundColor(Tema.morkBlekk)
+    }
+
+    /// Start – med flere varianter (snill/drøy, uke, tiår) velger verten i en meny først
+    @ViewBuilder private func startKnapp(_ l: RomLek) -> some View {
+        if l.moduser.count > 1 {
+            Menu {
+                ForEach(l.moduser) { modus in
+                    Button(modus.t) { m.start(l, modus: modus.v) }
+                }
+            } label: { startEtikett(l) }
+            .accessibilityIdentifier("start-" + l.id)
+        } else {
+            Button(action: { m.start(l, modus: l.moduser.first?.v ?? "*") }) { startEtikett(l) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("start-" + l.id)
+        }
+    }
+
+    private func startEtikett(_ l: RomLek) -> some View {
+        HStack(spacing: 8) {
+            if m.travel == l.id { ProgressView().tint(Tema.morkBlekk) }
+            Text(m.T("Start", "Start").uppercased()).font(.archivo(15, vekt: 900))
+        }
+        .frame(maxWidth: .infinity).frame(height: 46).foregroundColor(Tema.morkBlekk)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Tema.gul))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 2.5))
+        .opacity(m.travel.isEmpty || m.travel == l.id ? 1 : 0.5)
+    }
+}
+
+// MARK: - Stua (hvem er her, og slurkene) og Del ut
+
+struct RomStuaArk: View {
+    var m: RomLobbyModell
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(m.T("Stua", "The living room")).font(.archivo(24, vekt: 900)).padding(.top, 22)
+                ForEach(m.folk) { p in
+                    HStack(spacing: 10) {
+                        Figur(p.png, 44)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(p.navn + (p.meg ? m.T(" (deg)", " (you)") : "")).font(.archivo(16, vekt: 800)).lineLimit(1)
+                            if p.vert { Text(m.T("Vert", "Host")).font(.archivo(11, vekt: 800)).foregroundColor(Tema.rust) }
+                        }
+                        Spacer()
+                        Text("\(p.slurker)").font(.archivo(20, vekt: 900))
+                        Text(p.slurker == 1 ? m.T("slurk", "sip") : m.T("slurker", "sips")).font(.archivo(12, vekt: 700)).opacity(0.7)
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+            .padding(.horizontal, 18).padding(.bottom, 24)
+        }
+        .background(Tema.papir.ignoresSafeArea())
+        .foregroundColor(Tema.blekk)
+    }
+}
+
+/// Del ut slurkene du har fått: pluss og minus per person, til du har delt ut det du vil
+struct DelUtArk: View {
+    let folk: [RomFolk]
+    let gi: Int
+    let engelsk: Bool
+    let send: ([String: Int]) -> Void
+    @State private var n: [String: Int] = [:]
+
+    private var sum: Int { n.values.reduce(0, +) }
+    private func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(T("Del ut", "Hand out")).font(.archivo(24, vekt: 900)).padding(.top, 22)
+            Text("\(gi - sum)" + T(" igjen å dele ut", " left to hand out")).font(.archivo(14, vekt: 700)).opacity(0.75)
+            ScrollView {
+                VStack(spacing: 8) {
+                    ForEach(folk) { p in
+                        HStack(spacing: 10) {
+                            Figur(p.png, 40)
+                            Text(p.navn).font(.archivo(16, vekt: 800)).lineLimit(1)
+                            Spacer()
+                            rund("minus", paa: (n[p.id] ?? 0) > 0) { n[p.id] = max(0, (n[p.id] ?? 0) - 1) }
+                            Text("\(n[p.id] ?? 0)").font(.archivo(20, vekt: 900)).frame(minWidth: 28)
+                            rund("plus", paa: sum < gi) { n[p.id] = (n[p.id] ?? 0) + 1 }
+                        }
+                    }
+                }
+            }
+            Button(action: { send(n) }) {
+                Text(sum == 0 ? T("Velg hvem som skal drikke", "Choose who drinks") : T("Send ", "Send ") + "\(sum)")
+                    .font(.archivo(16, vekt: 900)).frame(maxWidth: .infinity).frame(height: 50).foregroundColor(Tema.morkBlekk)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Tema.gul))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 2.5))
+            }
+            .buttonStyle(.plain).disabled(sum == 0).opacity(sum == 0 ? 0.5 : 1)
+            .accessibilityIdentifier("del-ut-send")
+        }
+        .padding(.horizontal, 18).padding(.bottom, 18)
+        .background(Tema.papir.ignoresSafeArea())
+        .foregroundColor(Tema.blekk)
+    }
+
+    private func rund(_ symbol: String, paa: Bool, _ gjor: @escaping () -> Void) -> some View {
+        Button(action: { Haptikk.trykk(); gjor() }) {
+            Image(systemName: symbol).font(.system(size: 15, weight: .bold)).frame(width: 40, height: 40)
+                .background(Circle().fill(Tema.kort)).overlay(Circle().stroke(Tema.blekk, lineWidth: 2))
+        }
+        .buttonStyle(.plain).disabled(!paa).opacity(paa ? 1 : 0.35)
+    }
+}
