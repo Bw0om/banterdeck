@@ -1,4 +1,4 @@
-import { FARGBAR } from '../lib/pynt.js';
+import { FARGBAR, KROPPER } from '../lib/pynt.js';
 // Stua: en isometrisk stue tegnet med tykk strek (se DESIGN.md). Brukes på forsiden, i rommet og på TV-en.
 // - Folk går inn døra når de blir med, kan dras rundt og rusler litt rundt av seg selv.
 // - Påskeegg: lampa kan slås av og på, TV-en roper SKÅL, den som dras til døra vil ikke gå,
@@ -189,17 +189,37 @@ function pyntHtml(pynt) {
   });
   return ut;
 }
+/** Kroppen under hodet: beina og overdelen. Jente: kjole med liv og skjørt, bare bein og sko. Gutt: brede skuldre som
+    smalner mot hofta, og bukser. Uten valg: den runde genseren figurene alltid har hatt (nøytral). Skuldrene sitter
+    samme sted i alle tre, så armene og bevegelsene er like. */
+function kroppHtml(p) {
+  if (p.kropp === 'jente') return {
+    ben: [-8, 3].map((x) => `<rect x="${x}" y="-13" width="5" height="11" fill="${p.hud}" stroke="${B}" stroke-width="2"/><rect x="${x - 2}" y="-4" width="9" height="4" rx="2" fill="${B}"/>`).join(''),
+    overdel: `<path d="M-10 -42h20q4 0 4 4l-2.5 10 6.5 15q1.2 3-2 3h-32q-3.2 0-2-3l6.5-15-2.5-10q0-4 4-4z" fill="${p.topp}" stroke="${B}" stroke-width="3" stroke-linejoin="round"/><path d="M-11.5 -28h23" stroke="${B}" stroke-width="2.2" stroke-linecap="round"/>`,
+  };
+  if (p.kropp === 'gutt') return {
+    ben: `<rect x="-11" y="-16" width="9" height="16" rx="2" fill="${B}"/><rect x="2" y="-16" width="9" height="16" rx="2" fill="${B}"/>`,
+    overdel: `<path d="M-13 -43h26q4 0 4 4.5l-2.5 22.5q-.4 4-4.5 4h-20q-4.1 0-4.5-4l-2.5-22.5q0-4.5 4-4.5z" fill="${p.topp}" stroke="${B}" stroke-width="3" stroke-linejoin="round"/>`,
+  };
+  return {
+    ben: `<rect x="-10" y="-15" width="7" height="15" rx="2" fill="${B}"/><rect x="3" y="-15" width="7" height="15" rx="2" fill="${B}"/>`,
+    overdel: `<rect x="-14" y="-42" width="28" height="30" rx="9" fill="${p.topp}" stroke="${B}" stroke-width="3"/>`,
+  };
+}
+/** Øyevipper (jente): to korte streker ytterst på hvert øye */
+const VIPPER = `<path class="vipper" d="M-7.3 -58.4l-2.3-1.5M-5.9 -59.3l-1-2.4M7.3 -58.4l2.3-1.5M5.9 -59.3l1-2.4" fill="none" stroke="${B}" stroke-width="1.3" stroke-linecap="round"/>`;
 export function figurHtml(p, pynt) {
   p = medValg(p, pynt);
+  const kr = kroppHtml(p);
   const venn = pynt && pynt.venn && PYNT_SVG[pynt.venn] ? `<g class="venn venn-${pynt.venn}" transform="translate(23,0)">${PYNT_SVG[pynt.venn]}</g>` : '';
   const foran = pynt && pynt.venn === 'idapanda';
   const arm = (x, dir) => `<path d="M0 0L${12 * dir} -26" stroke="${p.topp}" stroke-width="7" stroke-linecap="round"/>`;
   // .beveg bæres av bevegelsene (skål, hopp, dans …), .pust av pusten. Armene ligger med skulderen i hjørnet av boksen sin,
   // så transform-origin kan settes der. Øyne og munn finnes i flere utgaver – bare én er synlig om gangen.
   return `<ellipse class="skygge" cx="0" cy="0" rx="16" ry="5" fill="${B}" opacity=".22"/>${foran ? '' : venn}<g class="kropp"><g class="beveg"><g class="pust">` +
-    `<rect x="-10" y="-15" width="7" height="15" rx="2" fill="${B}"/><rect x="3" y="-15" width="7" height="15" rx="2" fill="${B}"/>` +
+    kr.ben +
     `<g class="gitar"><path d="M-22 -24L18 -40" stroke="#7A4A2A" stroke-width="4" stroke-linecap="round"/><ellipse cx="-14" cy="-24" rx="9" ry="7" fill="#FF5B1F" stroke="${B}" stroke-width="2.5"/></g>` +
-    `<rect x="-14" y="-42" width="28" height="30" rx="9" fill="${p.topp}" stroke="${B}" stroke-width="3"/>` +
+    kr.overdel +
     `<rect x="7" y="-34" width="10" height="15" rx="2.5" fill="${B}"/><rect x="9" y="-32" width="6" height="9" rx="1" fill="#FFE07A"/>` +
     `<g class="tlf"><rect x="-8" y="-40" width="16" height="10" rx="2" fill="${B}"/><rect x="-6" y="-38" width="12" height="6" rx="1" fill="#7CC6FE"/></g>` +
     `<g class="arm-v"><g transform="translate(-10,-36)">${arm(0, -1)}<circle cx="-12" cy="-27" r="4.5" fill="${p.hud}" stroke="${B}" stroke-width="2.5"/><path class="horn" d="M-15 -28v-8M-9 -28v-8" stroke="${B}" stroke-width="3" stroke-linecap="round"/></g></g>` +
@@ -208,7 +228,7 @@ export function figurHtml(p, pynt) {
     `<circle cx="-9" cy="-51" r="3" fill="#FF5B1F" opacity=".35"/><circle cx="9" cy="-51" r="3" fill="#FF5B1F" opacity=".35"/>` +
     `<g class="rodme"><ellipse cx="-9" cy="-50" rx="5" ry="3" fill="#FF3B5C" opacity=".7"/><ellipse cx="9" cy="-50" rx="5" ry="3" fill="#FF3B5C" opacity=".7"/></g>` +
     haarHtml(p, pynt) + skjeggHtml(p) +
-    `<g class="oyne"><g class="oyne-v"><g class="pupiller">${OYNE[p.oyne]}</g></g>` +
+    `<g class="oyne"><g class="oyne-v"><g class="pupiller">${OYNE[p.oyne]}</g>${p.kropp === 'jente' && p.oyne !== 'glad' ? VIPPER : ''}</g>` +
     `<g class="oyne-g"><path d="M-7.5 -56q2.5-3.5 5 0M2.5 -56q2.5-3.5 5 0" fill="none" stroke="${B}" stroke-width="2.4" stroke-linecap="round"/></g>` +
     `<g class="oyne-h"><path d="M-5 -54.5l-3-3a1.8 1.8 0 0 1 3-2a1.8 1.8 0 0 1 3 2zM5 -54.5l-3-3a1.8 1.8 0 0 1 3-2a1.8 1.8 0 0 1 3 2z" fill="#FF3B5C" stroke="${B}" stroke-width="1.2"/></g>` +
     `<g class="oyne-s"><path d="M-8 -57a3 3 0 1 0 3-3a2 2 0 1 0 1.5 2M2 -57a3 3 0 1 0 3-3a2 2 0 1 0 1.5 2" fill="none" stroke="${B}" stroke-width="1.6"/></g></g>` +
@@ -259,6 +279,15 @@ const HODE_MUNN = {
   flat: `<path d="M-5 15q5-2 10 0" fill="none" stroke="${B}" stroke-width="2.6" stroke-linecap="round"/>`,
   oi: `<ellipse cx="0" cy="16" rx="4.5" ry="5.5" fill="${B}"/><ellipse cx="0" cy="18" rx="2.5" ry="2" fill="#FF5B1F"/>`,
 };
+/** Skuldrene under hodet ({t} = fargen på overdelen): smale og skrå (jente), brede og rette (gutt), runde (nøytral) */
+const HODE_SKULDRE = {
+  '': `<path d="M-27 50q1-26 27-26t27 26z" fill="{t}" stroke="${B}" stroke-width="3" stroke-linejoin="round"/>`,
+  jente: `<path d="M-22 50q0-25 22-25t22 25z" fill="{t}" stroke="${B}" stroke-width="3" stroke-linejoin="round"/>`,
+  gutt: `<path d="M-29 50v-12q0-13 13-14h32q13 1 13 14v12z" fill="{t}" stroke="${B}" stroke-width="3" stroke-linejoin="round"/>`,
+};
+/** Øyevipper (jente) og bryn (gutt) på de store hodene */
+const HODE_VIPPER = `<path d="M-13 .4l-3.4-2M-11.4 -1.6l-2.2-3.2M13 .4l3.4-2M11.4 -1.6l2.2-3.2" fill="none" stroke="${B}" stroke-width="2" stroke-linecap="round"/>`;
+const HODE_BRYN = `<path d="M-12.5 -6h8.5M4 -6h8.5" fill="none" stroke="${B}" stroke-width="2.6" stroke-linecap="round"/>`;
 /** Innholdet i et hode. uttrykk: 'vanlig' | 'oi' (store øyne, hevede bryn, åpen munn, svettedråpe) | 'flat' (litt flau munn). */
 export function hodeHtml(p, uttrykk) {
   const ALIAS = { sidebena: 'kort', quiff: 'kort', hanekam: 'kort', midtskill: 'kort', undercut: 'kort', mullet: 'lang', pannelugg: 'lang', langrett: 'lang', fletter: 'lang', tuer: 'bolle', afro: 'krus', langkrus: 'krus' };
@@ -266,12 +295,12 @@ export function hodeHtml(p, uttrykk) {
   const munn = oi ? HODE_MUNN.oi : uttrykk === 'flat' ? HODE_MUNN.flat : (HODE_MUNN[p.munn] || HODE_MUNN.smil);
   const ry = oi ? 8 : 6.5, r = oi ? 2.2 : 3.2;
   return (HODE_BAK[haar] || '').replace(/\{h\}/g, h) +
-    `<path d="M-27 50q1-26 27-26t27 26z" fill="${p.topp}" stroke="${B}" stroke-width="3" stroke-linejoin="round"/><path d="M-7 25q7 6 14 0" fill="none" stroke="${B}" stroke-width="2.6" stroke-linecap="round"/>` +
+    (HODE_SKULDRE[p.kropp] || HODE_SKULDRE['']).replace('{t}', p.topp) + `<path d="M-7 25q7 6 14 0" fill="none" stroke="${B}" stroke-width="2.6" stroke-linecap="round"/>` +
     `<circle cx="0" cy="0" r="22" fill="${p.hud}" stroke="${B}" stroke-width="3"/>` +
     HODE_HAAR[haar].replace(/\{h\}/g, h) +
     `<circle cx="-15" cy="9" r="4" fill="#FF9CC2" opacity=".8"/><circle cx="15" cy="9" r="4" fill="#FF9CC2" opacity=".8"/>` +
-    (oi ? `<path d="M-14 -7q6-4 11-1M3 -8q5-3 11 1" fill="none" stroke="${B}" stroke-width="2.4" stroke-linecap="round"/>` : '') +
-    `<g class="mv-lokk"><ellipse cx="-8" cy="4" rx="6" ry="${ry}" fill="#FFFFFF" stroke="${B}" stroke-width="2.5"/><ellipse cx="8" cy="4" rx="6" ry="${ry}" fill="#FFFFFF" stroke="${B}" stroke-width="2.5"/>` +
+    (oi ? `<path d="M-14 -7q6-4 11-1M3 -8q5-3 11 1" fill="none" stroke="${B}" stroke-width="2.4" stroke-linecap="round"/>` : p.kropp === 'gutt' ? HODE_BRYN : '') +
+    `<g class="mv-lokk">${p.kropp === 'jente' ? HODE_VIPPER : ''}<ellipse cx="-8" cy="4" rx="6" ry="${ry}" fill="#FFFFFF" stroke="${B}" stroke-width="2.5"/><ellipse cx="8" cy="4" rx="6" ry="${ry}" fill="#FFFFFF" stroke="${B}" stroke-width="2.5"/>` +
     `<g class="mv-pup"><circle cx="-8" cy="4" r="${r}" fill="${B}"/><circle cx="8" cy="4" r="${r}" fill="${B}"/><circle cx="-6.8" cy="2.6" r="1.1" fill="#FFFFFF"/><circle cx="9.2" cy="2.6" r="1.1" fill="#FFFFFF"/></g></g>` +
     munn + (oi ? `<path class="mv-svette" d="M25 -12q4 5 0 8q-4-3 0-8z" fill="#7CC6FE" stroke="${B}" stroke-width="2"/>` : '');
 }
@@ -286,20 +315,26 @@ const HAARF = [B, '#7A4A2A', '#FFD23F', '#FF5B1F', '#FF9CC2', '#63E2A8', '#E8C15
 const HAARTYPE = ['kort', 'lang', 'lue', 'krus', 'hestehale'];
 const OYETYPE = ['vanlig', 'glad', 'blunk', 'vanlig'];
 const MUNNTYPE = ['smil', 'glis', 'tunge', 'o', 'smil'];
+/** Frisyren en jente eller gutt får når hen ikke har valgt selv (id-en velger blant disse). Alle kan velge alle frisyrer. */
+const KROPP_HAAR = {
+  jente: ['lang', 'hestehale', 'pannelugg', 'langrett', 'fletter', 'bolle', 'tuer', 'langkrus'],
+  gutt: ['kort', 'sidebena', 'quiff', 'undercut', 'midtskill', 'krus', 'kort', 'sidebena'],
+};
 function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 /** Samme person ser lik ut på alle skjermer: utseendet regnes ut fra id-en. */
 export function utseende(id, pynt) {
   const h = hash(String(id)), v = (n, s) => (h >>> s) % n;
   let topp = TOPP[v(TOPP.length, 0)], har = HAARF[v(HAARF.length, 5)];
   if (har === topp) har = B;
-  return medValg({ topp, hud: HUD[v(HUD.length, 9)], h: har, haar: HAARTYPE[v(HAARTYPE.length, 13)], oyne: OYETYPE[v(OYETYPE.length, 17)], munn: MUNNTYPE[v(MUNNTYPE.length, 21)] }, pynt);
+  return medValg({ topp, hud: HUD[v(HUD.length, 9)], h: har, haar: HAARTYPE[v(HAARTYPE.length, 13)], nr: v(8, 13), oyne: OYETYPE[v(OYETYPE.length, 17)], munn: MUNNTYPE[v(MUNNTYPE.length, 21)] }, pynt);
 }
 /** Tabellene hodene bygges av – appen tegner de samme hodene selv (scripts/bygg-figur.mjs lager HodeData.swift av dem). */
-export const HODE_DATA = { blekk: B, bak: HODE_BAK, haar: HODE_HAAR, munn: HODE_MUNN, topp: TOPP, hud: HUD, haarfarge: HAARF, haartype: HAARTYPE, oyetype: OYETYPE, munntype: MUNNTYPE, valg: Object.keys(HAAR) };
+export const HODE_DATA = { blekk: B, bak: HODE_BAK, haar: HODE_HAAR, munn: HODE_MUNN, topp: TOPP, hud: HUD, haarfarge: HAARF, skuldre: HODE_SKULDRE, vipper: HODE_VIPPER, bryn: HODE_BRYN, kroppHaar: KROPP_HAAR, haartype: HAARTYPE, oyetype: OYETYPE, munntype: MUNNTYPE, valg: Object.keys(HAAR) };
 /** Frisyre og farger brukeren har valgt, oppå utseendet fra id-en. Trygt å kalle flere ganger. */
 export function medValg(p, pynt) {
   if (!pynt) return p;
   const ut = Object.assign({}, p);
+  if (KROPPER.includes(pynt.kropp)) { ut.kropp = pynt.kropp; ut.haar = KROPP_HAAR[pynt.kropp][(p.nr || 0) % 8]; }
   if (pynt.haar && (HAAR[pynt.haar] != null)) ut.haar = pynt.haar;
   if (pynt.fh) ut.h = pynt.fh;
   if (pynt.fhud) ut.hud = pynt.fhud;

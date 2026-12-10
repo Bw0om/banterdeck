@@ -99,6 +99,9 @@ export function kanBrukes(id, naa) { const p = AV_ID[id]; return !!p && (!p.seso
 /* Frisyre og farger: gratis fra start, ingenting å låse opp. Bare appens egne farger pluss naturlige hår- og hudtoner,
    så ingen figur ser fremmed ut i stua. Lagres i samme valg som pynten: haar, fh (hår), fhud, ftopp (genser), fhode (hatten). */
 export const FRISYRER = ['kort', 'sidebena', 'midtskill', 'quiff', 'undercut', 'hanekam', 'krus', 'snau', 'mullet', 'pannelugg', 'langrett', 'lang', 'fletter', 'tuer', 'hestehale', 'bolle', 'afro', 'langkrus'];
+/** Kroppen: jente eller gutt. Uten valg er figuren nøytral (verken kjole eller brede skuldre) – det er også valget
+    for den som ikke vil ha noen av delene. Gratis som frisyren. */
+export const KROPPER = ['jente', 'gutt'];
 /** Skjegg: gratis som frisyren. Tegnes i hårfargen. */
 export const SKJEGG = ['ingen', 'bart', 'stubb', 'fullskjegg'];
 export const FARGER = {
@@ -110,7 +113,7 @@ export const FARGER = {
 /** Hatter som kan farges, og fargen de er tegnet med (den byttes ut). Krone og glorie er alltid gull. */
 export const FARGBAR = { cowboyhatt: '#B9773F', topphatt: '#1C1B1F', hjelm: '#FFD23F', lue: '#63E2A8', partyhatt: '#FF5B1F', nisselue: '#E2363B', caps: '#5A8DEE', bottehatt: '#63E2A8', bandana: '#E2363B' };
 
-/** Rens et valg {hode, ansikt, bryst, venn, beveg, haar, fh, fhud, ftopp, fhode}: kjente id-er, i riktig slot, låst opp,
+/** Rens et valg {hode, ansikt, bryst, venn, beveg, haar, kropp, fh, fhud, ftopp, fhode}: kjente id-er, i riktig slot, låst opp,
     i sesong – og frisyre og farger bare fra listene over. */
 export function rensPynt(valg, laast, naa) {
   const ut = {};
@@ -121,6 +124,7 @@ export function rensPynt(valg, laast, naa) {
     if (p && p.slot === s && har.has(id) && kanBrukes(id, naa)) ut[s] = id;
   });
   if (FRISYRER.includes(valg.haar)) ut.haar = valg.haar;
+  if (KROPPER.includes(valg.kropp)) ut.kropp = valg.kropp;
   if (SKJEGG.includes(valg.skjegg) && valg.skjegg !== 'ingen') ut.skjegg = valg.skjegg;
   Object.keys(FARGER).forEach((k) => { if (FARGER[k].includes(valg[k])) ut[k] = valg[k]; });
   const rom = rensRom(valg.rom); if (rom) ut.rom = rom;

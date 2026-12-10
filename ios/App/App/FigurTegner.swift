@@ -10,6 +10,8 @@ struct FigurUtseende: Equatable {
     var haarfarge: String
     var frisyre: String
     var munn: String
+    /// «jente», «gutt» eller tom (nøytral)
+    var kropp: String = ""
 }
 
 @MainActor
@@ -38,6 +40,7 @@ enum FigurTegner {
         var u = FigurUtseende(topp: topp, hud: HodeData.hud[v(HodeData.hud.count, 9)], haarfarge: haarfarge,
                               frisyre: HodeData.haartype[v(HodeData.haartype.count, 13)], munn: HodeData.munntype[v(HodeData.munntype.count, 21)])
         if let p = pynt {
+            if let k = p["kropp"]?.tekst, let liste = HodeData.kroppHaar[k] { u.kropp = k; u.frisyre = liste[v(8, 13) % liste.count] }
             if let f = p["haar"]?.tekst, HodeData.valg.contains(f) { u.frisyre = f }
             if let f = p["fh"]?.tekst, !f.isEmpty { u.haarfarge = f }
             if let f = p["fhud"]?.tekst, !f.isEmpty { u.hud = f }
@@ -55,12 +58,14 @@ enum FigurTegner {
         let ry: String = oi ? "8" : "6.5"
         let r: String = oi ? "2.2" : "3.2"
         var s: String = (HodeData.bak[frisyre] ?? "").replacingOccurrences(of: "{h}", with: u.haarfarge)
-        s += "<path d=\"M-27 50q1-26 27-26t27 26z\" fill=\"\(u.topp)\" stroke=\"\(b)\" stroke-width=\"3\" stroke-linejoin=\"round\"/>"
+        s += (HodeData.skuldre[u.kropp] ?? HodeData.skuldre[""] ?? "").replacingOccurrences(of: "{t}", with: u.topp)
         s += "<path d=\"M-7 25q7 6 14 0\" fill=\"none\" stroke=\"\(b)\" stroke-width=\"2.6\" stroke-linecap=\"round\"/>"
         s += "<circle cx=\"0\" cy=\"0\" r=\"22\" fill=\"\(u.hud)\" stroke=\"\(b)\" stroke-width=\"3\"/>"
         s += (HodeData.haar[frisyre] ?? "").replacingOccurrences(of: "{h}", with: u.haarfarge)
         s += "<circle cx=\"-15\" cy=\"9\" r=\"4\" fill=\"#FF9CC2\" opacity=\".8\"/><circle cx=\"15\" cy=\"9\" r=\"4\" fill=\"#FF9CC2\" opacity=\".8\"/>"
         if oi { s += "<path d=\"M-14 -7q6-4 11-1M3 -8q5-3 11 1\" fill=\"none\" stroke=\"\(b)\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>" }
+        else if u.kropp == "gutt" { s += HodeData.bryn }
+        if u.kropp == "jente" { s += HodeData.vipper }
         s += "<ellipse cx=\"-8\" cy=\"4\" rx=\"6\" ry=\"\(ry)\" fill=\"#FFFFFF\" stroke=\"\(b)\" stroke-width=\"2.5\"/><ellipse cx=\"8\" cy=\"4\" rx=\"6\" ry=\"\(ry)\" fill=\"#FFFFFF\" stroke=\"\(b)\" stroke-width=\"2.5\"/>"
         s += "<circle cx=\"-8\" cy=\"4\" r=\"\(r)\" fill=\"\(b)\"/><circle cx=\"8\" cy=\"4\" r=\"\(r)\" fill=\"\(b)\"/><circle cx=\"-6.8\" cy=\"2.6\" r=\"1.1\" fill=\"#FFFFFF\"/><circle cx=\"9.2\" cy=\"2.6\" r=\"1.1\" fill=\"#FFFFFF\"/>"
         s += munn
@@ -71,7 +76,7 @@ enum FigurTegner {
     /// Hodet som PNG (base64, slik `Figur` og `Figurbilder` leser dem). `bredde` i punkter; bildet lages i dobbel oppløsning.
     static func png(_ id: String, pynt: JSONVerdi? = nil, uttrykk: String = "", bredde: CGFloat = 96) -> String {
         let u: FigurUtseende = utseende(id, pynt: pynt)
-        let nokkel: String = "\(u.topp)|\(u.hud)|\(u.haarfarge)|\(u.frisyre)|\(u.munn)|\(uttrykk)|\(Int(bredde))"
+        let nokkel: String = "\(u.topp)|\(u.hud)|\(u.haarfarge)|\(u.frisyre)|\(u.munn)|\(u.kropp)|\(uttrykk)|\(Int(bredde))"
         if let b = buffer[nokkel] { return b }
         let storrelse = CGSize(width: bredde, height: (bredde * rute.height / rute.width).rounded())
         let format = UIGraphicsImageRendererFormat()
@@ -109,6 +114,12 @@ enum FigurTegner {
             let u: FigurUtseende = utseende(id)
             let mitt: String = [u.topp, u.hud, u.haarfarge, u.frisyre, u.munn].joined(separator: "|")
             if mitt != fasit { feil.append("\(id): \(mitt) ≠ \(fasit)") }
+        }
+        for (nokkel, fasit) in HodeData.kroppProver {
+            let del: [String] = nokkel.components(separatedBy: "|")
+            guard del.count == 2 else { continue }
+            let mitt: String = utseende(del[0], pynt: .objekt(["kropp": .tekst(del[1])])).frisyre
+            if mitt != fasit { feil.append("\(nokkel): \(mitt) ≠ \(fasit)") }
         }
         let bytes: Int = Data(base64Encoded: png("Vert", uttrykk: "oi"))?.count ?? 0
         SjekkLogg.skriv("figur: utseende " + (feil.isEmpty ? "OK" : "FEIL " + feil.joined(separator: "; ")) + ", png \(bytes) byte" + (bytes > 500 ? "" : " FEIL"))

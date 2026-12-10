@@ -26,7 +26,7 @@ struct FigurData {
     let inne: Bool, kvelder: Int
     var valgt: [String: String], naa: [String: String]
     let slots: [(id: String, navn: String)]
-    let ting: [FigurTing], frisyrer: [FigurBilde], skjegg: [FigurBilde]
+    let ting: [FigurTing], frisyrer: [FigurBilde], skjegg: [FigurBilde], kropper: [FigurBilde]
     let farger: [String: [String]], fargenavn: [String: String], fargbar: [String: String]
     let konto: String, tekst: [String: String]
 
@@ -51,6 +51,7 @@ struct FigurData {
         }
         frisyrer = bilder(d["frisyrer"] as? [[String: Any]] ?? [])
         skjegg = bilder(d["skjegg"] as? [[String: Any]] ?? [])
+        kropper = bilder(d["kropper"] as? [[String: Any]] ?? [])
         farger = d["farger"] as? [String: [String]] ?? [:]
         fargenavn = d["fargenavn"] as? [String: String] ?? [:]
         fargbar = d["fargbar"] as? [String: String] ?? [:]
@@ -85,6 +86,9 @@ final class FigurModell {
                 if let nk = n[k] { d.naa[nk] = v }
             } else if let h = e["haar"] as? String {
                 d.valgt["haar"] = h; d.naa["haar"] = h
+            } else if let k = e["kropp"] as? String {
+                d.valgt["kropp"] = k.isEmpty ? nil : k
+                d.naa["kropp"] = k
             } else if let s = e["skjegg"] as? String {
                 if s == "ingen" { d.valgt["skjegg"] = nil } else { d.valgt["skjegg"] = s }
                 d.naa["skjegg"] = s
@@ -192,6 +196,13 @@ struct FigurArk: View {
         if m.slot == "laas" {
             laasOpp(d)
         } else if m.slot == "deg" {
+            // Jente, gutt eller nøytral: hele figuren i hver utgave (eldre nettside sender ikke lista – da vises ikke raden)
+            if !d.kropper.isEmpty {
+                etikett(d.t("figur"))
+                LazyVGrid(columns: kolonner, spacing: 10) {
+                    ForEach(d.kropper) { f in rute(bilde: f.bilde, navn: f.navn, paa: (d.naa["kropp"] ?? "") == f.id, laast: false) { m.velg(["kropp": f.id]) } }
+                }
+            }
             etikett(d.t("frisyre"))
             LazyVGrid(columns: kolonner, spacing: 10) {
                 ForEach(d.frisyrer) { f in rute(bilde: f.bilde, navn: nil, paa: d.naa["haar"] == f.id, laast: false) { m.velg(["haar": f.id]) } }

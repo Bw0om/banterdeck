@@ -4,7 +4,7 @@
 // Låste ting har hengelås; ett trykk viser hvordan du låser den opp – én linje, så forsvinner den.
 // Brukes både i rommet (arket «Figuren din») og på profilsiden, så de ser helt like ut.
 import { figurHtml, utseende, PYNT_SVG, BEVEG_SVG } from './stua.js';
-import { PYNT, sesong, FRISYRER, SKJEGG, FARGER, FARGBAR, synligPynt } from '../lib/pynt.js';
+import { PYNT, sesong, FRISYRER, SKJEGG, KROPPER, FARGER, FARGBAR, synligPynt } from '../lib/pynt.js';
 
 const SLOTS = ['hode', 'deg', 'ansikt', 'bryst', 'venn', 'beveg'];
 const NAVN = {
@@ -14,6 +14,7 @@ const NAVN = {
 const FARGENAVN = {
   fh: ['Hårfarge', 'Hair colour'], fhud: ['Hudtone', 'Skin tone'], ftopp: ['Farge på genseren', 'Top colour'], fhode: ['Farge på hatten', 'Hat colour'],
 };
+const KROPPNAVN = { jente: ['Jente', 'Girl'], gutt: ['Gutt', 'Boy'], '': ['Nøytral', 'Neutral'] };
 const SKJEGGNAVN = { ingen: ['Glattbarbert', 'Clean-shaven'], bart: ['Bart', 'Moustache'], stubb: ['Skjeggstubber', 'Stubble'], fullskjegg: ['Fullskjegg', 'Full beard'] };
 const FRISYRENAVN = { midtskill: ['Midtskill', 'Centre part'], undercut: ['Undercut', 'Undercut'], mullet: ['Mullet', 'Mullet'], kort: ['Kort', 'Short'], sidebena: ['Sidebena', 'Side part'], quiff: ['Quiff', 'Quiff'], hanekam: ['Hanekam', 'Mohawk'], krus: ['Krøller', 'Curls'], snau: ['Snau', 'Shaved'], pannelugg: ['Pannelugg', 'Bangs'], langrett: ['Langt rett', 'Long straight'], lang: ['Langt', 'Long'], fletter: ['Fletter', 'Braids'], tuer: ['Tuer', 'Space buns'], hestehale: ['Hestehale', 'Ponytail'], bolle: ['Bolle', 'Bun'], afro: ['Afro', 'Afro'], langkrus: ['Lange krøller', 'Long curls'] };
 // Hvor knappene sitter på figuren (prosent av figurboksen, viewBox -48 -100 96 106)
@@ -61,6 +62,14 @@ export function lagFigurVelger(rot, o) {
     }).join('') + '</div>';
   }
 
+  function kropper(p) {
+    // Hele figuren i hver utgave: jente, gutt og nøytral (uten valg)
+    return `<p class="fv-etikett">${T('Figur', 'Figure')}</p><div class="fv-rad" aria-label="${T('Figur', 'Figure')}">` + KROPPER.concat(['']).map((k) => {
+      const paa = (st.valgt.kropp || '') === k, valg = Object.assign({}, st.valgt, { kropp: k || null });
+      return `<button type="button" class="fv-valg fv-kropp${paa ? ' paa' : ''}" data-kropp="${k}" aria-pressed="${paa}">` +
+        `<svg class="figur" viewBox="-26 -88 52 90" aria-hidden="true">${figurHtml(utseende(o.nokkel, valg), {})}</svg><small>${KROPPNAVN[k][en ? 1 : 0]}</small></button>`;
+    }).join('') + '</div>';
+  }
   function skjegg(p) {
     return `<p class="fv-etikett">${T('Skjegg', 'Beard')}</p><div class="fv-rad" aria-label="${T('Skjegg', 'Beard')}">` + SKJEGG.map((k) => {
       const paa = (p.skjegg || 'ingen') === k;
@@ -81,7 +90,7 @@ export function lagFigurVelger(rot, o) {
     const lapp = st.lapp ? `<div class="fv-lapp inn" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v3a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/><path d="M12 12v4M9 20h6M12 16v4"/></svg><div><b>${esc(st.lapp.navn)}</b><span>${esc(st.lapp.tekst)}</span></div></div>` : '';
     let rad = '';
     if (st.slot === 'deg') {
-      rad = `<p class="fv-etikett">${T('Frisyre', 'Hairstyle')}</p>` + frisyrer(p) + prikker('fh', p.h) + prikker('fhud', p.hud) + skjegg(p);
+      rad = kropper(p) + `<p class="fv-etikett">${T('Frisyre', 'Hairstyle')}</p>` + frisyrer(p) + prikker('fh', p.h) + prikker('fhud', p.hud) + skjegg(p);
     } else if (st.slot) {
       const liste = synligPynt(st.laast).filter((x) => x.slot === st.slot);
       const ingen = st.slot === 'beveg' ? '' : `<button type="button" class="fv-valg${!st.valgt[st.slot] ? ' paa' : ''}" data-id="" aria-label="${T('Ingenting', 'Nothing')}" aria-pressed="${!st.valgt[st.slot]}"><svg viewBox="0 0 24 24" class="fv-ingen" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>`;
@@ -120,6 +129,8 @@ export function lagFigurVelger(rot, o) {
     if (pr) { st.valgt[pr.dataset.farge] = pr.dataset.verdi; endret(); return; }
     const fr = e.target.closest('.fv-frisyre');
     if (fr) { st.valgt.haar = fr.dataset.frisyre; endret(); return; }
+    const kr = e.target.closest('.fv-kropp');
+    if (kr) { if (kr.dataset.kropp) st.valgt.kropp = kr.dataset.kropp; else delete st.valgt.kropp; endret(); return; }
     const sk = e.target.closest('.fv-skjegg');
     if (sk) { if (sk.dataset.skjegg === 'ingen') delete st.valgt.skjegg; else st.valgt.skjegg = sk.dataset.skjegg; endret(); return; }
     const v = e.target.closest('.fv-valg'); if (!v || !st.slot) return;

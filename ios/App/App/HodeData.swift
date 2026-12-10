@@ -39,6 +39,16 @@ enum HodeData {
         "afro": "krus",
         "langkrus": "krus",
     ]
+    /// Skuldrene per kropp («» = nøytral, jente, gutt) med {t} der fargen på overdelen skal inn; vipper (jente) og bryn (gutt)
+    static let skuldre: [String: String] = [
+        "": "<path d=\"M-27 50q1-26 27-26t27 26z\" fill=\"{t}\" stroke=\"#16120F\" stroke-width=\"3\" stroke-linejoin=\"round\"/>",
+        "jente": "<path d=\"M-22 50q0-25 22-25t22 25z\" fill=\"{t}\" stroke=\"#16120F\" stroke-width=\"3\" stroke-linejoin=\"round\"/>",
+        "gutt": "<path d=\"M-29 50v-12q0-13 13-14h32q13 1 13 14v12z\" fill=\"{t}\" stroke=\"#16120F\" stroke-width=\"3\" stroke-linejoin=\"round\"/>",
+    ]
+    static let vipper: String = "<path d=\"M-13 .4l-3.4-2M-11.4 -1.6l-2.2-3.2M13 .4l3.4-2M11.4 -1.6l2.2-3.2\" fill=\"none\" stroke=\"#16120F\" stroke-width=\"2\" stroke-linecap=\"round\"/>"
+    static let bryn: String = "<path d=\"M-12.5 -6h8.5M4 -6h8.5\" fill=\"none\" stroke=\"#16120F\" stroke-width=\"2.6\" stroke-linecap=\"round\"/>"
+    /// Frisyrene en jente eller gutt får uten eget valg (id-en velger blant de åtte)
+    static let kroppHaar: [String: [String]] = ["jente": ["lang", "hestehale", "pannelugg", "langrett", "fletter", "bolle", "tuer", "langkrus"], "gutt": ["kort", "sidebena", "quiff", "undercut", "midtskill", "krus", "kort", "sidebena"]]
     static let topp: [String] = ["#FF5B1F", "#63E2A8", "#FFD23F", "#FF9CC2", "#FFF8EE", "#1C1B1F", "#5A8DEE"]
     static let hud: [String] = ["#F2C6A0", "#E9B48F", "#C98D63", "#8D5A3B", "#5E3A24"]
     static let haarfarge: [String] = ["#16120F", "#7A4A2A", "#FFD23F", "#FF5B1F", "#FF9CC2", "#63E2A8", "#E8C15C"]
@@ -54,5 +64,14 @@ enum HodeData {
         "747210864d79": "#FFD23F|#5E3A24|#FF5B1F|lang|smil",
         "f4302b288e93": "#63E2A8|#F2C6A0|#16120F|kort|o",
         "æøå": "#FFF8EE|#C98D63|#FF9CC2|kort|tunge",
+    ]
+    /// «id|kropp» → frisyre
+    static let kroppProver: [String: String] = [
+        "a|jente": "hestehale",
+        "a|gutt": "sidebena",
+        "Vert|jente": "fletter",
+        "Vert|gutt": "midtskill",
+        "747210864d79|jente": "tuer",
+        "747210864d79|gutt": "kort",
     ]
 }

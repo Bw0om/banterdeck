@@ -5,7 +5,7 @@
 import { lagStua, figurHtml, utseende, PYNT_SVG, BEVEG_SVG, hodeHtml, synkAnimasjoner } from './stua.js';
 import { lagFigurVelger, FV_NAVN, FV_FARGENAVN, FV_SKJEGGNAVN, FV_FRISYRENAVN, FV_BOKS } from './figurvelger.js';
 import { klistremerke } from '../lib/klistremerker';
-import { TEMAER, temaLov, pyntNavn, PYNT, EKSTRA, sesong, STIL, STIL_PLUSS, FRISYRER, SKJEGG, FARGER, FARGBAR, synligPynt } from '../lib/pynt.js';
+import { TEMAER, temaLov, pyntNavn, PYNT, EKSTRA, sesong, STIL, STIL_PLUSS, FRISYRER, SKJEGG, KROPPER, FARGER, FARGBAR, synligPynt } from '../lib/pynt.js';
 
 export function startRom(LEKNAVN, LANG) {
   // Språk: samme kode for /no/rom og /room. T('norsk', 'English') velger tekst.
@@ -1367,13 +1367,19 @@ export function startRom(LEKNAVN, LANG) {
       });
       var frisyrer = FRISYRER.map(function (f) { var t = { id: f, navn: (FV_FRISYRENAVN[f] || [f, f])[L], png: '' }; jobber.push(svgTilPng(FIGUR_RO + figurHtml(Object.assign({}, p, { haar: f }), {}), '-24 -84 48 44', 120).then(function (b) { t.png = b; })); return t; });
       var skjegg = SKJEGG.map(function (k) { var t = { id: k, navn: FV_SKJEGGNAVN[k][L], png: '' }; jobber.push(svgTilPng(FIGUR_RO + figurHtml(Object.assign({}, p, { skjegg: k === 'ingen' ? null : k }), {}), '-24 -84 48 50', 120).then(function (b) { t.png = b; })); return t; });
+      // Jente, gutt og nøytral (tom id): hele figuren i hver utgave
+      var kropper = KROPPER.concat(['']).map(function (k) {
+        var t = { id: k, navn: k === 'jente' ? T('Jente', 'Girl') : k === 'gutt' ? T('Gutt', 'Boy') : T('Nøytral', 'Neutral'), png: '' };
+        jobber.push(svgTilPng(FIGUR_RO + figurHtml(utseende(st.nokkel, Object.assign({}, st.valgt, { kropp: k || null })), {}), '-26 -88 52 90', 120).then(function (b) { t.png = b; }));
+        return t;
+      });
       return Promise.all(jobber).then(function () {
         var fn = {}; Object.keys(FV_FARGENAVN).forEach(function (k) { fn[k] = FV_FARGENAVN[k][L]; });
         var valgt = {}; Object.keys(st.valgt).forEach(function (k) { if (st.valgt[k] != null && typeof st.valgt[k] !== 'object') valgt[k] = String(st.valgt[k]); });
-        return { inne: st.inne, kvelder: st.kvelder, valgt: valgt, naa: { haar: p.haar || '', h: p.h || '', hud: p.hud || '', topp: p.topp || '', skjegg: p.skjegg || 'ingen' },
+        return { inne: st.inne, kvelder: st.kvelder, valgt: valgt, naa: { haar: p.haar || '', h: p.h || '', hud: p.hud || '', topp: p.topp || '', skjegg: p.skjegg || 'ingen', kropp: p.kropp || '' },
           slots: ['hode', 'deg', 'ansikt', 'bryst', 'venn', 'beveg'].map(function (s) { return { id: s, navn: FV_NAVN[EN ? 'en' : 'no'][s] }; }),
-          ting: ting, frisyrer: frisyrer, skjegg: skjegg, farger: FARGER, fargenavn: fn, fargbar: FARGBAR, konto: RUTE.konto + '#signin',
-          tekst: { tittel: T('Figuren din', 'Your figure'), ingenting: T('Ingenting', 'Nothing'), frisyre: T('Frisyre', 'Hairstyle'), skjegg: T('Skjegg', 'Beard'), av: T('av', 'of'), laastOpp: T('låst opp', 'unlocked'),
+          ting: ting, frisyrer: frisyrer, skjegg: skjegg, kropper: kropper, farger: FARGER, fargenavn: fn, fargbar: FARGBAR, konto: RUTE.konto + '#signin',
+          tekst: { tittel: T('Figuren din', 'Your figure'), figur: T('Figur', 'Figure'), ingenting: T('Ingenting', 'Nothing'), frisyre: T('Frisyre', 'Hairstyle'), skjegg: T('Skjegg', 'Beard'), av: T('av', 'of'), laastOpp: T('låst opp', 'unlocked'),
             laasOpp: T('Lås opp', 'Unlock'), laasOppTekst: T('Alt er gratis. Spill kvelder, vinn kåringer og ta det på her.', 'Everything is free. Play nights, win awards and wear it here.'),
             altLaastOpp: T('Du har låst opp alt. Imponerende.', 'You’ve unlocked everything. Impressive.'), seLaas: T('Se hva du kan låse opp', 'See what you can unlock'),
             kveld: T('kveld spilt', 'night played'), kvelder: T('kvelder spilt', 'nights played'), laast: T('låst', 'locked'), loggInn: T('Logg inn', 'Sign in'), nyKonto: T('Ny konto', 'New account'),
@@ -1390,6 +1396,7 @@ export function startRom(LEKNAVN, LANG) {
         e = e || {};
         if (e.farge) st.valgt[e.farge] = e.verdi;
         else if (e.haar) st.valgt.haar = e.haar;
+        else if (e.kropp != null) { if (e.kropp) st.valgt.kropp = e.kropp; else delete st.valgt.kropp; }
         else if (e.skjegg) { if (e.skjegg === 'ingen') delete st.valgt.skjegg; else st.valgt.skjegg = e.skjegg; }
         else if (e.slot) st.valgt[e.slot] = e.id ? (st.valgt[e.slot] === e.id && e.slot !== 'beveg' ? null : e.id) : null;
         lagrePynt(st.valgt);
