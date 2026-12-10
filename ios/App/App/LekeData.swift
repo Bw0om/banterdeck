@@ -1,0 +1,76 @@
+import UIKit
+
+/// Lekene appen har med seg: lista, lekesidene og bildene (mappa Leker i app-pakken – leker.json og PNG-er, laget av scripts/bygg-leker.mjs).
+/// Leker-fanen leser herfra, så lista og lekesidene vises med en gang – uten å vente på nettsiden.
+enum LekeData {
+    private static let alt: [String: Any] = {
+        guard let url: URL = Bundle.main.url(forResource: "leker", withExtension: "json", subdirectory: "Leker"),
+              let data: Data = try? Data(contentsOf: url),
+              let d = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return [:] }
+        return d
+    }()
+
+    /// Fila er med i app-pakken (ellers faller Leker-fanen tilbake til det nettsiden sender)
+    static var finnes: Bool { !alt.isEmpty }
+
+    private static func paa(_ lang: String) -> [String: Any] {
+        (alt[lang] as? [String: Any]) ?? (alt["no"] as? [String: Any]) ?? [:]
+    }
+
+    /// Det LekerModell.sett venter: tekstene og lista (bildene som navn i «bilde»)
+    static func liste(_ lang: String) -> [String: Any] {
+        let d: [String: Any] = paa(lang)
+        var ut: [String: Any] = [:]
+        if let t = d["tekst"] { ut["tekst"] = t }
+        if let l = d["leker"] { ut["leker"] = l }
+        return ut
+    }
+
+    /// Det LekesideModell.sett venter for én lek – nil om leken ikke har en side i appen (den har egen side på nettet)
+    static func side(_ slug: String, lang: String) -> [String: Any]? {
+        guard !slug.isEmpty, let sider = paa(lang)["sider"] as? [String: Any] else { return nil }
+        return sider[slug] as? [String: Any]
+    }
+
+    /// Leken en adresse i Leker-fanen hører til («/no/drinking-games/gris/» → «gris») – nil om adressen ikke er en lekeside appen har
+    static func slug(forSti sti: String, lang: String) -> String? {
+        let s: String = rens(sti)
+        guard let sider = paa(lang)["sider"] as? [String: Any] else { return nil }
+        for (slug, v) in sider {
+            if let d = v as? [String: Any], let href = d["href"] as? String, rens(href) == s { return slug }
+        }
+        return nil
+    }
+
+    /// Adressen uten «index.html» og skråstrek til slutt, så sider i app-pakken og lenker kan sammenlignes
+    static func rens(_ sti: String) -> String {
+        var s: String = sti
+        if let q = s.firstIndex(where: { $0 == "?" || $0 == "#" }) { s = String(s[..<q]) }
+        if s.hasSuffix("index.html") { s.removeLast("index.html".count) }
+        while s.hasSuffix("/") { s.removeLast() }
+        return s
+    }
+
+    // MARK: Bildene
+    private static let buffer: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 120; return c }()
+    static func bilde(_ navn: String?) -> UIImage? {
+        guard let n: String = navn, !n.isEmpty else { return nil }
+        if let b = buffer.object(forKey: n as NSString) { return b }
+        guard let url: URL = Bundle.main.url(forResource: n, withExtension: "png", subdirectory: "Leker"),
+              let data: Data = try? Data(contentsOf: url), let img = UIImage(data: data, scale: 2) else { return nil }
+        buffer.setObject(img, forKey: n as NSString)
+        return img
+    }
+
+    // MARK: Det telefonen husker (før lå dette bare hos nettsiden: la_age_ok og bd_alkoholfri)
+    static var alderOk: Bool {
+        get { UserDefaults.standard.bool(forKey: "mv_alder_ok") }
+        set { UserDefaults.standard.set(newValue, forKey: "mv_alder_ok") }
+    }
+    /// nil = ikke valgt i appen ennå (da gjelder det nettsiden husker, første gang)
+    static var alkfriValgt: Bool? { UserDefaults.standard.object(forKey: "mv_alkfri") as? Bool }
+    static var alkfri: Bool {
+        get { alkfriValgt ?? false }
+        set { UserDefaults.standard.set(newValue, forKey: "mv_alkfri") }
+    }
+}

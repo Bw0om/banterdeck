@@ -86,6 +86,8 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
                 settDekket(i, true)
                 visDeg(d, over: side, nett: v.webView)
             }
+            // Leker-fanen: lista ligger i appen (LekeData) og vises med en gang, uten å vente på nettsiden
+            if faner[i] == "leker", LekeData.finnes { visEgneLeker(over: side, nett: v.webView) }
         }
         return v
     }
@@ -396,6 +398,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         }
         // Leker-fanen: lista og lekesidene er native; kortbunken på en lekeside («verktoy») er nettsiden
         if faner[i] == "leker" {
+            if LekeData.finnes { egenLekMelding(hva, d, i, over: side, nett: v.webView); return }
             settDekket(i, hva == "leker" || hva == "lekeside")
             visLeker(hva == "leker" ? d : nil, over: side, nett: v.webView)
             visLekeside(hva == "lekeside" ? d : nil, over: side, nett: v.webView)
@@ -697,12 +700,182 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         lekerModell.engelsk = spraak == "en"
         lekerModell.sett(d)
         if lekerVert == nil {
-            lekerModell.handling = { [weak self] h in if h == "tilbake" { self?.velg(fane: "spill") } }
+            lekerModell.handling = { [weak self] h in self?.lekerHandling(h) }
             lekerVert = leggOverlegg(UIHostingController(rootView: LekerSkjerm(m: lekerModell)), over: side, nett: nett)
         }
         fram(lekerVert?.view.superview)
     }
-    func skjulLeker() { fjernOverlegg(&lekerVert); fjernOverlegg(&lekesideVert, glid: true); if let j = faner.firstIndex(of: "leker") { settDekket(j, false) } }
+    /// Ny side i Leker-fanens nettvisning (Skall.klar)
+    func skjulLeker() {
+        if LekeData.finnes, let j = faner.firstIndex(of: "leker") { nySideILeker(j); return }
+        fjernOverlegg(&lekerVert); fjernOverlegg(&lekesideVert, glid: true); if let j = faner.firstIndex(of: "leker") { settDekket(j, false) }
+    }
+
+    // MARK: Leker-fanen eier dataene sine (LekeData.swift): lista og lekesidene vises uten å vente på nettsiden.
+    // Nettvisningen i fanen ligger under og brukes bare til det som fortsatt er nettsiden: kortbunken («Bare én telefon») og sider appen ikke har.
+    /// Leken som venter på kortbunken: nettsiden er på vei til lekesiden, og får beskjeden når den melder seg
+    private var lekVerktoy = ""
+    /// Kortbunken (nettsiden) er oppe: de native skjermene har trukket seg til side
+    private var verktoyOppe = false
+    /// Lekesiden nettsiden sist meldte. Den melder to ganger per side (innholdet, så bildene) – bare den første skal åpne noe
+    private var sistNettLek = ""
+    /// Adressen til lista i Leker-fanen («/no/drinking-games»)
+    private var lekerStart: String {
+        let j: Int = faner.firstIndex(of: "leker") ?? 1
+        return "/" + ((ruter[spraak] ?? ruter["no"]!)[safe: j] ?? "")
+    }
+
+    /// Lista fra appen over Leker-fanen. false = fila mangler i app-pakken.
+    @discardableResult
+    private func visEgneLeker(over side: UIViewController, nett: WKWebView?) -> Bool {
+        guard lekerModell.lastEgen(lang: spraak) else { return false }
+        lekerModell.nett = nett
+        if lekerVert == nil {
+            lekerModell.handling = { [weak self] h in self?.lekerHandling(h) }
+            lekerVert = leggOverlegg(UIHostingController(rootView: LekerSkjerm(m: lekerModell)), over: side, nett: nett)
+            fram(lekesideVert?.view.superview)   // en lekeside som alt er oppe, skal fortsatt ligge øverst
+        }
+        if let j = faner.firstIndex(of: "leker") { settDekket(j, true) }
+        return true
+    }
+
+    /// Lekesiden fra appen, over lista. false = leken har ikke en side i app-pakken.
+    @discardableResult
+    private func visEgenLekeside(_ slug: String, over side: UIViewController, nett: WKWebView?) -> Bool {
+        guard lekesideModell.lastEgen(slug, lang: spraak) else { return false }
+        lekesideModell.nett = nett
+        lekesideModell.handling = { [weak self] h in self?.lekesideHandling(h) }
+        if lekesideVert == nil {
+            lekesideVert = leggOverlegg(UIHostingController(rootView: LekesideSkjerm(m: lekesideModell)), over: side, nett: nett, glid: true)
+        }
+        fram(lekesideVert?.view.superview)
+        if let j = faner.firstIndex(of: "leker") { settDekket(j, true) }
+        return true
+    }
+
+    /// Leken finnes ikke i app-pakken, men nettsiden har den: vis det siden sender, som før
+    private func visNettLekeside(_ d: [String: Any], _ i: Int, over side: UIViewController, nett: WKWebView?) {
+        lekesideModell.egen = false
+        settDekket(i, true)
+        visLekeside(d, over: side, nett: nett)
+    }
+
+    private func lekerHandling(_ h: String) {
+        if h == "tilbake" { velg(fane: "spill"); return }
+        guard let j = faner.firstIndex(of: "leker"), let v = visninger[j], let side = viewControllers?[j] else { return }
+        if h.hasPrefix("lek:") { lekVerktoy = ""; visEgenLekeside(String(h.dropFirst(4)), over: side, nett: v.webView) }
+        else if h.hasPrefix("nett:") { gaa(v, til: String(h.dropFirst(5))) }   // siden finnes bare på nettet: de native skjermene går bort når den kommer (nySideILeker)
+    }
+
+    private func lekesideHandling(_ h: String) {
+        guard let j = faner.firstIndex(of: "leker"), let v = visninger[j], let side = viewControllers?[j] else { return }
+        switch h {
+        case "tilbake":
+            lekVerktoy = ""
+            fjernOverlegg(&lekesideVert, glid: true)
+            visEgneLeker(over: side, nett: v.webView)
+            // Nettsiden under sto på en lekeside (lenke inn i appen, eller kortbunken): send den hjem til lista
+            if let u = v.webView?.url, LekeData.rens(u.path) != lekerStart { gaa(v, til: lekerStart) }
+        case "rom":
+            lekRom()
+        case "verktoy":
+            aapneVerktoy(v)
+        case "alkfri":
+            lekerModell.alkfri = LekeData.alkfri
+            v.webView?.evaluateJavaScript("window.BDTorr && window.BDTorr.sett(\(LekeData.alkfri ? "true" : "false"))", completionHandler: nil)
+        case "kopier":
+            UIPasteboard.general.string = lekesideModell.kopierTekst
+            visToast(lekesideModell.t("kopiert"))
+        case "lenke":
+            if let l = lekesideModell.lenke, let u = URL(string: l.href) { UIApplication.shared.open(u) }
+        default:
+            if h.hasPrefix("lek:") { lekVerktoy = ""; visEgenLekeside(String(h.dropFirst(4)), over: side, nett: v.webView) }
+            else if h.hasPrefix("nett:") { gaa(v, til: String(h.dropFirst(5))) }
+        }
+    }
+
+    /// «Spill i rommet» fra en lekeside: appen lager rommet selv når navnet er kjent (ellers står startskjermen klar). Leken velges i rommet.
+    private func lekRom() {
+        guard RomStyring.paa else {
+            // Uten appens egne rom (simulator-sjekken): nettsiden lager rommet med leken valgt, som før
+            let h: String = lekesideModell.romHref.isEmpty ? (spraak == "en" ? "/room" : "/no/rom") : lekesideModell.romHref
+            aapne(fane: "spill", url: h)
+            return
+        }
+        velg(fane: "spill")
+        if RomStyring.delt.aktiv { return }   // du er alt i et rom: der er du nå
+        startModell.engelsk = spraak == "en"
+        if !startModell.navn.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { startModell.lagRom() }
+    }
+
+    /// Kortbunken er nettsiden: siden under går til lekesiden og åpner bunken, og de native skjermene trekker seg til side når den sier «verktoy»
+    private func aapneVerktoy(_ v: MittvorsViewController) {
+        let href: String = lekesideModell.href
+        guard !href.isEmpty, let w = v.webView else { return }
+        if LekeData.rens(w.url?.path ?? "") == LekeData.rens(href) {
+            w.evaluateJavaScript("window.__mvLekeside && window.__mvLekeside.verktoy()", completionHandler: nil)
+        } else {
+            lekVerktoy = lekesideModell.slug
+            gaa(v, til: href)
+        }
+    }
+
+    /// Nettsiden i Leker-fanen sier hva den viser. Lista og lekesidene er appens egne; nettsiden får ordet for kortbunken og sider appen ikke har.
+    private func egenLekMelding(_ hva: String, _ d: [String: Any], _ i: Int, over side: UIViewController, nett: WKWebView?) {
+        switch hva {
+        case "leker":
+            verktoyOppe = false; sistNettLek = ""
+            visEgneLeker(over: side, nett: nett)
+            lekerModell.speil(d)
+        case "lekeside":
+            let slug: String = d["slug"] as? String ?? ""
+            if !lekVerktoy.isEmpty && lekVerktoy == slug {
+                // Siden vi ba om for kortbunken, er framme: åpne bunken
+                lekVerktoy = ""; sistNettLek = slug
+                nett?.evaluateJavaScript("window.__mvLekeside && window.__mvLekeside.verktoy()", completionHandler: nil)
+                return
+            }
+            if verktoyOppe && LekeData.side(slug, lang: spraak) != nil {
+                // «Reglene» i kortbunken sender «lekeside» igjen – men det gjør også bildene som blir ferdige mens bunken er oppe: spør siden
+                nett?.evaluateJavaScript("document.documentElement.classList.contains('lek-verktoy')") { [weak self] svar, _ in
+                    guard let s = self, s.verktoyOppe, (svar as? Bool) != true, let v = s.visninger[i], let side = s.viewControllers?[i] else { return }
+                    s.verktoyOppe = false; s.sistNettLek = slug
+                    s.visEgneLeker(over: side, nett: v.webView)
+                    s.visEgenLekeside(slug, over: side, nett: v.webView)
+                }
+                return
+            }
+            if slug == sistNettLek && !verktoyOppe {
+                if !lekesideModell.egen && lekesideVert != nil { lekesideModell.sett(d) }   // nettsidens egen lekeside: bildene kom
+                return
+            }
+            verktoyOppe = false; sistNettLek = slug
+            visEgneLeker(over: side, nett: nett)
+            if !visEgenLekeside(slug, over: side, nett: nett) { visNettLekeside(d, i, over: side, nett: nett) }
+        default:
+            // Kortbunken («verktoy») eller en annen side i fanen: nettsiden vises
+            verktoyOppe = hva == "verktoy"
+            fjernOverlegg(&lekerVert); fjernOverlegg(&lekesideVert, glid: true)
+            settDekket(i, false)
+        }
+    }
+
+    /// Ny side i nettvisningen under: er den lista eller en lekeside appen har, blir de native skjermene stående – ellers er det nettsidens tur
+    private func nySideILeker(_ j: Int) {
+        guard let v = visninger[j], let side = viewControllers?[j] else { return }
+        sistNettLek = ""; verktoyOppe = false
+        let sti: String = LekeData.rens(v.webView?.url?.path ?? "")
+        if sti.isEmpty || sti == lekerStart {
+            lekVerktoy = ""
+            visEgneLeker(over: side, nett: v.webView)
+        } else if let slug = LekeData.slug(forSti: sti, lang: spraak) {
+            if lekVerktoy != slug { lekVerktoy = "" }   // lekesiden melder seg straks («lekeside»): da åpnes den native siden, eller kortbunken
+        } else {
+            lekVerktoy = ""
+            fjernOverlegg(&lekerVert); fjernOverlegg(&lekesideVert, glid: true)
+            settDekket(j, false)
+        }
+    }
 
     // MARK: Lekesiden (LekesideSkjerm.swift) – native side over nettsidens lekeside; glir inn fra høyre som en skjerm i en stabel
     private let lekesideModell = LekesideModell()
@@ -1066,6 +1239,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     /// Ikke i Spill-fanen – der er du i et rom, og et feiltrykk skal ikke ta deg ut av det.
     private func tilStart(_ i: Int) {
         guard faner[i] != "spill", let v = visninger[i], let w = v.webView, let start = (ruter[spraak] ?? ruter["no"]!)[safe: i] else { return }
+        if faner[i] == "leker", LekeData.finnes, lekesideVert != nil { lekesideHandling("tilbake"); return }   // native lekeside: tilbake til lista
         var sti = w.url?.path ?? ""
         if sti.hasSuffix("index.html") { sti.removeLast("index.html".count) }
         while sti.hasSuffix("/") { sti.removeLast() }
