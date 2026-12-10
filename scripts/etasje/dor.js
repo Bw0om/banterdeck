@@ -127,7 +127,7 @@ globalThis.APP = (() => {
     last(tekst) { let ok = '';
       try { const d = JSON.parse(tekst); if (d && d.v === 1) {
         if (d.fig) { const navn = meg0.navn; Object.assign(meg0, d.fig); meg0.navn = navn; }
-        eier.clear(); (d.eier || []).forEach((x) => eier.add(x)); saldo = d.saldo | 0; for (const k of Object.keys(sekk)) delete sekk[k]; Object.assign(sekk, d.sekk || {});
+        eier.clear(); (d.eier || []).forEach((x) => eier.add(x)); saldo = d.saldo | 0; for (const k of Object.keys(sekk)) delete sekk[k]; Object.assign(sekk, d.ny ? {} : d.sekk || {});   /* helt ny konto: startmøblene står alt ute i rommet */
         if (d.prof) Object.assign(PROF, d.prof); if (d.dyrEid) PROF.dyrEid = d.dyrEid; if (!PROF.dyrEid) PROF.dyrEid = {};
         (d.dans || []).forEach((har, i) => { if (har && DANSER[i]) DANSER[i][1] = 1; }); VENNER = new Set(d.venner || []); GAVER = (d.gaver || []).filter((x) => FOLK[x.fra] && (kat[x.id] || vkat[x.id]));
         if (d.rom) { const r = d.rom; if (r.utv == null) r.utv = Math.max(0, r.nx + r.ny - 10);
