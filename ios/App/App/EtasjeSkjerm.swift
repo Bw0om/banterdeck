@@ -445,7 +445,7 @@ final class EtasjeStyring {
             if (d["ok"] as? NSNumber)?.boolValue == true {
                 self.sistSendt = tekst
                 // Sitter du i et rom, får de andre se den nye figuren med en gang (serveren henter den fra kontoen)
-                let figData: Data? = kropp["fig"].flatMap { try? JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys]) }
+                let figData: Data? = (kropp["fig"] as? [String: Any]).flatMap { try? JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys]) }
                 let figNaa: String = figData.map { String(decoding: $0, as: UTF8.self) } ?? ""
                 if figNaa != self.sistFig {
                     let forste: Bool = self.sistFig.isEmpty
