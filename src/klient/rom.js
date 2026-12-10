@@ -6604,11 +6604,12 @@ export function startRom(LEKNAVN, LANG) {
   });
 
   /** Vorskronene spilleren tjente på lekene i kveld (ekte tall fra serveren, bare for den som har konto). */
-  function kronerTekst() {
+  function kronerTekst(iAppen) {
     var n = Number(tilstand.kroner) || 0;
-    return n > 0 ? T('Du tjente ' + n + ' vorskroner i kveld. Bruk dem på leiligheten din i appen.', 'You earned ' + n + ' vorskroner tonight. Spend them on your apartment in the app.') : '';
+    if (n <= 0) return '';
+    return T('Du tjente ' + n + ' vorskroner i kveld.', 'You earned ' + n + ' vorskroner tonight.') + ' ' + (iAppen ? T('Bruk dem på leiligheten din.', 'Spend them on your apartment.') : T('Bruk dem på leiligheten din i appen.', 'Spend them on your apartment in the app.'));
   }
-  function kronerBoks() { var t = kronerTekst(); return t ? '<div class="rom-nypynt"><b>' + esc(t) + '</b></div>' : ''; }
+  function kronerBoks() { var t = kronerTekst(false); return t ? '<div class="rom-nypynt"><b>' + esc(t) + '</b></div>' : ''; }
   /** Nytt i garderoben etter kvelden – eller et lite dytt om å lage bruker, så pynten kan samles på. */
   function nyPyntBoks() {
     var meg2 = (tilstand.spillere || []).find(function (p) { return p.id === tilstand.meg; });
@@ -6669,7 +6670,7 @@ export function startRom(LEKNAVN, LANG) {
       }
     } else if (tilstand.kveld) d.ingenPoeng = T('Ingen fikk kveldspoeng i kveld.', 'Nobody got night points tonight.');
     var meg2 = (tilstand.spillere || []).find(function (p) { return p.id === meg; });
-    d.kroner = kronerTekst();
+    d.kroner = kronerTekst(true);
     if (tilstand.nyPynt && tilstand.nyPynt.length) { d.pynt = T('Nytt i garderoben: ', 'New in your wardrobe: ') + tilstand.nyPynt.map(function (id) { return pyntNavn(id, EN ? 'en' : 'no'); }).join(', '); d.pyntKnapp = T('Ta det på nå', 'Put it on now'); }
     else if (meg2 && !meg2.bruker) { d.pyntDytt = T('Med en bruker låser du opp luer, briller og kjæledyr til figuren din når du spiller. Alt er gratis.', 'With an account you unlock hats, glasses and pets for your figure as you play. All free.'); d.pyntLenkeTekst = T('Lag bruker', 'Create an account'); d.pyntLenke = RUTE.konto; }
     if (g) { d.gjengTekst = T('🏆 Kvelden er lagret i sesongtabellen til ', '🏆 Tonight is saved in the season table for ') + g.navn + '.'; d.gjengLenke = RUTE.gjeng + '?k=' + g.kode; }

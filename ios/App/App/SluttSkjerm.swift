@@ -53,6 +53,7 @@ struct SluttSkjerm: View {
                     topp
                     if let v = m.obj("vinner") { vinnerKort(v) }
                     if !m.s("ingenPoeng").isEmpty { Text(m.s("ingenPoeng")).font(.archivo(14, vekt: 600)).opacity(0.7) }
+                    kroner
                     pynt
                     tall
                     kaaringer
@@ -125,6 +126,15 @@ struct SluttSkjerm: View {
                 }
             }
             Button(action: { m.trykk("lov-ingen") }) { Text(r["ingen"] as? String ?? "").font(.archivo(13, vekt: 700)).underline().opacity(0.8) }.buttonStyle(.plain).padding(.top, 4)
+        }
+    }
+
+    // MARK: Vorskroner tjent i kveld (ekte tall fra serveren)
+    @ViewBuilder private var kroner: some View {
+        if !m.s("kroner").isEmpty {
+            Text(m.s("kroner")).font(.archivo(14, vekt: 800)).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14).background(RoundedRectangle(cornerRadius: 16).fill(kort)).overlay(RoundedRectangle(cornerRadius: 16).stroke(blekk.opacity(0.2), lineWidth: 1.5))
         }
     }
 
