@@ -93,6 +93,9 @@ export function lagLeilighet(vert, valg) {
   };
 }
 
+/** Kort fingeravtrykk av en tekst */
+function sum(t) { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+
 /** Rommet og folkene i en fest slik kjernen vil ha dem, fra romtilstanden serveren sender (stuaVisning i src/lib/rom.ts). */
 export function festData(d, megId, tv) {
   const stua = d.stua || {}, vert = (d.spillere || []).find(function (p) { return p.id === d.vert; });
@@ -101,7 +104,7 @@ export function festData(d, megId, tv) {
     vertErMeg: false, tv: !!tv, gjest: !tv,
     vert: d.vert || '', vertNavn: megId && megId === d.vert ? '' : (vert && vert.navn) || '',
     // Rommet bygges på nytt bare når verten har innredet om
-    romV: (d.kode || '') + '|' + (rom ? JSON.stringify(rom).length + ':' + (rom.ting || []).length : '0'),
+    romV: (d.kode || '') + '|' + (rom ? sum(JSON.stringify(rom)) : '0'),
     rom: rom || {},
     folk: (d.spillere || []).map(function (p) { return { id: p.id, navn: p.navn || '', fig: p.fig || null, nokkel: p.figur || p.id, pynt: p.pynt || null, meg: !tv && p.id === megId }; }),
     pos: stua.lpos || {},

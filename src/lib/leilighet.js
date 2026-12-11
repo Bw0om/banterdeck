@@ -131,7 +131,7 @@ export function tilGjest(rad) {
  * Rommet slik det følger med en fest (vertens leilighet): bare møbler og veggting fra katalogen, farger og størrelse.
  * null = ingen lagret leilighet, da tegnes startrommet.
  */
-export function rensRom(rom) {
+export function rensRom(rom, dyr) {
   if (!rom || typeof rom !== 'object') return null;
   const nx = Math.min(VARER.maks, Math.max(START, tall(rom.nx, START))), ny = Math.min(VARER.maks, Math.max(START, tall(rom.ny, START)));
   const monster = (x) => (['ens', 'stripe', 'panel', 'rute', 'planke'].includes(x) ? x : undefined);
@@ -145,7 +145,7 @@ export function rensRom(rom) {
     if (w && w.t === 'v' && VARER.mobler[k] && a >= 0 && b > a && b <= VARER.maks && (w.v === 'x' || w.v === 'y')) vegger.push({ t: 'v', k, v: w.v, a, b, ...(w.av ? { av: 1 } : {}) });
   }
   const gulv = Array.isArray(rom.gulv) && rom.gulv.length === 2 ? [farge(rom.gulv[0], '#F6E3C3'), farge(rom.gulv[1], '#EED3A8')] : ['#F6E3C3', '#EED3A8'];
-  return { nx, ny, vegg: farge(rom.vegg, '#BFEFD8'), veggM: monster(rom.veggM), gulv, gulvF: farge(rom.gulvF, undefined), gulvM: monster(rom.gulvM), ting, vegger };
+  return { nx, ny, vegg: farge(rom.vegg, '#BFEFD8'), veggM: monster(rom.veggM), gulv, gulvF: farge(rom.gulvF, undefined), gulvM: monster(rom.gulvM), ting, vegger, ...(typeof dyr === 'string' && VARER.dyr[dyr] != null ? { dyr } : {}) };
 }
 
 /**

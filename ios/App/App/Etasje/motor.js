@@ -1425,7 +1425,7 @@ function vegger(c) {
     if (w.t === 'stjerner') for (let i = 0; i < 26; i++) { const t = (i * 0.6180339) % 1, z = 28 + ((i * 37) % 80), [a, b] = i % 2 ? P(t * c.nx, 0, z) : P(0, t * c.ny, z); v += `<circle cx="${a}" cy="${b}" r="${i % 5 ? 1.2 : 2}" fill="#fff" opacity=".85"/>`; }
   });
   const d = c.dor, [sa, sb] = P(d + .5, 0, 102);
-  v += `<g data-dor="1">` + polyg(vY(d + .06, d + .94, 0, 90), HVIT) + polyg(vY(d + .15, d + .85, 0, 83), '#B06A3A', 1.8) + polyg(vY(d + .24, d + .76, 44, 75), '#C98B52', 1.4) + `<circle cx="${P(d + .74, 0, 38)[0]}" cy="${P(d + .74, 0, 38)[1]}" r="2.6" fill="${F.gul}" ${st(1.4)}/>` + polyg(vY(d - .28, d + 1.28, 93, 107), F.gul, 1.6) + `<text transform="matrix(1 .5 0 1 ${sa} ${sb})" text-anchor="middle" y="5.5" font-size="9" font-weight="900" fill="${B}">ETASJER</text></g>`;
+  v += `<g data-dor="1">` + polyg(vY(d + .06, d + .94, 0, 90), HVIT) + polyg(vY(d + .15, d + .85, 0, 83), '#B06A3A', 1.8) + polyg(vY(d + .24, d + .76, 44, 75), '#C98B52', 1.4) + `<circle cx="${P(d + .74, 0, 38)[0]}" cy="${P(d + .74, 0, 38)[1]}" r="2.6" fill="${F.gul}" ${st(1.4)}/>` + polyg(vY(d - .28, d + 1.28, 93, 107), F.gul, 1.6) + `<text transform="matrix(1 .5 0 1 ${sa} ${sb})" text-anchor="middle" y="5.5" font-size="9" font-weight="900" fill="${B}">BESØK</text></g>`;
   return v;
 }
 function gulv(c) {
@@ -1935,7 +1935,7 @@ globalThis.APP = (() => {
           if (!d.vertErMeg) { id = 'b:fest'; /* verten har ingen leilighet (nettgjest): startleiligheten */
             const r = d.rom && d.rom.nx ? d.rom : { nx: 5, ny: 5, ting: [{ k: 'sofa', x: 0, y: 1, rot: 1 }, { k: 'bord', x: 2, y: 2 }, { k: 'lampe', x: 0, y: 4 }, { k: 'plante', x: 4, y: 0 }] };
             ROM[id] = { eier: '', etg: 0, navn: d.vertNavn ? `Hos ${d.vertNavn}` : 'Festen', nx: Math.min(10, Math.max(5, r.nx | 0)), ny: Math.min(10, Math.max(5, r.ny | 0)), gulv: r.gulv || ['#F6E3C3', '#EED3A8'], gulvF: r.gulvF, gulvM: r.gulvM, vegg: r.vegg || '#BFEFD8', veggM: r.veggM, dor: 1,
-              vegger: (r.vegger || []).filter((w) => w.t === 'v' && vkat[w.k]), ting: (r.ting || []).filter((m) => kat[m.k]).map((m) => Object.assign(T(m.k, m.x, m.y, m.rot), m.av ? { av: m.av } : {})), gjester: [], dyr: null, innredere: 'meg', dorL: 'apen', besok: 0, liker: 0 }; }
+              vegger: (r.vegger || []).filter((w) => w.t === 'v' && vkat[w.k]), ting: (r.ting || []).filter((m) => kat[m.k]).map((m) => Object.assign(T(m.k, m.x, m.y, m.rot), m.av ? { av: m.av } : {})), gjester: [], dyr: DYRDEF[r.dyr] ? r.dyr : null, innredere: 'meg', dorL: 'apen', besok: 0, liker: 0 }; }
           if (innred) settModus(false);
           FEST = { nokkel, vert: d.vertErMeg ? meg.id : 'p:' + d.vert, pos: {}, tv: !!d.tv };
           ROM[id].gjester = andre.map((p) => 'p:' + p.id); byggRom(id, !d.vertErMeg); ROM[id].gjester = [];

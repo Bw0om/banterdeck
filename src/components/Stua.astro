@@ -1,36 +1,33 @@
 ---
-// Stua: en isometrisk stue tegnet med tykk strek. Én ny gjest går inn døra for hver bokstav i romkoden,
-// TV-en viser koden, og folka kan dras rundt. Ingenting beveger seg uten at noen klikker, drar eller skriver.
-// Skriptet legger også ut en liten fjærmotor (window.mvFjaer) som resten av forsiden bruker.
+// Forsiden: leiligheten din med bare deg i (samme kjerne som i appen, src/klient/leilighet.js). Gjester på nett får en
+// ferdig innredet startleilighet med figuren sin; innredning og egne ting finnes i appen.
+// Skriptet henter også inn stua.js, som legger ut fjærmotoren (window.mvFjaer) resten av forsiden bruker.
 import type { Lang } from '../lib/i18n';
 const { lang = 'no' } = Astro.props as { lang?: Lang };
 const no = lang === 'no';
 ---
 <div class="stua">
-  <svg id="stuaScene" viewBox="62 -4 396 326" role="img" aria-labelledby="stuaTekst">
-    <title id="stuaTekst">{no ? 'En tegnet stue: TV-en på veggen viser romkoden, venner står rundt et bord, og en ny gjest kommer inn døra for hver bokstav du skriver.' : 'A drawn living room: the TV shows the room code, friends stand around a table, and a new guest walks in for every letter you type.'}</title>
-  </svg>
-  <span class="stua-hint" aria-hidden="true">{no ? 'Dra i folka' : 'Drag the people'}</span>
+  <div id="stuaLeil" class="stua-leil" data-merkelapp={no ? 'Leiligheten din med figuren din. Trykk på gulvet for å gå dit.' : 'Your apartment with your figure. Tap the floor to walk there.'}></div>
 </div>
 
 <style>
   .stua{position:relative}
-  .stua svg{display:block;width:100%;height:auto;overflow:visible}
-  .stua :global(.figur){cursor:grab;touch-action:none}
-  .stua :global(.figur:active){cursor:grabbing}
-  .stua-hint{position:absolute;right:2px;top:4px;font-family:var(--display);font-stretch:80%;font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:.03em;
-    background:var(--papir);color:var(--blekk);border:2.5px solid var(--blekk);padding:3px 8px;box-shadow:3px 3px 0 var(--blekk);transform:rotate(2deg)}
-  @media (max-width:560px){.stua-hint{font-size:11px}}
+  .stua-leil{aspect-ratio:6/5}
+  .stua-leil :global(.leil-svg){display:block;width:100%;height:auto;touch-action:manipulation;-webkit-user-select:none;user-select:none;cursor:pointer}
 </style>
 
 <script>
-  // Selve stua ligger i src/klient/stua.js (felles med rommet og TV-en)
-  import { lagStua } from '../klient/stua.js';
+  import '../klient/stua.js';
+  import { lagLeilighet } from '../klient/leilighet.js';
+  let leil: any = null;
   function start() {
-    const svg = document.getElementById('stuaScene') as SVGSVGElement | null;
-    if (!svg || svg.dataset.bound) return; svg.dataset.bound = '1';
-    const en = /^en/.test(document.documentElement.lang || '');
-    (window as any).mvStua = lagStua(svg, { demo: true, lang: en ? 'en' : 'no' });
+    const el = document.getElementById('stuaLeil') as HTMLElement | null;
+    if (!el || el.dataset.bound) return; el.dataset.bound = '1';
+    if (leil) leil.stopp();
+    leil = lagLeilighet(el, { merkelapp: el.dataset.merkelapp });
+    let egen = null, navn = '';
+    try { egen = JSON.parse(localStorage.getItem('bd_figur') || 'null'); navn = String(JSON.parse(localStorage.getItem('bd_mittnavn') || '""') || ''); } catch (e) {}
+    leil.gjest(null, navn || 'gjest', egen);
   }
   start();
   document.addEventListener('astro:page-load', start);

@@ -451,9 +451,14 @@ final class EtasjeStyring {
             let d: [String: Any] = await Konto.delt.api("api/konto/leilighet", post: kropp)
             if (d["ok"] as? NSNumber)?.boolValue == true {
                 self.sistSendt = tekst
-                // Sitter du i et rom, får de andre se den nye figuren med en gang (serveren henter den fra kontoen)
-                let figData: Data? = (kropp["fig"] as? [String: Any]).flatMap { try? JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys]) }
-                let figNaa: String = figData.map { String(decoding: $0, as: UTF8.self) } ?? ""
+                // Sitter du i et rom, får de andre se den nye figuren, og verten sin nyinnredede leilighet og kjæledyret,
+                // med en gang (serveren henter dem fra kontoen)
+                let del: (Any?) -> String = { v in
+                    let data: Data? = (v as? [String: Any]).flatMap { try? JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys]) }
+                    return data.map { String(decoding: $0, as: UTF8.self) } ?? ""
+                }
+                let dyr: String = (kropp["prof"] as? [String: Any])?["dyr"] as? String ?? ""
+                let figNaa: String = del(kropp["fig"]) + "|" + del(kropp["rom"]) + "|" + dyr
                 if figNaa != self.sistFig {
                     let forste: Bool = self.sistFig.isEmpty
                     self.sistFig = figNaa

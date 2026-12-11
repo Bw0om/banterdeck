@@ -253,7 +253,7 @@ const pil = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h14M12 5l
     line.textContent = '«' + p.l + '»'; line.setAttribute('data-copy', p.l);
     document.getElementById('todayCat').textContent = p.k;
     var sn = document.getElementById('stSnakker');
-    function snakker() { if (sn && window.mvFigur) sn.innerHTML = '<g transform="scale(1.3) translate(0,-2)">' + window.mvFigur({ topp: '#63E2A8', hud: '#C98D63', h: '#FF5B1F', haar: 'lue', oyne: 'blunk', munn: 'tunge' }) + '</g>'; }
+    function snakker() { if (sn && window.mvFigur) sn.innerHTML = '<g transform="scale(1.3) translate(0,-2)">' + window.mvFigur(window.mvUtseende('forside-snakker', { ftopp: '#63E2A8', fhud: '#C98D63' })) + '</g>'; }
     if (window.mvFigur) snakker(); else document.addEventListener('mv-stua-klar', snakker, { once: true });
   </script>
 
@@ -329,7 +329,7 @@ const pil = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h14M12 5l
     try { var lagret = +localStorage.getItem('mv_antall'); if (lagret >= MIN && lagret <= MAKS) n = lagret; } catch (e) {}
     var PAL = [['#FF5B1F','#C98D63','#16120F','kort','vanlig','smil'],['#63E2A8','#F2C6A0','#FFD23F','lang','glad','glis'],['#FFD23F','#8D5A3B','#16120F','krus','vanlig','tunge'],
       ['#FF9CC2','#E9B48F','#FF5B1F','lue','blunk','smil'],['#FFF8EE','#C98D63','#7A4A2A','lang','vanlig','o'],['#1C1B1F','#C98D63','#63E2A8','lue','glad','smil']];
-    function hode(i) { var p = PAL[i % PAL.length]; return window.mvHode({ topp: p[0], hud: p[1], h: p[2], haar: p[3], oyne: p[4], munn: p[5] }); }
+    function hode(i) { var p = PAL[i % PAL.length]; return window.mvHode(window.mvUtseende('forside-' + i, { ftopp: p[0], fhud: p[1], fh: p[2] })); }
     var fjesFjaer = [];
     function settFjes(animer) {
       var vis = Math.min(n, 12);

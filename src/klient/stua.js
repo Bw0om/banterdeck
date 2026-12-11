@@ -811,5 +811,5 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({
 
 // Forsidens skript (inline) bruker disse
 if (typeof window !== 'undefined') {
-  window.mvFjaer = fjaer; window.mvFigur = figurHtml; window.mvHode = hodeSvg;
+  window.mvFjaer = fjaer; window.mvFigur = figurHtml; window.mvHode = hodeSvg; window.mvUtseende = utseende;
 }
