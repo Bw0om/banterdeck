@@ -146,13 +146,32 @@ final class RomLobbyModell {
     var visInviter = false
     /// PIN-koden TV-en spør etter (bare verten får den, etter «Vis på TV»)
     var skjermPin = ""
+    /// Praten i festen (de siste meldingene), og hvor langt du har lest
+    var prat: [PratMelding] = []
+    var visPrat = false
+    @ObservationIgnored private var pratLest = -1
+    /// Meldinger fra andre som har kommet siden du sist så på praten
+    var ulest = 0
+
+    /// Praten er sett: alt som står der nå, er lest
+    func lesPrat() { pratLest = prat.last?.id ?? 0; if ulest != 0 { ulest = 0 } }
 
     func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
 
     func sett(_ t: RomTilstand, leker liste: JSONVerdi?, lang: String) {
         engelsk = lang == "en"
-        if kode != t.kode { kode = t.kode; feil = "" }
+        if kode != t.kode { kode = t.kode; feil = ""; pratLest = -1 }
         erVert = t.jegErVert
+        var pl: [PratMelding] = []
+        for x in t.raa["prat"]?.liste ?? [] {
+            guard let tekst = x["t"]?.tekst, !tekst.isEmpty else { continue }
+            pl.append(PratMelding(id: Int(x["nr"]?.tall ?? 0), navn: x["navn"]?.tekst ?? "", tekst: tekst, meg: x["fra"]?.tekst == t.meg))
+        }
+        if pl != prat { prat = pl }
+        // Det som sto der da du kom inn, teller ikke som ulest
+        if pratLest < 0 || visPrat { pratLest = pl.last?.id ?? 0 }
+        let nyePrat: Int = pl.filter { $0.id > pratLest && !$0.meg }.count
+        if nyePrat != ulest { ulest = nyePrat }
         vertNavn = t.spiller(t.vert)?.navn ?? ""
         ferdig = (t.raa["ferdig"]?.tall ?? 0) > 0
         venter = t.venter
@@ -227,6 +246,9 @@ final class RomStyring {
     @ObservationIgnored private var varMinTur = false
     @ObservationIgnored private var sisteFase = ""
     @ObservationIgnored private var sisteSlurker = -1
+    /// Boblene over figurene i festen: siste reaksjon som er vist, og rommet den hørte til
+    @ObservationIgnored private var sisteReak = -1
+    @ObservationIgnored private var reakKode = ""
     /// Ring of Fire: trekket der du la bort det siste kortet (rofSkjult i rom.js) – da vises kortskjermen med «Hva nå?»
     @ObservationIgnored private var ringSkjult = -1
     /// Rommet (koden) der denne telefonen er forsøkt koblet til kontoen i gjengen («gjeng-meg»)
@@ -530,11 +552,34 @@ final class RomStyring {
         sisteSlurker = slurker
     }
 
+    /// Det folk skriver og reagerer med, står som boble over figuren deres i leiligheten (det som skjedde før du kom, vises ikke)
+    private func bobler(_ t: RomTilstand) {
+        let liste: [JSONVerdi] = t.raa["reak"]?.liste ?? []
+        let nyeste: Int = Int(liste.last?["nr"]?.tall ?? 0)
+        if reakKode != t.kode { reakKode = t.kode; sisteReak = nyeste; return }
+        for r in liste {
+            let nr: Int = Int(r["nr"]?.tall ?? 0)
+            guard nr > sisteReak, let fra = r["fra"]?.tekst, !fra.isEmpty else { continue }
+            // En slurk sendt til noen er ikke noe figuren sier
+            if let til = r["til"]?.tekst, !til.isEmpty { continue }
+            let tekst: String = r["t"]?.tekst ?? r["e"]?.tekst ?? ""
+            if !tekst.isEmpty { EtasjeStyring.felles.festSi(fra, tekst, erMeg: fra == t.meg) }
+        }
+        if nyeste > sisteReak { sisteReak = nyeste }
+    }
+
+    /// Praten: det du skriver går til alle i festen
+    func si(_ tekst: String) {
+        let h: [String: Any] = ["handling": "si", "tekst": tekst]
+        gjor(h)
+    }
+
     private func oppdater(_ t: RomTilstand) {
         guard aktiv else { return }
         lobby.sett(t, leker: rom.leker, lang: rom.lang)
         // Festen foregår i vertens leilighet: figurene følger rommet så lenge ingen lek pågår
         if t.spill == nil || t.spill == .null { EtasjeStyring.felles.fest(t) } else if lobby.visInviter { lobby.visInviter = false }
+        bobler(t)
         lyder(t)
         gjengSjekk(t)
         // Kortet som står på skjermen er sett
@@ -714,6 +759,7 @@ final class RomStyring {
         switch g {
         case "mer-ark": visMer()
         case "stua-ark": visArk(RomStuaArk(m: lobby))
+        case "prat-ark": visArk(PratArk(m: lobby))
         case "del-ut", "send-velg": visDelUt()
         case "del": inviter()
         case "del-kveld": delKvelden()
@@ -766,6 +812,8 @@ final class RomStyring {
         let lydTekst: String = Lyd.paa ? T("Slå av lyden", "Turn sound off") : T("Slå på lyden", "Turn sound on")
         a.addAction(UIAlertAction(title: lydTekst, style: .default) { _ in Lyd.paa.toggle() })
         a.addAction(UIAlertAction(title: T("Inviter", "Invite"), style: .default) { [weak self] _ in self?.inviter() })
+        let pratTekst: String = T("Praten", "Chat") + (lobby.ulest > 0 ? " (\(lobby.ulest))" : "")
+        a.addAction(UIAlertAction(title: pratTekst, style: .default) { [weak self] _ in self?.trykk("prat-ark") })
         let iLek: Bool = t.spill != nil && t.spill != .null
         let regler: [String: Any] = reglerData(t)
         if !regler.isEmpty {
@@ -926,6 +974,18 @@ struct RomLobbySkjerm: View {
                 })
             }
             .buttonStyle(.plain).accessibilityIdentifier("inviter")
+            Button(action: { RomStyring.delt.trykk("prat-ark") }) {
+                Image(systemName: "bubble.left.fill").font(.system(size: 19, weight: .bold)).frame(width: 44, height: 48)
+                    .overlay(alignment: .topTrailing) {
+                        if m.ulest > 0 {
+                            Text("\(min(m.ulest, 99))").font(.archivo(11, vekt: 900)).foregroundColor(.white)
+                                .padding(.horizontal, 5).frame(minWidth: 20, minHeight: 20)
+                                .background(Capsule().fill(Tema.kortRod)).overlay(Capsule().stroke(Tema.morkBlekk, lineWidth: 2))
+                                .offset(x: 2, y: 2)
+                        }
+                    }
+            }
+            .buttonStyle(.plain).accessibilityLabel(m.T("Praten", "Chat")).accessibilityIdentifier("prat")
             Button(action: { RomStyring.delt.trykk("mer-ark") }) {
                 Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).frame(width: 44, height: 48)
             }

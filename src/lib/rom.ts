@@ -414,7 +414,7 @@ export function visning(data: any, versjon: number, meg: any, sprak: Lang | stri
     spill: lok(spill, lang),
     hendelse: hd ? { nr: hd.nr, tekst: lang === 'en' && hd.en ? hd.en : tr(hd.tekst, lang) } : null,
     nr: data.nr, reak: data.reak || [], stuaHend: data.stuaHend || null, utdeling: data.utdeling || null, utdelinger: data.utdelinger || [], valgt: data.valgt || null, naa: Date.now(), hjul: data.hjul ? hjulVisning(data, lang) : null,
-    stua: stuaVisning(data, meg), tvEkstra: null, kroner: meg && data.kroner ? data.kroner[meg.id] || 0 : 0,
+    stua: stuaVisning(data, meg), prat: data.prat || [], tvEkstra: null, kroner: meg && data.kroner ? data.kroner[meg.id] || 0 : 0,
     hjulListe: data.hjulListe || (lang === 'en' ? HJUL_STANDARD_EN : HJUL_STANDARD), oppdrag: lok(oppdragVisning(data, meg), lang), bors: lok(borsVisning(data, meg), lang), pluss: data.pluss && data.pluss.til > Date.now() ? { til: data.pluss.til } : null, gratisPlasser: GRATIS_PLASSER, fullForsok: data.fullForsok || null, laget: data.laget, ferdig: data.ferdig || null, historikk: lok(data.historikk || [], lang),
     alkoholfri: !!data.alkoholfri, gjeng: data.gjeng ? { navn: data.gjeng.navn, kode: data.gjeng.kode, kveld: !!data.gjengKveld, regler: data.gjeng.regler || [] } : null,
     kveld: lok(kveldVisning(data), lang), plan: data.plan || null,
@@ -1529,7 +1529,7 @@ function handlingInne(data: any, meg: any, h: any) {
     case 'si':
     case 'send': {
       const naa = Date.now();
-      if (meg.sistR && naa - meg.sistR < 2000) return feilL('for-fort', 'Rolig nå 😄', 'Easy there 😄');
+      if (meg.sistR && naa - meg.sistR < (h.handling === 'si' ? 900 : 2000)) return feilL('for-fort', 'Rolig nå 😄', 'Easy there 😄');
       const reak: any = { fra: meg.id };
       if (h.handling === 'reager') {
         if (!REAKSJONER.includes(h.e)) return { feil: 'ukjent' };
@@ -1540,14 +1540,18 @@ function handlingInne(data: any, meg: any, h: any) {
         if (b !== BEVEG_GRATIS) return { feil: 'ukjent' };
         reak.e = '✨'; reak.b = b;
       } else if (h.handling === 'si') {
-        // Snakkeboble over figuren i stua – hos alle, og på TV-en
-        const t = rens(h.tekst, 40); if (!t) return { ok: true };
+        // Praten: meldingen står som boble over figuren hos alle (og på TV-en), og blir liggende i rommets prat (de 40 siste)
+        const t = rens(h.tekst, PRAT_TEGN); if (!t) return { ok: true };
         if (erSlurkeord(t)) {
           // Hatefulle ord: meldingen vises ikke – figuren får en slurk i stedet
           giSlurker(data, meg.id, 1);
           melde(data, `🤐 ${meg.navn} skrev noe vi ikke sier her – 1 slurk!`, `🤐 ${meg.navn} wrote something we don’t say here – 1 sip!`);
           reak.e = '🤐'; reak.slurk = true;
-        } else { reak.e = '💬'; reak.t = t; }
+        } else {
+          reak.e = '💬'; reak.t = t;
+          data.pratNr = (data.pratNr || 0) + 1;
+          data.prat = (data.prat || []).concat([{ nr: data.pratNr, fra: meg.id, navn: meg.navn, t, kl: naa }]).slice(-40);
+        }
       } else {
         const til = data.spillere.find((x: any) => x.id === h.hvem);
         if (!til || til.id === meg.id) return { feil: 'ukjent' };
@@ -3480,6 +3484,8 @@ function mvValg(s: any) {
   const tema = mvTema(s.tema), alle: string[] = []; tema.par.forEach((p: string[]) => { p.forEach((o) => { if (o !== s.ordA && o !== s.ordB && !alle.includes(o)) alle.push(o); }); });
   return stokk([s.ordA, ...stokk(alle).slice(0, 3)]);
 }
+/** Så lang kan en melding i praten være */
+export const PRAT_TEGN = 140;
 function rens(x: any, n = 120) { return String(x == null ? '' : x).replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n); }
 function trekkFra(s: any, felt: string, liste: any[]) {
   // Trekker uten å gjenta før lista er brukt opp

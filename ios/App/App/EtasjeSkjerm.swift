@@ -575,6 +575,13 @@ final class EtasjeStyring {
         }
     }
 
+    /// Noen i festen sier noe: boble over figuren deres
+    func festSi(_ id: String, _ tekst: String, erMeg: Bool) {
+        guard iFest else { return }
+        motor.kall("festSi", [id, tekst, erMeg])
+        vekk()
+    }
+
     /// Festen er over for deg (du gikk, eller rommet er borte): hjem til din egen leilighet, alene
     func festSlutt() {
         guard iFest else { return }

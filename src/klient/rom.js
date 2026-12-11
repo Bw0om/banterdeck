@@ -5046,24 +5046,44 @@ export function startRom(LEKNAVN, LANG) {
       if (p.id !== fra && p.navn && p.navn.length >= 3 && t.indexOf(p.navn.toLowerCase()) !== -1) setTimeout(function () { st.reaksjon(p.id, '✨', 'vink'); }, 600);
     });
   }
-  /** «Si noe»: et lite ark med ett felt. Sendes som reaksjon, så alle får boblen samtidig. */
+  /** Praten: meldingene i rommet og ett felt å skrive i. Hver melding står også som boble over figuren, hos alle. */
   function siArk() {
     if (harSkall()) {
-      window.__mvStua = { si: function (t) { t = String(t || '').trim(); if (t) gjorAlltid({ handling: 'si', tekst: t.slice(0, 40) }); } };
+      window.__mvStua = { si: function (t) { t = String(t || '').trim(); if (t) gjorAlltid({ handling: 'si', tekst: t.slice(0, 140) }); } };
       try { document.dispatchEvent(new CustomEvent('mv-si', { detail: { tittel: T('Si noe', 'Say something'), tekst: T('Står over figuren din i stua i 20 sekunder – hos alle. Prøv «skål» eller navnet på noen.', 'Stays above your figure for 20 seconds – for everyone. Try “cheers” or someone’s name.'), plass: T('Maks 40 tegn …', 'Max 40 characters …'), send: T('Send', 'Send'), avbryt: T('Avbryt', 'Cancel') } })); } catch (x) {}
       return;
     }
     lukkArk();
-    var m = lagArk('si-ark', T('Si noe', 'Say something')), kropp = m.querySelector('.ark-kropp');
-    kropp.innerHTML = '<form class="si-skjema" id="siSkjema"><input id="siInput" maxlength="40" autocomplete="off" enterkeyhint="send" placeholder="' + T('Maks 40 tegn …', 'Max 40 characters …') + '">' +
+    var m = lagArk('si-ark', T('Praten', 'Chat')), kropp = m.querySelector('.ark-kropp'), vist = '';
+    kropp.innerHTML = '<div class="prat-liste" id="pratListe" aria-live="polite"></div>' +
+      '<form class="si-skjema" id="siSkjema"><input id="siInput" maxlength="140" autocomplete="off" enterkeyhint="send" placeholder="' + T('Skriv til de andre …', 'Write to the others …') + '">' +
       '<button class="btn gold" type="submit">' + T('Send', 'Send') + '</button></form>' +
-      '<p class="small">' + T('Står over figuren din i stua i 20 sekunder – hos alle. Prøv «skål» eller navnet på noen. Hatefulle ord vises ikke – og koster en slurk.', 'Stays above your figure for 20 seconds – for everyone. Try “cheers” or someone’s name. Hateful words are hidden – and cost a sip.') + '</p>';
+      '<p class="small">' + T('Alle i festen ser det du skriver, og det står over figuren din en liten stund. Hatefulle ord vises ikke – og koster en slurk.', 'Everyone at the party sees what you write, and it shows above your figure for a moment. Hateful words are hidden – and cost a sip.') + '</p>';
+    function fyll() {
+      var l = tilstand.prat || [], nokkel = l.length ? l[l.length - 1].nr + ':' + l.length : '';
+      if (l.length) pratLest = l[l.length - 1].nr;
+      if (nokkel === vist) return; vist = nokkel;
+      var el = kropp.querySelector('#pratListe');
+      el.innerHTML = l.length ? l.map(function (p) {
+        return '<p class="prat-m' + (p.fra === tilstand.meg ? ' meg' : '') + '"><b>' + esc(p.navn) + '</b>' + esc(p.t) + '</p>';
+      }).join('') : '<p class="small prat-tom">' + T('Ingen har skrevet noe ennå.', 'Nobody has written anything yet.') + '</p>';
+      el.scrollTop = el.scrollHeight;
+    }
     kropp.querySelector('#siSkjema').addEventListener('submit', function (e) {
-      e.preventDefault(); var t = kropp.querySelector('#siInput').value.trim(); if (!t) return;
-      gjorAlltid({ handling: 'si', tekst: t }); lukkArk();
+      e.preventDefault(); var i = kropp.querySelector('#siInput'), t = i.value.trim(); if (!t) return;
+      i.value = ''; gjorAlltid({ handling: 'si', tekst: t });
     });
-    aapentArk = { el: m, oppdater: function () {} };
+    aapentArk = { el: m, oppdater: fyll };
+    fyll();
     setTimeout(function () { var i = kropp.querySelector('#siInput'); if (i) i.focus(); }, 50);
+  }
+  /* Praten: meldinger du ikke har lest (de som kom etter at du kom inn), som et tall på 💬-knappen */
+  var pratLest = -1;
+  function pratUlest() {
+    var l = tilstand.prat || [];
+    if (pratLest < 0) { pratLest = l.length ? l[l.length - 1].nr : 0; return ''; }
+    var n = l.filter(function (p) { return p.nr > pratLest && p.fra !== tilstand.meg; }).length;
+    return n ? '<i class="prat-ulest" aria-label="' + n + T(' nye meldinger', ' new messages') + '">' + n + '</i>' : '';
   }
   var sisteReak = -1, reakMer = false;
   function visReaksjoner(liste) {
@@ -5098,7 +5118,7 @@ export function startRom(LEKNAVN, LANG) {
     }).join('') + '<span class="reak-ekstra">' + ['😍', '🤢', '🥴', '🙈', '🤘'].map(function (e) {
       return '<button type="button" data-g="reager" data-e="' + e + '" aria-label="Send ' + e + '">' + e + '</button>';
     }).join('') + '</span><button type="button" class="reak-mer" data-g="reak-mer" aria-expanded="' + reakMer + '" aria-label="' + T('Flere reaksjoner', 'More reactions') + '">' + (reakMer ? '↩' : '+') + '</button>' +
-      '<button type="button" data-g="si-aapne" aria-label="' + T('Si noe', 'Say something') + '">💬</button>' +
+      '<button type="button" class="prat-knapp" data-g="si-aapne" aria-label="' + T('Praten', 'Chat') + '">💬' + pratUlest() + '</button>' +
       '<button type="button" data-g="lyd" aria-label="' + (lyd.paa ? T('Skru av lyd', 'Turn sound off') : T('Skru på lyd', 'Turn sound on')) + '" aria-pressed="' + lyd.paa + '">' + (lyd.paa ? '🔊' : '🔇') + '</button>' +
       (megS.gi ? '' : '<!-- ingen slurker å dele ut -->') + '<button type="button" class="reak-send" data-g="del-ut"' + (megS.gi ? '' : ' hidden') + ' aria-label="' + T('Del ut ', 'Hand out ') + (megS.gi || 0) + '">' + T('Del ut', 'Hand out') + ' <b>' + (megS.gi || 0) + '</b></button></div>';
   }
@@ -7116,9 +7136,12 @@ export function startRom(LEKNAVN, LANG) {
       });
       var tips = document.createElement('p'); tips.className = 'rom-stua-tips';
       tips.innerHTML = '<button type="button" class="linkbtn" data-g="figur-ark">' + T('Figuren din', 'Your figure') + '</button>' +
-        '<button type="button" class="linkbtn" data-g="si-aapne">💬 ' + T('Si noe', 'Say something') + '</button>';
+        '<button type="button" class="linkbtn prat-knapp" data-g="si-aapne" data-u=""></button>';
       leilEl.appendChild(tips);
     }
+    // Prat-knappen tegnes bare på nytt når tallet på uleste endrer seg (leiligheten selv står i ro)
+    var pk = leilEl.querySelector('.prat-knapp'), ulest = pratUlest();
+    if (pk && (pk.dataset.u !== ulest || !pk.firstChild)) { pk.dataset.u = ulest; pk.innerHTML = '💬 ' + T('Praten', 'Chat') + ulest; }
     if (leilEl.parentNode !== plass) plass.appendChild(leilEl);
     leilEl.classList.toggle('kompakt', !!kompakt);
     var alle = (tilstand.spillere || []).map(function (p) { return pyntLokal && p.id === meg.id ? Object.assign({}, p, { pynt: pyntLokal }) : p; });
@@ -7150,10 +7173,10 @@ export function startRom(LEKNAVN, LANG) {
       stuaEl.appendChild(Object.assign(document.createElement('p'), { className: 'rom-stua-tips' }));
     }
     stuaEl.querySelector('.rom-stua-tips').innerHTML = harSkall()
-      ? '<button type="button" class="stua-si" data-g="si-aapne" aria-label="' + T('Si noe', 'Say something') + '">💬</button>'
+      ? '<button type="button" class="stua-si prat-knapp" data-g="si-aapne" aria-label="' + T('Praten', 'Chat') + '">💬' + pratUlest() + '</button>'
       : (erVert() ? '<button type="button" class="linkbtn" data-g="rom-ark">' + T('Rommet', 'The room') + '</button>' : '') +
         '<button type="button" class="linkbtn" data-g="figur-ark">' + T('Figuren din', 'Your figure') + '</button>' +
-        '<button type="button" class="linkbtn" data-g="si-aapne">💬 ' + T('Si noe', 'Say something') + '</button>';
+        '<button type="button" class="linkbtn prat-knapp" data-g="si-aapne">💬 ' + T('Praten', 'Chat') + pratUlest() + '</button>';
     if (stuaEl.parentNode !== plass) plass.appendChild(stuaEl);
     stuaEl.classList.toggle('kompakt', !!s && !iArk);
     var st = tilstand.stua || {}, ute = st.ute || [], jegUte = ute.indexOf(meg.id) !== -1;

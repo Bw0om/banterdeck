@@ -153,8 +153,8 @@ final class RomKlient {
     struct Meg: Codable, Equatable { let id: String; let pollett: String }
     enum Sanntid { case av, kobler, paa }
 
-    /// Nettsidens server hos Cloudflare (samme som www.mittvors.no når domenet peker dit)
-    static let base = URL(string: "https://mittvors-nett.mittvors-sky.workers.dev")!
+    /// Nettsidens server hos Cloudflare
+    static let base = URL(string: "https://www.mittvors.no")!
     /// Romverten på Cloudflare (sky/). Rom med fem tegn i koden bor der, og da har telefonen en åpen linje til rommet.
     static let sky = URL(string: "https://mittvors-rom.mittvors-sky.workers.dev")!
     static func iSky(_ kode: String) -> Bool { kode.count == 5 }

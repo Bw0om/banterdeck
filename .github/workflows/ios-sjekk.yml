@@ -193,7 +193,7 @@ jobs:
             flyt $f
           done
           # Tre spillere: verten og en gjest lages rett mot API-et, appen blir med på koden, og verten starter Ukjent avsender
-          API=https://mittvors-nett.mittvors-sky.workers.dev/api/rom
+          API=https://www.mittvors.no/api/rom
           KODE=""
           if med flere; then
           R=$(curl -fsS -X POST "$API" -H 'content-type: application/json' -H "x-tester: $TESTER" -d '{"navn":"Vert","lang":"no"}' || echo '{}')

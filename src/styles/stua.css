@@ -1371,7 +1371,16 @@ button.mv-ringhode:active{transform:scale(.94)}
 .pk-merke{font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.03em;padding:4px 8px;border-radius:10px;border:2px solid var(--ink);background:var(--card)}
 /* Strømsparing: stua som ikke synes (blatt bort, bak en lek, skjult fane) står helt stille */
 svg.hvile *{animation-play-state:paused!important}
-/* «Si noe»: ett felt, én knapp */
+/* Praten: meldingene over, ett felt og én knapp under */
+.prat-liste{display:flex;flex-direction:column;gap:6px;max-height:42vh;min-height:90px;overflow-y:auto;overscroll-behavior:contain;margin:0 0 10px;padding:2px}
+.prat-m{margin:0;align-self:flex-start;max-width:86%;padding:8px 12px;border:2px solid var(--ink);border-radius:14px 14px 14px 4px;background:var(--card);font-size:16px;line-height:1.3;overflow-wrap:anywhere}
+.prat-m b{display:block;font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.03em;opacity:.65}
+.prat-m.meg{align-self:flex-end;border-radius:14px 14px 4px 14px;background:var(--gold,#FFD23F);color:#1B1A1E}
+.prat-m.meg b{display:none}
+.prat-tom{margin:auto;text-align:center}
+.prat-knapp{position:relative}
+.prat-ulest{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;border:2px solid var(--ink);background:#E5484D;color:#fff;font-size:11px;font-weight:900;line-height:16px;font-style:normal;text-align:center}
+.linkbtn .prat-ulest{position:static;display:inline-block;margin-left:6px;vertical-align:1px}
 .si-skjema{display:flex;gap:8px;margin:4px 0 10px}
 .si-skjema input{flex:1;min-width:0;font:inherit;font-size:17px;padding:12px 14px;border:var(--strek) solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink)}
 /* Saueflokken: stillingen gjennom leken, og den svarte sauen */
