@@ -235,7 +235,7 @@ export function figurHtml(p, pynt) {
   if (p.ny) {
     let ny = p.ny;
     // Garderoben på nettsiden viser én rute per frisyre/skjegg: da er valget byttet på p etter at figuren ble regnet ut
-    if (!p.nyLagret && (p.haar !== p.nyHaar || (p.skjegg || '') !== (p.nySkjegg || ''))) ny = portrettFig(null, p.nyNokkel, Object.assign({}, p.nyPynt, { haar: p.haar, skjegg: p.skjegg || '' }));
+    if (!p.nyLagret && (p.haar !== p.nyHaar || (p.skjegg || '') !== (p.nySkjegg || ''))) ny = portrettFig(null, p.nyNokkel, Object.assign({}, p.nyPynt, p.haar !== p.nyHaar ? { haar: p.haar } : {}, { skjegg: p.skjegg || '' }));
     const kropp = nyFigur(ny, 0, 0, false, 0, { lag: nyLag(ny) }).replace(/^<ellipse[^>]*\/>/, '');
     return `<ellipse class="skygge" cx="0" cy="0" rx="16" ry="5" fill="${B}" opacity=".22"/>${foran ? '' : venn}<g class="kropp"><g class="beveg"><g class="pust"><g transform="scale(.8)">${kropp}</g>` +
       `<g transform="translate(1.6,-7)">${lagSvette}${lagZzz}${lagStjerner}${lagHjerter}${lagKrone}</g><g class="boble-plass"></g></g></g></g>` + (foran ? venn : '');

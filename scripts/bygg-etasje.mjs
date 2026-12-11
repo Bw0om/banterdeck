@@ -59,7 +59,7 @@ const figurNett = (() => {
   if (fra < 0 || figStart < fra || til < 0 || s0 < 0 || s1 < s0) throw new Error('figur-ny: fant ikke figuren i prototypen');
   return ['// LAGET AV scripts/bygg-etasje.mjs fra scripts/etasje/prototype.html – ikke rediger her.', '// Den nye figuren (samme tegning som i appen), til hodene på nettsiden og TV-en.',
     linje('const B = '), linje('const F = '), linje('const mork = '), linje('const st = '), ...L.slice(fra, til + 1), linje('const HUD = '), linje('const HAARF = '), linje('const KLF = '), ...L.slice(s0, s1 + 1),
-    'export { fig, standardFig, portrettFig };', ''].join('\n');
+    'export { fig, standardFig, portrettFig, FIGUR_GAMMEL_PYNT };', ''].join('\n');
 })();
 writeFileSync(new URL('../src/lib/figur-ny.js', import.meta.url), figurNett);
 console.log('figur-ny.js skrevet:', Math.round(figurNett.length / 1024), 'kB');

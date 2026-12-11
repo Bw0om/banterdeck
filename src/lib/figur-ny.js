@@ -249,8 +249,16 @@ const KLF = [HVIT, '#1C1B1F', F.rust, F.rod, F.gul, F.mint, F.gronn, F.bla, F.ma
 const FIGUR_GRUNN = { over: { t: 'tee', f: HVIT }, under: { t: 'shorts', f: F.graa }, sko: { t: 'sko', f: HVIT } };
 const FIGUR_FRIHAAR = ['kort', 'gardin', 'pigg', 'side', 'lang', 'langlugg', 'bob', 'bolle', 'hestehale', 'krus', 'kortkrus', 'krans'];
 /* Frisyrene gjester kan velge på nettsiden (den gamle figuren), oversatt til de nye */
-const FIGUR_GAMMELT_HAAR = { kort: 'kort', lang: 'lang', krus: 'krus', hestehale: 'hestehale', bolle: 'bolle', skallet: 'ingen', sidebena: 'side', quiff: 'sleik', hanekam: 'mohawk', midtskill: 'gardin', undercut: 'kort', mullet: 'lang', pannelugg: 'langlugg', langrett: 'lang', fletter: 'fletter', tuer: 'bolle', afro: 'krus', langkrus: 'krus' };
-const FIGUR_SKJEGG = { stubb: 1, bart: 1, fipp: 1, kinn: 1, hake: 1, full: 1, snurr: 1, langt: 1 };
+const FIGUR_GAMMELT_HAAR = { kort: 'kort', lang: 'lang', krus: 'krus', hestehale: 'hestehale', bolle: 'bolle', skallet: 'ingen', snau: 'ingen', sidebena: 'side', quiff: 'sleik', hanekam: 'mohawk', midtskill: 'gardin', undercut: 'kort', mullet: 'lang', pannelugg: 'langlugg', langrett: 'lang', fletter: 'fletter', tuer: 'bolle', afro: 'krus', langkrus: 'krus' };
+const FIGUR_SKJEGG = { stubb: 1, bart: 1, fipp: 1, kinn: 1, hake: 1, full: 1, snurr: 1, langt: 1, fullskjegg: 'full' };
+/* Pynten fra den gamle figuren (låst opp ved å spille), oversatt til den nye: [del, type, farge]. Det som mangler her, har den nye figuren ikke. */
+const FIGUR_GAMMEL_PYNT = {
+  partyhatt: ['hatt', 'partyhatt', F.rust], krone: ['hatt', 'krone'], eierkrone: ['hatt', 'grunnl'], cowboyhatt: ['hatt', 'cowboy', '#B9773F'], topphatt: ['hatt', 'floss'],
+  lue: ['hatt', 'lue', F.mint], nisselue: ['hatt', 'nisselue', '#E2363B'], caps: ['hatt', 'caps', F.bla], bottehatt: ['hatt', 'botte', F.mint], vikinghjelm: ['hatt', 'viking'],
+  bandana: ['hatt', 'pannebaand', '#E2363B'], idakrans: ['hatt', 'krans'],
+  solbriller: ['briller', 'sol'], nerdebriller: ['briller', 'runde'], hjertebriller: ['briller', 'hjerte'], monokel: ['briller', 'monokkel'], tredbriller: ['briller', 'briller'], skibriller: ['briller', 'ski'], oyelapp: ['briller', 'lapp'],
+  medalje: ['hals', 'medalje'], sloyfe: ['hals', 'sloyfe', '#E2363B'], tversoversloyfe: ['hals', 'sloyfe', F.marine], slips: ['hals', 'slips', '#E2363B'], blomsterkrans: ['hals', 'lei'], skjerf: ['hals', 'skjerf', '#E2363B'],
+};
 const figurFarge = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : null);
 /* En spiller uten lagret figur: fast utseende ut fra nøkkelen (likt på alle skjermer), med gjestens egne valg fra nettsiden oppå */
 function standardFig(nokkel, pynt) {
@@ -261,7 +269,12 @@ function standardFig(nokkel, pynt) {
     if (figurFarge(pynt.fh)) o.haar.f = pynt.fh;
     if (figurFarge(pynt.ftopp)) o.over.f = pynt.ftopp;
     if (FIGUR_GAMMELT_HAAR[pynt.haar]) o.haar.t = FIGUR_GAMMELT_HAAR[pynt.haar];
-    if (FIGUR_SKJEGG[pynt.skjegg]) o.skjegg = pynt.skjegg;
+    if (FIGUR_SKJEGG[pynt.skjegg]) o.skjegg = FIGUR_SKJEGG[pynt.skjegg] === 1 ? pynt.skjegg : FIGUR_SKJEGG[pynt.skjegg];
+    ['hode', 'ansikt', 'bryst'].forEach((slot) => {
+      const g = FIGUR_GAMMEL_PYNT[pynt[slot]]; if (!g) return;
+      if (g[0] === 'briller') o.briller = g[1];
+      else o[g[0]] = { t: g[1], f: (slot === 'hode' && g[2] && figurFarge(pynt.fhode)) || g[2] || F.rod };
+    });
   }
   return o;
 }
@@ -271,4 +284,4 @@ function portrettFig(o, nokkel, pynt) {
   return Object.assign(JSON.parse(JSON.stringify(FIGUR_GRUNN)), ok ? o : standardFig(nokkel, pynt));
 }
 /* </FIGUR-STANDARD> */
-export { fig, standardFig, portrettFig };
+export { fig, standardFig, portrettFig, FIGUR_GAMMEL_PYNT };

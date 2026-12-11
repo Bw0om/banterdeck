@@ -3,9 +3,9 @@
 // språkversjonene deler den, og telefonen slipper å tolke 200 kB JavaScript på nytt hver gang rommet åpnes.
 // Startes fra Rom.astro ved hver sidevisning (astro:page-load), med lekenavnene og språket som argumenter.
 import { lagStua, figurHtml, utseende, PYNT_SVG, BEVEG_SVG, hodeHtml, synkAnimasjoner } from './stua.js';
-import { lagFigurVelger, FV_NAVN, FV_FARGENAVN, FV_SKJEGGNAVN, FV_FRISYRENAVN, FV_BOKS } from './figurvelger.js';
+import { lagFigurVelger, FV_FRISYRER, fvSynlig, FV_NAVN, FV_FARGENAVN, FV_SKJEGGNAVN, FV_FRISYRENAVN, FV_BOKS } from './figurvelger.js';
 import { klistremerke } from '../lib/klistremerker';
-import { TEMAER, temaLov, pyntNavn, PYNT, EKSTRA, sesong, STIL, STIL_PLUSS, FRISYRER, SKJEGG, FARGER, FARGBAR, synligPynt } from '../lib/pynt.js';
+import { TEMAER, temaLov, pyntNavn, PYNT, EKSTRA, sesong, STIL, STIL_PLUSS, SKJEGG, FARGER, FARGBAR, synligPynt } from '../lib/pynt.js';
 
 export function startRom(LEKNAVN, LANG) {
   // Språk: samme kode for /no/rom og /room. T('norsk', 'English') velger tekst.
@@ -1358,14 +1358,14 @@ export function startRom(LEKNAVN, LANG) {
     return fvStart().then(function (st) {
       var har = {}; st.laast.forEach(function (id) { har[id] = true; });
       var p = utseende(st.nokkel, st.valgt), ses = sesong(), L = EN ? 1 : 0, jobber = [];
-      var ting = synligPynt(st.laast).map(function (x) {
+      var ting = synligPynt(st.laast).filter(fvSynlig).map(function (x) {
         var svg = x.slot === 'beveg' ? BEVEG_SVG[x.id] || '' : PYNT_SVG[x.id] || '';
         if (x.slot === 'hode' && st.valgt.fhode && FARGBAR[x.id]) svg = svg.split(FARGBAR[x.id]).join(st.valgt.fhode);
         var t = { id: x.id, slot: x.slot, navn: x.navn[L], kan: st.inne && !!har[x.id] && (!x.sesong || x.sesong === ses), har: !!har[x.id], laas: !har[x.id] ? x.laas[L] : T('Kommer tilbake i sesongen', 'Back in season'), png: '' };
         jobber.push(svgTilPng(svg, FV_BOKS[x.slot], 120).then(function (b) { t.png = b; }));
         return t;
       });
-      var frisyrer = FRISYRER.map(function (f) { var t = { id: f, navn: (FV_FRISYRENAVN[f] || [f, f])[L], png: '' }; jobber.push(svgTilPng(FIGUR_RO + figurHtml(Object.assign({}, p, { haar: f }), {}), '-24 -84 48 44', 120).then(function (b) { t.png = b; })); return t; });
+      var frisyrer = FV_FRISYRER.map(function (f) { var t = { id: f, navn: (FV_FRISYRENAVN[f] || [f, f])[L], png: '' }; jobber.push(svgTilPng(FIGUR_RO + figurHtml(Object.assign({}, p, { haar: f }), {}), '-24 -84 48 44', 120).then(function (b) { t.png = b; })); return t; });
       var skjegg = SKJEGG.map(function (k) { var t = { id: k, navn: FV_SKJEGGNAVN[k][L], png: '' }; jobber.push(svgTilPng(FIGUR_RO + figurHtml(Object.assign({}, p, { skjegg: k === 'ingen' ? null : k }), {}), '-24 -84 48 50', 120).then(function (b) { t.png = b; })); return t; });
       return Promise.all(jobber).then(function () {
         var fn = {}; Object.keys(FV_FARGENAVN).forEach(function (k) { fn[k] = FV_FARGENAVN[k][L]; });
