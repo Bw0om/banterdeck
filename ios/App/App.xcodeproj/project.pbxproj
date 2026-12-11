@@ -30,6 +30,7 @@
 		A1B2C3D4E5F60718293A4B79 /* KortSkjerm.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B78 /* KortSkjerm.swift */; };
 		A1B2C3D4E5F60718293A4B81 /* RingSkjerm.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B80 /* RingSkjerm.swift */; };
 		A1B2C3D4E5F60718293A4B83 /* LobbySkjerm.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B82 /* LobbySkjerm.swift */; };
+		A1B2C3D4E5F60718293A4BF2 /* InviterArk.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4BF1 /* InviterArk.swift */; };
 		A1B2C3D4E5F60718293A4B85 /* VeddelopSkjerm.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B84 /* VeddelopSkjerm.swift */; };
 		A1B2C3D4E5F60718293A4B87 /* YatzySkjerm.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B86 /* YatzySkjerm.swift */; };
 		A1B2C3D4E5F60718293A4B89 /* PyramidenSkjerm.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B88 /* PyramidenSkjerm.swift */; };
@@ -97,6 +98,7 @@
 		A1B2C3D4E5F60718293A4B78 /* KortSkjerm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KortSkjerm.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B80 /* RingSkjerm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RingSkjerm.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B82 /* LobbySkjerm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LobbySkjerm.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4BF1 /* InviterArk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InviterArk.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B84 /* VeddelopSkjerm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeddelopSkjerm.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B86 /* YatzySkjerm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YatzySkjerm.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B88 /* PyramidenSkjerm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PyramidenSkjerm.swift; sourceTree = "<group>"; };
@@ -185,6 +187,7 @@
 				A1B2C3D4E5F60718293A4B78 /* KortSkjerm.swift */,
 				A1B2C3D4E5F60718293A4B80 /* RingSkjerm.swift */,
 				A1B2C3D4E5F60718293A4B82 /* LobbySkjerm.swift */,
+				A1B2C3D4E5F60718293A4BF1 /* InviterArk.swift */,
 				A1B2C3D4E5F60718293A4B84 /* VeddelopSkjerm.swift */,
 				A1B2C3D4E5F60718293A4B86 /* YatzySkjerm.swift */,
 				A1B2C3D4E5F60718293A4B88 /* PyramidenSkjerm.swift */,
@@ -338,6 +341,7 @@
 				A1B2C3D4E5F60718293A4B79 /* KortSkjerm.swift in Sources */,
 				A1B2C3D4E5F60718293A4B81 /* RingSkjerm.swift in Sources */,
 				A1B2C3D4E5F60718293A4B83 /* LobbySkjerm.swift in Sources */,
+				A1B2C3D4E5F60718293A4BF2 /* InviterArk.swift in Sources */,
 				A1B2C3D4E5F60718293A4B85 /* VeddelopSkjerm.swift in Sources */,
 				A1B2C3D4E5F60718293A4B87 /* YatzySkjerm.swift in Sources */,
 				A1B2C3D4E5F60718293A4B89 /* PyramidenSkjerm.swift in Sources */,

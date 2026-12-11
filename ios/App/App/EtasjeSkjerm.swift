@@ -263,7 +263,11 @@ final class EtasjeStyring {
     var figur: UIImage? = nil
     /// Arket som står oppe: besøkslista, et profilkort, byttevinduet, din egen profil eller garderoben
     var ark: EtasjeArk? = nil
+    /// Skjermen som viser arkene: «hjem» (forsiden) eller «etasje» (den store skjermen fra Deg)
+    var arkEier: String = "hjem"
     var innred: Bool = false
+    /// Du er på fest: rommet er vertens leilighet med alle som er i rommet
+    var iFest: Bool = false
     var saldo: Int = 0
     var valgt: EtasjeValgt? = nil
     var prover: Int = 0
@@ -291,6 +295,9 @@ final class EtasjeStyring {
     @ObservationIgnored private var sistFig: String = ""
     @ObservationIgnored private var besokPid: String = ""
     @ObservationIgnored private var varselNr: Int = 0
+    @ObservationIgnored private var festSist: String = ""
+    @ObservationIgnored private var festSendt: String = ""
+    @ObservationIgnored private var festKlokke: Timer?
 
     private init() {
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.lagre() }
@@ -528,6 +535,65 @@ final class EtasjeStyring {
         lagre()
     }
 
+    // MARK: Festen
+
+    /// Festen (lobbyen) foregår i vertens leilighet: alle i rommet er figurer der. De andre går dit serveren sier,
+    /// og ruta du selv går til, sendes til de andre.
+    @MainActor func fest(_ t: RomTilstand) {
+        guard let jeg = t.meg, !jeg.isEmpty else { return }
+        var folk: [[String: Any]] = []
+        for p in t.raa["spillere"]?.liste ?? [] {
+            guard let id = p["id"]?.tekst, !id.isEmpty else { continue }
+            var rad: [String: Any] = ["id": id, "navn": p["navn"]?.tekst ?? "", "nokkel": p["figur"]?.tekst ?? id, "meg": id == jeg]
+            if let f = p["fig"], f.objekt != nil { rad["fig"] = f.somAny }
+            if let py = p["pynt"], py.objekt != nil { rad["pynt"] = py.somAny }
+            folk.append(rad)
+        }
+        let stua: JSONVerdi? = t.raa["stua"]
+        var d: [String: Any] = ["vertErMeg": t.jegErVert, "vert": t.vert, "vertNavn": t.spiller(t.vert)?.navn ?? "", "folk": folk, "romV": t.kode]
+        if let pos = stua?["lpos"], pos.objekt != nil { d["pos"] = pos.somAny }
+        if !t.jegErVert, let rom = stua?["leil"], rom.objekt != nil {
+            d["rom"] = rom.somAny
+            d["romV"] = t.kode + "|" + String(FigurTegner.figTekst(rom).hashValue)
+        }
+        guard JSONSerialization.isValidJSONObject(d), let data = try? JSONSerialization.data(withJSONObject: d, options: [.sortedKeys]) else { return }
+        let tekst: String = String(decoding: data, as: UTF8.self)
+        if tekst == festSist { return }
+        festSist = tekst
+        if !iFest { iFest = true; festSendt = "" }
+        motor.kall("fest", [tekst])
+        vekk()
+        if festKlokke == nil {
+            let k = Timer(timeInterval: 1.5, repeats: true) { [weak self] _ in self?.meldMaal() }
+            RunLoop.main.add(k, forMode: .common)
+            festKlokke = k
+        }
+    }
+
+    /// Festen er over for deg (du gikk, eller rommet er borte): hjem til din egen leilighet, alene
+    func festSlutt() {
+        guard iFest else { return }
+        iFest = false
+        festSist = ""
+        festSendt = ""
+        festKlokke?.invalidate()
+        festKlokke = nil
+        motor.kall("festSlutt")
+        vekk()
+    }
+
+    /// Ruta du står på eller er på vei til, sendes til de andre når den endrer seg
+    private func meldMaal() {
+        guard iFest, flater.allObjects.contains(where: { $0.synlig }) else { return }
+        motor.kall("festMaal") { [weak self] tekst in
+            guard let hva = self, hva.iFest, !tekst.isEmpty, tekst != hva.festSendt,
+                  let data = tekst.data(using: .utf8), let p = (try? JSONSerialization.jsonObject(with: data)) as? [NSNumber], p.count == 2 else { return }
+            hva.festSendt = tekst
+            let h: [String: Any] = ["handling": "leil-gaa", "x": p[0].intValue, "y": p[1].intValue]
+            Task { @MainActor in _ = try? await RomKlient.delt.gjor(h) }
+        }
+    }
+
     // MARK: Garderoben
 
     func aapneGarderobe() {
@@ -616,6 +682,7 @@ final class EtasjeStyring {
         motor.kall("trykk", [Double(p.x), Double(p.y), merke])
         vekk()
         if innred { hentKatalog() }
+        if iFest { meldMaal() }
     }
 
     // MARK: Innredning
@@ -807,12 +874,39 @@ struct EtasjeFlateVisning: UIViewRepresentable {
 
 // MARK: - Skjermen
 
+/// Arkene som hører til leiligheten (besøkslista, profilkort, bytte, profilen din, garderoben). Festes på skjermen som viser den.
+/// To skjermer viser samme leilighet (forsiden og den store skjermen fra Deg). Bare den som eier arkene akkurat nå, viser dem.
+struct EtasjeArkFeste: ViewModifier {
+    let eier: String
+
+    func body(content: Content) -> some View {
+        let s: EtasjeStyring = EtasjeStyring.felles
+        let mitt: Bool = s.arkEier == eier
+        let naa: EtasjeArk? = mitt ? s.ark : nil
+        let valgt = Binding<EtasjeArk?>(get: { naa }, set: { ny in if EtasjeStyring.felles.arkEier == eier { EtasjeStyring.felles.ark = ny } })
+        return content.sheet(item: valgt, onDismiss: { if EtasjeStyring.felles.arkEier == eier { EtasjeStyring.felles.arkLukket() } }) { a in
+            EtasjeSkjerm(lukk: {}).arkInnhold(a).presentationDetents(a == .besok || a == .kort ? [.medium, .large] : [.large])
+        }
+    }
+}
+
 struct EtasjeSkjerm: View {
     private let styring = EtasjeStyring.felles
     let lukk: () -> Void
+    /// Innfelt på forsiden (innredning rett på hjem): ingen lukkeknapp og ingen egne ark – forsiden eier dem
+    var innfelt: Bool = false
 
     var body: some View {
-        @Bindable var s = styring
+        if innfelt {
+            flate
+        } else {
+            flate.modifier(EtasjeArkFeste(eier: "etasje"))
+                .onAppear { styring.arkEier = "etasje" }
+                .onDisappear { if styring.arkEier == "etasje" { styring.arkEier = "hjem" } }
+        }
+    }
+
+    private var flate: some View {
         VStack(spacing: 0) {
             topp
             EtasjeFlateVisning(s: styring).frame(maxWidth: .infinity, maxHeight: styring.innred ? 300 : .infinity)
@@ -821,13 +915,10 @@ struct EtasjeSkjerm: View {
         .background(Tema.papir.ignoresSafeArea())
         .foregroundColor(Tema.blekk)
         .onAppear { styring.start() }
-        .sheet(item: $s.ark, onDismiss: styring.arkLukket) { a in
-            arkInnhold(a).presentationDetents(a == .besok || a == .kort ? [.medium, .large] : [.large])
-        }
     }
 
     @ViewBuilder
-    private func arkInnhold(_ a: EtasjeArk) -> some View {
+    func arkInnhold(_ a: EtasjeArk) -> some View {
         switch a {
         case .besok:
             besoksark
@@ -836,7 +927,7 @@ struct EtasjeSkjerm: View {
         case .bytte:
             if let b = styring.bytte { byttevindu(b) }
         case .profil:
-            if let p = styring.profil { minProfil(p) }
+            if let p = styring.profil { EtasjeProfilArk(p: p, styring: styring) }
         case .garderobe:
             EtasjeGarderobeArk(styring: styring, lukk: { styring.ark = nil })
         }
@@ -855,7 +946,7 @@ struct EtasjeSkjerm: View {
 
     private var topp: some View {
         HStack(spacing: 8) {
-            Text(styring.tittel).font(.archivo(18, vekt: 900)).lineLimit(1).minimumScaleFactor(0.55)
+            Text(innfelt ? "Innred" : styring.tittel).font(.archivo(innfelt ? 26 : 18, vekt: 900)).lineLimit(1).minimumScaleFactor(0.55)
             Spacer(minLength: 6)
             if styring.innred {
                 saldoMerke
@@ -869,13 +960,15 @@ struct EtasjeSkjerm: View {
                 }
                 toppknapp("Innred", farge: Tema.gul, id: "etasje-innred") { styring.settInnred(true) }
             }
-            Button(action: { styring.forlat(); lukk() }) {
-                Image(systemName: "xmark").font(.system(size: 15, weight: .black))
-                    .frame(width: 36, height: 36)
-                    .background(Circle().fill(Tema.kort))
-                    .overlay(Circle().stroke(Tema.blekk, lineWidth: 2))
+            if !innfelt {
+                Button(action: { styring.forlat(); lukk() }) {
+                    Image(systemName: "xmark").font(.system(size: 15, weight: .black))
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(Tema.kort))
+                        .overlay(Circle().stroke(Tema.blekk, lineWidth: 2))
+                }
+                .buttonStyle(.plain).accessibilityIdentifier("etasje-lukk")
             }
-            .buttonStyle(.plain).accessibilityIdentifier("etasje-lukk")
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
     }
@@ -1258,41 +1351,179 @@ struct EtasjeSkjerm: View {
             }
         }
     }
+}
 
-    // MARK: Din egen profil
+// MARK: - Din egen profil
 
-    private func minProfil(_ p: EtasjeProfil) -> some View {
+/// Profilen din: ett kort øverst (figuren, navnet, tittelen og mottoet), tallene som er ekte, og en kort liste der hver
+/// rad åpner valgene sine. Ingen lange rekker med knapper – du ser hva som er valgt, og trykker deg inn for å bytte.
+struct EtasjeProfilArk: View {
+    let p: EtasjeProfil
+    let styring: EtasjeStyring
+    @State private var aapen: String = ""
+    @State private var alleMerker: Bool = false
+
+    private var navn: String {
+        let k: String = Konto.delt.brukernavn
+        return k.isEmpty ? (RomStyring.navn.isEmpty ? "Deg" : RomStyring.navn) : k
+    }
+    private var tittel: String { p.titler.first(where: { $0.valgt })?.navn ?? "" }
+    private var motto: String { p.motto < p.mottoer.count ? p.mottoer[p.motto] : "" }
+
+    var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                profiltopp(p)
-                romtittel("Merker")
-                laasliste(p.merker.filter { $0.har }, medFarge: true)
-                romtittel("Venner")
-                Text(p.venner.isEmpty ? "Ingen ennå" : p.venner.joined(separator: ", ")).font(.archivo(14, vekt: 700))
-                romtittel("Hylla mi – trykk for å bytte ting")
-                tingrutenett(p.hylle) { t in styring.profilValg(["pv": t.id]) }
-                romtittel("Tittel")
-                laasbrikker(p.titler, nokkel: "pt")
-                romtittel("Motto")
-                flyt(mottovalg(p), nokkel: "pm")
-                romtittel("Farge på kortet")
-                profilfarger(p)
-                romtittel("Dansetrinn")
-                Text("De som er markert, bruker du på dansegulvet. Låste trinn låses opp ved å spille.").font(.archivo(13, vekt: 600)).opacity(0.7).fixedSize(horizontal: false, vertical: true)
-                laasbrikker(p.dans, nokkel: "pdans")
-                if !p.melding.isEmpty { Text(p.melding).font(.archivo(13, vekt: 800)) }
-                romtittel("Kjæledyr")
-                dyrevalg(p)
-                romtittel("Slik får du resten")
-                laasliste(laaste(p), medFarge: false)
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Profilen din").font(.archivo(17, vekt: 900)).frame(maxWidth: .infinity).padding(.top, 4)
+                kort
+                tall
+                liste
+                merker
+                if !p.venner.isEmpty { venner }
             }
-            .padding(18)
+            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 28)
         }
-        .background(Tema.papir.ignoresSafeArea())
-        .foregroundColor(Tema.blekk)
+        .background(Tema.oransje.ignoresSafeArea())
+        .foregroundColor(Tema.morkBlekk)
     }
 
-    private func mottovalg(_ p: EtasjeProfil) -> [EtasjeLaas] {
+    private func flate(_ fyll: Color, radius: CGFloat = 16, skygge: CGFloat = 4) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: radius).fill(Tema.morkBlekk).offset(x: skygge, y: skygge)
+            RoundedRectangle(cornerRadius: radius).fill(fyll)
+            RoundedRectangle(cornerRadius: radius).stroke(Tema.morkBlekk, lineWidth: 3)
+        }
+    }
+
+    private var kort: some View {
+        let farge: Color = Color(UIColor(cgColor: SvgListe.farge(p.farge) ?? SvgListe.svart))
+        return HStack(alignment: .center, spacing: 14) {
+            Group {
+                if let b = p.bilde { Image(uiImage: b).resizable().scaledToFit() } else { Color.clear }
+            }
+            .frame(width: 84, height: 112)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Tema.lys))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 2.5))
+            VStack(alignment: .leading, spacing: 6) {
+                Text(navn).font(.archivo(28, vekt: 900)).lineLimit(1).minimumScaleFactor(0.6)
+                if !tittel.isEmpty {
+                    Text(tittel.uppercased()).font(.archivo(12, vekt: 900)).tracking(1).foregroundColor(Tema.gul)
+                        .padding(.horizontal, 9).padding(.vertical, 4)
+                        .background(Capsule().fill(Tema.morkBlekk))
+                }
+                if !motto.isEmpty { Text("«\(motto)»").font(.archivo(15, vekt: 800)).lineLimit(2) }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .background(flate(farge))
+    }
+
+    private var tall: some View {
+        let harMerker: Int = p.merker.filter { $0.har }.count
+        return HStack(spacing: 10) {
+            rute("\(p.saldo)", "vorskroner")
+            rute("\(p.stat[2])", "sjeldne")
+            rute("\(harMerker)", "merker")
+        }
+    }
+
+    private func rute(_ verdi: String, _ hva: String) -> some View {
+        VStack(spacing: 1) {
+            Text(verdi).font(.archivo(22, vekt: 900)).lineLimit(1).minimumScaleFactor(0.6)
+            Text(hva).font(.archivo(12, vekt: 700)).opacity(0.75)
+        }
+        .frame(maxWidth: .infinity).frame(height: 62)
+        .background(flate(Tema.lys, radius: 14, skygge: 3))
+    }
+
+    // MARK: Lista
+
+    private var liste: some View {
+        let dans: [String] = p.dans.filter { $0.valgt }.map { $0.navn }
+        let dyr: String = p.dyr.first(where: { $0.valgt })?.navn ?? "Ingen"
+        let paaHylla: Int = p.hylle.filter { $0.n > 0 }.count
+        return VStack(spacing: 0) {
+            Group {
+                rad("figur", "Figuren og klærne", "Garderoben")
+                skille
+                rad("pt", "Tittel", tittel)
+                if aapen == "pt" { innhold { flyt(p.titler.filter { $0.har }, nokkel: "pt") } }
+                skille
+                rad("pm", "Motto", motto)
+                if aapen == "pm" { innhold { flyt(mottovalg, nokkel: "pm") } }
+                skille
+            }
+            Group {
+                rad("pf", "Farge på kortet", "")
+                if aapen == "pf" { innhold { farger } }
+                skille
+                rad("pdans", "Dansetrinn", dans.isEmpty ? "Ingen" : dans.joined(separator: ", "))
+                if aapen == "pdans" { innhold { dansevalg } }
+                skille
+            }
+            Group {
+                rad("pd", "Kjæledyr", dyr)
+                if aapen == "pd" { innhold { flyt([ingenDyr] + p.dyr, nokkel: "pd") } }
+                skille
+                rad("pv", "Hylla", paaHylla == 0 ? "Tom" : "\(paaHylla) av \(p.hylle.count)")
+                if aapen == "pv" { innhold { hyllevalg } }
+            }
+        }
+        .background(flate(Tema.lys))
+    }
+
+    private var dansevalg: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("De som er markert, bruker du på dansegulvet.").font(.archivo(13, vekt: 600)).opacity(0.7)
+            flyt(p.dans, nokkel: "pdans")
+        }
+    }
+
+    private var hyllevalg: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Trykk på en plass for å bytte ting.").font(.archivo(13, vekt: 600)).opacity(0.7)
+            hylle
+        }
+    }
+
+    private var skille: some View { Rectangle().fill(Tema.morkBlekk.opacity(0.14)).frame(height: 1.5) }
+
+    private func rad(_ id: String, _ navn: String, _ verdi: String) -> some View {
+        Button(action: { velg(id) }) {
+            HStack(spacing: 8) {
+                Text(navn).font(.archivo(17, vekt: 900))
+                Spacer(minLength: 8)
+                if id == "pf" {
+                    Circle().fill(Color(UIColor(cgColor: SvgListe.farge(p.farge) ?? SvgListe.svart)))
+                        .frame(width: 24, height: 24).overlay(Circle().stroke(Tema.morkBlekk, lineWidth: 2))
+                } else {
+                    Text(verdi).font(.archivo(15, vekt: 700)).opacity(0.7).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                Image(systemName: id == "figur" ? "chevron.right" : aapen == id ? "chevron.up" : "chevron.down")
+                    .font(.system(size: 13, weight: .black)).opacity(0.6)
+            }
+            .padding(.horizontal, 16).frame(minHeight: 54)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityIdentifier("profil-" + id)
+    }
+
+    private func velg(_ id: String) {
+        Haptikk.valg()
+        if id == "figur" { styring.aapneGarderobe(); return }
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) { aapen = aapen == id ? "" : id }
+    }
+
+    private func innhold<V: View>(@ViewBuilder _ lag: () -> V) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            lag()
+            if !p.melding.isEmpty { Text(p.melding).font(.archivo(13, vekt: 800)).fixedSize(horizontal: false, vertical: true) }
+        }
+        .padding(.horizontal, 16).padding(.bottom, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var mottovalg: [EtasjeLaas] {
         var ut: [EtasjeLaas] = []
         for (i, tekst) in p.mottoer.enumerated() {
             ut.append(EtasjeLaas(id: String(i), navn: tekst, hvordan: "", farge: "", har: true, valgt: i == p.motto, pris: 0))
@@ -1300,92 +1531,122 @@ struct EtasjeSkjerm: View {
         return ut
     }
 
-    /// Alt som er låst, med hvordan det låses opp. Hver rad får egen id, for merker, titler og dansetrinn teller hver for seg.
-    private func laaste(_ p: EtasjeProfil) -> [EtasjeLaas] {
-        var ut: [EtasjeLaas] = []
-        for m in p.merker where !m.har { ut.append(m) }
-        for t in p.titler where !t.har { ut.append(t) }
-        for d in p.dans where !d.har { ut.append(d) }
-        return ut
+    private var ingenDyr: EtasjeLaas {
+        EtasjeLaas(id: "", navn: "Ingen", hvordan: "", farge: "", har: true, valgt: !p.dyr.contains(where: { $0.valgt }), pris: 0)
     }
 
-    private func profiltopp(_ p: EtasjeProfil) -> some View {
-        let tittel: String = p.titler.first(where: { $0.valgt })?.navn ?? ""
-        let motto: String = p.motto < p.mottoer.count ? p.mottoer[p.motto] : ""
-        let kortfarge: Color = Color(UIColor(cgColor: SvgListe.farge(p.farge) ?? SvgListe.svart))
-        return HStack(alignment: .top, spacing: 14) {
-            Group {
-                if let b = p.bilde { Image(uiImage: b).resizable().scaledToFit() } else { Color.clear }
-            }
-            .frame(width: 92, height: 150)
-            .background(RoundedRectangle(cornerRadius: 14).fill(Tema.lys))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.morkBlekk, lineWidth: 2))
-            VStack(alignment: .leading, spacing: 5) {
-                Text("Deg").font(.archivo(26, vekt: 900))
-                Text(p.niva > 0 ? "Nivå \(p.niva) · \(tittel)" : tittel).font(.archivo(14, vekt: 800))
-                Text("«\(motto)»").font(.archivo(15, vekt: 700))
-                // Nivå, kvelder og seire vises først når de telles på ordentlig (på serveren)
-                if !p.poeng.isEmpty { Text(p.poeng).font(.archivo(12, vekt: 600)).opacity(0.7) }
-                if p.niva > 0 { Text("\(p.stat[0]) kvelder · \(p.stat[1]) seire · \(p.stat[2]) sjeldne").font(.archivo(12, vekt: 800)) }
-                Text("\(p.saldo) vorskroner").font(.archivo(12, vekt: 800))
-            }
-            .foregroundColor(Tema.morkBlekk)
-            Spacer(minLength: 0)
-        }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 16).fill(kortfarge))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Tema.blekk, lineWidth: 2))
-    }
-
-    /// Valg som brikker som brytes over flere linjer
+    /// Valgene i en rad: det du har kan velges, det som kan kjøpes viser prisen, og låste viser hvordan de låses opp
     private func flyt(_ valg: [EtasjeLaas], nokkel: String) -> some View {
-        let kolonner: [GridItem] = [GridItem(.adaptive(minimum: 130), spacing: 8)]
-        return LazyVGrid(columns: kolonner, alignment: .leading, spacing: 8) {
-            ForEach(valg) { v in
-                let tekst: String = v.har ? v.navn : v.pris > 0 ? "\(v.navn) · kjøp for \(v.pris)" : "\(v.navn) · låst"
-                brikke(tekst, fylt: v.valgt) { styring.profilValg([nokkel: v.id]) }
-                    .opacity(v.har || v.pris > 0 ? 1 : 0.55)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(valg) { v in valgknapp(v, nokkel: nokkel) }
         }
     }
 
-    private func laasbrikker(_ valg: [EtasjeLaas], nokkel: String) -> some View {
-        // Låste titler kan ikke velges; låste dansetrinn kan trykkes på for å se hvordan de låses opp
-        flyt(nokkel == "pt" ? valg.filter { $0.har } : valg, nokkel: nokkel)
-    }
-
-    private func laasliste(_ rader: [EtasjeLaas], medFarge: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(Array(rader.enumerated()), id: \.offset) { par in
-                HStack(spacing: 8) {
-                    if medFarge {
-                        Circle().fill(Color(UIColor(cgColor: SvgListe.farge(par.element.farge) ?? SvgListe.svart)))
-                            .frame(width: 18, height: 18).overlay(Circle().stroke(Tema.blekk, lineWidth: 1.5))
-                    }
-                    Text(par.element.navn).font(.archivo(14, vekt: 800))
-                    if !par.element.hvordan.isEmpty { Text(par.element.hvordan).font(.archivo(12, vekt: 600)).opacity(0.65).lineLimit(2) }
+    private func valgknapp(_ v: EtasjeLaas, nokkel: String) -> some View {
+        let under: String = v.har ? "" : v.pris > 0 ? "Kjøp for \(v.pris) vorskroner" : v.hvordan.isEmpty ? "Låst" : v.hvordan
+        let kan: Bool = v.har || v.pris > 0
+        return Button(action: { styring.profilValg([nokkel: v.id]) }) {
+            HStack(spacing: 10) {
+                Image(systemName: v.valgt ? "checkmark.circle.fill" : kan ? "circle" : "lock.fill")
+                    .font(.system(size: 18, weight: .bold))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(v.navn).font(.archivo(15, vekt: 800)).multilineTextAlignment(.leading)
+                    if !under.isEmpty { Text(under).font(.archivo(12, vekt: 600)).opacity(0.7).multilineTextAlignment(.leading) }
                 }
+                Spacer(minLength: 0)
             }
+            .padding(.horizontal, 12).frame(minHeight: 46)
+            .background(RoundedRectangle(cornerRadius: 12).fill(v.valgt ? Tema.gul : Color.white))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: v.valgt ? 2.5 : 1.5))
+            .opacity(kan ? 1 : 0.6)
         }
+        .buttonStyle(.plain).disabled(!kan && nokkel != "pdans")
     }
 
-    private func profilfarger(_ p: EtasjeProfil) -> some View {
+    private var farger: some View {
         HStack(spacing: 8) {
             ForEach(p.farger, id: \.self) { f in
                 Button(action: { styring.profilValg(["pf": f]) }) {
                     Circle().fill(Color(UIColor(cgColor: SvgListe.farge(f) ?? SvgListe.svart)))
                         .frame(width: 34, height: 34)
-                        .overlay(Circle().stroke(Tema.blekk, lineWidth: f == p.farge ? 4 : 1.5))
+                        .overlay(Circle().stroke(Tema.morkBlekk, lineWidth: f == p.farge ? 4 : 1.5))
                 }
                 .buttonStyle(.plain).accessibilityLabel(f)
             }
         }
     }
 
-    private func dyrevalg(_ p: EtasjeProfil) -> some View {
-        let ingen = EtasjeLaas(id: "", navn: "Ingen", hvordan: "", farge: "", har: true, valgt: !p.dyr.contains(where: { $0.valgt }), pris: 0)
-        return flyt([ingen] + p.dyr, nokkel: "pd")
+    private var hylle: some View {
+        HStack(spacing: 8) {
+            ForEach(p.hylle) { t in
+                Button(action: { styring.profilValg(["pv": t.id]) }) {
+                    VStack(spacing: 3) {
+                        Group {
+                            if let bilde = styring.minier[t.bildeId] { Image(uiImage: bilde).resizable().scaledToFit() } else { Color.clear }
+                        }
+                        .frame(height: 44)
+                        Text(t.navn).font(.archivo(11, vekt: 800)).lineLimit(2).multilineTextAlignment(.center)
+                    }
+                    .padding(6).frame(maxWidth: .infinity, minHeight: 86)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Color.white))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 1.5))
+                }
+                .buttonStyle(.plain)
+                .onAppear { styring.trengerMini(t.bildeId) }
+            }
+        }
+    }
+
+    // MARK: Merker og venner
+
+    private var merker: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("MERKER").font(.archivo(13, vekt: 900)).tracking(1.5)
+                Spacer()
+                Button(action: { Haptikk.valg(); withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) { alleMerker.toggle() } }) {
+                    Text(alleMerker ? "Skjul" : "Se alle").font(.archivo(14, vekt: 800)).underline().frame(minHeight: 36)
+                }
+                .buttonStyle(.plain)
+            }
+            if alleMerker {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(p.merker) { m in
+                        HStack(spacing: 10) {
+                            merke(m, 34)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(m.navn).font(.archivo(15, vekt: 800))
+                                if !m.hvordan.isEmpty { Text(m.hvordan).font(.archivo(12, vekt: 600)).opacity(0.75).fixedSize(horizontal: false, vertical: true) }
+                            }
+                        }
+                    }
+                }
+                .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                .background(flate(Tema.lys))
+            } else {
+                HStack(spacing: 10) {
+                    ForEach(Array(p.merker.prefix(6))) { m in merke(m, 46) }
+                }
+            }
+        }
+    }
+
+    private func merke(_ m: EtasjeLaas, _ s: CGFloat) -> some View {
+        let farge: Color = Color(UIColor(cgColor: SvgListe.farge(m.farge) ?? SvgListe.svart))
+        return ZStack {
+            Circle().fill(m.har ? farge : Tema.lys.opacity(0.55))
+            Circle().stroke(Tema.morkBlekk, style: StrokeStyle(lineWidth: 2.5, dash: m.har ? [] : [4, 4]))
+            Image(systemName: m.har ? "star.fill" : "questionmark").font(.system(size: s * 0.4, weight: .black)).opacity(m.har ? 1 : 0.5)
+        }
+        .frame(width: s, height: s)
+        .accessibilityLabel(m.navn + (m.har ? "" : ", låst"))
+    }
+
+    private var venner: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("VENNER").font(.archivo(13, vekt: 900)).tracking(1.5)
+            Text(p.venner.joined(separator: ", ")).font(.archivo(15, vekt: 700))
+        }
     }
 }
 

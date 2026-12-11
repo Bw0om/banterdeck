@@ -3,10 +3,9 @@ import UIKit
 import WebKit
 import Network
 
-/// Forsiden i appen (Spill-fanen): «Klar for vors?», stua, «Lag rom» og koden med «Bli med». Ligger over nettvisningen
-/// når siden står på sin startskjerm, og bruker nettkoden (window.__mvStart) til selve jobben – så innlogging,
-/// lekevalg fra lenker og alt annet virker som før. Stua er nettsidens demo-stue, vist gjennom et hull i skjermen
-/// (gjestene går inn døra for hver bokstav du skriver, og folka kan dras). Når rommet er klart, sier siden fra og skjermen glir bort.
+/// Forsiden i appen (Spill-fanen): leiligheten din (bare deg), «Lag rom» og «Bli med i et rom». Ligger over nettvisningen
+/// når siden står på sin startskjerm. Rommet er appens eget (EtasjeSkjerm.swift): du går rundt og innreder rett her.
+/// Når rommet er klart, bytter RomStyring skjerm til festen (lobbyen i vertens leilighet).
 /// En av gjengene dine, slik forsiden viser den: navnet, hvor mange som er med – og kvelden som pågår, om noen har startet
 struct StartGjeng: Identifiable, Equatable {
     let id: String, navn: String, antall: Int
@@ -193,187 +192,278 @@ final class StartModell {
 struct StartSkjerm: View {
     @Bindable var m: StartModell
     @FocusState private var fokus: Felt?
+    @State private var visBliMed: Bool = false
     enum Felt { case navn, kode }
+    private let styring = EtasjeStyring.felles
 
     // Forsiden er oransje i begge moduser, som på nettet
     private let oransje = Color(red: 1, green: 0.357, blue: 0.122)   // #FF5B1F
     private let gul = Color(red: 1, green: 0.824, blue: 0.247)      // #FFD23F
     private let blekk = Color(red: 0.086, green: 0.071, blue: 0.059) // #16120F
+    private let morkBlekk = Color(red: 0.086, green: 0.071, blue: 0.059)
     private let papir = Color(red: 1, green: 0.973, blue: 0.933)     // #FFF8EE
 
-    /// Alt står fast – ingen blaing. Tittelen er to linjer (112 pt) på vanlige iPhoner og én linje (60 pt) på korte skjermer,
-    /// og stua får den plassen som er igjen når knappene nederst har fått sin. Nettsiden flytter stua dit (plass) og melder ruta (hullet).
+    /// Forsiden er leiligheten din: bare deg, så stor som skjermen gir plass til. Du går rundt ved å trykke i rommet,
+    /// innreder rett her («Innred»), og lager eller blir med i et rom nederst. Romkoden skrives i arket bak «Bli med».
     var body: some View {
-        GeometryReader { g in
-            let W = g.size.width, H = g.size.height
-            let kortSkjerm = H < 720
-            let toppH: CGFloat = kortSkjerm ? 60 : 112
-            let alderH: CGFloat = kortSkjerm ? 0 : 44
-            // Tastaturet: skyv alt opp så kodepanelet (nederst, over aldersteksten) står over det
-            let skyv = m.tastaturH > 0 ? max(0, m.tastaturH - g.safeAreaInsets.bottom - alderH - 8) : 0
-            VStack(spacing: 0) {
-                tittel(kortSkjerm).frame(height: toppH).padding(.horizontal, 20).frame(maxWidth: .infinity, alignment: .leading)
-                // Hullet: her ligger nettsidens stue, og fingeren går rett gjennom til den (Skall.settStua). Hullet tar plassen som er
-                // igjen mellom tittelen og knappene; hvor det faktisk havnet måles etter utlegget og sendes til siden, som legger stua
-                // der (12 pt luft øverst, så bred som hullet tillater – stua er 0,823 ganger så høy som bred). Ett nøkkelord for både
-                // plass og størrelse, så et gammelt tall aldri sendes sammen med et nytt
-                Color.clear.frame(maxWidth: .infinity, minHeight: 120, maxHeight: .infinity)
-                    .background(GeometryReader { hg in
-                        let r = hg.frame(in: .global)
-                        let n = "\(Int(r.minY))|\(Int(r.height))|\(Int(r.width))"
-                        Color.clear
-                            .onAppear { hullPlass(r) }
-                            .onChange(of: n) { _ in hullPlass(r) }
-                            // Første utlegg gir gjerne 0 i størrelse, og endringen like etter kommer ikke alltid som onChange:
-                            // be om en ny runde til hullet har fått mål (maks ti ganger)
-                            .onChange(of: tikk) { _ in hullPlass(r) }
-                            .onAppear { if r.width == 0 { nyRunde() } }
-                    })
-                VStack(alignment: .leading, spacing: 14) {
-                    if !m.fortsett.isEmpty {
-                        Button(action: m.fortsettRom) {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(m.T("Du er i rom ", "You’re in room ") + m.fortsett).font(.archivo(17, vekt: 800))
-                                    Text(m.T("Trykk for å gå tilbake til rommet", "Tap to go back to the room")).font(.archivo(14, vekt: 500)).opacity(0.75)
-                                }
-                                Spacer()
-                                Text("→").font(.archivo(22, vekt: 800))
-                            }
-                            .padding(14).frame(height: 72).foregroundColor(blekk)
-                            .background(RoundedRectangle(cornerRadius: 14).fill(papir))
-                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(blekk, lineWidth: 3))
-                        }
-                        .buttonStyle(TrykkStil())
-                    }
-
-                    // Gjengene dine: ett kort per gjeng – «Start kveld», eller «Bli med» når noen alt har startet. Ingen gjeng, ingen kort.
-                    // Plassen er fast (ingen blaing), så korte skjermer får ett kort og vanlige to.
-                    ForEach(m.gjenger.prefix(kortSkjerm ? 1 : 2)) { g in
-                        gjengKort(g)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
-
-                    // Navnet huskes (endres under Deg) – feltet vises bare til vi har et
-                    if !m.navnKjent {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(m.T("Navnet ditt", "Your name")).font(.archivo(14, vekt: 800))
-                            TextField(m.T("F.eks. Maria", "E.g. Sam"), text: $m.navn)
-                                .accessibilityIdentifier("start-navn")
-                                .textContentType(.nickname).disableAutocorrection(true)
-                                .submitLabel(.go).focused($fokus, equals: .navn)
-                                .onSubmit { if m.kode.isEmpty { m.lagRom() } else { m.bliMed() } }
-                                .font(.archivo(20, vekt: 600))
-                                .padding(.horizontal, 14).frame(height: 56)
-                                .background(RoundedRectangle(cornerRadius: 14).fill(papir))
-                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(blekk, lineWidth: 3))
-                        }
-                    }
-
-                    knapp(m.T("Lag rom", "Create room") + "  →", travel: m.travel == "lag", action: m.lagRom)
-
-                    // Koden fra verten: mørkt panel med feltet og «Bli med», som på nettet
-                    HStack(spacing: 10) {
-                        TextField("", text: $m.kode, prompt: Text("ABCD").foregroundColor(papir.opacity(0.35)))
-                            .accessibilityIdentifier("start-kode")
-                            .font(.archivo(28, vekt: 900))
-                            .foregroundColor(papir)
-                            .textInputAutocapitalization(.characters).disableAutocorrection(true)
-                            .submitLabel(.go).focused($fokus, equals: .kode)
-                            .onChange(of: m.kode) { v in
-                                let r = String(v.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(6))
-                                if r != v { m.kode = r; return }
-                                m.stuaKode(r, nyGjest: r.count > forrigeKode.count)
-                                forrigeKode = r
-                                if r.count == 4 && !m.navnKjent && m.navn.isEmpty { fokus = .navn }
-                            }
-                            .onSubmit { m.bliMed() }
-                            .padding(.horizontal, 12).frame(height: 56)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.08)))
-                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(papir.opacity(0.25), lineWidth: 2))
-                        Button(action: m.bliMed) {
-                            ZStack {
-                                Text(m.T("Bli med", "Join").uppercased()).font(.archivo(18, vekt: 900)).opacity(m.travel == "bli" ? 0 : 1)
-                                if m.travel == "bli" { ProgressView().progressViewStyle(.circular).tint(blekk) }
-                            }
-                            .padding(.horizontal, 18).frame(height: 56).foregroundColor(blekk)
-                            .background(
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 10).fill(blekk).offset(x: 3, y: 3)
-                                    RoundedRectangle(cornerRadius: 10).fill(papir)
-                                    RoundedRectangle(cornerRadius: 10).stroke(blekk, lineWidth: 3)
-                                }
-                            )
-                        }
-                        .buttonStyle(TrykkStil()).disabled(m.travel != nil)
-                    }
-                    .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(blekk))
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(blekk, lineWidth: 3))
-                    .background(RoundedRectangle(cornerRadius: 14).fill(blekk).offset(x: 4, y: 4))
-
-                    if !m.feil.isEmpty {
-                        Text(m.feil).font(.archivo(15, vekt: 800)).foregroundColor(blekk)
-                            .padding(.horizontal, 12).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(papir))
-                            .transition(.opacity)
-                    }
-
-                    if !kortSkjerm {
-                        Text(m.T("Ved å lage eller bli med i et rom bekrefter du at du er over 18. Drikk med vett – og aldri kjør etterpå.",
-                                 "By creating or joining a room you confirm you’re over 18. Drink responsibly – and never drive afterwards."))
-                            .font(.archivo(13, vekt: 600)).opacity(0.8).padding(.top, 2)
-                    }
-                }
-                .padding(.horizontal, 20).padding(.top, 4)
+        Group {
+            if styring.innred {
+                EtasjeSkjerm(lukk: {}, innfelt: true)
+            } else {
+                hjem
             }
-            .offset(y: -skyv)
-            .frame(width: W, height: H, alignment: .top)
-            // Ingen bakgrunn her: nettsiden under er oransje (global.css, start-nativ) og viser stua i hullet – en oransje flate
-            // her ville dekket stua helt
-            .animation(.spring(response: 0.35, dampingFraction: 0.86), value: skyv)
-            // Gjengene kommer litt etter siden (hentes fra kontoen): kortene fjærer inn én gang, ingenting annet flytter seg av seg selv
-            .animation(.spring(response: 0.4, dampingFraction: 0.85), value: m.gjenger)
-            .onAppear { SjekkLogg.skriv("startskjerm: W=\(Int(W)) H=\(Int(H)) safe=\(Int(g.safeAreaInsets.top))/\(Int(g.safeAreaInsets.bottom)) global=\(Int(g.frame(in: .global).minY)) kort=\(kortSkjerm)") }
         }
-        .ignoresSafeArea(.keyboard)
-        .foregroundColor(blekk)
+        .modifier(EtasjeArkFeste(eier: "hjem"))
+        .sheet(isPresented: $visBliMed) {
+            bliMedArk.presentationDetents([.medium, .large])
+        }
+        .onAppear {
+            // Tilbake på forsiden: festen er over for deg, og rommet er ditt eget igjen
+            styring.festSlutt()
+            styring.start()
+            if !m.kode.isEmpty && !m.navnKjent { visBliMed = true }
+        }
         .animation(.easeOut(duration: 0.18), value: m.feil)
     }
 
-    @State private var forrigeKode = ""
-
-    @State private var tikk = 0
-    private func nyRunde() { if tikk < 10 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { tikk += 1 } } }
-
-    /// Hullets rute (vinduets koordinater = nettvisningens): stua får 12 pt luft over og under, og bredden hullet gir plass til
-    private func hullPlass(_ r: CGRect) {
-        guard r.width > 0, r.height > 0 else { nyRunde(); return }
-        let bredde = min(r.width - 24, max(140, (r.height - 24) / 0.823))
-        m.plass(topp: r.minY + 12, bredde: bredde)
+    private var hjem: some View {
+        GeometryReader { g in
+            let H: CGFloat = g.size.height
+            let kortSkjerm: Bool = H < 640
+            // Tastaturet (navnefeltet): skyv alt opp så feltet står over det
+            let skyv: CGFloat = m.tastaturH > 0 && !visBliMed ? max(0, m.tastaturH - g.safeAreaInsets.bottom - 40) : 0
+            VStack(spacing: 0) {
+                topplinje.padding(.horizontal, 16).padding(.top, 6)
+                if !kortSkjerm { tittel.padding(.horizontal, 18).padding(.top, 10).frame(maxWidth: .infinity, alignment: .leading) }
+                rom.padding(.horizontal, 10).padding(.top, 10)
+                valg(kortSkjerm).padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 12)
+            }
+            .offset(y: -skyv)
+            .frame(width: g.size.width, height: H, alignment: .top)
+            .animation(.spring(response: 0.35, dampingFraction: 0.86), value: skyv)
+            // Gjengene kommer litt etter siden (hentes fra kontoen): kortene fjærer inn én gang, ingenting annet flytter seg av seg selv
+            .animation(.spring(response: 0.4, dampingFraction: 0.85), value: m.gjenger)
+        }
+        .background(oransje.ignoresSafeArea())
+        .ignoresSafeArea(.keyboard)
+        .foregroundColor(blekk)
     }
 
-    /// «KLAR FOR» og «VORS?» i en svart boks, som på nettsiden – på korte skjermer på én linje
-    private func tittel(_ kort: Bool) -> some View {
-        Group {
-            if kort {
-                HStack(spacing: 10) {
-                    Text(m.T("Klar for", "Ready to").uppercased()).font(.archivo(32, vekt: 900)).tracking(-1)
-                    Text(m.T("vors?", "pre-game?").uppercased()).font(.archivo(32, vekt: 900)).tracking(-1)
-                        .foregroundColor(oransje).padding(.horizontal, 6)
-                        .background(Rectangle().fill(blekk).rotationEffect(.degrees(-1.5)))
+    // MARK: Øverst: profilen, vorskronene, innred og garderobe
+
+    private var topplinje: some View {
+        HStack(spacing: 8) {
+            Button(action: { Haptikk.valg(); styring.aapneProfil() }) {
+                HStack(spacing: 8) {
+                    Group {
+                        if let b = styring.figur { Image(uiImage: b).resizable().scaledToFill() } else { Color.clear }
+                    }
+                    .frame(width: 34, height: 34, alignment: .top).background(gul).clipShape(Circle())
+                    Text(m.navn.isEmpty ? m.T("Profil", "Profile") : m.navn).font(.archivo(16, vekt: 800)).lineLimit(1).minimumScaleFactor(0.7)
                 }
-            } else {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(m.T("Klar for", "Ready to").uppercased()).font(.archivo(44, vekt: 900)).tracking(-1.5)
-                    Text(m.T("vors?", "pre-game?").uppercased()).font(.archivo(44, vekt: 900)).tracking(-1.5)
-                        .foregroundColor(oransje).padding(.horizontal, 8)
-                        .background(Rectangle().fill(blekk).rotationEffect(.degrees(-1.5)))
-                }
+                .padding(.leading, 5).padding(.trailing, 14).frame(height: 46)
+                .background(skygget(Capsule(), fyll: papir, skygge: 3))
             }
+            .buttonStyle(TrykkStil()).accessibilityIdentifier("hjem-profil")
+            .accessibilityLabel(m.T("Profilen din", "Your profile"))
+            Spacer(minLength: 4)
+            HStack(spacing: 5) {
+                Circle().fill(gul).frame(width: 16, height: 16).overlay(Circle().stroke(blekk, lineWidth: 1.5).padding(3))
+                Text("\(styring.saldo)").font(.archivo(15, vekt: 800)).foregroundColor(gul)
+            }
+            .padding(.horizontal, 12).frame(height: 38).background(Capsule().fill(blekk))
+            .accessibilityElement(children: .ignore).accessibilityLabel("\(styring.saldo) " + m.T("vorskroner", "party coins"))
+            rund("paintbrush.pointed.fill", m.T("Innred", "Decorate"), id: "hjem-innred") { styring.settInnred(true) }
+            rund("tshirt.fill", m.T("Garderobe", "Wardrobe"), id: "hjem-garderobe") { styring.aapneGarderobe() }
+        }
+    }
+
+    private func rund(_ symbol: String, _ navn: String, id: String, _ gjor: @escaping () -> Void) -> some View {
+        Button(action: gjor) {
+            Image(systemName: symbol).font(.system(size: 17, weight: .bold))
+                .frame(width: 46, height: 46)
+                .background(skygget(Circle(), fyll: papir, skygge: 3))
+        }
+        .buttonStyle(TrykkStil()).accessibilityLabel(navn).accessibilityIdentifier(id)
+    }
+
+    /// En flate med tykk strek og hard skygge, som knappene og kortene på nettsiden
+    private func skygget<S: Shape>(_ form: S, fyll: Color, skygge: CGFloat) -> some View {
+        ZStack {
+            form.fill(blekk).offset(x: skygge, y: skygge)
+            form.fill(fyll)
+            form.stroke(blekk, lineWidth: 3)
+        }
+    }
+
+    /// «KLAR FOR VORS?» på én linje, med «VORS?» i den svarte boksen
+    private var tittel: some View {
+        HStack(spacing: 10) {
+            Text(m.T("Klar for", "Ready to").uppercased()).font(.archivo(32, vekt: 900)).tracking(-1)
+            Text(m.T("vors?", "pre-game?").uppercased()).font(.archivo(32, vekt: 900)).tracking(-1)
+                .foregroundColor(oransje).padding(.horizontal, 6)
+                .background(Rectangle().fill(blekk).rotationEffect(.degrees(-1.5)))
         }
         .lineLimit(1).minimumScaleFactor(0.7)
-        .padding(.vertical, 8)
+    }
+
+    // MARK: Rommet
+
+    private var rom: some View {
+        EtasjeFlateVisning(s: styring)
+            .frame(maxWidth: .infinity, minHeight: 160, maxHeight: .infinity)
+            .background(papir)
+            .clipShape(RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(blekk, lineWidth: 3))
+            .background(RoundedRectangle(cornerRadius: 18).fill(blekk).offset(x: 4, y: 4))
+            .overlay(alignment: .topLeading) {
+                // På besøk hos noen (ut døra): veien hjem
+                if !styring.mitt {
+                    Button(action: { Haptikk.valg(); styring.hjem() }) {
+                        Text("← " + m.T("Hjem", "Home")).font(.archivo(14, vekt: 900))
+                            .padding(.horizontal, 12).frame(height: 38)
+                            .background(skygget(Capsule(), fyll: gul, skygge: 2))
+                    }
+                    .buttonStyle(TrykkStil()).padding(10).accessibilityIdentifier("hjem-hjem")
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if !styring.varsel.isEmpty {
+                    Text(styring.varsel).font(.archivo(13, vekt: 800)).multilineTextAlignment(.center)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(gul))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(blekk, lineWidth: 2))
+                        .padding(10)
+                }
+            }
+    }
+
+    // MARK: Nederst: festen du er i, gjengene, lag rom og bli med
+
+    private func valg(_ kortSkjerm: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if !m.fortsett.isEmpty { fortsettKort }
+            // Gjengene dine: ett kort per gjeng – «Start kveld», eller «Bli med» når noen alt har startet. Ingen gjeng, ingen kort.
+            ForEach(m.gjenger.prefix(kortSkjerm || !m.fortsett.isEmpty ? 1 : 2)) { g in
+                gjengKort(g).transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+            // Navnet huskes (endres under Deg) – feltet vises bare til vi har et
+            if !m.navnKjent { navnefelt { m.lagRom() } }
+            knapp(m.T("Lag rom", "Create room") + "  →", travel: m.travel == "lag", action: m.lagRom)
+            Button(action: { Haptikk.valg(); m.feil = ""; visBliMed = true }) {
+                Text(m.T("Bli med i et rom", "Join a room").uppercased()).font(.archivo(17, vekt: 900)).tracking(0.5)
+                    .frame(maxWidth: .infinity).frame(height: 52)
+                    .background(skygget(RoundedRectangle(cornerRadius: 14), fyll: papir, skygge: 4))
+            }
+            .buttonStyle(TrykkStil()).disabled(m.travel != nil).accessibilityIdentifier("start-blimed")
+            if !m.feil.isEmpty && !visBliMed { feilrad }
+            if !kortSkjerm {
+                Text(m.T("Over 18. Drikk med vett – og aldri kjør etterpå.", "Over 18. Drink responsibly – and never drive afterwards."))
+                    .font(.archivo(12, vekt: 600)).opacity(0.85).frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    private var feilrad: some View {
+        Text(m.feil).font(.archivo(15, vekt: 800)).foregroundColor(blekk)
+            .padding(.horizontal, 12).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10).fill(papir))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(blekk, lineWidth: 2))
+            .transition(.opacity)
+    }
+
+    /// Du er i en fest fra før: ett trykk tilbake
+    private var fortsettKort: some View {
+        Button(action: m.fortsettRom) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(m.T("Du er i festen ", "You’re in party ") + m.fortsett).font(.archivo(17, vekt: 800))
+                    Text(m.T("Trykk for å gå tilbake", "Tap to go back")).font(.archivo(14, vekt: 500)).opacity(0.75)
+                }
+                Spacer()
+                if m.travel == "fortsett" { ProgressView().progressViewStyle(.circular).tint(blekk) } else { Text("→").font(.archivo(22, vekt: 800)) }
+            }
+            .padding(14).frame(height: 64).foregroundColor(blekk)
+            .background(skygget(RoundedRectangle(cornerRadius: 14), fyll: papir, skygge: 4))
+        }
+        .buttonStyle(TrykkStil()).disabled(m.travel != nil).accessibilityIdentifier("start-fortsett")
+    }
+
+    private func navnefelt(_ ferdig: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(m.T("Navnet ditt", "Your name")).font(.archivo(14, vekt: 800))
+            TextField(m.T("F.eks. Maria", "E.g. Sam"), text: $m.navn)
+                .accessibilityIdentifier("start-navn")
+                .textContentType(.nickname).disableAutocorrection(true)
+                .submitLabel(.go).focused($fokus, equals: .navn)
+                .onSubmit(ferdig)
+                .font(.archivo(20, vekt: 600)).foregroundColor(blekk)
+                .padding(.horizontal, 14).frame(height: 54)
+                .background(RoundedRectangle(cornerRadius: 14).fill(papir))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(blekk, lineWidth: 3))
+        }
+    }
+
+    // MARK: «Bli med»: koden fra verten
+
+    private var bliMedArk: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(m.T("Bli med i et rom", "Join a room").uppercased()).font(.archivo(26, vekt: 900)).tracking(-0.5).padding(.top, 26)
+            Text(m.T("Skriv koden fra verten. Den står på TV-en, eller under «Inviter» på telefonen til verten.",
+                     "Enter the code from the host. It’s on the TV, or under “Invite” on the host’s phone."))
+                .font(.archivo(15, vekt: 600)).opacity(0.75).fixedSize(horizontal: false, vertical: true)
+            if !m.navnKjent { navnefelt { fokus = .kode } }
+            kodepanel
+            if !m.feil.isEmpty { feilrad }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(papir.ignoresSafeArea())
+        .foregroundColor(blekk)
+        .onAppear { fokus = m.navnKjent || !m.navn.isEmpty ? .kode : .navn }
+        // Rommet er klart: arket går ned, og skjermen bytter til festen
+        .onChange(of: m.travel) { gammel, ny in
+            if gammel == "bli" && ny == nil && m.feil.isEmpty { visBliMed = false }
+        }
+    }
+
+    /// Det svarte panelet med feltet og «Bli med», som på nettet
+    private var kodepanel: some View {
+        HStack(spacing: 10) {
+            TextField("", text: $m.kode, prompt: Text("ABCDE").foregroundColor(papir.opacity(0.35)))
+                .accessibilityIdentifier("start-kode")
+                .font(.archivo(28, vekt: 900))
+                .foregroundColor(papir)
+                .textInputAutocapitalization(.characters).disableAutocorrection(true)
+                .submitLabel(.go).focused($fokus, equals: .kode)
+                .onChange(of: m.kode) { _, v in
+                    let r: String = String(v.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(6))
+                    if r != v { m.kode = r }
+                }
+                .onSubmit { m.bliMed() }
+                .padding(.horizontal, 12).frame(height: 56)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.08)))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(papir.opacity(0.25), lineWidth: 2))
+            Button(action: m.bliMed) {
+                ZStack {
+                    Text(m.T("Bli med", "Join").uppercased()).font(.archivo(18, vekt: 900)).opacity(m.travel == "bli" ? 0 : 1)
+                    if m.travel == "bli" { ProgressView().progressViewStyle(.circular).tint(blekk) }
+                }
+                .padding(.horizontal, 18).frame(height: 56).foregroundColor(blekk)
+                .background(
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 10).fill(Color.black).offset(x: 3, y: 3)
+                        RoundedRectangle(cornerRadius: 10).fill(papir)
+                        RoundedRectangle(cornerRadius: 10).stroke(blekk, lineWidth: 3)
+                    }
+                )
+            }
+            .buttonStyle(TrykkStil()).disabled(m.travel != nil).accessibilityIdentifier("start-blimed-send")
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 14).fill(blekk))
+        .background(RoundedRectangle(cornerRadius: 14).fill(blekk.opacity(0.35)).offset(x: 4, y: 4))
     }
 
     /// Gjengkortet: navnet og hvem som er med til venstre, det ene valget som gul lapp til høyre

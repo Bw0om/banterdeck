@@ -142,6 +142,10 @@ final class RomLobbyModell {
     var feil = ""
     /// Leken du kom fra («Spill i rommet» på en lekeside): den står øverst i lista. Tom ellers.
     var onsket = ""
+    /// «Inviter»-arket (avgangstavla med romkoden) står oppe
+    var visInviter = false
+    /// PIN-koden TV-en spør etter (bare verten får den, etter «Vis på TV»)
+    var skjermPin = ""
 
     func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
 
@@ -154,6 +158,8 @@ final class RomLobbyModell {
         venter = t.venter
         pluss = t.raa["pluss"]?.objekt != nil
         gjengNavn = t.raa["gjeng"]?["navn"]?.tekst ?? ""
+        let pin: String = t.raa["skjermPin"]?.tekst ?? ""
+        if pin != skjermPin { skjermPin = pin }
         var vl: [RomVenter] = []
         for x in t.raa["venter"]?.liste ?? [] {
             if let id = x["id"]?.tekst, !id.isEmpty { vl.append(RomVenter(id: id, navn: x["navn"]?.tekst ?? "")) }
@@ -327,6 +333,8 @@ final class RomStyring {
         gjengSjekket = ""
         lobby.gjengStatus = ""
         lobby.onsket = ""
+        lobby.visInviter = false
+        EtasjeStyring.felles.festSlutt()
         rom.glem()
         Utdeling.delt.n = 0
         UIApplication.shared.isIdleTimerDisabled = false
@@ -525,6 +533,8 @@ final class RomStyring {
     private func oppdater(_ t: RomTilstand) {
         guard aktiv else { return }
         lobby.sett(t, leker: rom.leker, lang: rom.lang)
+        // Festen foregår i vertens leilighet: figurene følger rommet så lenge ingen lek pågår
+        if t.spill == nil || t.spill == .null { EtasjeStyring.felles.fest(t) } else if lobby.visInviter { lobby.visInviter = false }
         lyder(t)
         gjengSjekk(t)
         // Kortet som står på skjermen er sett
@@ -730,6 +740,13 @@ final class RomStyring {
         SkallViewController.delt?.del(tekst: tekst, url: "https://mittvors.no/" + rom.kode)
     }
 
+    /// «Vis på TV»: verten ber om PIN-koden TV-en spør etter (den kommer med rommet, i lobby.skjermPin)
+    func lagTvPin() {
+        guard lobby.skjermPin.isEmpty else { return }
+        let h: [String: Any] = ["handling": "skjerm-lag"]
+        gjor(h)
+    }
+
     /// Sender en handling til rommet og sier fra nederst på skjermen om den ikke gikk
     private func gjor(_ handling: [String: Any]) {
         Task {
@@ -822,87 +839,115 @@ final class RomStyring {
 
 // MARK: - Lobbyen
 
-/// Lobbyen når appen eier rommet: romkoden og «Inviter» øverst, alle som er her, og lekene verten kan starte.
-/// (Stua med figurene som går rundt er fortsatt nettsidens – her står de på rekke til stua er tegnet i appen.)
+/// Festen (lobbyen) når appen eier rommet: vertens leilighet med alle som er her, «Inviter» øverst, og lekene verten kan starte.
+/// Romkoden står ikke på skjermen – den ligger på avgangstavla bak «Inviter» (InviterArk.swift) og på TV-en.
 struct RomLobbySkjerm: View {
-    var m: RomLobbyModell
+    @Bindable var m: RomLobbyModell
 
     var body: some View {
-        VStack(spacing: 0) {
-            topp.padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 10)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    folk
-                    if m.venter {
-                        beskjed(m.T("Venter på å bli sluppet inn", "Waiting to be let in") + (m.gjengNavn.isEmpty ? "" : m.T(" hos ", " at ") + m.gjengNavn))
-                    } else {
-                        ventende
-                        blimedlem
-                        if m.ferdig { beskjed(m.T("Kvelden er over – takk for i kveld!", "The night is over – thanks for tonight!")) }
-                        if m.erVert { leker } else if !m.ferdig { beskjed(m.vertNavn + m.T(" velger lek", " is picking a game")) }
-                    }
-                    if !m.feil.isEmpty {
-                        Text(m.feil).font(.archivo(14, vekt: 700)).foregroundColor(Tema.rust).fixedSize(horizontal: false, vertical: true)
-                    }
-                    Button(action: { RomStyring.delt.trykk("forlat") }) {
-                        Text(m.T("Forlat rommet", "Leave the room")).font(.archivo(14, vekt: 700)).underline().opacity(0.7)
-                    }
-                    .buttonStyle(.plain).frame(maxWidth: .infinity).padding(.top, 6)
-                    .accessibilityIdentifier("forlat")
-                }
-                .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 30)
+        GeometryReader { g in
+            let romH: CGFloat = min(g.size.width * 0.8, g.size.height * 0.46)
+            VStack(spacing: 0) {
+                topp.padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 10)
+                rom.frame(height: romH).padding(.horizontal, 10)
+                panel.padding(.top, 14)
             }
         }
-        .background(Tema.papir.ignoresSafeArea())
+        .background(Tema.oransje.ignoresSafeArea())
+        .sheet(isPresented: $m.visInviter) {
+            InviterArk(m: m).presentationDetents([.large])
+        }
+    }
+
+    /// Festen foregår i vertens leilighet: alle som er i rommet, går rundt der
+    private var rom: some View {
+        EtasjeFlateVisning(s: EtasjeStyring.felles)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Tema.lys)
+            .clipShape(RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(Tema.morkBlekk, lineWidth: 3))
+            .background(RoundedRectangle(cornerRadius: 18).fill(Tema.morkBlekk).offset(x: 4, y: 4))
+            .accessibilityIdentifier("fest-rom")
+    }
+
+    private var panel: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                navnerad
+                if m.venter {
+                    beskjed(m.T("Venter på å bli sluppet inn", "Waiting to be let in") + (m.gjengNavn.isEmpty ? "" : m.T(" hos ", " at ") + m.gjengNavn))
+                } else {
+                    ventende
+                    blimedlem
+                    if m.ferdig { beskjed(m.T("Kvelden er over – takk for i kveld!", "The night is over – thanks for tonight!")) }
+                    if m.erVert { leker } else if !m.ferdig { beskjed(m.vertNavn + m.T(" velger lek", " is picking a game")) }
+                }
+                if !m.feil.isEmpty {
+                    Text(m.feil).font(.archivo(14, vekt: 700)).foregroundColor(Tema.rust).fixedSize(horizontal: false, vertical: true)
+                }
+                Button(action: { RomStyring.delt.trykk("forlat") }) {
+                    Text(m.T("Forlat festen", "Leave the party")).font(.archivo(14, vekt: 700)).underline().opacity(0.7)
+                }
+                .buttonStyle(.plain).frame(maxWidth: .infinity).padding(.top, 6)
+                .accessibilityIdentifier("forlat")
+            }
+            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 30)
+        }
+        .background(
+            UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22).fill(Tema.papir).ignoresSafeArea(edges: .bottom)
+        )
         .foregroundColor(Tema.blekk)
     }
 
+    private var tittel: String {
+        if !m.gjengNavn.isEmpty { return m.gjengNavn }
+        return m.erVert ? m.T("Festen din", "Your party") : m.T("Hos ", "At ") + m.vertNavn
+    }
+
     private var topp: some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                if !m.gjengNavn.isEmpty {
-                    Text(m.gjengNavn).font(.archivo(18, vekt: 900)).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("gjengnavn")
-                }
-                Text(m.T("Romkode", "Room code").uppercased()).font(.archivo(11, vekt: 900)).opacity(0.6)
-                Text(m.kode).font(.archivo(34, vekt: 900)).tracking(3)
-                    .padding(.horizontal, 10).padding(.vertical, 2)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Tema.gul)).foregroundColor(Tema.morkBlekk)
-                    .accessibilityIdentifier("romkode")
-                Text(m.folk.count == 1 ? m.T("Bare du så langt", "Just you so far") : "\(m.folk.count)" + m.T(" i rommet", " in the room"))
-                    .font(.archivo(13, vekt: 700)).opacity(0.75).padding(.top, 2)
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(tittel.uppercased()).font(.archivo(26, vekt: 900)).tracking(-0.5).lineLimit(1).minimumScaleFactor(0.6)
+                    .accessibilityIdentifier("gjengnavn")
+                Text(m.folk.count == 1 ? m.T("Bare du så langt", "Just you so far") : "\(m.folk.count)" + m.T(" i leiligheten", " in the apartment"))
+                    .font(.archivo(14, vekt: 700))
             }
-            Spacer()
-            Button(action: { RomStyring.delt.inviter() }) {
+            Spacer(minLength: 4)
+            Button(action: { Haptikk.valg(); m.visInviter = true }) {
                 HStack(spacing: 6) {
                     Image(systemName: "square.and.arrow.up").font(.system(size: 15, weight: .bold))
                     Text(m.T("Inviter", "Invite").uppercased()).font(.archivo(15, vekt: 900))
                 }
-                .padding(.horizontal, 16).frame(height: 48).foregroundColor(Tema.morkBlekk)
+                .padding(.horizontal, 16).frame(height: 48)
                 .background(ZStack {
                     RoundedRectangle(cornerRadius: 12).fill(Tema.morkBlekk).offset(x: 3, y: 3)
                     RoundedRectangle(cornerRadius: 12).fill(Tema.gul)
-                    RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 2.5)
+                    RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 3)
                 })
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).accessibilityIdentifier("inviter")
             Button(action: { RomStyring.delt.trykk("mer-ark") }) {
                 Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).frame(width: 44, height: 48)
             }
             .buttonStyle(.plain).accessibilityLabel(m.T("Mer", "More"))
         }
+        .foregroundColor(Tema.morkBlekk)
     }
 
-    /// Alle i rommet: hode og navn, så mange per linje som får plass
-    private var folk: some View {
-        LazyVGrid(columns: benkKolonner(76, avstand: 8), alignment: .leading, spacing: 10) {
-            ForEach(m.folk) { p in
-                VStack(spacing: 2) {
-                    Figur(p.png, 58)
-                    Text(p.navn).font(.archivo(12, vekt: 800)).lineLimit(1).minimumScaleFactor(0.7)
-                    if p.vert { Text(m.T("VERT", "HOST")).font(.archivo(9, vekt: 900)).foregroundColor(Tema.rust) }
+    /// Hvem som er her, som navnelapper (figurene står i rommet over)
+    private var navnerad: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(m.folk) { p in
+                    Text(p.navn + (p.vert ? m.T(" · vert", " · host") : ""))
+                        .font(.archivo(13, vekt: 800)).lineLimit(1)
+                        .padding(.horizontal, 10).frame(height: 30)
+                        .foregroundColor(p.vert ? Tema.morkBlekk : Tema.blekk)
+                        .background(RoundedRectangle(cornerRadius: 7).fill(p.vert ? Tema.gul : Tema.kort))
+                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(Tema.blekk, lineWidth: 2))
                 }
-                .frame(width: 76)
             }
+            .padding(.vertical, 1)
         }
     }
 

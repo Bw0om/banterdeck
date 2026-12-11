@@ -1197,9 +1197,8 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     }
 
     private func aapneStartHull() {
-        guard let hull = startHull, let nett = startModell.nett, stuaRekt.height > 0 else { return }
-        // Tastaturet oppe: skjermen er skjøvet opp, og navnefeltet kan ligge der stua var – trykkene skal da til feltene, ikke gjennom
-        hull.hull = startModell.tastaturH > 0 ? .zero : nett.convert(stuaRekt, to: hull)
+        // Forsiden viser appens egen leilighet: ingen hull ned til nettsidens stue
+        startHull?.hull = .zero
     }
 
     private func gaa(_ v: MittvorsViewController?, til url: String) {
