@@ -974,7 +974,7 @@ export function startRom(LEKNAVN, LANG) {
         [['tavle', klistremerke('pokal', 'rom-hk-merke'), T('Poeng', 'Score'), T('Poengtavla', 'Scoreboard')],
          ['qr', ikon.qr, 'QR', T('Vis QR-kode', 'Show QR code')], ['del', ikon.del, T('Inviter', 'Invite'), T('Inviter flere', 'Invite more people')]]
          // Under leken på mobil ligger stua og resten (regler, slurker, vertens knapper) bak to knapper, så leken får hele skjermen
-         .concat(t.spill ? [['stua-ark', ikon.stua, T('Stua', 'Room'), T('Stua', 'The living room')], ['mer-ark', ikon.mer, T('Mer', 'More'), T('Regler og mer', 'Rules and more')]] : []).map(function (k) {
+         .concat(t.spill ? [['stua-ark', ikon.stua, T('Festen', 'Party'), T('Leiligheten', 'The apartment')], ['mer-ark', ikon.mer, T('Mer', 'More'), T('Regler og mer', 'Rules and more')]] : []).map(function (k) {
           return '<button class="rom-hk" data-g="' + k[0] + '" type="button" aria-label="' + k[3] + '"><span class="rom-hk-ikon">' + k[1] + '</span><span class="rom-hk-tekst">' + k[2] + '</span></button>';
         }).join('') + '</span>' +
     '</div>' +
@@ -6367,12 +6367,12 @@ export function startRom(LEKNAVN, LANG) {
     document.documentElement.classList.remove('ark-aapen');
     try { document.dispatchEvent(new CustomEvent('mv-ark-aapen', { detail: { aapen: false } })); } catch (x) {}
     // Stua var i arket: legg den tilbake der den hører hjemme (gjemt under leken, i rommet ellers)
-    if (varStua && stuaEl) { stuaGjem().appendChild(stuaEl); if (tilstand && !(tilstand.spill && erMobil())) setTimeout(tegn, 0); }
+    if (varStua && (stuaEl || leilEl)) { if (stuaEl) stuaGjem().appendChild(stuaEl); if (leilEl) stuaGjem().appendChild(leilEl); if (tilstand && !(tilstand.spill && erMobil())) setTimeout(tegn, 0); }
   }
   /** Stua som ark under leken: samme stue, bare over spillet. Lukk, og du er tilbake der du var. */
   function stuaArk() {
     lukkArk();
-    var m = lagArk('stua-ark', T('Stua', 'The living room'));
+    var m = lagArk('stua-ark', T('Leiligheten', 'The apartment'));
     if (harSkall()) {
       m.classList.add('stua-hel');
       var tilbake = document.createElement('button');
@@ -7090,7 +7090,22 @@ export function startRom(LEKNAVN, LANG) {
   function leilVises() { return !!(leil && leilEl && leilEl.isConnected && leilEl.parentNode !== stuaGjemEl); }
   /** Det noen sier eller reagerer med, som snakkeboble over figuren deres */
   function leilSi(fra, tekst) { if (leilVises()) leil.si(fra, String(tekst), fra === tilstand.meg); }
-  function tegnLeil(plass) {
+  /** Det som skjer i leken, vises på figurene: slurker, bomba, hvem som vant, og straffen for den som banner */
+  function leilHendelser() {
+    var vis = function (type, ider, tekst) { if (leilVises()) leil.hend(type, ider, tekst); };
+    var hn = tilstand.stuaHend;
+    if (hn) { if (stuaHendSett === null) stuaHendSett = hn.nr; else if (hn.nr > stuaHendSett) { stuaHendSett = hn.nr; vis(hn.type, hn.ider); } }
+    if (tilstand.ferdig && tilstand.kaaringer && !stuaPallVist) {
+      stuaPallVist = true;
+      var kv = tilstand.kaaringer.find(function (k) { return k.kode === 'vinner'; }) || tilstand.kaaringer.find(function (k) { return k.kode === 'slapp'; }), kt = tilstand.kaaringer.find(function (k) { return k.kode === 'torst'; });
+      if (kv) vis('pall', [kv.id, kt && kt.id !== kv.id ? kt.id : '']);
+    }
+    if (!tilstand.ferdig) stuaPallVist = false;
+    var st = tilstand.stua || {}, nr = st.straff ? st.straff.nr : 0;
+    if (stuaStraffSett === null) stuaStraffSett = nr;
+    else if (nr > stuaStraffSett) { stuaStraffSett = nr; vis('straff', [st.straff.hvem], tilstand.alkoholfri ? T('Straffepoeng!', 'Penalty!') : T('Skål da …', 'Fine, cheers …')); }
+  }
+  function tegnLeil(plass, kompakt) {
     if (!plass) { if (leilEl && leilEl.parentNode !== stuaGjem()) stuaGjem().appendChild(leilEl); return; }
     if (startLeil) { startLeil.stopp(); startLeil = null; startLeilEl = null; }
     if (!leilEl) {
@@ -7105,6 +7120,7 @@ export function startRom(LEKNAVN, LANG) {
       leilEl.appendChild(tips);
     }
     if (leilEl.parentNode !== plass) plass.appendChild(leilEl);
+    leilEl.classList.toggle('kompakt', !!kompakt);
     var alle = (tilstand.spillere || []).map(function (p) { return pyntLokal && p.id === meg.id ? Object.assign({}, p, { pynt: pyntLokal }) : p; });
     var fd = festData({ kode: kode, vert: tilstand.vert, spillere: alle, stua: tilstand.stua }, meg.id, false), tekst = JSON.stringify(fd);
     if (tekst !== leilSist) { leilSist = tekst; leil.fest(fd); }
@@ -7115,11 +7131,10 @@ export function startRom(LEKNAVN, LANG) {
   function tegnStua(s) {
     if (!meg) return;
     var iArk = !!(aapentArk && aapentArk.stua), plass = iArk ? aapentArk.el.querySelector('.ark-kropp') : root.querySelector('#romStuaPlass');
-    if (!plass) { tegnLeil(null); if (stuaEl && stuaEl.parentNode !== stuaGjem()) stuaGjem().appendChild(stuaEl); if (aapentArk) aapentArk.oppdater(); return; }
-    // Ingen lek i gang: alle er i leiligheten til verten. Under leken (og i arket) vises stua som før.
-    var iLeil = !s && !iArk && !harSkall() && !tilstand.ferdig;
-    tegnLeil(iLeil ? plass : null);
-    if (iLeil) { if (stuaEl && stuaEl.parentNode !== stuaGjem()) stuaGjem().appendChild(stuaEl); if (aapentArk) aapentArk.oppdater(); return; }
+    // Nettsiden: alle er i leiligheten til verten, i lobbyen og under leken. Den gamle stua tegnes bare i det gamle appskallet.
+    var iLeil = !harSkall();
+    if (!plass) { tegnLeil(null); if (iLeil) leilHendelser(); if (stuaEl && stuaEl.parentNode !== stuaGjem()) stuaGjem().appendChild(stuaEl); if (aapentArk) aapentArk.oppdater(); return; }
+    if (iLeil) { tegnLeil(plass, !!s && !iArk); leilHendelser(); if (aapentArk) aapentArk.oppdater(); return; }
     if (!stuaEl) {
       stuaEl = document.createElement('div'); stuaEl.className = 'rom-stua';
       stuaEl.innerHTML = '<svg role="img" aria-label="' + T('Stua: alle i rommet som tegnede figurer. Trykk på gulvet for å gå dit, dra i folka for å flytte dem.', 'The living room: everyone in the room as drawn figures. Tap the floor to walk there, drag people to move them.') + '"></svg>' +

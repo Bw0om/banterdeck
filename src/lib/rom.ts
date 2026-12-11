@@ -366,7 +366,7 @@ function stuaVisning(data: any, meg: any) {
   const stil = rensStil(st.stil);
   // Festen foregår i vertens leilighet: rutene folk har gått til, og rommet slik gjestene ser det (ikke under en lek – da tegnes det ikke)
   const lpos: any = {}; Object.keys(st.lpos || {}).forEach((id) => { if (ider.has(id)) lpos[id] = st.lpos[id]; });
-  return { lpos, leil: data.spill && meg ? null : data.leil || null, pos, sofa: (data.sofa || []).map((p: any) => ({ id: p.id, navn: p.navn, slurker: p.slurker || 0 })), tema: temaFor(st.tema).id, ekstra: Array.isArray(st.ekstra) ? st.ekstra : [],
+  return { lpos, leil: data.leil || null, pos, sofa: (data.sofa || []).map((p: any) => ({ id: p.id, navn: p.navn, slurker: p.slurker || 0 })), tema: temaFor(st.tema).id, ekstra: Array.isArray(st.ekstra) ? st.ekstra : [],
     gulv: stil.gulv, lys: stil.lys, ute: (Array.isArray(st.ute) ? st.ute : []).filter((id: string) => ider.has(id)),
     ekstraLov: meg && meg.id === data.vert ? ROM_EKSTRA.map((e: any) => e.id).filter((id: string) => ekstraLov(id, vert, data.historikk)) : [], straff: st.straff || null, plager: meg && st.plag && st.plag[meg.id] ? st.plag[meg.id].filter((t: number) => naa - t < 60000).length : 0, grense: STUA_PLAG };
 }

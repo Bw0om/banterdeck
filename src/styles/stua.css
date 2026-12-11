@@ -2707,3 +2707,6 @@ button.vl-bane:active{transform:translate(2px,2px)}
 .rom-leil.leil-feil{display:none}
 #romStartLeil .rom-leil{margin:10px 0 16px}
 #romStartLeil .leil-svg{max-height:46vh}
+.rom-leil.kompakt{margin:6px 0 12px}
+.rom-leil.kompakt .leil-svg{max-height:30vh}
+.ark-kropp .rom-leil{margin:10px 0 0}
