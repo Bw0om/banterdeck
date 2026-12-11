@@ -42,7 +42,7 @@ globalThis.requestAnimationFrame = function () { return 0; };
 globalThis.setTimeout = function (f, ms) { var id = __tid++; __tidere.push({ id: id, t: __klokke + (ms || 0), f: f }); return id; };
 globalThis.clearTimeout = function (id) { __tidere = __tidere.filter(function (q) { return q.id !== id; }); };
 globalThis.DOMPoint = function (x, y) { this.x = x; this.y = y; }; globalThis.DOMPoint.prototype.matrixTransform = function () { return this; };
-var APPUT = { deler: [], skilt: '' }, APPSVG = {}, APPN = 1, APPANIM = {}, APPHOPP = 0;
+var APPUT = { deler: [], skilt: '' }, APPSVG = {}, APPN = 1, APPANIM = {}, APPHOPP = 0, APPLYD = [];
 `;
 
 const ETTER = '\n' + readFileSync(new URL('./etasje/dor.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');

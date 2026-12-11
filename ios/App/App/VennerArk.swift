@@ -102,6 +102,7 @@ final class Venner {
             // Uten avsender: en sjelden ting du har gjort deg fortjent til
             let premie: Bool = (g["premie"] as? NSNumber)?.boolValue == true
             SkallViewController.delt?.visToast(premie ? "🏆 Du har fått en sjelden ting: " + ting + flere : "🎁 " + (fra.isEmpty ? "En venn" : fra) + " ga deg " + ting + flere)
+            Lyd.spill(premie ? "fanfare" : "mynt")
             Haptikk.melding(.success)
             EtasjeStyring.felles.oppfrisk(nil)
         }
@@ -245,6 +246,7 @@ final class Venner {
         guard let b = bytte, b.status != 0 else { return }
         if b.status == 1 {
             SkallViewController.delt?.visToast("🤝 Byttet med " + b.navn + " er gjennomført.")
+            Lyd.spill("bytt")
             Haptikk.melding(.success)
             EtasjeStyring.felles.oppfrisk(nil)
         } else {

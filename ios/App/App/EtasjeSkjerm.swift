@@ -390,10 +390,19 @@ final class EtasjeStyring {
         planlegg(naa < raskTil ? 1.0 / 30.0 : 1.0 / 10.0)
     }
 
+    /// Kjernens lyder → lydene appen har fra før (Lyd.swift). Bare egne, åpne handlinger og det alle i rommet ser.
+    private static let lydnavn: [String: String] = [
+        "kjop": "kaching", "sett": "kortlegg", "bytt": "bytt", "gave": "mynt", "klikk": "grip", "blip": "pop", "klirr": "slurk", "pling": "ding", "plask": "vann",
+    ]
+
     private func ta(_ b: EtasjeBilde) {
         siste = b
         if b.rorer { raskTil = CACurrentMediaTime() + 0.5 }
         for flate in flater.allObjects { flate.bilde = b }
+        if !b.lyder.isEmpty {
+            let navn: [String] = b.lyder.compactMap { Self.lydnavn[$0] }
+            if !navn.isEmpty { Task { @MainActor in for n in Set(navn) { Lyd.spill(n) } } }
+        }
         if status != b.status { status = b.status }
         if tittel != b.tittel { tittel = b.tittel }
         if liker != b.liker { liker = b.liker }
@@ -775,7 +784,6 @@ final class EtasjeStyring {
             if hjemEier { hjemFestAv() }
             return
         }
-        if hjemEier && innred { return }
         var scene: [String: Any] = ["vertErMeg": hjemEier, "vert": hjemPid, "vertNavn": hjemNavn, "folk": folk,
                                     "pos": d["pos"] as? [String: Any] ?? [:], "romV": "hjem|" + hjemPid + "|" + String(hjemRomNr)]
         if !hjemEier, let rom = hjemRom { scene["rom"] = rom }
@@ -957,7 +965,6 @@ final class EtasjeStyring {
 
     func settInnred(_ paa: Bool) {
         Haptikk.valg()
-        if paa { hjemFestAv() }   // du innreder alene; gjestene ser deg igjen når du er ferdig
         motor.kall("innred", [paa])
         vekk()
         if paa { hentKatalog() } else { lagre() }

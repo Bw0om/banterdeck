@@ -57,6 +57,8 @@ struct EtasjeBilde {
     var rorer: Bool = false
     var deler: [EtasjeDel] = []
     var status: String = ""
+    /// Lydene kjernen ba om siden forrige bilde (kjøp, sett ned, bytt …)
+    var lyder: [String] = []
     var tittel: String = ""
     var oppgang: Bool = false
     var kort: String = ""
@@ -225,6 +227,7 @@ final class EtasjeMotor {
         if faste.count > 220 { faste = faste.filter { brukt.contains($0.key) } }
 
         b.status = d["st"] as? String ?? ""
+        b.lyder = d["ly"] as? [String] ?? []
         b.tittel = d["ti"] as? String ?? ""
         b.oppgang = (d["op"] as? NSNumber)?.boolValue ?? false
         b.kort = d["ko"] as? String ?? ""

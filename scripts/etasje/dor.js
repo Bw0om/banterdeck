@@ -54,7 +54,8 @@ globalThis.APP = (() => {
       const c = ROM[naa], s = __el.statisk.innerHTML, f = __el.flatt.innerHTML;
       if (s !== statisk) { statisk = s; sv++; } if (f !== flatt) { flatt = f; fv++; }
       const vb = (__el.rom.__attr.viewBox || '0 0 600 500').split(' ').map(Number);
-      return JSON.stringify({ vb: [vb[2], vb[3]], s: sv, f: fv, m: __el.merke.innerHTML, k: APPUT.skilt,
+      const ly = APPLYD.splice(0);
+      return JSON.stringify({ vb: [vb[2], vb[3]], s: sv, f: fv, ly, m: __el.merke.innerHTML, k: APPUT.skilt,
         d: APPUT.deler.map((t) => t.ref.__s === t.s ? [0, t.ref.__id, merkeAv(t.ref, c)] : [1, figNr(t.s), merkeAv(t.ref, c)]),
         st: __el.status.textContent, ti: naa === MITT ? 'Leiligheten din' : c.navn, mitt: naa === MITT ? 1 : 0, g: folk.some((x) => x.sti.length) || dyrene.some((x) => x.sti && x.sti.length) ? 1 : 0, op: !__el.oppgang.hidden, ko: fkort ? fkort.id : '', rom: naa, inn: innred ? 1 : 0, by: bytte ? JSON.stringify([bytte.med, bytte.mitt, bytte.deres, bytte.kr, bytte.okMeg, bytte.okDem]) : '', saldo, v: valgtInfo(c), pr: (() => { const l = proveListe(c); return [l.length, l.reduce((n, [, k]) => n + k.pris, 0)]; })(), lik: [c.liker, LIKT.has(naa) ? 1 : 0], gave: GAVER.length ? FOLK[GAVER[0].fra].navn : '' });
     },
@@ -87,7 +88,10 @@ globalThis.APP = (() => {
         const gaa = (f, q) => { const c = ROM[naa], x = Math.max(0, Math.min(c.nx - 1, q[0] | 0)), y = Math.max(0, Math.min(c.ny - 1, q[1] | 0));
           const s = seter.find((z) => z.rute[0] === x && z.rute[1] === y && !(z.opptatt && z.opptatt !== f));
           if (s) { if (s !== f.sete && s !== f.vilSete) gaaTilSete(f, s); } else if (!gaaTil(f, [x, y])) gaaTil(f, ledigNaer(x, y)); };
-        if (!FEST || FEST.nokkel !== nokkel) {
+        /* Du innreder hjemme: gjestene kommer inn (og går) uten at rommet bygges på nytt, så du mister ikke det du holder på med */
+        let ny = !FEST || FEST.nokkel !== nokkel;
+        if (ny && d.vertErMeg && innred && naa === MITT) { FEST = { nokkel, vert: meg.id, pos: {}, tv: false, megId: jeg ? String(jeg.id) : '' }; megFri = false; ny = false; }
+        if (ny) {
           let id = MITT;
           if (!d.vertErMeg) { id = 'b:fest'; /* verten har ingen leilighet (nettgjest): startleiligheten */
             const r = d.rom && d.rom.nx ? d.rom : { nx: 5, ny: 5, ting: [{ k: 'sofa', x: 0, y: 1, rot: 1 }, { k: 'bord', x: 2, y: 2 }, { k: 'lampe', x: 0, y: 4 }, { k: 'plante', x: 4, y: 0 }] };
@@ -105,7 +109,7 @@ globalThis.APP = (() => {
           folk = folk.filter((f) => f.meg || ider.has(f.id));
           for (const p of andre) { const id = 'p:' + p.id, q = pos[p.id]; let f = folk.find((x) => x.id === id);
             if (!f) {   /* ny gjest: kommer inn døra */
-              f = { id, x: c.dor, y: 0, retning: 1, fase: 0, sti: [], vent: 1, styrt: true }; folk.push(f); lyd('klikk');
+              f = { id, x: c.dor, y: 0, retning: 1, fase: 0, sti: [], vent: 1, styrt: true }; folk.push(f);
               gaa(f, q || ledigNaer(1 + folk.length % Math.max(1, c.nx - 2), 1 + (folk.length * 2) % Math.max(1, c.ny - 2)));
             } else if (q && String(q) !== String(FEST.pos[p.id] || '')) gaa(f, q); }
         }
@@ -130,8 +134,9 @@ globalThis.APP = (() => {
     /* Ruta du er på vei til (eller står på) – appen sender den til de andre */
     festMaal() { if (!FEST || !meg) return ''; const s = meg.vilSete || meg.sete, t = s ? s.rute : meg.sti.length ? meg.sti[meg.sti.length - 1] : rute(meg); return JSON.stringify([t[0] | 0, t[1] | 0]); },
     /* Festen er over (eller du gikk): hjem til din egen leilighet, alene */
-    festSlutt() { if (!FEST) return; FEST = null; for (const id of Object.keys(FOLK)) if (id.startsWith('p:')) delete FOLK[id]; for (const id of Object.keys(ROM)) if (id.startsWith('b:')) delete ROM[id];
-      ROM[MITT].gjester = []; if (innred) settModus(false); megFri = true; byggRom(MITT, false); },
+    festSlutt() { if (!FEST) return; const myk = innred && naa === MITT; FEST = null;
+      if (myk) { for (const f of folk) if (!f.meg && f.sete) f.sete.opptatt = null; folk = folk.filter((f) => f.meg); if (fkort && String(fkort.id).startsWith('p:')) fkort = null; } for (const id of Object.keys(FOLK)) if (id.startsWith('p:')) delete FOLK[id]; for (const id of Object.keys(ROM)) if (id.startsWith('b:')) delete ROM[id];
+      ROM[MITT].gjester = []; megFri = true; if (myk) return; if (innred) settModus(false); byggRom(MITT, false); },
     hjem() { if (naa !== MITT) { if (innred) settModus(false); byggRom(MITT, false); } for (const id of Object.keys(ROM)) if (id.startsWith('b:')) delete ROM[id]; },
     gaaInn(id) { if (id !== naa) gaaInn(id); },
     kort() { if (!fkort) return ''; const id = fkort.id;

@@ -19,7 +19,7 @@ globalThis.requestAnimationFrame = function () { return 0; };
 globalThis.setTimeout = function (f, ms) { var id = __tid++; __tidere.push({ id: id, t: __klokke + (ms || 0), f: f }); return id; };
 globalThis.clearTimeout = function (id) { __tidere = __tidere.filter(function (q) { return q.id !== id; }); };
 globalThis.DOMPoint = function (x, y) { this.x = x; this.y = y; }; globalThis.DOMPoint.prototype.matrixTransform = function () { return this; };
-var APPUT = { deler: [], skilt: '' }, APPSVG = {}, APPN = 1, APPANIM = {}, APPHOPP = 0;
+var APPUT = { deler: [], skilt: '' }, APPSVG = {}, APPN = 1, APPANIM = {}, APPHOPP = 0, APPLYD = [];
 
 const B = '#16120F', HVIT = '#FFF8EE';
 const F = { rust: '#FF5B1F', mint: '#63E2A8', gul: '#FFD23F', rosa: '#FF9CC2', bla: '#5A8DEE', sort: '#1C1B1F', graa: '#B9B2A7', jeans: '#3F6FD1', brun: '#7A4A2A', gronn: '#3E9E62', rod: '#D8362F', eik: '#B8793A', gull: '#F2B92C', marine: '#27335C', flaske: '#1F5A3D', beige: '#E3CFA4', stein: '#9A9388', vann: '#5CC8F0' };
@@ -372,7 +372,7 @@ document.getElementById('skap').addEventListener('click', (e) => {
   else if (k.dataset.sett) Object.assign(meg0, JSON.parse(JSON.stringify(SETT[+k.dataset.sett][1])));
   else if (k.dataset.gt) g.sett(meg0, k.dataset.gt);
   else if (k.dataset.gc) g.farger[2](k.dataset.gc);
-  else if (k.id === 'gkjopKn') { const kjop = iBruk().filter(([slot, t]) => !harTing(slot, t) && t.sj < 2), sum = kjop.reduce((a, [, t]) => a + t.pris, 0); if (saldo < sum) { document.getElementById('gkjop').insertAdjacentHTML('beforeend', '<span>Du har ikke nok vorskroner.</span>'); return; } saldo -= sum; kjop.forEach(([slot, t]) => eier.add(slot + ':' + t.id)); visSaldo(); }
+  else if (k.id === 'gkjopKn') { const kjop = iBruk().filter(([slot, t]) => !harTing(slot, t) && t.sj < 2), sum = kjop.reduce((a, [, t]) => a + t.pris, 0); if (saldo < sum) { document.getElementById('gkjop').insertAdjacentHTML('beforeend', '<span>Du har ikke nok vorskroner.</span>'); return; } saldo -= sum; lyd('kjop'); kjop.forEach(([slot, t]) => eier.add(slot + ':' + t.id)); visSaldo(); }
   tegnValg();
 });
 document.getElementById('gpaa').addEventListener('click', (e) => { const k = e.target.closest('button'); if (k) { gfane = k.dataset.gf; tegnValg(); } });
@@ -1152,6 +1152,7 @@ let lydPaa = false, AC = null, mTid = 0, mSteg = 0;
 function tone(fr, dur, type = 'sine', vol = .1, naar = 0, til = 0) { if (!lydPaa || !AC) return; const t0 = AC.currentTime + naar, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(fr, t0); if (til) o.frequency.exponentialRampToValueAtTime(til, t0 + dur); g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(.0008, t0 + dur); o.connect(g).connect(AC.destination); o.start(t0); o.stop(t0 + dur + .02); }
 function stoy(dur, vol = .1, naar = 0, frekv = 1800) { if (!lydPaa || !AC) return; const t0 = AC.currentTime + naar, n = Math.floor(AC.sampleRate * dur), b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const s = AC.createBufferSource(), g = AC.createGain(), fl = AC.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(frekv, t0); fl.frequency.exponentialRampToValueAtTime(Math.max(120, frekv * .2), t0 + dur); s.buffer = b; g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(.0008, t0 + dur); s.connect(fl).connect(g).connect(AC.destination); s.start(t0); }
 function lyd(hva, x) {
+  if (typeof APPLYD !== 'undefined') { if (APPLYD.length < 6) APPLYD.push(hva); return; }
   if (!lydPaa || !AC) return;
   if (LBUF[hva]) { const k = AC.createBufferSource(), g = AC.createGain(); k.buffer = LBUF[hva]; g.gain.value = hva === 'klikk' || hva === 'blip' ? .35 : .55; k.connect(g); g.connect(AC.destination); k.start(); return; }
   if (hva === 'plask') { stoy(.55, .22, 0, 2600); tone(300, .25, 'sine', .08, 0, 90); }
@@ -1367,7 +1368,7 @@ function utvid(akse) {
   const c = ROM[naa], p = utvPris(c);
   if (c[akse] >= 10) return status('Rommet kan ikke bli større den veien.');
   if (saldo < p) return status('Du har ikke nok vorskroner.');
-  saldo -= p; c[akse]++; c.utv = (c.utv || 0) + 1; maal(); beregn(); nyStatisk(); visSaldo(); status(`Rommet er utvidet til ${c.nx} × ${c.ny} ruter.`);
+  saldo -= p; lyd('kjop'); c[akse]++; c.utv = (c.utv || 0) + 1; maal(); beregn(); nyStatisk(); visSaldo(); status(`Rommet er utvidet til ${c.nx} × ${c.ny} ruter.`);
 }
 const fot = (m) => { const c = kat[m.k], w = m.rot % 2 ? c.d : c.w, d = m.rot % 2 ? c.w : c.d, ut = []; for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) ut.push([m.x + i, m.y + j]); return ut; };
 const nk = (x, y) => x + ',' + y;
@@ -1423,6 +1424,9 @@ function beregn() {
         const v = Math.atan2((dx - dy) * 32, -(dx + dy) * 16) * 180 / Math.PI; Object.assign(sx, { ligg: v, bak: false, arm: false, fri: 0, fx: m.x + X - .5, fy: m.y + Y - .5, adk: rundt(), retning: v > 0 ? 1 : 0 }); if (k.dyne) { const ix = k.sete.findIndex((q) => q[0] === su && q[1] === sv); sx.dyne = (L) => k.dyne(L, ix); } }
     }
   }
+  if (innred && FEST) { for (const f of folk) if (!f.meg && (f.sete || f.vilSete || f.sti.length || f.bruker || sperret.has(nk(...rute(f))))) {
+    Object.assign(f, { sete: null, ov: null, tp: null, stup: null, vilStup: null, vilBruk: null, bruker: null, liggV: null, badS: false, rotv: 0, sti: [], vilSete: null, q: 0, hz: 0, sk: 1 }); const [x, y] = ledigNaer(...rute(f)); f.x = x; f.y = y; }
+    FEST.pos = {}; }
 }
 const veggAv = (w) => w.t === 'hylle' ? 'x' : w.v === 'x' ? 'x' : 'y';
 function vegger(c) {
@@ -1562,7 +1566,8 @@ function tegn() {
   });
   c.vegger.forEach((w) => { if (w.t !== 'v') return; const k = vkat[w.k]; if (!k.ut) return; const y = w.v !== 'x'; liste.push({ ref: w, vegg: 1, hoyt: k.hoyt, x0: y ? w.a : 0, x1: y ? w.b : k.ut, y0: y ? 0 : w.a, y1: y ? k.ut : w.b, s: APPM(w, [w.k, w.v, w.a, w.b, w.av ? 1 : 0, w.prove ? 1 : 0], () => `<g pointer-events="none"${w.prove ? ' opacity=".6"' : ''}>${w.av ? slukk(k.tegn(vlok(P, w)), w.k) : k.tegn(vlok(P, w))}</g>`) }); });
   fliser.sort((p, q) => p[0] - q[0]); flatt = fliser.map((q) => q[1]).join('') + flatt;
-  if (!innred) folk.forEach((f, i) => {
+  if (!innred || FEST) folk.forEach((f, i) => {
+    if (innred && f.meg) return;   /* du innreder: bare gjestene vises */
     if (FEST && FEST.tv && f.meg) return;   /* TV-en er tilskuer: ingen egen figur i rommet */
     const [a, b0] = P(f.x + .5, f.y + .5), dyp = f.dyp || 0, sk = f.sk == null ? 1 : f.sk, b = b0 - (f.hz || 0) - (f.gh || 0) + dyp * (f.badS === 2 ? 34 : f.badS ? 46 : 22) * KS, o = FOLK[f.id], navn = (f.meg ? 'Deg' : o.navn) + (f.id === VERT || (FEST && f.id === FEST.vert) ? ' · vert' : ''), bw = navn.length * 6.6 + 16;
     const lg = f.liggV != null ? (f.q || 0) : 0, ps = poseAv(f);
@@ -1670,20 +1675,20 @@ document.getElementById('butikk').addEventListener('input', (e) => { if (e.targe
 document.getElementById('valgt').addEventListener('click', (e) => {
   const h = e.target.closest('button'), c = ROM[naa], m = c.ting[valgtTing];
   if (h && valgtVegg >= 0) { const w = c.vegger[valgtVegg];
-    if (h.dataset.h === 'vkjop' && w) { const k = vkat[w.k]; if (saldo < k.pris) return status('Du har ikke nok vorskroner.'); saldo -= k.pris; delete w.prove; w.min = 1; visSaldo(); visValgt(); nyStatisk(); return status(`${k.navn} er kjøpt og er din for alltid.`); }
+    if (h.dataset.h === 'vkjop' && w) { const k = vkat[w.k]; if (saldo < k.pris) return status('Du har ikke nok vorskroner.'); saldo -= k.pris; lyd('kjop'); delete w.prove; w.min = 1; visSaldo(); visValgt(); nyStatisk(); return status(`${k.navn} er kjøpt og er din for alltid.`); }
     if (h.dataset.h === 'vfjern' && w) { c.vegger.splice(valgtVegg, 1); if (w.prove) status(`${vkat[w.k].navn} var bare på prøve og er tatt bort.`); else { if (w.t === 'v') { sekk[w.k] = (sekk[w.k] || 0) + 1; visButikk(); } status(w.t === 'v' ? `${vkat[w.k].navn} ligger i Sekken. Den er fortsatt din.` : 'Veggtingen er tatt ned.'); } }
     valgtVegg = -1; visValgt(); nyStatisk(); return; }
   if (!h || !m) return;
   if (h.dataset.h === 'snu') { const g0 = m.rot || 0; let ok = false; for (let i = 1; i < 4 && !ok; i++) { m.rot = (g0 + i) % 4; ok = passer(m, valgtTing); } if (!ok) { m.rot = g0; status(hvorfor || 'Ikke plass til å snu den der.'); } else status(['Fronten peker mot høyre.', 'Fronten peker mot venstre.', 'Ryggen peker mot høyre.', 'Ryggen peker mot venstre.'][m.rot]); }
-  if (h.dataset.h === 'kjopen') { const k = kat[m.k]; if (saldo < k.pris) return status('Du har ikke nok vorskroner.'); saldo -= k.pris; delete m.prove; m.min = 1; visSaldo(); status(`${k.navn} er kjøpt og er din for alltid.`); }
+  if (h.dataset.h === 'kjopen') { const k = kat[m.k]; if (saldo < k.pris) return status('Du har ikke nok vorskroner.'); saldo -= k.pris; lyd('kjop'); delete m.prove; m.min = 1; visSaldo(); status(`${k.navn} er kjøpt og er din for alltid.`); }
   if (h.dataset.h === 'fjern') { const k = kat[m.k]; if ((k.vann || k.vflate != null) && c.ting.some((o) => (kat[o.k].kunvann || kat[o.k].vedvann) && !passerUten(o, c, m, { k: m.k, x: -9, y: -9 }))) return status('Ta opp det som flyter i eller står ved bassenget før du tar det bort.'); c.ting.splice(valgtTing, 1); valgtTing = -1; if (m.prove) status(`${k.navn} var bare på prøve og er tatt bort.`); else { sekk[k.id] = (sekk[k.id] || 0) + 1; status(`${k.navn} ligger i Sekken. Den er fortsatt din.`); } visButikk(); }
   if (h.dataset.h === 'ferdig') valgtTing = -1;
   beregn(); visValgt();
 });
-function kjopSekk() { const k = kat[valgtVare] || vkat[valgtVare]; if (!k || k.sj === 2) return; if (saldo < k.pris) return status('Du har ikke nok vorskroner.'); saldo -= k.pris; sekk[k.id] = (sekk[k.id] || 0) + 1; visSaldo(); visButikk(); visProfil(); status(`${k.navn} er kjøpt og ligger i Sekken. Du kan sette den ut når du vil.`); }
+function kjopSekk() { const k = kat[valgtVare] || vkat[valgtVare]; if (!k || k.sj === 2) return; if (saldo < k.pris) return status('Du har ikke nok vorskroner.'); saldo -= k.pris; lyd('kjop'); sekk[k.id] = (sekk[k.id] || 0) + 1; visSaldo(); visButikk(); visProfil(); status(`${k.navn} er kjøpt og ligger i Sekken. Du kan sette den ut når du vil.`); }
 document.getElementById('prove').addEventListener('click', (e) => {
   const k = e.target.closest('button'), c = ROM[naa]; if (!k) return; const l = proveListe(c);
-  if (k.dataset.p === 'alt') { const sum = l.reduce((n, [, v]) => n + v.pris, 0); if (saldo < sum) return status(`Du mangler ${sum - saldo} vorskroner for å kjøpe alt. Kjøp tingene én og én, eller fjern noe.`); saldo -= sum; l.forEach(([m]) => { delete m.prove; m.min = 1; }); visSaldo(); status(`Kjøpt: ${l.length} ting for ${sum} vorskroner. De er dine for alltid.`); }
+  if (k.dataset.p === 'alt') { const sum = l.reduce((n, [, v]) => n + v.pris, 0); if (saldo < sum) return status(`Du mangler ${sum - saldo} vorskroner for å kjøpe alt. Kjøp tingene én og én, eller fjern noe.`); saldo -= sum; lyd('kjop'); l.forEach(([m]) => { delete m.prove; m.min = 1; }); visSaldo(); status(`Kjøpt: ${l.length} ting for ${sum} vorskroner. De er dine for alltid.`); }
   else { ryddProve(c); valgtTing = -1; valgtVegg = -1; beregn(); status('Prøvene er ryddet bort. Du har ikke betalt noe.'); }
   visValgt(); nyStatisk(); visButikk();
 });
@@ -1695,7 +1700,7 @@ function innredTrykk(e, til) {
     const k = kat[valgtVare], m = T(valgtVare, til[0], til[1]);
     if (!passer(m) && kat[m.k].vedvann) for (const rr of [1, 2, 3]) { m.rot = rr; if (passer(m)) break; } if (!passer(m)) return status(hvorfor || 'Ikke plass der. Prøv en annen rute.');
     c.ting.push(m);
-    valgtTing = c.ting.indexOf(m); if (valgtFraSekk) { sekk[k.id]--; m.min = 1; } else m.prove = 1; valgtVare = null; visButikk(); beregn(); visValgt();
+    valgtTing = c.ting.indexOf(m); if (valgtFraSekk) { sekk[k.id]--; m.min = 1; } else m.prove = 1; valgtVare = null; lyd('sett'); visButikk(); beregn(); visValgt();
     return status(m.prove ? `${k.navn} står på prøve. Den er ikke kjøpt før du trykker «Kjøp».` : `${k.navn} er plassert. Snu, flytt eller fjern den med knappene.`);
   }
   if (el && +el.dataset.i !== valgtTing) { valgtTing = +el.dataset.i; visValgt(); return status(''); }
@@ -1822,13 +1827,13 @@ function visProfil() {
 document.getElementById('profil').addEventListener('click', (e) => {
   const k = e.target.closest('button'); if (!k || k.disabled) return; const d = k.dataset;
   if (d.pdans != null) { const i = +d.pdans, D = DANSER[i]; profMeld = '';
-    if (!D[1] && D[3]) { if (saldo < D[3]) profMeld = `Du har ikke nok vorskroner til ${D[0]}.`; else { saldo -= D[3]; D[1] = 1; PROF.dans.push(i); visSaldo(); profMeld = `${D[0]} er kjøpt og lagt til.`; } }
+    if (!D[1] && D[3]) { if (saldo < D[3]) profMeld = `Du har ikke nok vorskroner til ${D[0]}.`; else { saldo -= D[3]; lyd('kjop'); D[1] = 1; PROF.dans.push(i); visSaldo(); profMeld = `${D[0]} er kjøpt og lagt til.`; } }
     else if (!D[1]) profMeld = `${D[0]} er låst: ${D[2]}. Du ser den på figuren nå.`;
     else if (PROF.dans.includes(i)) { if (PROF.dans.length > 1) PROF.dans = PROF.dans.filter((x) => x !== i); else profMeld = 'Du må ha minst ett dansetrinn.'; }
     else PROF.dans.push(i);
     profDans = { n: i, til: tid + 5 }; meg.dansN = 0; }
   if (d.pd != null) { const id = d.pd; profMeld = '';
-    if (id && !PROF.dyrEid[id]) { const D = DYRDEF[id]; if (saldo < D.pris) { status(`Du har ikke nok vorskroner til ${D.navn.toLowerCase()}.`); return; } saldo -= D.pris; PROF.dyrEid[id] = 1; visSaldo(); }
+    if (id && !PROF.dyrEid[id]) { const D = DYRDEF[id]; if (saldo < D.pris) { status(`Du har ikke nok vorskroner til ${D.navn.toLowerCase()}.`); return; } saldo -= D.pris; lyd('kjop'); PROF.dyrEid[id] = 1; visSaldo(); }
     PROF.dyr = id || null; dyrene = dyrene.filter((x) => x.eier !== meg); if (PROF.dyr) dyrene.push(nyttDyr(PROF.dyr, meg, ...ledigNaer(...rute(meg)))); }
   if (d.pt) PROF.tittel = +d.pt; if (d.pm) PROF.motto = +d.pm; if (d.pf) PROF.farge = d.pf;
   if (d.pv) { const mine = [null, ...[...Object.values(kat), ...Object.values(vkat)].filter((v) => harAnt(v.id) > 0).map((v) => v.id)].filter((id) => id === PROF.hylle[+d.pv] || !PROF.hylle.includes(id) || id === null); PROF.hylle[+d.pv] = mine[(mine.indexOf(PROF.hylle[+d.pv]) + 1) % mine.length]; }
@@ -1838,6 +1843,7 @@ let forrige = performance.now();
 function bilde(naaTid) {
   const dt = Math.min(.05, (naaTid - forrige) / 1000); forrige = naaTid; tid += dt;
   if (!innred) { for (const f of folk) flytt(f, dt); for (const d of dyrene) dyrFlytt(d, dt); }
+  else if (FEST) for (const f of folk) if (!f.meg) flytt(f, dt);
   musikk(dt);
   if (!innred) { pratTid -= dt; if (pratTid < 0) { pratTid = 7 + Math.random() * 9; const np = folk.filter((f) => !f.meg && !f.styrt && !f.stup && f.liggV == null);   /* ekte spillere sier bare det de selv har sagt */ if (np.length) { const f = np[Math.floor(Math.random() * np.length)]; si(f, FRASER[Math.floor(Math.random() * FRASER.length)]); if (Math.random() < .5 && !f.sti.length) gjor(f, GESTER[Math.floor(Math.random() * GESTER.length)][0]); } } }
   if (!APPHOPP) tegn();
@@ -1919,7 +1925,8 @@ globalThis.APP = (() => {
       const c = ROM[naa], s = __el.statisk.innerHTML, f = __el.flatt.innerHTML;
       if (s !== statisk) { statisk = s; sv++; } if (f !== flatt) { flatt = f; fv++; }
       const vb = (__el.rom.__attr.viewBox || '0 0 600 500').split(' ').map(Number);
-      return JSON.stringify({ vb: [vb[2], vb[3]], s: sv, f: fv, m: __el.merke.innerHTML, k: APPUT.skilt,
+      const ly = APPLYD.splice(0);
+      return JSON.stringify({ vb: [vb[2], vb[3]], s: sv, f: fv, ly, m: __el.merke.innerHTML, k: APPUT.skilt,
         d: APPUT.deler.map((t) => t.ref.__s === t.s ? [0, t.ref.__id, merkeAv(t.ref, c)] : [1, figNr(t.s), merkeAv(t.ref, c)]),
         st: __el.status.textContent, ti: naa === MITT ? 'Leiligheten din' : c.navn, mitt: naa === MITT ? 1 : 0, g: folk.some((x) => x.sti.length) || dyrene.some((x) => x.sti && x.sti.length) ? 1 : 0, op: !__el.oppgang.hidden, ko: fkort ? fkort.id : '', rom: naa, inn: innred ? 1 : 0, by: bytte ? JSON.stringify([bytte.med, bytte.mitt, bytte.deres, bytte.kr, bytte.okMeg, bytte.okDem]) : '', saldo, v: valgtInfo(c), pr: (() => { const l = proveListe(c); return [l.length, l.reduce((n, [, k]) => n + k.pris, 0)]; })(), lik: [c.liker, LIKT.has(naa) ? 1 : 0], gave: GAVER.length ? FOLK[GAVER[0].fra].navn : '' });
     },
@@ -1952,7 +1959,10 @@ globalThis.APP = (() => {
         const gaa = (f, q) => { const c = ROM[naa], x = Math.max(0, Math.min(c.nx - 1, q[0] | 0)), y = Math.max(0, Math.min(c.ny - 1, q[1] | 0));
           const s = seter.find((z) => z.rute[0] === x && z.rute[1] === y && !(z.opptatt && z.opptatt !== f));
           if (s) { if (s !== f.sete && s !== f.vilSete) gaaTilSete(f, s); } else if (!gaaTil(f, [x, y])) gaaTil(f, ledigNaer(x, y)); };
-        if (!FEST || FEST.nokkel !== nokkel) {
+        /* Du innreder hjemme: gjestene kommer inn (og går) uten at rommet bygges på nytt, så du mister ikke det du holder på med */
+        let ny = !FEST || FEST.nokkel !== nokkel;
+        if (ny && d.vertErMeg && innred && naa === MITT) { FEST = { nokkel, vert: meg.id, pos: {}, tv: false, megId: jeg ? String(jeg.id) : '' }; megFri = false; ny = false; }
+        if (ny) {
           let id = MITT;
           if (!d.vertErMeg) { id = 'b:fest'; /* verten har ingen leilighet (nettgjest): startleiligheten */
             const r = d.rom && d.rom.nx ? d.rom : { nx: 5, ny: 5, ting: [{ k: 'sofa', x: 0, y: 1, rot: 1 }, { k: 'bord', x: 2, y: 2 }, { k: 'lampe', x: 0, y: 4 }, { k: 'plante', x: 4, y: 0 }] };
@@ -1970,7 +1980,7 @@ globalThis.APP = (() => {
           folk = folk.filter((f) => f.meg || ider.has(f.id));
           for (const p of andre) { const id = 'p:' + p.id, q = pos[p.id]; let f = folk.find((x) => x.id === id);
             if (!f) {   /* ny gjest: kommer inn døra */
-              f = { id, x: c.dor, y: 0, retning: 1, fase: 0, sti: [], vent: 1, styrt: true }; folk.push(f); lyd('klikk');
+              f = { id, x: c.dor, y: 0, retning: 1, fase: 0, sti: [], vent: 1, styrt: true }; folk.push(f);
               gaa(f, q || ledigNaer(1 + folk.length % Math.max(1, c.nx - 2), 1 + (folk.length * 2) % Math.max(1, c.ny - 2)));
             } else if (q && String(q) !== String(FEST.pos[p.id] || '')) gaa(f, q); }
         }
@@ -1995,8 +2005,9 @@ globalThis.APP = (() => {
     /* Ruta du er på vei til (eller står på) – appen sender den til de andre */
     festMaal() { if (!FEST || !meg) return ''; const s = meg.vilSete || meg.sete, t = s ? s.rute : meg.sti.length ? meg.sti[meg.sti.length - 1] : rute(meg); return JSON.stringify([t[0] | 0, t[1] | 0]); },
     /* Festen er over (eller du gikk): hjem til din egen leilighet, alene */
-    festSlutt() { if (!FEST) return; FEST = null; for (const id of Object.keys(FOLK)) if (id.startsWith('p:')) delete FOLK[id]; for (const id of Object.keys(ROM)) if (id.startsWith('b:')) delete ROM[id];
-      ROM[MITT].gjester = []; if (innred) settModus(false); megFri = true; byggRom(MITT, false); },
+    festSlutt() { if (!FEST) return; const myk = innred && naa === MITT; FEST = null;
+      if (myk) { for (const f of folk) if (!f.meg && f.sete) f.sete.opptatt = null; folk = folk.filter((f) => f.meg); if (fkort && String(fkort.id).startsWith('p:')) fkort = null; } for (const id of Object.keys(FOLK)) if (id.startsWith('p:')) delete FOLK[id]; for (const id of Object.keys(ROM)) if (id.startsWith('b:')) delete ROM[id];
+      ROM[MITT].gjester = []; megFri = true; if (myk) return; if (innred) settModus(false); byggRom(MITT, false); },
     hjem() { if (naa !== MITT) { if (innred) settModus(false); byggRom(MITT, false); } for (const id of Object.keys(ROM)) if (id.startsWith('b:')) delete ROM[id]; },
     gaaInn(id) { if (id !== naa) gaaInn(id); },
     kort() { if (!fkort) return ''; const id = fkort.id;
