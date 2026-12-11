@@ -122,10 +122,21 @@ export async function erTester(request: Request) {
   return !!(await adminBruker(request).catch(() => null));
 }
 
-/** Innlogget konto med e-post i ADMIN_EPOSTER, ellers null. */
+/** Konto-id-ene som er admin, fra ADMIN_BRUKERE (kommaseparert). Apple-kontoer har ofte ingen e-post, så id er sikrest. */
+export function adminIder() {
+  const env: any = (typeof process !== 'undefined' && process.env) || {};
+  return String(env.ADMIN_BRUKERE || '').split(',').map((x) => x.trim()).filter(Boolean);
+}
+/** Er denne kontoen admin: id i ADMIN_BRUKERE, eller bekreftet e-post i ADMIN_EPOSTER */
+export function erAdminKonto(u: any) {
+  if (!u) return false;
+  if (adminIder().includes(String(u.id || ''))) return true;
+  // E-posten må være bekreftet, så ingen kan registrere seg med en admin-adresse de ikke eier
+  return adminEposter().includes(String(u.email || '').toLowerCase()) && !!(u.email_confirmed_at || u.confirmed_at);
+}
+
+/** Innlogget admin-konto (ADMIN_BRUKERE eller ADMIN_EPOSTER), ellers null. */
 export async function adminBruker(request: Request) {
   const u = await innloggetBruker(request);
-  if (!u) return null;
-  // Må også ha bekreftet e-posten, så ingen kan registrere seg med en admin-adresse de ikke eier
-  return adminEposter().includes(String(u.email || '').toLowerCase()) && (u.email_confirmed_at || u.confirmed_at) ? u : null;
+  return erAdminKonto(u) ? u : null;
 }
