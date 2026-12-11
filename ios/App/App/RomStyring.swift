@@ -759,7 +759,9 @@ final class RomStyring {
         switch g {
         case "mer-ark": visMer()
         case "stua-ark": visArk(RomStuaArk(m: lobby))
-        case "prat-ark": visArk(PratArk(m: lobby))
+        case "prat-ark":
+            let m: RomLobbyModell = lobby
+            visArk(PratArk(meldinger: { m.prat }, sendTekst: { RomStyring.delt.si($0) }, vist: { paa in m.visPrat = paa; if paa { m.lesPrat() } }, engelsk: m.engelsk))
         case "del-ut", "send-velg": visDelUt()
         case "del": inviter()
         case "del-kveld": delKvelden()

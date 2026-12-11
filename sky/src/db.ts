@@ -377,15 +377,37 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
   /** Vennene dine, og forespørslene som venter (inn = til deg, ut = fra deg). */
   async venner_liste(db, a) {
     const u = String(a.p_user || '');
-    const r = await db.prepare(`SELECT v.a, v.status, l.pid, l.data, p.brukernavn FROM venner v
+    const r = await db.prepare(`SELECT v.a, v.status, l.pid, l.data, l.hjemme, p.brukernavn FROM venner v
       JOIN leilighet l ON l.user_id = CASE WHEN v.a = ?1 THEN v.b ELSE v.a END
       LEFT JOIN profiler p ON p.user_id = l.user_id WHERE v.a = ?1 OR v.b = ?1 ORDER BY lower(p.brukernavn)`).bind(u).all<any>();
-    const ut = { venner: [] as any[], inn: [] as any[], ut: [] as any[] };
+    const ut = { venner: [] as any[], inn: [] as any[], ut: [] as any[] }, nylig = new Date(Date.now() - 150000).toISOString();
     for (const x of r.results) {
-      const rad = { pid: x.pid, navn: x.brukernavn || '', fig: (json(x.data, null) || {}).fig || null };
+      const rad: any = { pid: x.pid, navn: x.brukernavn || '', fig: (json(x.data, null) || {}).fig || null };
+      if (x.status === 1 && x.hjemme && x.hjemme > nylig) rad.hjemme = true;
       (x.status === 1 ? ut.venner : x.a === u ? ut.ut : ut.inn).push(rad);
     }
     return ut;
+  },
+  /**
+   * Hjemme sammen: får p_user være til stede i leiligheten p_pid (tom = sin egen)? Bare eieren og eierens venner,
+   * og ikke når døra er låst. Svarer med eierens leilighet og den som kommer, slik de andre skal se dem.
+   */
+  async hjem_inn(db, a) {
+    const u = String(a.p_user || ''), pid = String(a.p_pid || '');
+    const les = (hvor: string, x: string) => db.prepare('SELECT l.user_id, l.pid, l.data, l.versjon, p.brukernavn FROM leilighet l LEFT JOIN profiler p ON p.user_id = l.user_id WHERE ' + hvor + ' = ?').bind(x).first<any>();
+    const meg = await les('l.user_id', u);
+    if (!meg) return { feil: 'ugyldig' };
+    const eier = !pid || pid === meg.pid ? meg : await les('l.pid', pid);
+    if (!eier) return { feil: 'finnes-ikke' };
+    const ut = (r: any) => ({ pid: r.pid, navn: r.brukernavn || '', data: json(r.data, null), versjon: r.versjon });
+    if (eier.user_id === u) return { erEier: true, eier: ut(eier), meg: ut(meg) };
+    if (!(await FUNKSJONER.venner_er(db, { p_user: u, p_annen: eier.user_id }))) return { feil: 'ikke-venn' };
+    return { erEier: false, eier: ut(eier), meg: ut(meg) };
+  },
+  /** Eieren er hjemme akkurat nå (p_borte: gikk nettopp). */
+  async hjem_stempel(db, a) {
+    await db.prepare('UPDATE leilighet SET hjemme = ? WHERE user_id = ?').bind(a.p_borte ? null : naa(), String(a.p_user || '')).run();
+    return true;
   },
   async venner_er(db, a) {
     return !!(await db.prepare('SELECT 1 FROM venner WHERE status = 1 AND ((a = ?1 AND b = ?2) OR (a = ?2 AND b = ?1))').bind(String(a.p_user), String(a.p_annen)).first());

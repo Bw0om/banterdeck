@@ -5,6 +5,8 @@ import UIKit
 struct Venn: Identifiable, Equatable {
     let pid: String
     let navn: String
+    /// Er i sin egen leilighet akkurat nå
+    var hjemme: Bool = false
     var id: String { pid }
 
     static func les(_ raa: Any?) -> [Venn] {
@@ -12,7 +14,7 @@ struct Venn: Identifiable, Equatable {
         return rader.compactMap { (d: [String: Any]) -> Venn? in
             guard let pid = d["pid"] as? String, !pid.isEmpty else { return nil }
             let navn: String = d["navn"] as? String ?? ""
-            return Venn(pid: pid, navn: navn.isEmpty ? "Uten navn" : navn)
+            return Venn(pid: pid, navn: navn.isEmpty ? "Uten navn" : navn, hjemme: (d["hjemme"] as? NSNumber)?.boolValue == true)
         }
     }
 }
@@ -394,6 +396,12 @@ struct VennerArk: View {
                         Button(action: { withAnimation(.spring(response: 0.28, dampingFraction: 0.9)) { aapen = aapen == v.pid ? "" : v.pid } }) {
                             HStack {
                                 Text(v.navn).font(.archivo(17, vekt: 900)).lineLimit(1).minimumScaleFactor(0.7)
+                                if v.hjemme {
+                                    Text("HJEMME NÅ").font(.archivo(10, vekt: 900)).tracking(0.5).foregroundColor(Tema.morkBlekk)
+                                        .padding(.horizontal, 7).padding(.vertical, 3)
+                                        .background(Capsule().fill(Tema.mint)).overlay(Capsule().stroke(Tema.blekk, lineWidth: 1.5))
+                                        .fixedSize()
+                                }
                                 Spacer(minLength: 6)
                                 Image(systemName: aapen == v.pid ? "chevron.up" : "chevron.down").font(.system(size: 14, weight: .bold)).opacity(0.6)
                             }

@@ -8,23 +8,28 @@ struct PratMelding: Identifiable, Equatable {
     let meg: Bool
 }
 
-/// Praten i festen: meldingene fra alle som er her, og ett felt å skrive i. Det du sender står også som boble over
-/// figuren din hos alle (og på TV-en). Hatefulle ord vises ikke – de koster en slurk (serveren avgjør).
+/// Praten: meldingene fra alle som er her, og ett felt å skrive i. Det du sender står også som boble over figuren din
+/// hos alle (og på TV-en i en fest). Hatefulle ord vises ikke – i en fest koster de en slurk (serveren avgjør).
+/// Brukes både i festen og når venner er i samme leilighet utenom fest.
 struct PratArk: View {
-    @Bindable var m: RomLobbyModell
+    let meldinger: () -> [PratMelding]
+    let sendTekst: (String) -> Void
+    var vist: (Bool) -> Void = { _ in }
+    var engelsk: Bool = false
     @State private var tekst: String = ""
     @FocusState private var skriver: Bool
     @Environment(\.dismiss) private var lukk
 
     /// Så lang kan en melding være (samme som serveren)
     private static let maks: Int = 140
+    private func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(m.T("Praten", "Chat").uppercased()).font(.archivo(24, vekt: 900)).tracking(-0.5)
+                Text(T("Praten", "Chat").uppercased()).font(.archivo(24, vekt: 900)).tracking(-0.5)
                 Spacer(minLength: 8)
-                Button(action: { lukk() }) { Text(m.T("Lukk", "Close")).font(.archivo(15, vekt: 800)).underline().frame(minWidth: 44, minHeight: 44) }
+                Button(action: { lukk() }) { Text(T("Lukk", "Close")).font(.archivo(15, vekt: 800)).underline().frame(minWidth: 44, minHeight: 44) }
                     .buttonStyle(.plain)
             }
             .padding(.horizontal, 18).padding(.top, 18)
@@ -33,24 +38,25 @@ struct PratArk: View {
         }
         .background(Tema.papir.ignoresSafeArea())
         .foregroundColor(Tema.blekk)
-        .onAppear { m.visPrat = true; m.lesPrat() }
-        .onDisappear { m.visPrat = false }
+        .onAppear { vist(true) }
+        .onDisappear { vist(false) }
     }
 
     private var liste: some View {
-        ScrollViewReader { rull in
+        let prat: [PratMelding] = meldinger()
+        return ScrollViewReader { rull in
             ScrollView {
                 VStack(spacing: 8) {
-                    if m.prat.isEmpty {
-                        Text(m.T("Ingen har skrevet noe ennå.", "Nobody has written anything yet."))
+                    if prat.isEmpty {
+                        Text(T("Ingen har skrevet noe ennå.", "Nobody has written anything yet."))
                             .font(.archivo(15, vekt: 700)).opacity(0.65).frame(maxWidth: .infinity).padding(.top, 40)
                     }
-                    ForEach(m.prat) { p in boble(p).id(p.id) }
+                    ForEach(prat) { p in boble(p).id(p.id) }
                 }
                 .padding(.horizontal, 18).padding(.vertical, 10)
             }
-            .onAppear { if let s = m.prat.last { rull.scrollTo(s.id, anchor: .bottom) } }
-            .onChange(of: m.prat.last?.id) { _, ny in
+            .onAppear { if let s = prat.last { rull.scrollTo(s.id, anchor: .bottom) } }
+            .onChange(of: prat.last?.id) { _, ny in
                 guard let ny else { return }
                 withAnimation(.easeOut(duration: 0.2)) { rull.scrollTo(ny, anchor: .bottom) }
             }
@@ -74,7 +80,7 @@ struct PratArk: View {
 
     private var felt: some View {
         HStack(spacing: 8) {
-            TextField(m.T("Skriv til de andre …", "Write to the others …"), text: $tekst)
+            TextField(T("Skriv til de andre …", "Write to the others …"), text: $tekst)
                 .font(.archivo(17, vekt: 600)).submitLabel(.send).focused($skriver)
                 .padding(.horizontal, 14).frame(height: 48)
                 .background(RoundedRectangle(cornerRadius: 12).fill(Tema.kort))
@@ -83,7 +89,7 @@ struct PratArk: View {
                 .onSubmit { send() }
                 .accessibilityIdentifier("prat-felt")
             Button(action: { send() }) {
-                Text(m.T("Send", "Send").uppercased()).font(.archivo(15, vekt: 900))
+                Text(T("Send", "Send").uppercased()).font(.archivo(15, vekt: 900))
                     .padding(.horizontal, 16).frame(height: 48).foregroundColor(Tema.morkBlekk)
                     .background(RoundedRectangle(cornerRadius: 12).fill(Tema.gul))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 2.5))
@@ -98,6 +104,6 @@ struct PratArk: View {
         guard !t.isEmpty else { return }
         tekst = ""
         skriver = true
-        RomStyring.delt.si(t)
+        sendTekst(t)
     }
 }
