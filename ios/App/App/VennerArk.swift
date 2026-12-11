@@ -206,6 +206,20 @@ final class Venner {
         Haptikk.trykk()
     }
 
+    /// Hvilket nummer av en opplagsting som går i byttet. Numrene du alt har valgt for de andre tingene, står som de er.
+    func bytteNr(_ id: String, _ nr: Int) async {
+        guard let b = bytte, b.status == 0 else { return }
+        var ting: [String: Int] = [:]
+        var numre: [String: [Int]] = [:]
+        for t in b.mitt {
+            ting[t.id] = t.n
+            if !t.nr.isEmpty { numre[t.id] = t.id == id ? Array(([nr] + t.nr.filter { $0 != nr }).prefix(t.n)) : t.nr }
+        }
+        guard let d = await send(["hva": "bytte-legg", "ting": ting, "nr": numre]) else { return }
+        if let ny = EkteBytte(d["bytte"]) { bytte = ny }
+        Haptikk.trykk()
+    }
+
     /// Vorskronene du legger i byttet: så mye mer eller mindre. Serveren avgjør om du får lov, og hva som er taket.
     func bytteKr(_ hvor: Int) async {
         guard let b = bytte, b.status == 0 else { return }
@@ -656,6 +670,20 @@ struct EkteBytteArk: View {
                 ForEach(ting) { t in
                     if fjern {
                         Button(action: { Task { await m.bytteEndre(t.id, -1) } }) { TingRad(t: t, merke: "Ta ut") }.buttonStyle(.plain).disabled(m.opptatt)
+                        // Du eier flere nummer enn du legger inn: velg hvilket som går
+                        if t.egne.count > t.nr.count {
+                            Menu {
+                                ForEach(t.egne, id: \.self) { nr in
+                                    Button(action: { Task { await m.bytteNr(t.id, nr) } }) {
+                                        if t.nr.contains(nr) { Label("Nr. \(nr)", systemImage: "checkmark") } else { Text("Nr. \(nr)") }
+                                    }
+                                }
+                            } label: {
+                                Text("Velg nummer").font(.archivo(13, vekt: 900)).padding(.horizontal, 12).padding(.vertical, 7)
+                                    .background(Tema.kort, in: Capsule()).overlay(Capsule().stroke(Tema.blekk, lineWidth: 2))
+                            }
+                            .foregroundStyle(Tema.blekk).disabled(m.opptatt).accessibilityIdentifier("bytte-nr-" + t.id)
+                        }
                     } else {
                         TingRad(t: t)
                     }

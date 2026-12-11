@@ -51,10 +51,20 @@ async function skrivTo(db: any, x: { u: string; eid: any; versjon: number }, y: 
     .bind(x.u, JSON.stringify(x.eid), JSON.stringify(y.eid), naa(), y.u, x.versjon, y.versjon, xKr, yKr).run();
   return r.meta.changes === 2;
 }
-/** Numrene følger tingen: de høyeste numrene avsenderen har, går videre (så du beholder det laveste). Ting uten opplag har ingen rader. */
-async function flyttOpplag(db: any, fra: string, til: string, ting: Record<string, any>) {
-  const s = Object.entries(ting).filter(([, n]) => Number(n) > 0).map(([k, n]) => db.prepare(
-    'UPDATE opplag SET eier = ?1 WHERE ting = ?2 AND eier = ?3 AND nr IN (SELECT nr FROM opplag WHERE ting = ?2 AND eier = ?3 ORDER BY nr DESC LIMIT ?4)').bind(til, k, fra, Math.trunc(Number(n))));
+/** Numrene som går når `n` eksemplarer skifter eier: først de avsenderen har valgt (og faktisk eier), så de høyeste av resten. */
+function velgNr(alle: number[], n: any, valgt?: any): number[] {
+  const ant = Math.max(0, Math.min(alle.length, Math.trunc(Number(n) || 0)));
+  const ut: number[] = [];
+  for (const x of Array.isArray(valgt) ? valgt : []) { const nr = Math.trunc(Number(x)); if (ut.length < ant && alle.includes(nr) && !ut.includes(nr)) ut.push(nr); }
+  for (let i = alle.length - 1; i >= 0 && ut.length < ant; i--) if (!ut.includes(alle[i])) ut.push(alle[i]);
+  return ut.sort((a, b) => a - b);
+}
+/** Numrene følger tingen: de avsenderen har valgt (`valgt`), ellers de høyeste han har (så han beholder det laveste). Ting uten opplag har ingen rader. */
+async function flyttOpplag(db: any, fra: string, til: string, ting: Record<string, any>, valgt?: Record<string, any>) {
+  const alle = await opplagFor(db, fra), s: any[] = [];
+  for (const [k, n] of Object.entries(ting)) {
+    for (const nr of velgNr(alle[k] || [], n, valgt && valgt[k])) s.push(db.prepare('UPDATE opplag SET eier = ?1 WHERE ting = ?2 AND eier = ?3 AND nr = ?4').bind(til, k, fra, nr));
+  }
   if (s.length) await db.batch(s);
 }
 /** Numrene en konto har, per ting: { neon: [3, 12] } */
@@ -500,12 +510,14 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
     for (const [k, n] of Object.entries(mitt)) sekk[k] = (sekk[k] || 0) - (n as number);
     const krMitt = Number(jegA ? r.a_kr : r.b_kr) || 0, krDeres = Number(jegA ? r.b_kr : r.a_kr) || 0;
     const [nrM, nrD, sendt] = await Promise.all([opplagFor(db, u), opplagFor(db, annen), sendtIDag(db, u)]);
-    // Numrene som går i byttet er de høyeste; det som blir igjen i Sekken, er resten
-    const gaar = (alle: Record<string, number[]>, ting: Record<string, any>) => Object.fromEntries(Object.entries(ting).filter(([k]) => alle[k]).map(([k, n]) => [k, alle[k].slice(-Number(n))]));
+    // Numrene som går i byttet er de hver side har valgt, ellers de høyeste; det som blir igjen i Sekken, er resten
+    const gaar = (alle: Record<string, number[]>, ting: Record<string, any>, valgt: Record<string, any>) => Object.fromEntries(Object.entries(ting).filter(([k]) => alle[k]).map(([k, n]) => [k, velgNr(alle[k], n, valgt[k])]));
+    const nrMitt = gaar(nrM, mitt, json(jegA ? r.a_nr : r.b_nr, {})), nrDeres = gaar(nrD, deres, json(jegA ? r.b_nr : r.a_nr, {}));
+    const nrSekk = Object.fromEntries(Object.entries(nrM).map(([k, l]) => [k, l.filter((x) => !(nrMitt[k] || []).includes(x))]));
     return { id: r.id, status: r.status, pid: de ? de.pid : '', navn: de ? de.brukernavn || '' : '', mitt, deres,
       okMeg: !!(jegA ? r.a_ok : r.b_ok), okDem: !!(jegA ? r.b_ok : r.a_ok), sekk: Object.fromEntries(Object.entries(sekk).filter(([, n]) => (n as number) > 0)),
       krMitt, krDeres, krFaar: krDeres - avgiftAv(krDeres, Number(a.p_avgift) || 0), saldo: meg ? meg.saldo : 0,
-      krMaks: Math.max(0, Math.min(meg ? meg.saldo : 0, (Number(a.p_maks) || 0) - sendt)), nrMitt: gaar(nrM, mitt), nrDeres: gaar(nrD, deres), nrSekk: nrM };
+      krMaks: Math.max(0, Math.min(meg ? meg.saldo : 0, (Number(a.p_maks) || 0) - sendt)), nrMitt, nrDeres, nrSekk, nrAlle: nrM };
   },
   /** Starter et bytte med en venn. Er en av dere alt i et bytte, er svaret «opptatt» (eller byttet dere to alt har). */
   async bytte_start(db, a) {
@@ -537,7 +549,13 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
       if (vil > tak && vil > kr) return { feil: vil > meg.saldo ? 'kr-saldo' : 'kr-tak' };
       kr = Math.min(vil, tak);
     }
-    await db.prepare(`UPDATE bytter SET ${r.a === u ? 'a_ting' : 'b_ting'} = ?, ${r.a === u ? 'a_kr' : 'b_kr'} = ?, a_ok = 0, b_ok = 0, oppdatert = ? WHERE id = ? AND status = 0`).bind(JSON.stringify(ting), kr, naa(), r.id).run();
+    // Numrene du vil gi fra deg (p_nr; utelatt = som før). Bare nummer du eier, og aldri flere enn antallet du legger inn
+    const egne = await opplagFor(db, u), onske = a.p_nr && typeof a.p_nr === 'object' ? a.p_nr : json(r.a === u ? r.a_nr : r.b_nr, {}), nr: Record<string, number[]> = {};
+    for (const [k, n] of Object.entries(ting)) {
+      const l = (Array.isArray(onske[k]) ? onske[k] : []).map((x: any) => Math.trunc(Number(x))).filter((x: number, i: number, alle: number[]) => (egne[k] || []).includes(x) && alle.indexOf(x) === i).slice(0, n);
+      if (l.length) nr[k] = l;
+    }
+    await db.prepare(`UPDATE bytter SET ${r.a === u ? 'a_ting' : 'b_ting'} = ?, ${r.a === u ? 'a_kr' : 'b_kr'} = ?, ${r.a === u ? 'a_nr' : 'b_nr'} = ?, a_ok = 0, b_ok = 0, oppdatert = ? WHERE id = ? AND status = 0`).bind(JSON.stringify(ting), kr, JSON.stringify(nr), naa(), r.id).run();
     return { ok: true };
   },
   /** Godta (eller angre). Når begge har godtatt, flyttes tingene – begge leilighetene skrives i ett, eller ingen av dem. */
@@ -565,7 +583,7 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
       flytt(la.eid, lb.eid, at); flytt(lb.eid, la.eid, bt);
       const pst = Number(a.p_avgift) || 0;
       if (await skrivTo(db, la, lb, bKr - avgiftAv(bKr, pst) - aKr, aKr - avgiftAv(aKr, pst) - bKr)) {
-        await flyttOpplag(db, r.a, r.b, at); await flyttOpplag(db, r.b, r.a, bt);
+        await flyttOpplag(db, r.a, r.b, at, json(r.a_nr, {})); await flyttOpplag(db, r.b, r.a, bt, json(r.b_nr, {}));
         const dag = naa().slice(0, 10);
         for (const [hvem, kr] of [[r.a, aKr], [r.b, bKr]] as [string, number][]) {
           if (kr > 0) await db.prepare('INSERT INTO kroner_sendt (user_id, dag, sum) VALUES (?, ?, ?) ON CONFLICT (user_id, dag) DO UPDATE SET sum = sum + excluded.sum').bind(hvem, dag, kr).run();

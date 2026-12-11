@@ -58,6 +58,8 @@ struct EtasjeTing: Identifiable {
     /// Nummererte opplag: numrene på eksemplarene, og hvor mange som finnes i alt
     var nr: [Int] = []
     var av: Int = 0
+    /// I et bytte: alle numrene du eier av denne tingen, når du kan velge hvilket som går
+    var egne: [Int] = []
     /// «nr. 12 av 250» – tom for ting uten opplag
     var nrTekst: String {
         if nr.isEmpty || av <= 0 { return "" }
@@ -73,6 +75,8 @@ struct EtasjeTing: Identifiable {
             let numre: [NSNumber] = d["nr"] as? [NSNumber] ?? []
             t.nr = numre.map { $0.intValue }
             t.av = (d["av"] as? NSNumber)?.intValue ?? 0
+            let egne: [NSNumber] = d["egne"] as? [NSNumber] ?? []
+            t.egne = egne.map { $0.intValue }
             return t
         }
     }

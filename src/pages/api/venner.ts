@@ -7,7 +7,7 @@
 //     spor   { navn } | { pid } | { rom, spiller }   spør om å bli venner (eller godta, hvis den andre alt har spurt)
 //     godta  { pid }      fjern { pid }   (avslå, trekke tilbake eller slutte å være venner)
 //     gi     { pid, ting }                 gi én ting fra Sekken til en venn
-//     bytte-start { pid }   bytte-legg { ting: { id: antall }, kr? }   bytte-ok { ok }   bytte-avbryt
+//     bytte-start { pid }   bytte-legg { ting: { id: antall }, kr?, nr?: { id: [nummer] } }   bytte-ok { ok }   bytte-avbryt
 // Gaver er bare ting fra Sekken. I et bytte kan begge også legge vorskroner (KR_BYTTE): 10 % forsvinner i avgift,
 // ingen sender mer enn taket per dag, og bare kontoer som har spilt en stund (nivå og alder) kan legge inn kroner –
 // så det ikke lønner seg å samle opp kroner fra falske kontoer.
@@ -42,7 +42,7 @@ function feil(kode: string, request: Request) {
 
 /** Byttet slik appen viser det: tingene med navn */
 function bytteUt(b: any) {
-  return b ? { id: b.id, status: b.status, pid: b.pid, navn: b.navn, mitt: medNavn(b.mitt, b.nrMitt), deres: medNavn(b.deres, b.nrDeres), okMeg: b.okMeg, okDem: b.okDem, sekk: medNavn(b.sekk, b.nrSekk),
+  return b ? { id: b.id, status: b.status, pid: b.pid, navn: b.navn, mitt: medNavn(b.mitt, b.nrMitt).map((t: any) => t.nr && b.nrAlle && b.nrAlle[t.id] && b.nrAlle[t.id].length > t.nr.length ? { ...t, egne: b.nrAlle[t.id] } : t), deres: medNavn(b.deres, b.nrDeres), okMeg: b.okMeg, okDem: b.okDem, sekk: medNavn(b.sekk, b.nrSekk),
     krMitt: b.krMitt, krDeres: b.krDeres, krFaar: b.krFaar, krMaks: b.krMaks, saldo: b.saldo, avgift: KR_BYTTE.avgift } : null;
 }
 /** Tallene byttefunksjonene regner med (avgift i prosent og taket per dag) */
@@ -87,7 +87,7 @@ export const POST: APIRoute = async ({ request }) => {
       if (!forst) return feil('finnes-ikke', request);
       // Kroner (kr utelatt = som før). Bare den som legger inn mer enn sist, trenger å ha lov
       const kr = d.kr == null ? null : Math.max(0, Math.trunc(Number(d.kr) || 0));
-      const r: any = d.hva === 'bytte-legg' ? await rpc('bytte_legg', { p_user: meg, p_ting: d.ting, p_kr: kr, p_kr_lov: kr != null && kr > forst.krMitt ? await kanSendeKr(meg) : false, ...KR })
+      const r: any = d.hva === 'bytte-legg' ? await rpc('bytte_legg', { p_user: meg, p_ting: d.ting, p_nr: d.nr && typeof d.nr === 'object' ? d.nr : null, p_kr: kr, p_kr_lov: kr != null && kr > forst.krMitt ? await kanSendeKr(meg) : false, ...KR })
         : d.hva === 'bytte-ok' ? await rpc('bytte_ok', { p_user: meg, p_ok: !!d.ok, ...KR })
         : await rpc('bytte_avbryt', { p_user: meg });
       if (r && r.feil) return feil(r.feil, request);
