@@ -1,0 +1,441 @@
+{
+ "format": 2,
+ "aar": 2026,
+ "uke": 50,
+ "publisert": "2026-12-10",
+ "tittel": "Nyhetsrunden · uke 50",
+ "ingress": "Hevnkjole til 57 millioner, rekord-Klæbo og billettlotteri på Ullevaal.",
+ "runder": [
+  {
+   "nr": 1,
+   "navn": "Runde 1",
+   "regel": ""
+  },
+  {
+   "nr": 2,
+   "navn": "Runde 2",
+   "regel": ""
+  },
+  {
+   "nr": 3,
+   "navn": "Runde 3",
+   "regel": ""
+  },
+  {
+   "nr": 4,
+   "navn": "Finale",
+   "regel": "Alle slurker teller dobbelt."
+  }
+ ],
+ "sporsmal": [
+  {
+   "type": "valg",
+   "runde": 1,
+   "vanskelighet": 2,
+   "q": "De rødgrønne budsjettpartiene ble enige om å flytte iskantgrensen sørover. Hvor skal grensen nå gå?",
+   "alt": [
+    "Der det er is 30 prosent av dagene i april",
+    "Der det er is 15 prosent av dagene i april",
+    "Der det er is 5 prosent av dagene i april",
+    "Der det er is 0,5 prosent av dagene i april"
+   ],
+   "svar": "Der det er is 0,5 prosent av dagene i april",
+   "info": "Den gamle grensen ved 15 prosent ble trukket politisk i 2006, og det var Havforskningsinstituttet som foreslo 0,5-prosentlinja.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/nyheter/den-har-skapt-politisk-strid-i-arevis-dette-ma-du-vite-om-iskanten/10672002"
+  },
+  {
+   "type": "naermest",
+   "runde": 1,
+   "vanskelighet": 2,
+   "q": "Johannes Høsflot Klæbo vant skiathlon i Granåsen og ble alene om rekorden for flest verdenscupseire i langrenn. Hvor mange verdenscupseire har han nå? Svar i antall seire.",
+   "svar": "115 seire",
+   "tall": 115,
+   "enhet": "verdenscupseire",
+   "info": "Uka før hadde han tangert Marit Bjørgens rekord.",
+   "kilde": "ABC Nyheter",
+   "url": "https://www.abcnyheter.no/sport/klaebo-slo-tilbake-i-rekordseier-viktig-a-ta-den-i-trondheim/1755371"
+  },
+  {
+   "type": "sant",
+   "runde": 1,
+   "vanskelighet": 1,
+   "q": "Sant eller tull: Prinsesse Dianas svarte «hevnkjole» ble solgt hos Sotheby's i New York for rundt 57 millioner kroner.",
+   "svar": "Sant",
+   "info": "Sotheby's hadde anslått rundt 300 000 dollar – kjolen gikk for 5,8 millioner dollar.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/nyheter/prinsesse-dianas-hevnkjole-solgt-for-57-millioner-kroner-melder-sky-news/10675801"
+  },
+  {
+   "type": "fritt",
+   "runde": 1,
+   "vanskelighet": 1,
+   "q": "Renate Reinsve er Golden Globe-nominert for beste kvinnelige hovedrolle. Hva heter filmen hun er nominert for?",
+   "svar": "Fjord",
+   "godtas": [],
+   "info": "Filmen er også nominert for beste drama og beste internasjonale film.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/kultur/renate-reinsve-er-golden-globe-nominert-for-fjord-the-odyssey-topper-listen/10671176"
+  },
+  {
+   "type": "hvemskalut",
+   "runde": 1,
+   "vanskelighet": 3,
+   "q": "Hvem skal ut? Tre av disse byene hadde barnehager i streik fra første streikedag, 8. desember 2026.",
+   "alt": [
+    "Oslo",
+    "Sandnes",
+    "Haugesund",
+    "Trondheim"
+   ],
+   "svar": "Trondheim",
+   "info": "Trondheim står på lista over byer der streiken kan trappes opp – det handler om pensjon.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/nyheter/barnehagestreiken-kan-bli-trappet-opp-allerede-mandag-antall-streikende-dobles/10671964"
+  },
+  {
+   "type": "valg",
+   "runde": 1,
+   "vanskelighet": 2,
+   "q": "Hvor mye skatt har Equinor betalt til Norge siden selskapet ble børsnotert i 2001, ifølge selskapet selv?",
+   "alt": [
+    "Rundt 240 milliarder kroner",
+    "Rundt 800 milliarder kroner",
+    "Rundt 2400 milliarder kroner",
+    "Rundt 24 000 milliarder kroner"
+   ],
+   "svar": "Rundt 2400 milliarder kroner",
+   "info": "Equinor regner med at selskapet betaler over 600 000 kroner i skatt i minuttet i 2026.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/nyheter/equinor-har-betalt-2400-milliarder-kroner-i-skatt-til-norge-siden-2001/10672127"
+  },
+  {
+   "type": "sant",
+   "runde": 1,
+   "vanskelighet": 1,
+   "q": "Sant eller tull: Spotify skal kutte rundt 4000 stillinger, nesten halvparten av arbeidsstyrken.",
+   "svar": "Tull",
+   "info": "Det er rundt 400 stillinger, omtrent 5 prosent av de ansatte.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/notice/10673970"
+  },
+  {
+   "type": "hvemskalut",
+   "runde": 1,
+   "vanskelighet": 2,
+   "q": "Hvem skal ut? Tre av disse partiene står bak stortingsavtalen om regulering av datasentre fra 4. desember 2026.",
+   "alt": [
+    "Frp",
+    "KrF",
+    "MDG",
+    "Rødt"
+   ],
+   "svar": "Rødt",
+   "info": "Rødt ville ha full stans og var ikke med på avtalen.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/nyheter/maling-over-halvparten-sier-nei-til-nye-datasentre/10674074"
+  },
+  {
+   "type": "fritt",
+   "runde": 1,
+   "vanskelighet": 3,
+   "q": "Klæbo gikk glipp av ANOCs pris for vinter-OLs beste mannlige utøver fordi han ikke kunne møte opp på utdelingen. I hvilken by var utdelingen?",
+   "svar": "Hong Kong",
+   "godtas": [
+    "Hongkong"
+   ],
+   "info": "Prisen gikk i stedet til den kinesiske snowboarderen Su Yiming.",
+   "kilde": "ABC Nyheter",
+   "url": "https://www.abcnyheter.no/sport/klaebo-mistet-ol-pris-motte-ikke-opp/1758568"
+  },
+  {
+   "type": "naermest",
+   "runde": 2,
+   "vanskelighet": 3,
+   "q": "FIFA vil doble premiepotten i kvinne-VM i Brasil sammenlignet med 2023. Hvor stor blir potten? Svar i millioner dollar.",
+   "svar": "220 millioner dollar",
+   "tall": 220,
+   "enhet": "millioner dollar",
+   "info": "Herre-VM i USA, Canada og Mexico hadde en pott på 655 millioner dollar.",
+   "kilde": "ABC Nyheter",
+   "url": "https://www.abcnyheter.no/sport/millionregn-venter-kvinnelandslaget-langt-unna-infantinos-mal/1757032"
+  },
+  {
+   "type": "valg",
+   "runde": 2,
+   "vanskelighet": 1,
+   "q": "Hva innfører Fotballforbundet fra 2027 fordi pågangen etter billetter til landskamper på Ullevaal er så stor?",
+   "alt": [
+    "Dynamisk prising",
+    "Billettlotteri",
+    "Maks to billetter per kjøper",
+    "Auksjon av de beste plassene"
+   ],
+   "svar": "Billettlotteri",
+   "info": "Supporterklubben har over 53 000 betalende gullmedlemmer.",
+   "kilde": "ABC Nyheter",
+   "url": "https://www.abcnyheter.no/sport/nff-tar-ullevaal-grep-innforer-billettlotteri/1758338"
+  },
+  {
+   "type": "sant",
+   "runde": 2,
+   "vanskelighet": 1,
+   "q": "Sant eller tull: John Arne Riise slo Petter Northug på knockout i boksekampen i Kolstad Arena i Trondheim.",
+   "svar": "Tull",
+   "info": "Northug vant på poeng etter åtte runder – og vil nå møte Calle Halfvarsson i ringen.",
+   "kilde": "ABC Nyheter",
+   "url": "https://www.abcnyheter.no/sport/northug-slo-riise-i-bokseringen-vil-mote-svensk-erkerival/1755153"
+  },
+  {
+   "type": "hvemskalut",
+   "runde": 2,
+   "vanskelighet": 2,
+   "q": "Hvem skal ut? Tre av disse delte seieren i europacuprennet i storslalåm i Zinal i Sveits – på nøyaktig samme tid.",
+   "alt": [
+    "Rasmus Bakkevig",
+    "Theodor Brækken",
+    "Halvor Hilde Gunleiksrud",
+    "Peder Lunder"
+   ],
+   "svar": "Peder Lunder",
+   "info": "Lunder ble nummer fire. De tre andre fikk alle 2.16,26.",
+   "kilde": "ABC Nyheter",
+   "url": "https://www.abcnyheter.no/sport/sjokkresultat-for-norsk-alpintrio-endte-pa-samme-hundredel-i-sveits/1754392"
+  },
+  {
+   "type": "fritt",
+   "runde": 2,
+   "vanskelighet": 2,
+   "q": "I hvilken by løp Therese Johaug sitt første maraton 6. desember 2026?",
+   "svar": "Valencia",
+   "godtas": [],
+   "info": "Hun kom i mål på rundt 2.32, langt unna OL-kravet på 2.22.20.",
+   "kilde": "ABC Nyheter",
+   "url": "https://www.abcnyheter.no/sport/johaug-sprakk-i-maratondebuten-det-gikk-bare-ikke/1755358"
+  },
+  {
+   "type": "valg",
+   "runde": 2,
+   "vanskelighet": 3,
+   "q": "Miljødirektoratet kjøpte 13 barneprodukter på Temu og testet dem. Hvor mange hadde ulovlige nivåer av helseskadelige stoffer?",
+   "alt": [
+    "3 av 13",
+    "8 av 13",
+    "11 av 13",
+    "13 av 13"
+   ],
+   "svar": "8 av 13",
+   "info": "Temu fjernet de åtte produktene fra salg.",
+   "kilde": "ABC Nyheter",
+   "url": "https://www.abcnyheter.no/smarte-valg/fem-julegaver-forbrukerradet-ber-deg-styre-unna-pa-temu-og-shein/1754095"
+  },
+  {
+   "type": "bloff",
+   "runde": 2,
+   "vanskelighet": 2,
+   "q": "Bløff: Bare én av disse sakene er ekte. Hvilken?",
+   "alt": [
+    "En kommune i Innlandet skal ta betalt av ansatte for å bruke kaffemaskinen på pauserommet.",
+    "Fredrikstad kommune innfører parkeringsavgift for egne ansatte ved rådhuset i Onsøy fra nyttår.",
+    "En kommune på Vestlandet vil gi ansatte sykkelbonus – men bare på dager med regn."
+   ],
+   "svar": "Fredrikstad kommune innfører parkeringsavgift for egne ansatte ved rådhuset i Onsøy fra nyttår.",
+   "info": "Det koster 32 kroner timen foran rådhuset, og flere ansatte vurderer å slutte.",
+   "kilde": "ABC Nyheter",
+   "url": "https://www.abcnyheter.no/nyheter/kommunen-slutter-a-betale-ansatte-vurderer-a-slutte/1756264"
+  },
+  {
+   "type": "naermest",
+   "runde": 2,
+   "vanskelighet": 3,
+   "q": "Lillestrøm straffes for pyroteknikk og må spille hjemmekampen mot Tromsø 13. desember 2026 med halv kapasitet. Hvor mange tilskuere slipper inn på Åråsen? Svar i antall tilskuere.",
+   "svar": "5270 tilskuere",
+   "tall": 5270,
+   "enhet": "tilskuere",
+   "info": "Bare 263 Tromsø-supportere får plass på bortefeltet.",
+   "kilde": "ABC Nyheter",
+   "url": "https://www.abcnyheter.no/sport/lillestrom-straffes-ma-spille-om-bronse-foran-halvfulle-tribuner/1757226"
+  },
+  {
+   "type": "fritt",
+   "runde": 2,
+   "vanskelighet": 1,
+   "q": "Hvilken artist sto bak «Hånd i hånd», Norges mest strømmede sang på Spotify i 2026?",
+   "svar": "Tobias Sten",
+   "godtas": [
+    "Sten"
+   ],
+   "info": "Lista kom i Spotify Wrapped 2026.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/kultur/tobias-sten-er-strommekongen/10666049"
+  },
+  {
+   "type": "valg",
+   "runde": 3,
+   "vanskelighet": 2,
+   "q": "Hvem slo Johannes Høsflot Klæbo på oppløpet i sprintfinalen i fri teknikk i Granåsen?",
+   "alt": [
+    "Harald Østberg Amundsen",
+    "Erik Valnes",
+    "Lars Heggen",
+    "Andreas Fjorden Ree"
+   ],
+   "svar": "Lars Heggen",
+   "info": "Den 21 år gamle Heggen kalte det en drømmedag. Amundsen ble nummer tre.",
+   "kilde": "ABC Nyheter",
+   "url": "https://www.abcnyheter.no/sport/unggutten-heggen-parkerte-sprintkongen-klaebo-drommedag/1754876"
+  },
+  {
+   "type": "sant",
+   "runde": 3,
+   "vanskelighet": 2,
+   "q": "Sant eller tull: Med sitt femte Poseidon-fly har Tyskland nå dobbelt så mange slike maritime patruljefly som Norge.",
+   "svar": "Tull",
+   "info": "Begge land har fem – men Tyskland har bestilt tre til.",
+   "kilde": "ABC Nyheter",
+   "url": "https://www.abcnyheter.no/nyheter/tyskland-far-sitt-femte-poseidon-fly/1755905"
+  },
+  {
+   "type": "naermest",
+   "runde": 3,
+   "vanskelighet": 3,
+   "q": "Hvor mange e-sigaretter har Tolletaten beslaglagt så langt i 2026? Svar i antall e-sigaretter.",
+   "svar": "607 000 e-sigaretter",
+   "tall": 607000,
+   "enhet": "e-sigaretter",
+   "info": "Hele 2025 endte på rundt 565 000.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/nyheter/rekordstort-vape-beslag-i-ar-varsellampene-ma-blinke/10672067"
+  },
+  {
+   "type": "valg",
+   "runde": 3,
+   "vanskelighet": 3,
+   "q": "Jan Eggum fylte 75 år 8. desember 2026 og kommer med nytt album i 2027. Hvilket album i rekken blir det?",
+   "alt": [
+    "Hans 7.",
+    "Hans 17.",
+    "Hans 27.",
+    "Hans 47."
+   ],
+   "svar": "Hans 27.",
+   "info": "Eggum kan ikke noter og sier han har lært seg alt selv.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/kultur/jan-eggum-75-ar-kan-ikke-noter-og-skriver-nye-later/10668718"
+  },
+  {
+   "type": "fritt",
+   "runde": 3,
+   "vanskelighet": 3,
+   "q": "Hva heter Grønlands regjeringssjef, som nå jobber for et permanent Nato-oppdrag på øya? Svar med fullt navn eller etternavn.",
+   "svar": "Jens-Frederik Nielsen",
+   "godtas": [
+    "Nielsen",
+    "Jens Frederik Nielsen"
+   ],
+   "info": "Sikkerhetsavtalen med USA og Danmark fra 22. september åpner for to nye amerikanske baser.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/notice/10675853"
+  },
+  {
+   "type": "sant",
+   "runde": 3,
+   "vanskelighet": 1,
+   "q": "Sant eller tull: Wenche Myhre har fått Foreningen Nordens språkpris fordi hun har sunget på norsk, svensk og dansk gjennom karrieren.",
+   "svar": "Sant",
+   "info": "Dronning Sonja var æresgjest da prisen ble delt ut på Grand Hotel i Oslo.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/kultur/wenche-myhre-fikk-sprakpris/10671890"
+  },
+  {
+   "type": "valg",
+   "runde": 3,
+   "vanskelighet": 1,
+   "q": "Hvilken norsk festival har booket Massive Attack til sommeren 2027?",
+   "alt": [
+    "Tons of Rock",
+    "Bergenfest",
+    "Øya",
+    "Kongsberg Jazzfestival"
+   ],
+   "svar": "Øya",
+   "info": "Den britiske trip-hop-gjengen kommer altså til Oslo.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/kultur/massive-attack-klar-for-oya/10666107"
+  },
+  {
+   "type": "bloff",
+   "runde": 3,
+   "vanskelighet": 2,
+   "q": "Bløff: Bare én av disse sakene er ekte. Hvilken?",
+   "alt": [
+    "Et departement har bedt ansatte om å la være å bruke trådløse hodetelefoner i møter.",
+    "En fylkeskommune har forbudt politikerne sine å ta med mobilen på julebordet.",
+    "Stortinget har bedt representantene om å droppe wifi i utlandet og heller bruke mobildata."
+   ],
+   "svar": "Stortinget har bedt representantene om å droppe wifi i utlandet og heller bruke mobildata.",
+   "info": "Rådet gis av hensyn til IT-sikkerheten – og har gitt enkelte politikere mobilregninger på titusener.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/nyheter/stortinget-frarader-wifi-i-utlandet-politikere-fikk-mobilregninger-pa-titusener/10672101"
+  },
+  {
+   "type": "valg",
+   "runde": 3,
+   "vanskelighet": 2,
+   "q": "Ragne Wiklund vant 1500 meter i verdenscupen i Heerenveen. Hvor mye var hun foran nummer to?",
+   "alt": [
+    "Under en tidel",
+    "Rundt et halvt sekund",
+    "Nesten to sekunder",
+    "Over fem sekunder"
+   ],
+   "svar": "Nesten to sekunder",
+   "info": "Wiklund gikk på 1.53,29, mens Gioya Lancee fikk 1.55,04.",
+   "kilde": "ABC Nyheter",
+   "url": "https://www.abcnyheter.no/sport/ragne-wiklund-knuste-alle-i-heerenveen-tok-rasterk-verdenscupseier-pa-1500-meter/1755056"
+  },
+  {
+   "type": "naermest",
+   "runde": 4,
+   "vanskelighet": 3,
+   "q": "Steindalsbreen i Lyngen trakk seg mest tilbake av brefrontene NVE målte i sesongen 2025–2026. Hvor mange meter? Svar i meter.",
+   "svar": "95 meter",
+   "tall": 95,
+   "enhet": "meter",
+   "info": "Snittet for alle de 39 målte brefrontene var 24 meter.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/nyheter/norske-breer-minket-i-snitt-24-meter-pa-ett-ar/10672965"
+  },
+  {
+   "type": "valg",
+   "runde": 4,
+   "vanskelighet": 2,
+   "q": "Hvorfor blir musikalen «Chicago» på Chateau Neuf i Oslo avlyst?",
+   "alt": [
+    "Rettighetshaverne trakk lisensen",
+    "Selskapet bak har begjært oppbud",
+    "Musikerne gikk ut i streik",
+    "Chateau Neuf må stenge for oppussing"
+   ],
+   "svar": "Selskapet bak har begjært oppbud",
+   "info": "Det er underholdningsselskapet Taran AS som har begjært oppbud.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/kultur/underholdningsselskap-konkurs-chicago-avlyses/10668183"
+  },
+  {
+   "type": "bloff",
+   "runde": 4,
+   "vanskelighet": 2,
+   "q": "Bløff: Bare én av disse sakene er ekte. Hvilken?",
+   "alt": [
+    "Et europeisk land har innført makspris på raketter for å hindre hamstring før nyttår.",
+    "Nederlandsk politi har beslaglagt 61 tonn fyrverkeri før landets første nyttårsaften med forbud mot privat oppskyting.",
+    "En by i Mellom-Europa skal erstatte nyttårsrakettene med lysende droner på hustakene."
+   ],
+   "svar": "Nederlandsk politi har beslaglagt 61 tonn fyrverkeri før landets første nyttårsaften med forbud mot privat oppskyting.",
+   "info": "I tillegg ble 14 tonn levert inn frivillig.",
+   "kilde": "Dagsavisen",
+   "url": "https://www.dagsavisen.no/notice/10674815"
+  }
+ ]
+}
