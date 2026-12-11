@@ -364,7 +364,9 @@ function stuaVisning(data: any, meg: any) {
   const naa = Date.now();
   const vert = data.spillere.find((p: any) => p.id === data.vert) || {};
   const stil = rensStil(st.stil);
-  return { pos, sofa: (data.sofa || []).map((p: any) => ({ id: p.id, navn: p.navn, slurker: p.slurker || 0 })), tema: temaFor(st.tema).id, ekstra: Array.isArray(st.ekstra) ? st.ekstra : [],
+  // Festen foregår i vertens leilighet: rutene folk har gått til, og rommet slik gjestene ser det (ikke under en lek – da tegnes det ikke)
+  const lpos: any = {}; Object.keys(st.lpos || {}).forEach((id) => { if (ider.has(id)) lpos[id] = st.lpos[id]; });
+  return { lpos, leil: data.spill ? null : data.leil || null, pos, sofa: (data.sofa || []).map((p: any) => ({ id: p.id, navn: p.navn, slurker: p.slurker || 0 })), tema: temaFor(st.tema).id, ekstra: Array.isArray(st.ekstra) ? st.ekstra : [],
     gulv: stil.gulv, lys: stil.lys, ute: (Array.isArray(st.ute) ? st.ute : []).filter((id: string) => ider.has(id)),
     ekstraLov: meg && meg.id === data.vert ? ROM_EKSTRA.map((e: any) => e.id).filter((id: string) => ekstraLov(id, vert, data.historikk)) : [], straff: st.straff || null, plager: meg && st.plag && st.plag[meg.id] ? st.plag[meg.id].filter((t: number) => naa - t < 60000).length : 0, grense: STUA_PLAG };
 }
@@ -1244,7 +1246,7 @@ function handlingInne(data: any, meg: any, h: any) {
     const l = (Array.isArray(h.liste) ? h.liste : []).map((x: any) => String(x || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60)).filter(Boolean).slice(0, 12);
     data.hjulListe = l.length >= 2 ? l : null; return { ok: true };
   }
-  const ekstra = ['start', 'avslutt', 'fjern', 'nullstill', 'slurk', 'reager', 'send', 'velg-annen', 'avslutt-kvelden', 'fortsett-kvelden', 'pluss-aktiver', 'alkoholfri', 'gjeng', 'gjeng-meg', 'kv-vinner', 'lov-valg', 'slipp-inn', 'avvis-inn', 'del-ut', 'stua-flytt', 'stua-tema', 'stua-ekstra', 'stua-stil', 'stua-ut', 'min-pynt', 'sofa-ny', 'sofa-fjern', 'en-start', 'en-neste'].includes(h.handling) ? null : ekstraHandling(data, meg, h);
+  const ekstra = ['start', 'avslutt', 'fjern', 'nullstill', 'slurk', 'reager', 'send', 'velg-annen', 'avslutt-kvelden', 'fortsett-kvelden', 'pluss-aktiver', 'alkoholfri', 'gjeng', 'gjeng-meg', 'kv-vinner', 'lov-valg', 'slipp-inn', 'avvis-inn', 'del-ut', 'stua-flytt', 'leil-gaa', 'stua-tema', 'stua-ekstra', 'stua-stil', 'stua-ut', 'min-pynt', 'sofa-ny', 'sofa-fjern', 'en-start', 'en-neste'].includes(h.handling) ? null : ekstraHandling(data, meg, h);
   if (ekstra) return ekstra;
   switch (h.handling) {
     case 'start': {
@@ -1305,7 +1307,7 @@ function handlingInne(data: any, meg: any, h: any) {
       data.gjeng = h._gjeng && h._gjeng.id ? { id: h._gjeng.id, navn: h._gjeng.navn, kode: h._gjeng.kode, regler: Array.isArray(h._regler) ? h._regler : [] } : null;
       // Nytt valg av gjeng: medlemskap må sjekkes på nytt for alle (verten er sjekket nå)
       data.spillere.forEach((p: any) => { delete p.konto; });
-      if (data.gjeng && h._konto) { meg.konto = h._konto; if (h._pynt) meg.pynt = h._pynt; if (h._fig) meg.fig = h._fig; }
+      if (data.gjeng && h._konto) { meg.konto = h._konto; if (h._pynt) meg.pynt = h._pynt; if (h._fig) meg.fig = h._fig; if (h._leil && meg.id === data.vert) data.leil = h._leil; }
       if (data.gjeng) melde(data, `Kvelden telles i sesongen til ${data.gjeng.navn} 🏆`, `Tonight counts towards ${data.gjeng.navn}'s season 🏆`);
       return { ok: true };
     }
@@ -1313,7 +1315,7 @@ function handlingInne(data: any, meg: any, h: any) {
       // API-ruta har sjekket at kontoen er med i gjengen til rommet (h._konto settes bare der)
       if (!data.gjeng || !h._konto) return { ok: true };
       if (data.spillere.some((p: any) => p.konto === h._konto && p.id !== meg.id)) return feilL('konto', 'Kontoen din er allerede med i rommet på en annen telefon.', 'Your account is already in the room on another phone.');
-      const ny = !meg.konto; meg.konto = h._konto; if (h._pynt) meg.pynt = h._pynt; if (h._fig) meg.fig = h._fig;
+      const ny = !meg.konto; meg.konto = h._konto; if (h._pynt) meg.pynt = h._pynt; if (h._fig) meg.fig = h._fig; if (h._leil && meg.id === data.vert) data.leil = h._leil;
       if (ny && h._ble) melde(data, `${meg.navn} ble med i gjengen ${data.gjeng.navn} 🤝`, `${meg.navn} joined the crew ${data.gjeng.navn} 🤝`);
       return { ok: true };
     }
@@ -1430,6 +1432,7 @@ function handlingInne(data: any, meg: any, h: any) {
       if (h._pynt) meg.pynt = h._pynt;
       else if (!meg.konto && !meg.bruker && h.pynt) meg.pynt = rensPynt(h.pynt);   // gjest: frisyre, skjegg og farger
       if (h._fig) meg.fig = h._fig;
+      if (h._leil && meg.id === data.vert) data.leil = h._leil;   // festen foregår hjemme hos verten
       if (h._bruker) meg.bruker = h._bruker;
       if (h._kvelder != null) { meg.kvelder = h._kvelder; meg.laast = h._laast || []; }
       return { ok: true };
@@ -1482,6 +1485,18 @@ function handlingInne(data: any, meg: any, h: any) {
       s.pos++;
       if (s.pos >= s.rekke.length) s.ferdig = true;
       else if (s.lek === 'ring-of-fire' && s.rekke[s.pos].v === 'K') s.konger = (s.konger || 0) + 1;
+      return { ok: true };
+    }
+    case 'leil-gaa': {
+      // Leiligheten: ruta jeg gikk til. Alle skjermer lar figuren min gå dit.
+      const naa = Date.now();
+      const x = Math.trunc(Number(h.x)), y = Math.trunc(Number(h.y));
+      if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > 9 || y > 9) return { ok: true };
+      if (meg.sistL && naa - meg.sistL < 250) return { ok: true };
+      meg.sistL = naa;
+      const st = data.stua = data.stua || { pos: {} };
+      st.lpos = st.lpos || {};
+      st.lpos[meg.id] = [x, y];
       return { ok: true };
     }
     case 'stua-flytt': {

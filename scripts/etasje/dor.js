@@ -70,6 +70,46 @@ globalThis.APP = (() => {
         { id: 'tilf', navn: 'Tilfeldige', tom: '', rom: stokk.slice(0, 5).map(romrad) },
         { id: 'pop', navn: 'Populære', tom: '', rom: [...andre].sort((p, q) => q[1].besok - p[1].besok).slice(0, 5).map(romrad) },
         { id: 'uopp', navn: 'Lite besøkt', tom: '', rom: [...andre].sort((p, q) => p[1].besok - q[1].besok).slice(0, 4).map(romrad) }] }); },
+    /* Festen: vertens leilighet med alle som er i rommet. De andre går dit serveren sier (pos), du går selv.
+       d: { vertErMeg, vert, vertNavn, romV, rom, folk: [{ id, navn, fig, nokkel, pynt, meg }], pos: { id: [x, y] } } */
+    fest(tekst) {
+      try {
+        const d = JSON.parse(tekst); if (!d || !Array.isArray(d.folk)) return '';
+        const andre = d.folk.filter((p) => !p.meg), jeg = d.folk.find((p) => p.meg), pos = d.pos || {}, nokkel = (d.vertErMeg ? 'meg' : 'v:' + d.vert) + '|' + (d.romV || '');
+        for (const p of andre) { const o = portrettFig(p.fig || null, String(p.nokkel || p.id), p.pynt || null); o.navn = String(p.navn || '').slice(0, 20); FOLK['p:' + p.id] = o; }
+        const gaa = (f, q) => { const c = ROM[naa], x = Math.max(0, Math.min(c.nx - 1, q[0] | 0)), y = Math.max(0, Math.min(c.ny - 1, q[1] | 0));
+          const s = seter.find((z) => z.rute[0] === x && z.rute[1] === y && !(z.opptatt && z.opptatt !== f));
+          if (s) { if (s !== f.sete && s !== f.vilSete) gaaTilSete(f, s); } else if (!gaaTil(f, [x, y])) gaaTil(f, ledigNaer(x, y)); };
+        if (!FEST || FEST.nokkel !== nokkel) {
+          let id = MITT;
+          if (!d.vertErMeg) { id = 'b:fest'; const r = d.rom || {};
+            ROM[id] = { eier: '', etg: 0, navn: d.vertNavn ? `Hos ${d.vertNavn}` : 'Festen', nx: Math.min(10, Math.max(5, r.nx | 0)), ny: Math.min(10, Math.max(5, r.ny | 0)), gulv: r.gulv || ['#F6E3C3', '#EED3A8'], gulvF: r.gulvF, gulvM: r.gulvM, vegg: r.vegg || '#BFEFD8', veggM: r.veggM, dor: 1,
+              vegger: (r.vegger || []).filter((w) => w.t === 'v' && vkat[w.k]), ting: (r.ting || []).filter((m) => kat[m.k]).map((m) => Object.assign(T(m.k, m.x, m.y, m.rot), m.av ? { av: m.av } : {})), gjester: [], dyr: null, innredere: 'meg', dorL: 'apen', besok: 0, liker: 0 }; }
+          if (innred) settModus(false);
+          FEST = { nokkel, vert: d.vertErMeg ? meg.id : 'p:' + d.vert, pos: {} };
+          ROM[id].gjester = andre.map((p) => 'p:' + p.id); byggRom(id, !d.vertErMeg); ROM[id].gjester = [];
+          FEST.vert = d.vertErMeg ? meg.id : 'p:' + d.vert; megFri = false;
+          for (const f of folk) { if (f.meg) { const q = jeg && pos[jeg.id]; if (q && d.vertErMeg) { const [x, y] = ledigNaer(q[0] | 0, q[1] | 0); f.x = x; f.y = y; f.sti = []; } continue; }
+            f.styrt = true; const q = pos[f.id.slice(2)]; if (q) { const [x, y] = ledigNaer(q[0] | 0, q[1] | 0); f.x = x; f.y = y; gaa(f, q); } }
+        } else {
+          const c = ROM[naa], ider = new Set(andre.map((p) => 'p:' + p.id));
+          for (const f of folk) if (!f.meg && !ider.has(f.id)) { if (f.sete) f.sete.opptatt = null; if (fkort && fkort.id === f.id) fkort = null; }
+          folk = folk.filter((f) => f.meg || ider.has(f.id));
+          for (const p of andre) { const id = 'p:' + p.id, q = pos[p.id]; let f = folk.find((x) => x.id === id);
+            if (!f) {   /* ny gjest: kommer inn døra */
+              f = { id, x: c.dor, y: 0, retning: 1, fase: 0, sti: [], vent: 1, styrt: true }; folk.push(f); lyd('klikk');
+              gaa(f, q || ledigNaer(1 + folk.length % Math.max(1, c.nx - 2), 1 + (folk.length * 2) % Math.max(1, c.ny - 2)));
+            } else if (q && String(q) !== String(FEST.pos[p.id] || '')) gaa(f, q); }
+        }
+        FEST.pos = JSON.parse(JSON.stringify(pos));
+        return naa;
+      } catch (e) { return ''; }
+    },
+    /* Ruta du er på vei til (eller står på) – appen sender den til de andre */
+    festMaal() { if (!FEST || !meg) return ''; const s = meg.vilSete || meg.sete, t = s ? s.rute : meg.sti.length ? meg.sti[meg.sti.length - 1] : rute(meg); return JSON.stringify([t[0] | 0, t[1] | 0]); },
+    /* Festen er over (eller du gikk): hjem til din egen leilighet, alene */
+    festSlutt() { if (!FEST) return; FEST = null; for (const id of Object.keys(FOLK)) if (id.startsWith('p:')) delete FOLK[id]; for (const id of Object.keys(ROM)) if (id.startsWith('b:')) delete ROM[id];
+      ROM[MITT].gjester = []; if (innred) settModus(false); megFri = true; byggRom(MITT, false); },
     hjem() { if (naa !== MITT) { if (innred) settModus(false); byggRom(MITT, false); } for (const id of Object.keys(ROM)) if (id.startsWith('b:')) delete ROM[id]; },
     gaaInn(id) { if (id !== naa) gaaInn(id); },
     kort() { if (!fkort) return ''; const id = fkort.id, p = NPROF[id] || NPROF.emil; return JSON.stringify({ id, navn: FOLK[id].navn, tittel: p.tittel, niva: p.niva, motto: p.motto, farge: p.farge, venn: VENNER.has(id), figur: fig(FOLK[id], 0, 0, false, 0),

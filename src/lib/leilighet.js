@@ -128,6 +128,27 @@ export function tilGjest(rad) {
 }
 
 /**
+ * Rommet slik det følger med en fest (vertens leilighet): bare møbler og veggting fra katalogen, farger og størrelse.
+ * null = ingen lagret leilighet, da tegnes startrommet.
+ */
+export function rensRom(rom) {
+  if (!rom || typeof rom !== 'object') return null;
+  const nx = Math.min(VARER.maks, Math.max(START, tall(rom.nx, START))), ny = Math.min(VARER.maks, Math.max(START, tall(rom.ny, START)));
+  const monster = (x) => (['ens', 'stripe', 'panel', 'rute', 'planke'].includes(x) ? x : undefined);
+  const ting = [], vegger = [];
+  for (const m of Array.isArray(rom.ting) ? rom.ting.slice(0, MAKS_TING) : []) {
+    const k = tekst(m && m.k), x = tall(m && m.x, -1), y = tall(m && m.y, -1);
+    if (VARER.mobler[k] && x >= 0 && y >= 0 && x < nx && y < ny) ting.push({ k, x, y, rot: tall(m.rot) & 3, ...(m.av ? { av: 1 } : {}) });
+  }
+  for (const w of Array.isArray(rom.vegger) ? rom.vegger.slice(0, MAKS_TING) : []) {
+    const k = tekst(w && w.k), a = +(w && w.a), b = +(w && w.b);
+    if (w && w.t === 'v' && VARER.mobler[k] && a >= 0 && b > a && b <= VARER.maks && (w.v === 'x' || w.v === 'y')) vegger.push({ t: 'v', k, v: w.v, a, b, ...(w.av ? { av: 1 } : {}) });
+  }
+  const gulv = Array.isArray(rom.gulv) && rom.gulv.length === 2 ? [farge(rom.gulv[0], '#F6E3C3'), farge(rom.gulv[1], '#EED3A8')] : ['#F6E3C3', '#EED3A8'];
+  return { nx, ny, vegg: farge(rom.vegg, '#BFEFD8'), veggM: monster(rom.veggM), gulv, gulvF: farge(rom.gulvF, undefined), gulvM: monster(rom.gulvM), ting, vegger };
+}
+
+/**
  * Figuren slik de andre i rommet får den: bare kjente felt, korte og ufarlige verdier (de havner i SVG hos alle som ser på).
  * null = ingen lagret figur, da tegnes en fast figur ut fra spillerens nøkkel.
  */

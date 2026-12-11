@@ -4,7 +4,7 @@ import { lagRom, endreRom, rensNavn, lekelisteFor, loggRom, rensLang } from '../
 import { rpc } from '../../../lib/spilt';
 import { innloggetBruker, laastFor, erTester } from '../../../lib/konto';
 import { rensPynt } from '../../../lib/pynt.js';
-import { rensFig } from '../../../lib/leilighet.js';
+import { rensFig, rensRom } from '../../../lib/leilighet.js';
 export const prerender = false;
 
 const json = (d: any, status = 200) =>
@@ -31,9 +31,9 @@ export const POST: APIRoute = async ({ request }) => {
           const ph: any = await rpc('pynt_hent', { p_user: u.id });
           const laast = await laastFor(u.id, ph && Array.isArray(ph.laast) ? ph.laast : []);
           const pynt = ph ? rensPynt(ph.valgt, laast) : {};
-          let fig: any = null;
-          try { const le: any = await rpc('leilighet_hent', { p_user: u.id }); fig = le && le.data ? rensFig(le.data.fig) : null; } catch { /* leilighetene bor bare hos Cloudflare */ }
-          await endreRom(kode, (data) => { const v = data.spillere[0]; if (v) { v.bruker = u.id; v.pynt = pynt; if (fig) v.fig = fig; v.kvelder = Number(ph && ph.kvelder) || 0; v.laast = laast; } return { ok: true }; });
+          let fig: any = null, leil: any = null;
+          try { const le: any = await rpc('leilighet_hent', { p_user: u.id }); fig = le && le.data ? rensFig(le.data.fig) : null; leil = le && le.data ? rensRom(le.data.rom) : null; } catch { /* leilighetene bor bare hos Cloudflare */ }
+          await endreRom(kode, (data) => { const v = data.spillere[0]; if (leil) data.leil = leil; if (v) { v.bruker = u.id; v.pynt = pynt; if (fig) v.fig = fig; v.kvelder = Number(ph && ph.kvelder) || 0; v.laast = laast; } return { ok: true }; });
         }
       } catch { /* rommet virker uten */ }
     }

@@ -387,7 +387,7 @@ document.getElementById('gaaKn').addEventListener('click', (e) => { speilGaar = 
 
 /* ================= ROMMET ================= */
 const H = 118, svg = document.getElementById('rom');
-let naa, ox, oy, folk = [], meg, sperret, vannet, seter, kiosker, flisPaa = {}, mot = null, vilDor = false, megFri = true, innred = false, valgtVare = null, valgtTing = -1, fane = 'ny', saldo = 2500;
+let naa, ox, oy, folk = [], meg, sperret, vannet, seter, kiosker, flisPaa = {}, mot = null, vilDor = false, megFri = true, FEST = null, innred = false, valgtVare = null, valgtTing = -1, fane = 'ny', saldo = 2500;
 let sokT = '', valgtVegg = -1, valgtFraSekk = false, bytte = null, bTid = 0;
 const sekk = { vinnerpokal: 1, gullskal: 1, gstatue: 1, gullbong: 1, gullflaske: 1, gteppe: 1, gneon: 1, gplakett: 1, lava: 1, krakk: 2, kule: 1, tatami: 3, pokal: 1 }, NPCSEKK = { ida: { jukeboks: 1, neon: 1, lava: 1 }, sara: { flamingo: 1, svane: 1, parasoll: 1 }, marius: { krone: 1, slot: 1, kiste: 1 } };
 const P = (x, y, z = 0) => [ox + (x - y) * 32, oy + (x + y) * 16 - z];
@@ -1501,7 +1501,7 @@ function flytt(f, dt) {
     if (f.vilStup) { stupStart(f); return; }
     if (f.vilSete) { settDeg(f); return; }
     if (f.vilTele) { const m = f.vilTele; f.vilTele = null; teleStart(f, m); return; }
-    if (!f.meg || megFri) { f.vent -= dt; if (f.vent < 0) { f.vent = 3 + Math.random() * 5; rusle(f); } }
+    if (!f.styrt && (!f.meg || megFri)) { f.vent -= dt; if (f.vent < 0) { f.vent = 3 + Math.random() * 5; rusle(f); } }
     return;
   }
   { const [nx2, ny2] = f.sti[0], her = rute(f);
@@ -1544,7 +1544,7 @@ function tegn() {
   c.vegger.forEach((w) => { if (w.t !== 'v') return; const k = vkat[w.k]; if (!k.ut) return; const y = w.v !== 'x'; liste.push({ ref: w, vegg: 1, hoyt: k.hoyt, x0: y ? w.a : 0, x1: y ? w.b : k.ut, y0: y ? 0 : w.a, y1: y ? k.ut : w.b, s: APPM(w, [w.k, w.v, w.a, w.b, w.av ? 1 : 0, w.prove ? 1 : 0], () => `<g pointer-events="none"${w.prove ? ' opacity=".6"' : ''}>${w.av ? slukk(k.tegn(vlok(P, w)), w.k) : k.tegn(vlok(P, w))}</g>`) }); });
   fliser.sort((p, q) => p[0] - q[0]); flatt = fliser.map((q) => q[1]).join('') + flatt;
   if (!innred) folk.forEach((f, i) => {
-    const [a, b0] = P(f.x + .5, f.y + .5), dyp = f.dyp || 0, sk = f.sk == null ? 1 : f.sk, b = b0 - (f.hz || 0) - (f.gh || 0) + dyp * (f.badS === 2 ? 34 : f.badS ? 46 : 22) * KS, o = FOLK[f.id], navn = f.meg ? 'Deg' : o.navn + (f.id === VERT ? ' · vert' : ''), bw = navn.length * 6.6 + 16;
+    const [a, b0] = P(f.x + .5, f.y + .5), dyp = f.dyp || 0, sk = f.sk == null ? 1 : f.sk, b = b0 - (f.hz || 0) - (f.gh || 0) + dyp * (f.badS === 2 ? 34 : f.badS ? 46 : 22) * KS, o = FOLK[f.id], navn = (f.meg ? 'Deg' : o.navn) + (f.id === VERT || (FEST && f.id === FEST.vert) ? ' · vert' : ''), bw = navn.length * 6.6 + 16;
     const lg = f.liggV != null ? (f.q || 0) : 0, ps = poseAv(f);
     if (f.haand && tid > f.haand.til) f.haand = null;
     const holder = !!f.haand && !lg && !f.stup && !ps.arm, slurk = holder ? Math.max(0, Math.sin((tid + f.x * 3) * .9) - .8) * 5 : 0;
@@ -1690,7 +1690,7 @@ svg.addEventListener('pointerdown', (e) => {
   if (innred) return paaVegg ? veggTrykk(paaVegg) : innredTrykk(e, rt);
   megFri = false;
   const dEl = e.target.closest('[data-dyr]'); if (dEl) { const d = dyrene[+dEl.dataset.dyr]; if (d) { d.glad = 1.6; d.sti = []; d.modus = 'staa'; d.vent = 1.8; lyd('dyr', d.t); status(d.eier === meg ? `${DYRDEF[d.t].navn}en din ble glad for kos.` : `${DYRDEF[d.t].navn}en bor her og liker kos.`); } return; }
-  const fEl = e.target.closest('[data-f]'); if (fEl) return aapneKort(fEl.dataset.f);
+  const fEl = e.target.closest('[data-f]'); if (fEl) { if (FEST) return; return aapneKort(fEl.dataset.f); }
   if (paaVegg) { const w = c.vegger.find((v) => v.t === 'v' && vkat[v.k].lys && veggAv(v) === paaVegg.v && paaVegg.pos >= v.a && paaVegg.pos <= v.b); if (w) { w.av = !w.av; lyd('klikk'); nyStatisk(); return status(`${vkat[w.k].navn} er slått ${w.av ? 'av' : 'på'}.`); } }
   let til = rt, sete = null; const vz = oy + a * 16 - pt.y;
   if (e.target.closest('[data-dor]') || (a >= c.dor && a <= c.dor + 1 && vz > 2 && vz < 95)) { til = [c.dor, 0]; vilDor = true; }
@@ -1772,6 +1772,7 @@ bEl.addEventListener('click', (e) => {
 });
 const oppgang = document.getElementById('oppgang');
 function aapneOppgang() {
+  if (FEST) return;   /* på fest går ingen ut døra og på besøk andre steder */
   document.getElementById('etasjer').innerHTML = Object.entries(ROM).sort((a, b) => b[1].etg - a[1].etg).map(([id, c]) => `<button data-rom="${id}" class="${id === naa ? 'her' : ''}"><b>${c.etg}</b>${c.navn}<small>${[id === naa ? 'du er her' : id === MITT ? 'ditt rom' : id === VERT ? 'verten' : '', `♥ ${c.liker}`, `${c.besok} besøk`, c.liker === Math.max(...Object.values(ROM).map((x) => x.liker)) ? '★ mest likt' : '', id !== MITT && c.dorL === 'last' ? 'låst' : id !== MITT && c.dorL === 'ringe' ? 'ringeklokke' : ''].filter(Boolean).join(' · ')}</small></button>`).join('');
   oppgang.hidden = false;
 }
@@ -1914,6 +1915,46 @@ globalThis.APP = (() => {
         { id: 'tilf', navn: 'Tilfeldige', tom: '', rom: stokk.slice(0, 5).map(romrad) },
         { id: 'pop', navn: 'Populære', tom: '', rom: [...andre].sort((p, q) => q[1].besok - p[1].besok).slice(0, 5).map(romrad) },
         { id: 'uopp', navn: 'Lite besøkt', tom: '', rom: [...andre].sort((p, q) => p[1].besok - q[1].besok).slice(0, 4).map(romrad) }] }); },
+    /* Festen: vertens leilighet med alle som er i rommet. De andre går dit serveren sier (pos), du går selv.
+       d: { vertErMeg, vert, vertNavn, romV, rom, folk: [{ id, navn, fig, nokkel, pynt, meg }], pos: { id: [x, y] } } */
+    fest(tekst) {
+      try {
+        const d = JSON.parse(tekst); if (!d || !Array.isArray(d.folk)) return '';
+        const andre = d.folk.filter((p) => !p.meg), jeg = d.folk.find((p) => p.meg), pos = d.pos || {}, nokkel = (d.vertErMeg ? 'meg' : 'v:' + d.vert) + '|' + (d.romV || '');
+        for (const p of andre) { const o = portrettFig(p.fig || null, String(p.nokkel || p.id), p.pynt || null); o.navn = String(p.navn || '').slice(0, 20); FOLK['p:' + p.id] = o; }
+        const gaa = (f, q) => { const c = ROM[naa], x = Math.max(0, Math.min(c.nx - 1, q[0] | 0)), y = Math.max(0, Math.min(c.ny - 1, q[1] | 0));
+          const s = seter.find((z) => z.rute[0] === x && z.rute[1] === y && !(z.opptatt && z.opptatt !== f));
+          if (s) { if (s !== f.sete && s !== f.vilSete) gaaTilSete(f, s); } else if (!gaaTil(f, [x, y])) gaaTil(f, ledigNaer(x, y)); };
+        if (!FEST || FEST.nokkel !== nokkel) {
+          let id = MITT;
+          if (!d.vertErMeg) { id = 'b:fest'; const r = d.rom || {};
+            ROM[id] = { eier: '', etg: 0, navn: d.vertNavn ? `Hos ${d.vertNavn}` : 'Festen', nx: Math.min(10, Math.max(5, r.nx | 0)), ny: Math.min(10, Math.max(5, r.ny | 0)), gulv: r.gulv || ['#F6E3C3', '#EED3A8'], gulvF: r.gulvF, gulvM: r.gulvM, vegg: r.vegg || '#BFEFD8', veggM: r.veggM, dor: 1,
+              vegger: (r.vegger || []).filter((w) => w.t === 'v' && vkat[w.k]), ting: (r.ting || []).filter((m) => kat[m.k]).map((m) => Object.assign(T(m.k, m.x, m.y, m.rot), m.av ? { av: m.av } : {})), gjester: [], dyr: null, innredere: 'meg', dorL: 'apen', besok: 0, liker: 0 }; }
+          if (innred) settModus(false);
+          FEST = { nokkel, vert: d.vertErMeg ? meg.id : 'p:' + d.vert, pos: {} };
+          ROM[id].gjester = andre.map((p) => 'p:' + p.id); byggRom(id, !d.vertErMeg); ROM[id].gjester = [];
+          FEST.vert = d.vertErMeg ? meg.id : 'p:' + d.vert; megFri = false;
+          for (const f of folk) { if (f.meg) { const q = jeg && pos[jeg.id]; if (q && d.vertErMeg) { const [x, y] = ledigNaer(q[0] | 0, q[1] | 0); f.x = x; f.y = y; f.sti = []; } continue; }
+            f.styrt = true; const q = pos[f.id.slice(2)]; if (q) { const [x, y] = ledigNaer(q[0] | 0, q[1] | 0); f.x = x; f.y = y; gaa(f, q); } }
+        } else {
+          const c = ROM[naa], ider = new Set(andre.map((p) => 'p:' + p.id));
+          for (const f of folk) if (!f.meg && !ider.has(f.id)) { if (f.sete) f.sete.opptatt = null; if (fkort && fkort.id === f.id) fkort = null; }
+          folk = folk.filter((f) => f.meg || ider.has(f.id));
+          for (const p of andre) { const id = 'p:' + p.id, q = pos[p.id]; let f = folk.find((x) => x.id === id);
+            if (!f) {   /* ny gjest: kommer inn døra */
+              f = { id, x: c.dor, y: 0, retning: 1, fase: 0, sti: [], vent: 1, styrt: true }; folk.push(f); lyd('klikk');
+              gaa(f, q || ledigNaer(1 + folk.length % Math.max(1, c.nx - 2), 1 + (folk.length * 2) % Math.max(1, c.ny - 2)));
+            } else if (q && String(q) !== String(FEST.pos[p.id] || '')) gaa(f, q); }
+        }
+        FEST.pos = JSON.parse(JSON.stringify(pos));
+        return naa;
+      } catch (e) { return ''; }
+    },
+    /* Ruta du er på vei til (eller står på) – appen sender den til de andre */
+    festMaal() { if (!FEST || !meg) return ''; const s = meg.vilSete || meg.sete, t = s ? s.rute : meg.sti.length ? meg.sti[meg.sti.length - 1] : rute(meg); return JSON.stringify([t[0] | 0, t[1] | 0]); },
+    /* Festen er over (eller du gikk): hjem til din egen leilighet, alene */
+    festSlutt() { if (!FEST) return; FEST = null; for (const id of Object.keys(FOLK)) if (id.startsWith('p:')) delete FOLK[id]; for (const id of Object.keys(ROM)) if (id.startsWith('b:')) delete ROM[id];
+      ROM[MITT].gjester = []; if (innred) settModus(false); megFri = true; byggRom(MITT, false); },
     hjem() { if (naa !== MITT) { if (innred) settModus(false); byggRom(MITT, false); } for (const id of Object.keys(ROM)) if (id.startsWith('b:')) delete ROM[id]; },
     gaaInn(id) { if (id !== naa) gaaInn(id); },
     kort() { if (!fkort) return ''; const id = fkort.id, p = NPROF[id] || NPROF.emil; return JSON.stringify({ id, navn: FOLK[id].navn, tittel: p.tittel, niva: p.niva, motto: p.motto, farge: p.farge, venn: VENNER.has(id), figur: fig(FOLK[id], 0, 0, false, 0),
