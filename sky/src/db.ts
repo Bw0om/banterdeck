@@ -14,13 +14,21 @@ async function lesLeil(db: any, u: string) {
   const r = await db.prepare('SELECT user_id, saldo, eid, data, versjon FROM leilighet WHERE user_id = ?').bind(String(u || '')).first();
   return r ? { u: r.user_id as string, saldo: Number(r.saldo) || 0, eid: json(r.eid, {}) as any, data: json(r.data, null) as any, versjon: r.versjon as number } : null;
 }
-/** Det som ligger i Sekken: det kontoen eier minus det som står ute i rommet. Bare det kan gis bort eller byttes. */
+/**
+ * Det som ligger i Sekken: det kontoen eier minus det som står ute i rommet. Bare det kan gis bort eller byttes.
+ * eid.fast = eksemplarer som hører til kontoen og aldri kan gis bort eller byttes (visningsmøbler gitt av admin):
+ * de trekkes fra til slutt, så bare det kontoen har skaffet seg selv, kan gå videre.
+ */
 function ledig(l: { eid: any; data: any }): Record<string, number> {
   if (!l.data) return {};   // ingen lagret leilighet ennå: startmøblene står ute i rommet hos appen
   const ute: Record<string, number> = {}, rom = l.data.rom || {};
   for (const m of [...(rom.ting || []), ...(rom.vegger || [])]) ute[m.k] = (ute[m.k] || 0) + 1;
   const ut: Record<string, number> = {};
-  for (const [k, n] of Object.entries((l.eid && l.eid.mobler) || {})) { const igjen = (Number(n) || 0) - (ute[k] || 0); if (igjen > 0) ut[k] = igjen; }
+  const fast: Record<string, any> = (l.eid && l.eid.fast) || {};
+  for (const [k, n] of Object.entries((l.eid && l.eid.mobler) || {})) {
+    const eid = Number(n) || 0, igjen = Math.min(eid - (ute[k] || 0), eid - (Number(fast[k]) || 0));
+    if (igjen > 0) ut[k] = igjen;
+  }
   return ut;
 }
 /** Flytter ting fra ett eie til et annet. «rev» teller opp, så en telefon med gammel Sekk ikke kan lagre over det nye. */

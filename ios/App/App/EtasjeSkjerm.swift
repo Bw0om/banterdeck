@@ -458,7 +458,7 @@ final class EtasjeStyring {
     private func lesInn(_ d: [String: Any]) {
         guard let tekst = Self.tekst(d) else { return }
         if let r = d["rev"] as? NSNumber { rev = r.intValue }
-        if let pid = d["pid"] as? String, !pid.isEmpty { Konto.delt.settKundenr(pid) }
+        if let pid = d["pid"] as? String, !pid.isEmpty { Task { @MainActor in Konto.delt.settKundenr(pid) } }
         besokPid = ""
         motor.kall("last", [tekst])
         hentFigur()

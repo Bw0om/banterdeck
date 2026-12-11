@@ -139,6 +139,13 @@ export function tilApp(rad) {
 /** Svaret appen får om sin egen leilighet: det den leser inn, pluss adressen og tallene */
 export function tilEier(rad) { return { ...tilApp(rad), pid: rad.pid, besok: rad.besok, liker: rad.liker }; }
 
+/** Det i Sekken som kan gis bort: Sekken uten eksemplarene som er låst til kontoen (eid.fast – se ledig() i sky/src/db.ts). */
+export function kanGis(rad) {
+  const sekk = tilApp(rad).sekk, fast = rad.eid.fast || {}, ut = {};
+  for (const [k, n] of Object.entries(sekk)) { const igjen = Math.min(n, (rad.eid.mobler[k] || 0) - (fast[k] || 0)); if (igjen > 0) ut[k] = igjen; }
+  return ut;
+}
+
 /** Ting med navn, slik appen viser dem: { sofa: 2 } → [{ id, navn, n }]. Opplagsting får numrene sine (nr) og opplaget (av). */
 export function medNavn(ting, nr) {
   return Object.entries(ting || {}).filter(([k, n]) => VARER.mobler[k] && n > 0).map(([k, n]) => ({ id: k, navn: (VARER.navn && VARER.navn[k]) || k, n,

@@ -14,7 +14,7 @@
 import type { APIRoute } from 'astro';
 import { rpc } from '../../lib/spilt';
 import { json, innloggetBruker } from '../../lib/konto';
-import { nyLeilighet, tilEier, medNavn, KR_BYTTE } from '../../lib/leilighet.js';
+import { nyLeilighet, tilEier, medNavn, kanGis, KR_BYTTE } from '../../lib/leilighet.js';
 import { fremgang } from '../../lib/fremgang.js';
 import { hentRom } from '../../lib/rom';
 export const prerender = false;
@@ -63,7 +63,7 @@ export const GET: APIRoute = async ({ request }) => {
     const q = new URL(request.url).searchParams, id = q.get('bytte');
     if (id) return json({ bytte: bytteUt(await bytteHent(u.id, Number(id) || 0)) });
     // Det som ligger i Sekken og kan gis bort (ingenting før leiligheten er lagret første gang: da står startmøblene ute)
-    if (q.get('sekk')) { const rad: any = await rpc('leilighet_hent', { p_user: u.id, p_start: nyLeilighet() }); return json({ sekk: medNavn(rad && rad.data ? tilEier(rad).sekk : {}, await rpc('opplag_mine', { p_user: u.id })) }); }
+    if (q.get('sekk')) { const rad: any = await rpc('leilighet_hent', { p_user: u.id, p_start: nyLeilighet() }); return json({ sekk: medNavn(rad && rad.data ? kanGis(rad) : {}, await rpc('opplag_mine', { p_user: u.id })) }); }
     const [liste, gaver, bytte]: any[] = await Promise.all([rpc('venner_liste', { p_user: u.id }), rpc('gaver_nye', { p_user: u.id }), bytteHent(u.id)]);
     return json({ ...liste, gaver: (gaver || []).map((g: any) => ({ fra: g.fra, ...(g.fra ? {} : { premie: true }), ...(medNavn({ [g.ting]: 1 })[0] || { id: g.ting, navn: g.ting, n: 1 }) })), bytte: bytteUt(bytte) });
   } catch (e) {
