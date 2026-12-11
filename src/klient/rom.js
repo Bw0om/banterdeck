@@ -3,7 +3,7 @@
 // språkversjonene deler den, og telefonen slipper å tolke 200 kB JavaScript på nytt hver gang rommet åpnes.
 // Startes fra Rom.astro ved hver sidevisning (astro:page-load), med lekenavnene og språket som argumenter.
 import { lagStua, figurHtml, utseende, hodeHtml, synkAnimasjoner } from './stua.js';
-import { lagFigurVelger, FV_FRISYRER, FV_SKJEGG, FV_FARGER, FV_NAVN, FV_FARGENAVN, FV_SKJEGGNAVN, FV_FRISYRENAVN } from './figurvelger.js';
+import { lagFigurVelger } from './figurvelger.js';
 import { klistremerke } from '../lib/klistremerker';
 import { TEMAER, temaLov, EKSTRA, sesong, STIL, STIL_PLUSS } from '../lib/pynt.js';
 
@@ -1313,7 +1313,6 @@ export function startRom(LEKNAVN, LANG) {
   /* Figuren har alle uttrykk og bevegelser liggende i SVG-en (vinnerkrona, hendene for øynene, hornene, hjertene …), og på siden
      er det CSS-en som skjuler dem. Bildene til arket lages uten siden, så de samme lagene må skjules her – ellers får alle
      frisyrene krone og solbriller og ser helt like ut. */
-  var FIGUR_RO = '<style>.arm-h,.arm-v,.hender,.dekk,.horn,.gitar,.tlf,.zzz,.stjerner,.hjerter,.krone-v,.skum,.oyne-g,.oyne-h,.oyne-s,.munn-o,.munn-b,.munn-sur,.munn-kinn,.rodme,.svette,.gronn{display:none}</style>';
   function svgTilPng(svg, viewBox, px) {
     return new Promise(function (res) {
       var n = viewBox + '|' + px + '|' + svg; if (pngCache[n]) return res(pngCache[n]);
@@ -1351,51 +1350,6 @@ export function startRom(LEKNAVN, LANG) {
       }).catch(feil);
     }, 350);
   }
-  var fvSt = null;
-  function fvStart() {
-    if (fvSt) return Promise.resolve(fvSt);
-    var megS = megSpiller();
-    fvSt = { inne: innlogget(), laast: [], valgt: Object.assign({}, megS.pynt || {}), kvelder: 0, nokkel: megS.figur || tilstand.meg };
-    if (!fvSt.inne) return Promise.resolve(fvSt);
-    return kontoApi('/api/konto/pynt').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-      if (d) { fvSt.laast = d.laast || []; fvSt.valgt = Object.assign({}, d.valgt || {}); fvSt.kvelder = d.kvelder || 0; }
-      return fvSt;
-    }).catch(function () { return fvSt; });
-  }
-  // Appens gamle «Figuren din»-ark (FigurArk.swift) bruker dette til det er byttet ut: bare frisyre, skjegg og farger
-  function fvData() {
-    return fvStart().then(function (st) {
-      var p = utseende(st.nokkel, st.valgt), f = p.ny, L = EN ? 1 : 0, jobber = [];
-      var bilde = function (x, boks) { var t = { png: '' }; jobber.push(svgTilPng(FIGUR_RO + figurHtml(utseende(st.nokkel, Object.assign({}, st.valgt, x))), boks, 120).then(function (b) { t.png = b; })); return t; };
-      var frisyrer = FV_FRISYRER.map(function (id) { return Object.assign(bilde({ haar: id }, '-24 -90 48 46'), { id: id, navn: (FV_FRISYRENAVN[id] || [id, id])[L] }); });
-      var skjegg = FV_SKJEGG.map(function (id) { return Object.assign(bilde({ skjegg: id }, '-24 -84 48 44'), { id: id, navn: (FV_SKJEGGNAVN[id] || [id, id])[L] }); });
-      return Promise.all(jobber).then(function () {
-        var fn = {}; Object.keys(FV_FARGENAVN).forEach(function (k) { fn[k] = FV_FARGENAVN[k][L]; });
-        var valgt = {}; Object.keys(st.valgt).forEach(function (k) { if (st.valgt[k] != null && typeof st.valgt[k] !== 'object') valgt[k] = String(st.valgt[k]); });
-        return { inne: st.inne, kvelder: 0, valgt: valgt, naa: { haar: (f.haar && f.haar.t) || 'ingen', h: (f.haar && f.haar.f) || '', hud: f.hud || '', topp: (f.over && f.over.f) || '', skjegg: f.skjegg || 'ingen' },
-          slots: [{ id: 'deg', navn: FV_NAVN[EN ? 'en' : 'no'].deg }, { id: 'bryst', navn: FV_NAVN[EN ? 'en' : 'no'].genser }],
-          ting: [], frisyrer: frisyrer, skjegg: skjegg, farger: FV_FARGER, fargenavn: fn, fargbar: {}, konto: RUTE.konto + '#signin',
-          tekst: { tittel: T('Figuren din', 'Your figure'), ingenting: T('Ingenting', 'Nothing'), frisyre: T('Frisyre', 'Hairstyle'), skjegg: T('Skjegg', 'Beard'), av: T('av', 'of'), laastOpp: '',
-            laasOpp: '', laasOppTekst: '', altLaastOpp: '', seLaas: '', kveld: '', kvelder: '', laast: '', loggInn: T('Logg inn', 'Sign in'), nyKonto: T('Ny konto', 'New account'), beveg: '',
-            gjest: T('Klær, hatter og kjæledyr kjøper du med vorskroner i leiligheten din.', 'Clothes, hats and pets are bought with vorskroner in your apartment.') } };
-      });
-    });
-  }
-  window.__mvFigur = {
-    data: fvData,
-    // En endring fra arket: {slot, id} (tom id = ingenting), {farge, verdi}, {haar}, {skjegg}
-    velg: function (e) {
-      return fvStart().then(function (st) {
-        e = e || {};
-        if (e.farge) st.valgt[e.farge] = e.verdi;
-        else if (e.haar) st.valgt.haar = e.haar;
-        else if (e.skjegg) { if (e.skjegg === 'ingen') delete st.valgt.skjegg; else st.valgt.skjegg = e.skjegg; }
-        else if (e.slot) st.valgt[e.slot] = e.id ? (st.valgt[e.slot] === e.id && e.slot !== 'beveg' ? null : e.id) : null;
-        lagrePynt(st.valgt);
-        return fvData();
-      });
-    }
-  };
   function rmData() {
     var st = tilstand.stua || {}, harPluss = !!(tilstand.pluss && tilstand.pluss.til > Date.now()), naa = st.tema || 'stue', paa = st.ekstra || [], lov = st.ekstraLov || [], L = EN ? 1 : 0, pl = 'Pluss';
     return { tittel: T('Rommet', 'The room'), husk: innlogget() ? T('Huskes til neste gang', 'Remembered for next time') : '', rader: [

@@ -157,12 +157,9 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
             return ark
         }
         if type == "figur" {
-            let m = figurModell(for: v.webView)
-            if m.d != nil { m.frisk() }
-            let h = UIHostingController(rootView: FigurArk(m: m))
-            m.loggInn = { [weak self, weak h] _ in h?.dismiss(animated: true) { self?.visLoggInn([:], fra: nil) } }
-            visArkHalvt(h)
-            return h
+            // Figuren bor på kontoen (leiligheten): uten konto er det innloggingen som åpnes
+            visLoggInn([:], fra: nil)
+            return nil
         } else if type == "rom" {
             let m = RomModell(d["data"] as? [String: Any] ?? [:])
             m.nett = v.webView
@@ -630,19 +627,10 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         hull.hull = nett.convert(stuaRekt, to: hull)
     }
 
-    // MARK: Deg (DegSkjerm.swift) – native skjerm over kontosiden. Figurarket bruker Spill-fanens side (der bor window.__mvFigur).
+    // MARK: Deg (DegSkjerm.swift) – native skjerm over kontosiden.
     private let degModell = DegModell()
     private var degVert: UIHostingController<DegSkjerm>?
     private weak var degFigurArk: UIViewController?
-    /// Figurarkets modell lever mellom åpningene, så arket står klart med en gang (bildene lages bare første gang)
-    private var figurModellen: FigurModell?
-    private func figurModell(for nett: WKWebView?) -> FigurModell {
-        if let m = figurModellen, m.nett === nett { return m }
-        let m = FigurModell()
-        m.nett = nett
-        figurModellen = m
-        return m
-    }
     private func visDeg(_ d: [String: Any]?, over side: UIViewController, nett: WKWebView?) {
         guard let d = d else { skjulDeg(); return }
         degModell.nett = nett
@@ -651,11 +639,6 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         if degVert == nil {
             degModell.handling = { [weak self] h in self?.degHandling(h) }
             degVert = leggOverlegg(UIHostingController(rootView: DegSkjerm(m: degModell)), over: side, nett: nett)
-            // Figurarket varmes opp i bakgrunnen, så det ikke står og laster første gang du trykker på figuren
-            if let i = faner.firstIndex(of: "spill"), let spill = visninger[i] {
-                let fm = figurModell(for: spill.webView)
-                if fm.d == nil { fm.frisk() }
-            }
         }
         fram(degVert?.view.superview)
     }

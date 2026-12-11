@@ -1,106 +1,26 @@
 import UIKit
 
-/// Hodene tegnet i appen, uten nettsiden. Samme utregning som nettsidens `utseende` og `hodeHtml` (src/klient/stua.js):
-/// id-en bestemmer farger, frisyre og munn, og spillerens egne valg (pynt) legges oppå. Tabellene ligger i
-/// HodeData.swift, som lages av scripts/bygg-figur.mjs – så hodene er like på nettet, TV-en og i appen.
-/// Hodene er bygd av noen få SVG-former (path, circle, ellipse, rect, g), og `SvgTegner` nederst tegner akkurat dem.
-struct FigurUtseende: Equatable {
-    var topp: String
-    var hud: String
-    var haarfarge: String
-    var frisyre: String
-    var munn: String
-}
-
+/// Portrettene (hode og overkropp) til lobbyen og spillene. Den delte kjernen (EtasjeMotor.portrett) tegner dem, så
+/// figuren er den samme i leiligheten, lobbyen, spillene, på nettsiden og på TV-en.
 @MainActor
 enum FigurTegner {
-    /// Ruta hodet tegnes i (viewBox i hodeSvgNy): 60 bred, 92 høy, med origo midt i ansiktet
-    private static let rute = CGRect(x: -30, y: -42, width: 60, height: 92)
     private static var buffer: [String: String] = [:]
 
-    /// FNV-1a over UTF-16-enhetene, som `hash` i stua.js
-    static func hash(_ s: String) -> UInt32 {
-        var h: UInt32 = 2166136261
-        for u in s.utf16 {
-            h ^= UInt32(u)
-            h = h &* 16777619
-        }
-        return h
-    }
-
-    /// Utseendet til en figur. `pynt`: spillerens egne valg (haar, fh, fhud, ftopp) fra rommet.
-    static func utseende(_ id: String, pynt: JSONVerdi? = nil) -> FigurUtseende {
-        let h: UInt32 = hash(id)
-        func v(_ n: Int, _ s: UInt32) -> Int { Int((h >> s) % UInt32(n)) }
-        let topp: String = HodeData.topp[v(HodeData.topp.count, 0)]
-        var haarfarge: String = HodeData.haarfarge[v(HodeData.haarfarge.count, 5)]
-        if haarfarge == topp { haarfarge = HodeData.blekk }
-        var u = FigurUtseende(topp: topp, hud: HodeData.hud[v(HodeData.hud.count, 9)], haarfarge: haarfarge,
-                              frisyre: HodeData.haartype[v(HodeData.haartype.count, 13)], munn: HodeData.munntype[v(HodeData.munntype.count, 21)])
-        if let p = pynt {
-            if let f = p["haar"]?.tekst, HodeData.valg.contains(f) { u.frisyre = f }
-            if let f = p["fh"]?.tekst, !f.isEmpty { u.haarfarge = f }
-            if let f = p["fhud"]?.tekst, !f.isEmpty { u.hud = f }
-            if let f = p["ftopp"]?.tekst, !f.isEmpty { u.topp = f }
-        }
-        return u
-    }
-
-    /// SVG-innholdet i et hode. uttrykk: "" (vanlig), "oi" (store øyne, åpen munn, svettedråpe) eller "flat".
-    static func hodeSvg(_ u: FigurUtseende, uttrykk: String = "") -> String {
-        let b: String = HodeData.blekk
-        let oi: Bool = uttrykk == "oi"
-        let frisyre: String = HodeData.haar[u.frisyre] != nil ? u.frisyre : (HodeData.alias[u.frisyre] ?? "kort")
-        let munn: String = oi ? (HodeData.munn["oi"] ?? "") : uttrykk == "flat" ? (HodeData.munn["flat"] ?? "") : (HodeData.munn[u.munn] ?? HodeData.munn["smil"] ?? "")
-        let ry: String = oi ? "8" : "6.5"
-        let r: String = oi ? "2.2" : "3.2"
-        var s: String = (HodeData.bak[frisyre] ?? "").replacingOccurrences(of: "{h}", with: u.haarfarge)
-        s += "<path d=\"M-27 50q1-26 27-26t27 26z\" fill=\"\(u.topp)\" stroke=\"\(b)\" stroke-width=\"3\" stroke-linejoin=\"round\"/>"
-        s += "<path d=\"M-7 25q7 6 14 0\" fill=\"none\" stroke=\"\(b)\" stroke-width=\"2.6\" stroke-linecap=\"round\"/>"
-        s += "<circle cx=\"0\" cy=\"0\" r=\"22\" fill=\"\(u.hud)\" stroke=\"\(b)\" stroke-width=\"3\"/>"
-        s += (HodeData.haar[frisyre] ?? "").replacingOccurrences(of: "{h}", with: u.haarfarge)
-        s += "<circle cx=\"-15\" cy=\"9\" r=\"4\" fill=\"#FF9CC2\" opacity=\".8\"/><circle cx=\"15\" cy=\"9\" r=\"4\" fill=\"#FF9CC2\" opacity=\".8\"/>"
-        if oi { s += "<path d=\"M-14 -7q6-4 11-1M3 -8q5-3 11 1\" fill=\"none\" stroke=\"\(b)\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>" }
-        s += "<ellipse cx=\"-8\" cy=\"4\" rx=\"6\" ry=\"\(ry)\" fill=\"#FFFFFF\" stroke=\"\(b)\" stroke-width=\"2.5\"/><ellipse cx=\"8\" cy=\"4\" rx=\"6\" ry=\"\(ry)\" fill=\"#FFFFFF\" stroke=\"\(b)\" stroke-width=\"2.5\"/>"
-        s += "<circle cx=\"-8\" cy=\"4\" r=\"\(r)\" fill=\"\(b)\"/><circle cx=\"8\" cy=\"4\" r=\"\(r)\" fill=\"\(b)\"/><circle cx=\"-6.8\" cy=\"2.6\" r=\"1.1\" fill=\"#FFFFFF\"/><circle cx=\"9.2\" cy=\"2.6\" r=\"1.1\" fill=\"#FFFFFF\"/>"
-        s += munn
-        if oi { s += "<path d=\"M25 -12q4 5 0 8q-4-3 0-8z\" fill=\"#7CC6FE\" stroke=\"\(b)\" stroke-width=\"2\"/>" }
-        return s
-    }
-
-    /// Hodet som PNG (base64, slik `Figur` og `Figurbilder` leser dem). `bredde` i punkter; bildet lages i dobbel oppløsning.
-    /// `fig`: den nye figuren fra rommet (JSON-tekst). Da – og for alle uten lagret figur – tegner den delte kjernen hode og
-    /// overkropp, så figuren er den samme i leiligheten, lobbyen og spillene. Det gamle hodet er bare reserve.
+    /// Portrettet som PNG (base64, slik `Figur` og `Figurbilder` leser dem). `bredde` i punkter.
+    /// `fig`: den lagrede figuren fra rommet (JSON-tekst); uten den tegnes en fast figur ut fra id-en, med gjestens
+    /// egne valg (`pynt`: haar, skjegg, fh, fhud, ftopp) oppå. uttrykk: "" (vanlig), "oi" eller "flat".
     static func png(_ id: String, pynt: JSONVerdi? = nil, fig: String = "", uttrykk: String = "", bredde: CGFloat = 96) -> String {
         let valg: String = fig.isEmpty ? figTekst(pynt) : ""
-        let nyNokkel: String = "ny|\(fig.isEmpty ? id + "|" + valg : fig)|\(uttrykk)|\(Int(bredde))"
-        if let b = buffer[nyNokkel] { return b }
-        if let data = EtasjeStyring.felles.motor.portrett(fig: fig, nokkel: id, uttrykk: uttrykk, bredde: bredde, pynt: valg) {
-            if buffer.count > 400 { buffer.removeAll() }
-            let b: String = data.base64EncodedString()
-            buffer[nyNokkel] = b
-            return b
-        }
-        let u: FigurUtseende = utseende(id, pynt: pynt)
-        let nokkel: String = "\(u.topp)|\(u.hud)|\(u.haarfarge)|\(u.frisyre)|\(u.munn)|\(uttrykk)|\(Int(bredde))"
+        let nokkel: String = "\(fig.isEmpty ? id + "|" + valg : fig)|\(uttrykk)|\(Int(bredde))"
         if let b = buffer[nokkel] { return b }
-        let storrelse = CGSize(width: bredde, height: (bredde * rute.height / rute.width).rounded())
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 2
-        format.opaque = false
-        let svg: String = hodeSvg(u, uttrykk: uttrykk)
-        let bilde: UIImage = UIGraphicsImageRenderer(size: storrelse, format: format).image { ctx in
-            let c: CGContext = ctx.cgContext
-            c.scaleBy(x: storrelse.width / rute.width, y: storrelse.height / rute.height)
-            c.translateBy(x: -rute.minX, y: -rute.minY)
-            SvgTegner.tegn(svg, i: c)
-        }
-        let b64: String = bilde.pngData()?.base64EncodedString() ?? ""
-        buffer[nokkel] = b64
-        return b64
+        guard let data = EtasjeStyring.felles.motor.portrett(fig: fig, nokkel: id, uttrykk: uttrykk, bredde: bredde, pynt: valg) else { return "" }
+        if buffer.count > 400 { buffer.removeAll() }
+        let b: String = data.base64EncodedString()
+        buffer[nokkel] = b
+        return b
     }
 
-    /// Hodene til alle i rommet: id → {n, oi, flat} – det samme nettsiden sendte i «hoder» (kortRom i rom.js)
+    /// Hodene til alle i rommet: id → {n, oi, flat}
     static func hoder(_ t: RomTilstand) -> [String: [String: String]] {
         var ut: [String: [String: String]] = [:]
         for p in t.raa["spillere"]?.liste ?? [] {
@@ -122,20 +42,20 @@ enum FigurTegner {
         return String(decoding: data, as: UTF8.self)
     }
 
-    /// Simulator-sjekken: regner appen ut det samme utseendet som nettsiden, og kommer det et bilde ut?
+    /// Simulator-sjekken: kommer det portretter ut av kjernen?
     static func selvtest() {
         guard SjekkLogg.paa else { return }
-        var feil: [String] = []
-        for (id, fasit) in HodeData.prover {
-            let u: FigurUtseende = utseende(id)
-            let mitt: String = [u.topp, u.hud, u.haarfarge, u.frisyre, u.munn].joined(separator: "|")
-            if mitt != fasit { feil.append("\(id): \(mitt) ≠ \(fasit)") }
-        }
-        let bytes: Int = Data(base64Encoded: png("Vert", uttrykk: "oi"))?.count ?? 0
         let ny: Int = EtasjeStyring.felles.motor.portrett(fig: "", nokkel: "Vert", uttrykk: "oi", bredde: 96)?.count ?? 0
         let egen: Int = EtasjeStyring.felles.motor.portrett(fig: "{\"hud\":\"#8A5A3A\",\"haar\":{\"t\":\"bolle\",\"f\":\"#1C1B1F\"},\"over\":{\"t\":\"topp\",\"f\":\"#FFD23F\"}}", nokkel: "x", uttrykk: "", bredde: 96)?.count ?? 0
         SjekkLogg.skriv("figur: portrett fra kjernen \(ny) og \(egen) byte" + (ny > 500 && egen > 500 ? "" : " FEIL"))
-        SjekkLogg.skriv("figur: utseende " + (feil.isEmpty ? "OK" : "FEIL " + feil.joined(separator: "; ")) + ", png \(bytes) byte" + (bytes > 500 ? "" : " FEIL"))
+    }
+}
+
+/// Bilder som kommer som base64-PNG (portretter, figuren på Deg, lekebilder)
+enum FigurData {
+    static func bilde(_ b64: String?) -> UIImage? {
+        guard let b = b64, !b.isEmpty, let data = Data(base64Encoded: b) else { return nil }
+        return UIImage(data: data, scale: 2)
     }
 }
 
