@@ -7,6 +7,7 @@
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
   "routes": [
+    { "pattern": "mittvors.no", "custom_domain": true },
     { "pattern": "drikkeleke.no", "custom_domain": true },
     { "pattern": "www.drikkeleke.no", "custom_domain": true }
   ]
