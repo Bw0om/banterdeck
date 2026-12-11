@@ -11,8 +11,8 @@ const KODETEGN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const json = (t: unknown, ellers: any) => { try { return t == null ? ellers : JSON.parse(String(t)); } catch { return ellers; } };
 /** Leiligheten til en konto, med versjonen den ble lest i (for venner, gaver og bytte) */
 async function lesLeil(db: any, u: string) {
-  const r = await db.prepare('SELECT user_id, eid, data, versjon FROM leilighet WHERE user_id = ?').bind(String(u || '')).first();
-  return r ? { u: r.user_id as string, eid: json(r.eid, {}) as any, data: json(r.data, null) as any, versjon: r.versjon as number } : null;
+  const r = await db.prepare('SELECT user_id, saldo, eid, data, versjon FROM leilighet WHERE user_id = ?').bind(String(u || '')).first();
+  return r ? { u: r.user_id as string, saldo: Number(r.saldo) || 0, eid: json(r.eid, {}) as any, data: json(r.data, null) as any, versjon: r.versjon as number } : null;
 }
 /** Det som ligger i Sekken: det kontoen eier minus det som står ute i rommet. Bare det kan gis bort eller byttes. */
 function ledig(l: { eid: any; data: any }): Record<string, number> {
@@ -33,13 +33,36 @@ function flytt(fra: any, til: any, ting: Record<string, any>) {
   }
   fra.rev = (fra.rev || 0) + 1; til.rev = (til.rev || 0) + 1;
 }
-/** Skriver to leiligheter i én setning: begge må stå i versjonen de ble lest i, ellers skrives ingen av dem. */
-async function skrivTo(db: any, x: { u: string; eid: any; versjon: number }, y: { u: string; eid: any; versjon: number }) {
-  const r = await db.prepare(`UPDATE leilighet SET eid = CASE user_id WHEN ?1 THEN ?2 ELSE ?3 END, versjon = versjon + 1, oppdatert = ?4
+/**
+ * Skriver to leiligheter i én setning: begge må stå i versjonen de ble lest i, ellers skrives ingen av dem.
+ * xKr/yKr er endringen i saldo (vorskroner i et bytte). Saldoen ble lest i samme versjon, så den kan ikke ha endret seg.
+ */
+async function skrivTo(db: any, x: { u: string; eid: any; versjon: number }, y: { u: string; eid: any; versjon: number }, xKr = 0, yKr = 0) {
+  const r = await db.prepare(`UPDATE leilighet SET eid = CASE user_id WHEN ?1 THEN ?2 ELSE ?3 END, saldo = saldo + CASE user_id WHEN ?1 THEN ?8 ELSE ?9 END, versjon = versjon + 1, oppdatert = ?4
     WHERE user_id IN (?1, ?5) AND (SELECT COUNT(*) FROM leilighet WHERE (user_id = ?1 AND versjon = ?6) OR (user_id = ?5 AND versjon = ?7)) = 2`)
-    .bind(x.u, JSON.stringify(x.eid), JSON.stringify(y.eid), naa(), y.u, x.versjon, y.versjon).run();
+    .bind(x.u, JSON.stringify(x.eid), JSON.stringify(y.eid), naa(), y.u, x.versjon, y.versjon, xKr, yKr).run();
   return r.meta.changes === 2;
 }
+/** Numrene følger tingen: de høyeste numrene avsenderen har, går videre (så du beholder det laveste). Ting uten opplag har ingen rader. */
+async function flyttOpplag(db: any, fra: string, til: string, ting: Record<string, any>) {
+  const s = Object.entries(ting).filter(([, n]) => Number(n) > 0).map(([k, n]) => db.prepare(
+    'UPDATE opplag SET eier = ?1 WHERE ting = ?2 AND eier = ?3 AND nr IN (SELECT nr FROM opplag WHERE ting = ?2 AND eier = ?3 ORDER BY nr DESC LIMIT ?4)').bind(til, k, fra, Math.trunc(Number(n))));
+  if (s.length) await db.batch(s);
+}
+/** Numrene en konto har, per ting: { neon: [3, 12] } */
+async function opplagFor(db: any, u: string): Promise<Record<string, number[]>> {
+  const r = await db.prepare('SELECT ting, nr FROM opplag WHERE eier = ? ORDER BY nr').bind(u).all();
+  const ut: Record<string, number[]> = {};
+  for (const x of r.results as any[]) (ut[x.ting] = ut[x.ting] || []).push(x.nr);
+  return ut;
+}
+/** Hvor mye kontoen har sendt fra seg i bytter i dag */
+async function sendtIDag(db: any, u: string) {
+  const r = await db.prepare('SELECT sum FROM kroner_sendt WHERE user_id = ? AND dag = ?').bind(u, naa().slice(0, 10)).first();
+  return r ? Number(r.sum) || 0 : 0;
+}
+/** Avgiften på vorskroner i et bytte: rundes opp, så små beløp ikke slipper unna. Den forsvinner ut av spillet. */
+const avgiftAv = (kr: number, prosent: number) => Math.ceil(kr * prosent / 100);
 function nyKode(n: number) {
   const a = new Uint32Array(n); crypto.getRandomValues(a);
   return Array.from(a, (x) => KODETEGN[x % KODETEGN.length]).join('');
@@ -433,6 +456,7 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
       if ((ledig(fra)[k] || 0) < 1) return { feil: 'har-ikke' };
       flytt(fra.eid, til.eid, { [k]: 1 });
       if (await skrivTo(db, fra, til)) {
+        await flyttOpplag(db, String(a.p_fra), String(a.p_til), { [k]: 1 });
         await db.prepare('INSERT INTO gaver (fra, til, ting, laget) VALUES (?, ?, ?, ?)').bind(a.p_fra, a.p_til, k, naa()).run();
         return { ok: true };
       }
@@ -450,7 +474,11 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
     if (r.results.length) await db.prepare('UPDATE gaver SET sett = 1 WHERE til = ? AND sett = 0 AND id <= ?').bind(a.p_user, r.results[r.results.length - 1].id).run();
     return r.results.map((x: any) => ({ fra: x.brukernavn || '', ting: x.ting }));
   },
-  /** Byttet du er i (p_id: akkurat det byttet, også etter at det er over). Bytter ingen har rørt på ti minutter, avbrytes. */
+  /**
+   * Byttet du er i (p_id: akkurat det byttet, også etter at det er over). Bytter ingen har rørt på ti minutter, avbrytes.
+   * Vorskroner: krMitt/krDeres er det hver side har lagt inn, krFaar det du sitter igjen med etter avgiften (p_avgift, prosent),
+   * krMaks det meste du kan legge inn nå (saldoen din og det som er igjen av dagens tak, p_maks). nr = numrene som følger med.
+   */
   async bytte_hent(db, a) {
     const u = String(a.p_user || '');
     await db.prepare('UPDATE bytter SET status = 2 WHERE status = 0 AND oppdatert < ?').bind(new Date(Date.now() - 10 * 60 * 1000).toISOString()).run();
@@ -460,10 +488,16 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
     if (!r) return null;
     const jegA = r.a === u, annen = jegA ? r.b : r.a;
     const [meg, de] = await Promise.all([lesLeil(db, u), db.prepare('SELECT l.pid, p.brukernavn FROM leilighet l LEFT JOIN profiler p ON p.user_id = l.user_id WHERE l.user_id = ?').bind(annen).first<any>()]);
-    const mitt = json(jegA ? r.a_ting : r.b_ting, {}), sekk = meg ? ledig(meg) : {};
+    const mitt = json(jegA ? r.a_ting : r.b_ting, {}), deres = json(jegA ? r.b_ting : r.a_ting, {}), sekk = meg ? ledig(meg) : {};
     for (const [k, n] of Object.entries(mitt)) sekk[k] = (sekk[k] || 0) - (n as number);
-    return { id: r.id, status: r.status, pid: de ? de.pid : '', navn: de ? de.brukernavn || '' : '', mitt, deres: json(jegA ? r.b_ting : r.a_ting, {}),
-      okMeg: !!(jegA ? r.a_ok : r.b_ok), okDem: !!(jegA ? r.b_ok : r.a_ok), sekk: Object.fromEntries(Object.entries(sekk).filter(([, n]) => (n as number) > 0)) };
+    const krMitt = Number(jegA ? r.a_kr : r.b_kr) || 0, krDeres = Number(jegA ? r.b_kr : r.a_kr) || 0;
+    const [nrM, nrD, sendt] = await Promise.all([opplagFor(db, u), opplagFor(db, annen), sendtIDag(db, u)]);
+    // Numrene som går i byttet er de høyeste; det som blir igjen i Sekken, er resten
+    const gaar = (alle: Record<string, number[]>, ting: Record<string, any>) => Object.fromEntries(Object.entries(ting).filter(([k]) => alle[k]).map(([k, n]) => [k, alle[k].slice(-Number(n))]));
+    return { id: r.id, status: r.status, pid: de ? de.pid : '', navn: de ? de.brukernavn || '' : '', mitt, deres,
+      okMeg: !!(jegA ? r.a_ok : r.b_ok), okDem: !!(jegA ? r.b_ok : r.a_ok), sekk: Object.fromEntries(Object.entries(sekk).filter(([, n]) => (n as number) > 0)),
+      krMitt, krDeres, krFaar: krDeres - avgiftAv(krDeres, Number(a.p_avgift) || 0), saldo: meg ? meg.saldo : 0,
+      krMaks: Math.max(0, Math.min(meg ? meg.saldo : 0, (Number(a.p_maks) || 0) - sendt)), nrMitt: gaar(nrM, mitt), nrDeres: gaar(nrD, deres), nrSekk: nrM };
   },
   /** Starter et bytte med en venn. Er en av dere alt i et bytte, er svaret «opptatt» (eller byttet dere to alt har). */
   async bytte_start(db, a) {
@@ -486,7 +520,16 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
       if (ant > 0) ting[k] = ant;
     }
     if (Object.keys(ting).length > 12) return { feil: 'ugyldig' };
-    await db.prepare(`UPDATE bytter SET ${r.a === u ? 'a_ting' : 'b_ting'} = ?, a_ok = 0, b_ok = 0, oppdatert = ? WHERE id = ? AND status = 0`).bind(JSON.stringify(ting), naa(), r.id).run();
+    // Vorskroner (p_kr; utelatt = som før): aldri mer enn saldoen og det som er igjen av dagens tak
+    let kr = Number(r.a === u ? r.a_kr : r.b_kr) || 0;
+    if (a.p_kr != null) {
+      const vil = Math.max(0, Math.trunc(Number(a.p_kr) || 0));
+      if (vil > kr && !a.p_kr_lov) return { feil: 'kr-krav' };
+      const tak = Math.max(0, Math.min(meg.saldo, (Number(a.p_maks) || 0) - await sendtIDag(db, u)));
+      if (vil > tak && vil > kr) return { feil: vil > meg.saldo ? 'kr-saldo' : 'kr-tak' };
+      kr = Math.min(vil, tak);
+    }
+    await db.prepare(`UPDATE bytter SET ${r.a === u ? 'a_ting' : 'b_ting'} = ?, ${r.a === u ? 'a_kr' : 'b_kr'} = ?, a_ok = 0, b_ok = 0, oppdatert = ? WHERE id = ? AND status = 0`).bind(JSON.stringify(ting), kr, naa(), r.id).run();
     return { ok: true };
   },
   /** Godta (eller angre). Når begge har godtatt, flyttes tingene – begge leilighetene skrives i ett, eller ingen av dem. */
@@ -495,8 +538,8 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
     const r = await db.prepare('SELECT * FROM bytter WHERE status = 0 AND (a = ?1 OR b = ?1) ORDER BY id DESC').bind(u).first<any>();
     if (!r) return { feil: 'finnes-ikke' };
     const jegA = r.a === u, ok = a.p_ok ? 1 : 0;
-    const at = json(r.a_ting, {}), bt = json(r.b_ting, {});
-    if (ok && !Object.keys(at).length && !Object.keys(bt).length) return { feil: 'tomt' };
+    const at = json(r.a_ting, {}), bt = json(r.b_ting, {}), aKr = Number(r.a_kr) || 0, bKr = Number(r.b_kr) || 0;
+    if (ok && !Object.keys(at).length && !Object.keys(bt).length && !aKr && !bKr) return { feil: 'tomt' };
     await db.prepare(`UPDATE bytter SET ${jegA ? 'a_ok' : 'b_ok'} = ?, oppdatert = ? WHERE id = ? AND status = 0`).bind(ok, naa(), r.id).run();
     if (!ok || !(jegA ? r.b_ok : r.a_ok)) return { ok: true };
     for (let i = 0; i < 4; i++) {
@@ -505,11 +548,20 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
       const ha = ledig(la), hb = ledig(lb);
       const mangler = Object.entries(at).some(([k, n]) => (ha[k] || 0) < (n as number)) || Object.entries(bt).some(([k, n]) => (hb[k] || 0) < (n as number));
       if (mangler) break;
+      // Kronene må finnes, og ingen sender mer enn taket per dag
+      const maks = Number(a.p_maks) || 0;
+      if (la.saldo < aKr || lb.saldo < bKr || (aKr && aKr + await sendtIDag(db, r.a) > maks) || (bKr && bKr + await sendtIDag(db, r.b) > maks)) break;
       // Byttet låses først (bare ett forsøk kan vinne), så flyttes tingene
       const laas = await db.prepare('UPDATE bytter SET status = 1, oppdatert = ? WHERE id = ? AND status = 0 AND a_ok = 1 AND b_ok = 1').bind(naa(), r.id).run();
       if (!laas.meta.changes) return { ok: true };
       flytt(la.eid, lb.eid, at); flytt(lb.eid, la.eid, bt);
-      if (await skrivTo(db, la, lb)) {
+      const pst = Number(a.p_avgift) || 0;
+      if (await skrivTo(db, la, lb, bKr - avgiftAv(bKr, pst) - aKr, aKr - avgiftAv(aKr, pst) - bKr)) {
+        await flyttOpplag(db, r.a, r.b, at); await flyttOpplag(db, r.b, r.a, bt);
+        const dag = naa().slice(0, 10);
+        for (const [hvem, kr] of [[r.a, aKr], [r.b, bKr]] as [string, number][]) {
+          if (kr > 0) await db.prepare('INSERT INTO kroner_sendt (user_id, dag, sum) VALUES (?, ?, ?) ON CONFLICT (user_id, dag) DO UPDATE SET sum = sum + excluded.sum').bind(hvem, dag, kr).run();
+        }
         await FUNKSJONER.fremgang_tell(db, { p_user: r.a, p_bytter: 1 }); await FUNKSJONER.fremgang_tell(db, { p_user: r.b, p_bytter: 1 });
         return { ok: true, ferdig: true };
       }
@@ -517,6 +569,30 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
     }
     await db.prepare('UPDATE bytter SET a_ok = 0, b_ok = 0 WHERE id = ? AND status = 0').bind(r.id).run();
     return { feil: 'har-ikke' };
+  },
+  /** Numrene kontoen har av opplagstingene: { neon: [12] } */
+  async opplag_mine(db, a) {
+    return opplagFor(db, String(a.p_user || ''));
+  },
+  /**
+   * Lager ett nytt, nummerert eksemplar av p_ting til kontoen – så lenge opplaget (p_maks) ikke er brukt opp.
+   * Nummeret tas først (bare én kan få hvert nummer), så legges tingen i Sekken. Svaret er nummeret, eller feil «utsolgt».
+   */
+  async opplag_lag(db, a) {
+    const u = String(a.p_user || ''), k = String(a.p_ting || ''), maks = Math.trunc(Number(a.p_maks) || 0);
+    if (!u || !k || maks < 1) return { feil: 'ugyldig' };
+    for (let i = 0; i < 4; i++) {
+      const l = await lesLeil(db, u);
+      if (!l) return { feil: 'finnes-ikke' };
+      const ny = await db.prepare('INSERT INTO opplag (ting, nr, eier, laget) SELECT ?1, COALESCE(MAX(nr), 0) + 1, ?2, ?3 FROM opplag WHERE ting = ?1 HAVING COALESCE(MAX(nr), 0) < ?4 RETURNING nr')
+        .bind(k, u, naa(), maks).first<any>();
+      if (!ny) return { feil: 'utsolgt' };
+      l.eid.mobler = l.eid.mobler || {}; l.eid.mobler[k] = (Number(l.eid.mobler[k]) || 0) + 1; l.eid.rev = (l.eid.rev || 0) + 1;
+      const r = await db.prepare('UPDATE leilighet SET eid = ?, versjon = versjon + 1, oppdatert = ? WHERE user_id = ? AND versjon = ?').bind(JSON.stringify(l.eid), naa(), u, l.versjon).run();
+      if (r.meta.changes) return { nr: ny.nr, av: maks };
+      await db.prepare('DELETE FROM opplag WHERE ting = ? AND nr = ? AND eier = ?').bind(k, ny.nr, u).run();   // Sekken ble endret imens: nummeret gis tilbake
+    }
+    return { feil: 'server' };
   },
   async bytte_avbryt(db, a) {
     await db.prepare('UPDATE bytter SET status = 2, oppdatert = ? WHERE status = 0 AND (a = ?2 OR b = ?2)').bind(naa(), String(a.p_user || '')).run();

@@ -4,7 +4,7 @@
 import type { APIRoute } from 'astro';
 import { rpc } from '../../../lib/spilt';
 import { json, innloggetBruker } from '../../../lib/konto';
-import { nyLeilighet, lagre, tilEier } from '../../../lib/leilighet.js';
+import { nyLeilighet, lagre, tilEier, OPPLAG } from '../../../lib/leilighet.js';
 import { fremgang } from '../../../lib/fremgang.js';
 export const prerender = false;
 
@@ -31,9 +31,13 @@ async function frem(u: string, rad: any) {
       if (premier.length) try { await rpc('premie_meld', { p_user: u, p_ting: premier }); } catch { /* tingen er gitt; beskjeden er bare pynt */ }
     }
   }
+  // Numrene på opplagstingene kontoen har (spørres bare når den har noen)
+  if (Object.keys(OPPLAG).some((k) => rad.eid.mobler && rad.eid.mobler[k] > 0)) {
+    try { const nr: any = await rpc('opplag_mine', { p_user: u }); f.opplag = Object.fromEntries(Object.entries(nr || {}).filter(([k]) => (OPPLAG as any)[k]).map(([k, liste]) => [k, { nr: liste, av: (OPPLAG as any)[k] }])); } catch { /* uten numre vises bare antallet */ }
+  }
   return f;
 }
-const svar = (rad: any, f: any) => ({ ...tilEier(rad), ...(f ? { frem: { niva: f.niva, xp: f.xp, fra: f.fra, til: f.til, kvelder: f.kvelder, seire: f.seire, titler: f.titler, merker: f.merker } } : {}) });
+const svar = (rad: any, f: any) => ({ ...tilEier(rad), ...(f ? { frem: { niva: f.niva, xp: f.xp, fra: f.fra, til: f.til, kvelder: f.kvelder, seire: f.seire, titler: f.titler, merker: f.merker, ...(f.opplag ? { opplag: f.opplag } : {}) } } : {}) });
 
 export const GET: APIRoute = async ({ request }) => {
   try {

@@ -27,6 +27,10 @@ struct EkteBytte {
     let navn: String
     let mitt: [EtasjeTing], deres: [EtasjeTing], sekk: [EtasjeTing]
     let okMeg: Bool, okDem: Bool
+    /// Vorskroner: det du har lagt inn, det den andre har lagt inn, og det du sitter igjen med etter avgiften
+    let krMitt: Int, krDeres: Int, krFaar: Int
+    /// Det meste du kan legge inn nå (saldoen din og det som er igjen av dagens tak), og avgiften i prosent
+    let krMaks: Int, avgift: Int
 
     init?(_ raa: Any?) {
         guard let d = raa as? [String: Any], let nr = d["id"] as? NSNumber else { return nil }
@@ -37,11 +41,16 @@ struct EkteBytte {
         mitt = EtasjeTing.les(d["mitt"]); deres = EtasjeTing.les(d["deres"]); sekk = EtasjeTing.les(d["sekk"])
         okMeg = (d["okMeg"] as? NSNumber)?.boolValue ?? false
         okDem = (d["okDem"] as? NSNumber)?.boolValue ?? false
+        krMitt = (d["krMitt"] as? NSNumber)?.intValue ?? 0
+        krDeres = (d["krDeres"] as? NSNumber)?.intValue ?? 0
+        krFaar = (d["krFaar"] as? NSNumber)?.intValue ?? 0
+        krMaks = (d["krMaks"] as? NSNumber)?.intValue ?? 0
+        avgift = (d["avgift"] as? NSNumber)?.intValue ?? 0
     }
 }
 
 /// Venner, gaver og bytte mellom ekte kontoer. Alt avgjøres på serveren (/api/venner): den eier Sekken, så ingen kan
-/// gi bort eller bytte noe de ikke har. Bare ting fra Sekken kan gis og byttes – ikke vorskroner.
+/// gi bort eller bytte noe de ikke har. Gaver er bare ting fra Sekken; i et bytte kan begge også legge vorskroner.
 @MainActor
 @Observable
 final class Venner {
@@ -191,6 +200,19 @@ final class Venner {
         Haptikk.trykk()
     }
 
+    /// Vorskronene du legger i byttet: så mye mer eller mindre. Serveren avgjør om du får lov, og hva som er taket.
+    func bytteKr(_ hvor: Int) async {
+        guard let b = bytte, b.status == 0 else { return }
+        var ting: [String: Int] = [:]
+        for t in b.mitt { ting[t.id] = t.n }
+        let ny: Int = max(0, min(b.krMitt + hvor, max(b.krMaks, b.krMitt)))
+        if ny == b.krMitt { return }
+        guard let d = await send(["hva": "bytte-legg", "ting": ting, "kr": ny]) else { return }
+        melding = ""
+        if let lest = EkteBytte(d["bytte"]) { bytte = lest }
+        Haptikk.trykk()
+    }
+
     func bytteOk(_ ok: Bool) async {
         guard let d = await send(["hva": "bytte-ok", "ok": ok]) else { await bytteLes(); return }
         if let ny = EkteBytte(d["bytte"]) { bytte = ny }
@@ -298,7 +320,10 @@ private struct TingRad: View {
             }
             .frame(width: 44, height: 44)
             .onAppear { styring.trengerMini(t.bildeId) }
-            Text(t.navn).font(.archivo(15, vekt: 800)).lineLimit(1).minimumScaleFactor(0.8)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(t.navn).font(.archivo(15, vekt: 800)).lineLimit(1).minimumScaleFactor(0.8)
+                if !t.nrTekst.isEmpty { Text(t.nrTekst).font(.archivo(12, vekt: 800)).opacity(0.6).lineLimit(1).minimumScaleFactor(0.7) }
+            }
             if t.n > 1 { Text("× \(t.n)").font(.archivo(13, vekt: 800)).opacity(0.6) }
             Spacer(minLength: 6)
             if !merke.isEmpty { Text(merke).font(.archivo(13, vekt: 900)).opacity(0.7) }
@@ -529,8 +554,9 @@ struct EkteBytteArk: View {
                     if !m.melding.isEmpty {
                         Text(m.melding).font(.archivo(14, vekt: 800)).fixedSize(horizontal: false, vertical: true)
                     }
-                    side("DU GIR", b.mitt, tom: "Trykk på noe i Sekken for å legge det inn.", godtatt: b.okMeg, fjern: true)
-                    side(b.navn.uppercased() + " GIR", b.deres, tom: "Ingenting ennå.", godtatt: b.okDem, fjern: false)
+                    side("DU GIR", b.mitt, tom: "Trykk på noe i Sekken for å legge det inn.", godtatt: b.okMeg, fjern: true, kr: b.krMitt)
+                    side(b.navn.uppercased() + " GIR", b.deres, tom: "Ingenting ennå.", godtatt: b.okDem, fjern: false, kr: b.krDeres)
+                    kroner(b)
                     Button(action: { Task { await m.bytteOk(!b.okMeg) } }) {
                         Text(b.okMeg ? "Angre" : "Godta byttet").font(.archivo(17, vekt: 900)).frame(maxWidth: .infinity).frame(height: 52)
                             .foregroundColor(Tema.morkBlekk)
@@ -540,7 +566,7 @@ struct EkteBytteArk: View {
                                 RoundedRectangle(cornerRadius: 14).stroke(Tema.morkBlekk, lineWidth: 3)
                             })
                     }
-                    .buttonStyle(.plain).disabled(m.opptatt || (b.mitt.isEmpty && b.deres.isEmpty)).accessibilityIdentifier("bytte-godta")
+                    .buttonStyle(.plain).disabled(m.opptatt || (b.mitt.isEmpty && b.deres.isEmpty && b.krMitt == 0 && b.krDeres == 0)).accessibilityIdentifier("bytte-godta")
                     Text(b.okMeg && !b.okDem ? "Venter på at " + b.navn + " godtar." : "Ingenting flyttes før dere begge har godtatt.")
                         .font(.archivo(13, vekt: 700)).opacity(0.8).frame(maxWidth: .infinity)
                     VennKort {
@@ -566,7 +592,31 @@ struct EkteBytteArk: View {
         .onChange(of: m.bytte == nil) { _, borte in if borte { lukk() } }
     }
 
-    private func side(_ tittel: String, _ ting: [EtasjeTing], tom: String, godtatt: Bool, fjern: Bool) -> some View {
+    /// Vorskronene du legger i byttet. Avgiften forsvinner ut av spillet, så den andre får litt mindre enn du gir.
+    private func kroner(_ b: EkteBytte) -> some View {
+        VennKort {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("VORSKRONER FRA DEG").font(.archivo(12, vekt: 900)).tracking(1).opacity(0.6)
+                HStack(spacing: 8) {
+                    ForEach([-100, -10, 10, 100], id: \.self) { (steg: Int) in
+                        Button(action: { Task { await m.bytteKr(steg) } }) {
+                            Text(steg > 0 ? "+\(steg)" : "\(steg)").font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.7)
+                                .frame(maxWidth: .infinity).frame(height: 44)
+                                .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
+                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Tema.morkBlekk, lineWidth: 2.5))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(m.opptatt || (steg < 0 ? b.krMitt == 0 : b.krMitt >= b.krMaks))
+                        .accessibilityIdentifier("bytte-kr-\(steg)")
+                    }
+                }
+                Text("\(b.avgift) % av vorskronene forsvinner i avgift. Du kan legge inn opptil \(max(b.krMaks, b.krMitt)) nå.")
+                    .font(.archivo(13, vekt: 700)).opacity(0.7).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func side(_ tittel: String, _ ting: [EtasjeTing], tom: String, godtatt: Bool, fjern: Bool, kr: Int) -> some View {
         VennKort {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
@@ -574,7 +624,12 @@ struct EkteBytteArk: View {
                     Spacer(minLength: 6)
                     if godtatt { Text("✓ GODTATT").font(.archivo(12, vekt: 900)) }
                 }
-                if ting.isEmpty { Text(tom).font(.archivo(15, vekt: 700)).opacity(0.7).fixedSize(horizontal: false, vertical: true) }
+                if ting.isEmpty && kr == 0 { Text(tom).font(.archivo(15, vekt: 700)).opacity(0.7).fixedSize(horizontal: false, vertical: true) }
+                if kr > 0, let b = m.bytte {
+                    let etter: Int = fjern ? kr - Int((Double(kr) * Double(b.avgift) / 100).rounded(.up)) : b.krFaar
+                    Text(fjern ? "\(kr) vorskroner (\(b.navn) får \(etter))" : "\(kr) vorskroner (du får \(etter))")
+                        .font(.archivo(15, vekt: 800)).fixedSize(horizontal: false, vertical: true)
+                }
                 ForEach(ting) { t in
                     if fjern {
                         Button(action: { Task { await m.bytteEndre(t.id, -1) } }) { TingRad(t: t, merke: "Ta ut") }.buttonStyle(.plain).disabled(m.opptatt)

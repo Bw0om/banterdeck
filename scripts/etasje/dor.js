@@ -2,6 +2,8 @@
 /* ---------- Appens dør inn til kjernen ---------- */
 /* Nivået ditt slik serveren har regnet det ut (APP.frem). 0 = ikke lest ennå: da vises ikke noe nivå. */
 let FREM = { niva: 0, xp: 0, fra: 0, til: 0, kvelder: 0, seire: 0 };
+/* Numrene dine på opplagstingene, fra serveren: { neon: { nr: [12], av: 250 } } */
+let OPPLAG = {};
 function APPM(m, deler, lag) {
   const hva = deler.join('|'); let anim = APPANIM[hva];
   if (anim === undefined) { const t0 = tid, a = lag(); tid = t0 + .37; const b = lag(); tid = t0; anim = APPANIM[hva] = a !== b; }
@@ -142,6 +144,7 @@ globalThis.APP = (() => {
     /* Nivå, merker og titler fra serveren (den teller leker, seire og kvelder): { niva, xp, fra, til, kvelder, seire, titler: [plass], merker: [plass] } */
     frem(tekst) { try { const d = JSON.parse(tekst); if (!d || !d.niva) return;
       FREM = { niva: d.niva | 0, xp: d.xp | 0, fra: d.fra | 0, til: d.til | 0, kvelder: d.kvelder | 0, seire: d.seire | 0 };
+      OPPLAG = d.opplag && typeof d.opplag === 'object' ? d.opplag : {};
       TITLER.forEach((t, i) => t[1] = (d.titler || []).includes(i) ? 1 : 0); MERKER.forEach((m, i) => m[2] = (d.merker || []).includes(i) ? 1 : 0);
       if (!TITLER[PROF.tittel] || !TITLER[PROF.tittel][1]) PROF.tittel = 1; } catch (e) {} },
     /* Din egen profil */
@@ -163,7 +166,8 @@ globalThis.APP = (() => {
       /* Hvordan den sjeldne tingen fås (reglene ligger på serveren: SJELDNE i src/lib/fremgang.js) */
       const KRAV = { gteppe: 'grunnlegger', gplakett: 'grunnlegger, 10 kvelder', gneon: 'grunnlegger, 50 kvelder', vinnerpokal: '25 seire', pokal: '100 seire', krone: '7 seire på rad',
         kule: '50 kvelder', gstatue: '150 kvelder', gullplate: 'vert 50 kvelder', drage: 'nivå 30', drageh: 'nivå 40' };
-      const under = (k) => fane === 'rar' && !sokT ? `Du har ${harAnt(k.id)}${KRAV[k.id] ? ' · ' + KRAV[k.id] : ''}` : fane === 'sekk' && !sokT ? `Du har ${sekk[k.id]} · settes ut gratis` : k.sj === 2 ? 'Spesialutgave' : `${k.pris} vorskroner${k.sj === 1 ? ' · sjelden' : ''}${sekk[k.id] > 0 ? ' · har ' + sekk[k.id] + ' i Sekken' : ''}`;
+      const nrTekst = (id) => { const o = OPPLAG[id]; return o && Array.isArray(o.nr) && o.nr.length ? 'nr. ' + o.nr.join(', ') + ' av ' + o.av : ''; };
+      const under = (k) => fane === 'rar' && !sokT ? `Du har ${harAnt(k.id)}${KRAV[k.id] ? ' · ' + KRAV[k.id] : ''}${nrTekst(k.id) ? ' · ' + nrTekst(k.id) : ''}` : fane === 'sekk' && !sokT ? `Du har ${sekk[k.id]} · settes ut gratis` : k.sj === 2 ? 'Spesialutgave' : `${k.pris} vorskroner${k.sj === 1 ? ' · sjelden' : ''}${sekk[k.id] > 0 ? ' · har ' + sekk[k.id] + ' i Sekken' : ''}`;
       const vk = valgtVare && (kat[valgtVare] || vkat[valgtVare]), g0 = c.gulvF || c.gulv[0];
       return JSON.stringify({ fane, stil, faner: TEMA.map(([id, n]) => [id, id === 'sekk' ? `${n} (${iSekk})` : n]), stiler: ['rar', 'sekk', 'rom'].includes(fane) || sokT ? [] : STIL,
         varer: varer.map((k) => ({ id: k.id, navn: k.navn, under: under(k), sj: k.sj, ny: k.ny ? 1 : 0, valgt: valgtVare === k.id ? 1 : 0 })),

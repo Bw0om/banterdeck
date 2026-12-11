@@ -55,12 +55,25 @@ struct EtasjeTing: Identifiable {
     /// Varen bildet hentes for, når `id` er noe annet (plassen på hylla)
     var vare: String = ""
     var bildeId: String { vare.isEmpty ? id : vare }
+    /// Nummererte opplag: numrene på eksemplarene, og hvor mange som finnes i alt
+    var nr: [Int] = []
+    var av: Int = 0
+    /// «nr. 12 av 250» – tom for ting uten opplag
+    var nrTekst: String {
+        if nr.isEmpty || av <= 0 { return "" }
+        let tall: String = nr.map { String($0) }.joined(separator: ", ")
+        return "nr. " + tall + " av " + String(av)
+    }
 
     static func les(_ raa: Any?) -> [EtasjeTing] {
         let rader: [[String: Any]] = raa as? [[String: Any]] ?? []
         return rader.compactMap { (d: [String: Any]) -> EtasjeTing? in
             guard let id = d["id"] as? String else { return nil }
-            return EtasjeTing(id: id, navn: d["navn"] as? String ?? id, n: (d["n"] as? NSNumber)?.intValue ?? 1)
+            var t = EtasjeTing(id: id, navn: d["navn"] as? String ?? id, n: (d["n"] as? NSNumber)?.intValue ?? 1)
+            let numre: [NSNumber] = d["nr"] as? [NSNumber] ?? []
+            t.nr = numre.map { $0.intValue }
+            t.av = (d["av"] as? NSNumber)?.intValue ?? 0
+            return t
         }
     }
 }

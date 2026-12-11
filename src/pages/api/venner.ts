@@ -7,12 +7,15 @@
 //     spor   { navn } | { pid } | { rom, spiller }   spør om å bli venner (eller godta, hvis den andre alt har spurt)
 //     godta  { pid }      fjern { pid }   (avslå, trekke tilbake eller slutte å være venner)
 //     gi     { pid, ting }                 gi én ting fra Sekken til en venn
-//     bytte-start { pid }   bytte-legg { ting: { id: antall } }   bytte-ok { ok }   bytte-avbryt
-// Bare ting fra Sekken kan gis og byttes – ikke vorskroner, så ingen kan samle opp kroner fra falske kontoer.
+//     bytte-start { pid }   bytte-legg { ting: { id: antall }, kr? }   bytte-ok { ok }   bytte-avbryt
+// Gaver er bare ting fra Sekken. I et bytte kan begge også legge vorskroner (KR_BYTTE): 10 % forsvinner i avgift,
+// ingen sender mer enn taket per dag, og bare kontoer som har spilt en stund (nivå og alder) kan legge inn kroner –
+// så det ikke lønner seg å samle opp kroner fra falske kontoer.
 import type { APIRoute } from 'astro';
 import { rpc } from '../../lib/spilt';
 import { json, innloggetBruker } from '../../lib/konto';
-import { nyLeilighet, tilEier, medNavn } from '../../lib/leilighet.js';
+import { nyLeilighet, tilEier, medNavn, KR_BYTTE } from '../../lib/leilighet.js';
+import { fremgang } from '../../lib/fremgang.js';
 import { hentRom } from '../../lib/rom';
 export const prerender = false;
 
@@ -26,6 +29,9 @@ const MELDING: Record<string, [string, string, number]> = {
   'har-ikke': ['Tingen ligger ikke i Sekken lenger.', 'That item is no longer in your bag.', 409],
   opptatt: ['En av dere er alt i et bytte.', 'One of you is already in a trade.', 409],
   tomt: ['Legg noe i byttet først.', 'Add something to the trade first.', 400],
+  'kr-krav': [`Du må være på nivå ${KR_BYTTE.minNiva} og ha hatt kontoen i ${KR_BYTTE.minDager} dager for å legge vorskroner i et bytte.`, `You need level ${KR_BYTTE.minNiva} and an account that is ${KR_BYTTE.minDager} days old to add vorskroner to a trade.`, 403],
+  'kr-saldo': ['Du har ikke så mange vorskroner.', 'You don’t have that many vorskroner.', 409],
+  'kr-tak': [`Du kan sende ${KR_BYTTE.dagmaks} vorskroner om dagen.`, `You can send ${KR_BYTTE.dagmaks} vorskroner a day.`, 409],
   fullt: ['Vennelista er full.', 'Your friends list is full.', 409],
   server: ['Noe gikk galt. Prøv igjen.', 'Something went wrong. Try again.', 503],
 };
@@ -36,7 +42,17 @@ function feil(kode: string, request: Request) {
 
 /** Byttet slik appen viser det: tingene med navn */
 function bytteUt(b: any) {
-  return b ? { id: b.id, status: b.status, pid: b.pid, navn: b.navn, mitt: medNavn(b.mitt), deres: medNavn(b.deres), okMeg: b.okMeg, okDem: b.okDem, sekk: medNavn(b.sekk) } : null;
+  return b ? { id: b.id, status: b.status, pid: b.pid, navn: b.navn, mitt: medNavn(b.mitt, b.nrMitt), deres: medNavn(b.deres, b.nrDeres), okMeg: b.okMeg, okDem: b.okDem, sekk: medNavn(b.sekk, b.nrSekk),
+    krMitt: b.krMitt, krDeres: b.krDeres, krFaar: b.krFaar, krMaks: b.krMaks, saldo: b.saldo, avgift: KR_BYTTE.avgift } : null;
+}
+/** Tallene byttefunksjonene regner med (avgift i prosent og taket per dag) */
+const KR = { p_avgift: KR_BYTTE.avgift, p_maks: KR_BYTTE.dagmaks };
+const bytteHent = (u: string, id?: number) => rpc('bytte_hent', { p_user: u, ...(id ? { p_id: id } : {}), ...KR }) as Promise<any>;
+/** Kan kontoen legge vorskroner i et bytte? Den må ha spilt seg opp og ikke være helt ny. */
+async function kanSendeKr(u: string) {
+  const [tall, rad]: any[] = await Promise.all([rpc('fremgang_hent', { p_user: u }), rpc('leilighet_hent', { p_user: u, p_start: nyLeilighet() })]);
+  if (!tall || !tall.laget || Date.now() - Date.parse(tall.laget) < KR_BYTTE.minDager * 24 * 60 * 60 * 1000) return false;
+  return fremgang(tall, rad).niva >= KR_BYTTE.minNiva;
 }
 const minLeilighet = async (u: string) => { const rad: any = await rpc('leilighet_hent', { p_user: u, p_start: nyLeilighet() }); return rad ? tilEier(rad) : null; };
 
@@ -45,10 +61,10 @@ export const GET: APIRoute = async ({ request }) => {
     const u = await innloggetBruker(request);
     if (!u) return feil('logg-inn', request);
     const q = new URL(request.url).searchParams, id = q.get('bytte');
-    if (id) return json({ bytte: bytteUt(await rpc('bytte_hent', { p_user: u.id, p_id: Number(id) || 0 })) });
+    if (id) return json({ bytte: bytteUt(await bytteHent(u.id, Number(id) || 0)) });
     // Det som ligger i Sekken og kan gis bort (ingenting før leiligheten er lagret første gang: da står startmøblene ute)
-    if (q.get('sekk')) { const rad: any = await rpc('leilighet_hent', { p_user: u.id, p_start: nyLeilighet() }); return json({ sekk: medNavn(rad && rad.data ? tilEier(rad).sekk : {}) }); }
-    const [liste, gaver, bytte]: any[] = await Promise.all([rpc('venner_liste', { p_user: u.id }), rpc('gaver_nye', { p_user: u.id }), rpc('bytte_hent', { p_user: u.id })]);
+    if (q.get('sekk')) { const rad: any = await rpc('leilighet_hent', { p_user: u.id, p_start: nyLeilighet() }); return json({ sekk: medNavn(rad && rad.data ? tilEier(rad).sekk : {}, await rpc('opplag_mine', { p_user: u.id })) }); }
+    const [liste, gaver, bytte]: any[] = await Promise.all([rpc('venner_liste', { p_user: u.id }), rpc('gaver_nye', { p_user: u.id }), bytteHent(u.id)]);
     return json({ ...liste, gaver: (gaver || []).map((g: any) => ({ fra: g.fra, ...(g.fra ? {} : { premie: true }), ...(medNavn({ [g.ting]: 1 })[0] || { id: g.ting, navn: g.ting, n: 1 }) })), bytte: bytteUt(bytte) });
   } catch (e) {
     console.warn('Venner feilet:', (e as Error).message);
@@ -67,13 +83,15 @@ export const POST: APIRoute = async ({ request }) => {
 
     // Byttet du alt er i, trenger ingen å peke ut
     if (d.hva === 'bytte-legg' || d.hva === 'bytte-ok' || d.hva === 'bytte-avbryt') {
-      const forst: any = await rpc('bytte_hent', { p_user: meg });
+      const forst: any = await bytteHent(meg);
       if (!forst) return feil('finnes-ikke', request);
-      const r: any = d.hva === 'bytte-legg' ? await rpc('bytte_legg', { p_user: meg, p_ting: d.ting })
-        : d.hva === 'bytte-ok' ? await rpc('bytte_ok', { p_user: meg, p_ok: !!d.ok })
+      // Kroner (kr utelatt = som før). Bare den som legger inn mer enn sist, trenger å ha lov
+      const kr = d.kr == null ? null : Math.max(0, Math.trunc(Number(d.kr) || 0));
+      const r: any = d.hva === 'bytte-legg' ? await rpc('bytte_legg', { p_user: meg, p_ting: d.ting, p_kr: kr, p_kr_lov: kr != null && kr > forst.krMitt ? await kanSendeKr(meg) : false, ...KR })
+        : d.hva === 'bytte-ok' ? await rpc('bytte_ok', { p_user: meg, p_ok: !!d.ok, ...KR })
         : await rpc('bytte_avbryt', { p_user: meg });
       if (r && r.feil) return feil(r.feil, request);
-      const bytte = bytteUt(await rpc('bytte_hent', { p_user: meg, p_id: forst.id }));
+      const bytte = bytteUt(await bytteHent(meg, forst.id));
       return json({ ok: true, bytte, ...(r && r.ferdig ? { leilighet: await minLeilighet(meg) } : {}) });
     }
 
@@ -109,7 +127,7 @@ export const POST: APIRoute = async ({ request }) => {
     if (d.hva === 'bytte-start') {
       const r: any = await rpc('bytte_start', { p_user: meg, p_annen: annen });
       if (r && r.feil) return feil(r.feil, request);
-      return json({ ok: true, bytte: bytteUt(await rpc('bytte_hent', { p_user: meg, p_id: r.id })) });
+      return json({ ok: true, bytte: bytteUt(await bytteHent(meg, r.id)) });
     }
     return feil('ugyldig', request);
   } catch (e) {

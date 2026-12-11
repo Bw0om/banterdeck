@@ -7,6 +7,17 @@ import VARER from './leilighet-varer.js';
 export const START = 5;                       // rommet er 5 × 5 ruter til å begynne med
 export const MAKS_TING = 250;                 // møbler og veggting i ett rom
 export const KRONER = { perLek: 10, vinner: 25, dagstak: 150, minSpillere: 3 };
+/**
+ * Vorskroner i bytte mellom venner (eier, 11. des 2026): 10 % av det som sendes forsvinner ut av spillet, ingen sender
+ * mer enn 500 om dagen, og bare kontoer som er 14 dager gamle og på nivå 5 kan legge kroner i et bytte.
+ * Gaver er fortsatt bare ting.
+ */
+export const KR_BYTTE = { avgift: 10, dagmaks: 500, minNiva: 5, minDager: 14 };
+/**
+ * Nummererte opplag: så mange eksemplarer finnes det i alt av de sjeldneste tingene. Hvert eksemplar har et nummer som
+ * følger tingen når den byttes eller gis bort. De kan ikke kjøpes og har ingen milepæl (SJELDNE i fremgang.js).
+ */
+export const OPPLAG = { neon: 250, gulltoalett: 100, svane: 100, gullflaske: 50, gullskal: 50, gullbong: 25, gullsofa: 10, gullkiosk: 10 };
 const SLOTTER = ['haar', 'skjegg', 'hatt', 'briller', 'hals', 'over', 'under', 'sko'];
 const tall = (x, ellers = 0) => (Number.isFinite(+x) ? Math.trunc(+x) : ellers);
 const tekst = (x, n = 40) => (typeof x === 'string' ? x.slice(0, n) : '');
@@ -128,9 +139,10 @@ export function tilApp(rad) {
 /** Svaret appen får om sin egen leilighet: det den leser inn, pluss adressen og tallene */
 export function tilEier(rad) { return { ...tilApp(rad), pid: rad.pid, besok: rad.besok, liker: rad.liker }; }
 
-/** Ting med navn, slik appen viser dem: { sofa: 2 } → [{ id, navn, n }] */
-export function medNavn(ting) {
-  return Object.entries(ting || {}).filter(([k, n]) => VARER.mobler[k] && n > 0).map(([k, n]) => ({ id: k, navn: (VARER.navn && VARER.navn[k]) || k, n }));
+/** Ting med navn, slik appen viser dem: { sofa: 2 } → [{ id, navn, n }]. Opplagsting får numrene sine (nr) og opplaget (av). */
+export function medNavn(ting, nr) {
+  return Object.entries(ting || {}).filter(([k, n]) => VARER.mobler[k] && n > 0).map(([k, n]) => ({ id: k, navn: (VARER.navn && VARER.navn[k]) || k, n,
+    ...(OPPLAG[k] && nr && nr[k] && nr[k].length ? { nr: nr[k], av: OPPLAG[k] } : {}) }));
 }
 
 /** Det en besøkende får se: rommet og hylla, ikke saldo eller Sekk. */
