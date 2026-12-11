@@ -22,6 +22,40 @@ NAVN['rom:egen-kortstokk'] = 'Egen kortstokk';
   </div>
   <div id="stat" class="stat"><p class="small">Henter …</p></div>
 
+  <div id="adm" hidden>
+    <section class="stat-boks">
+      <h2>Har Pluss nå</h2>
+      <div id="admListe"><p class="small">Henter …</p></div>
+    </section>
+    <section class="stat-boks">
+      <h2>Gi Pluss</h2>
+      <form id="admSokSkjema" class="adm-rad">
+        <input id="admSok" autocomplete="off" autocapitalize="off" placeholder="Brukernavn eller e-post" aria-label="Brukernavn eller e-post" />
+        <button class="btn" type="submit">Finn</button>
+      </form>
+      <div id="admTreff"></div>
+    </section>
+    <section class="stat-boks">
+      <h2>Gavekoder</h2>
+      <form id="admKodeSkjema" class="adm-rad">
+        <input id="admKodeNavn" autocomplete="off" placeholder="Kode (tom = tilfeldig)" aria-label="Kode" />
+        <select id="admKodeDager" aria-label="Varighet"><option value="1">1 dag</option><option value="30" selected>30 dager</option><option value="365">1 år</option></select>
+        <input id="admKodeMaks" type="number" min="1" value="1" aria-label="Antall som kan bruke koden" />
+        <button class="btn" type="submit">Lag kode</button>
+      </form>
+      <div id="admKoder"></div>
+    </section>
+    <p id="admMelding" class="small" role="status" aria-live="polite"></p>
+  </div>
+  <style>
+    .adm-rad{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+    .adm-rad input,.adm-rad select{flex:1 1 140px;min-width:0;padding:10px 12px;border:2px solid var(--ink,#16120F);border-radius:10px;font:inherit;background:#fff}
+    .adm-rad input[type=number]{flex:0 1 84px}
+    .adm-linje{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid rgba(22,18,15,.15)}
+    .adm-linje span{overflow-wrap:anywhere}
+    .adm-linje .btn{padding:6px 10px;font-size:14px}
+  </style>
+
   <script is:inline data-astro-rerun define:vars={{ NAVN }}>
   (function () {
     var root = document.getElementById('stat');
@@ -85,11 +119,59 @@ NAVN['rom:egen-kortstokk'] = 'Egen kortstokk';
       root.innerHTML = '<p class="small">Henter …</p>';
       K.api('/api/statistikk?dager=' + dager).then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (d) {
-          if (r.ok) { document.getElementById('statValg').hidden = false; return tegn(d); }
+          if (r.ok) { document.getElementById('statValg').hidden = false; tegn(d); return admStart(); }
           if (r.status === 401) return ikkeInne();
           root.innerHTML = '<p class="rom-feil">' + esc(d.melding || 'Fikk ikke hentet statistikken.') + '</p>';
         });
       }).catch(function () { root.innerHTML = '<p class="rom-feil">Fikk ikke kontakt. Prøv igjen.</p>'; });
+    }
+    /* ---------- Pluss: hvem har det, gi det, gavekoder ---------- */
+    var admKlar = false;
+    function g(id) { return document.getElementById(id); }
+    function dato(s) { var x = new Date(s); return isNaN(x) ? '' : (x.getFullYear() > 2090 ? 'for alltid' : 'til ' + x.toLocaleDateString('nb-NO')); }
+    function hvem(x) { return esc(x.brukernavn || x.epost || String(x.user_id || '').slice(0, 8)); }
+    function adm(sti, kropp) {
+      return K.api('/api/admin/pluss' + sti, kropp ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(kropp) } : {}).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.melding || 'Det gikk ikke.'); return d; });
+      });
+    }
+    function si(t) { g('admMelding').textContent = t || ''; }
+    function giKnapper(id) { return [1, 30, 365].map(function (n) { return '<button class="btn" type="button" data-gi="' + esc(id) + '" data-dager="' + n + '">+' + (n === 1 ? '1 dag' : n === 30 ? '30 dager' : '1 år') + '</button>'; }).join(' '); }
+    function admListe() {
+      adm('?liste=1').then(function (d) {
+        var l = d.liste || [];
+        g('admListe').innerHTML = l.length ? l.map(function (x) { return '<div class="adm-linje"><span><b>' + hvem(x) + '</b> · ' + esc(dato(x.til)) + '</span><span>' + giKnapper(x.user_id) + '</span></div>'; }).join('') : '<p class="small">Ingen har Pluss akkurat nå.</p>';
+      }).catch(function (e) { g('admListe').innerHTML = '<p class="rom-feil">' + esc(e.message) + '</p>'; });
+    }
+    function admKoder() {
+      adm('?koder=1').then(function (d) {
+        var l = d.koder || [];
+        g('admKoder').innerHTML = l.length ? l.map(function (x) { return '<div class="adm-linje"><span><b>' + esc(x.kode) + '</b> · ' + esc(x.dager) + ' dager · brukt ' + esc(x.brukt || 0) + ' av ' + esc(x.maks) + '</span><button class="btn" type="button" data-slett="' + esc(x.kode) + '">Slett</button></div>'; }).join('') : '<p class="small">Ingen koder ennå.</p>';
+      }).catch(function (e) { g('admKoder').innerHTML = '<p class="rom-feil">' + esc(e.message) + '</p>'; });
+    }
+    function admStart() {
+      g('adm').hidden = false;
+      if (admKlar) return; admKlar = true;
+      admListe(); admKoder();
+      g('admSokSkjema').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var q = g('admSok').value.trim(); if (q.length < 3) return si('Skriv minst tre tegn.');
+        si('');
+        adm('?sok=' + encodeURIComponent(q)).then(function (d) {
+          var l = d.treff || [];
+          g('admTreff').innerHTML = l.length ? l.map(function (x) { return '<div class="adm-linje"><span><b>' + hvem(x) + '</b>' + (x.til ? ' · Pluss ' + esc(dato(x.til)) : ' · uten Pluss') + '</span><span>' + giKnapper(x.user_id) + '</span></div>'; }).join('') : '<p class="small">Fant ingen konto med akkurat det navnet.</p>';
+        }).catch(function (e) { si(e.message); });
+      });
+      g('admKodeSkjema').addEventListener('submit', function (e) {
+        e.preventDefault();
+        adm('', { handling: 'kode-lag', kode: g('admKodeNavn').value.trim(), dager: Number(g('admKodeDager').value), maks: Number(g('admKodeMaks').value) || 1 })
+          .then(function (d) { g('admKodeNavn').value = ''; si('Koden ' + ((d.kode && d.kode.kode) || '') + ' er laget.'); admKoder(); }).catch(function (e) { si(e.message); });
+      });
+      g('adm').addEventListener('click', function (e) {
+        var gi = e.target.closest('[data-gi]'), sl = e.target.closest('[data-slett]');
+        if (gi) { gi.disabled = true; adm('', { handling: 'gi', user_id: gi.dataset.gi, dager: Number(gi.dataset.dager) }).then(function () { si('Pluss er lagt til.'); admListe(); g('admTreff').innerHTML = ''; }).catch(function (e) { gi.disabled = false; si(e.message); }); }
+        if (sl) { if (!confirm('Slette koden ' + sl.dataset.slett + '? Den slutter å virke.')) return; adm('', { handling: 'kode-slett', kode: sl.dataset.slett }).then(function () { si('Koden er slettet.'); admKoder(); }).catch(function (e) { si(e.message); }); }
+      });
     }
     function ikkeInne() { root.innerHTML = '<p>Logg inn på <a href="/no/account">Profil</a> med admin-kontoen for å se statistikken.</p>'; }
     document.getElementById('statValg').addEventListener('click', function (e) {

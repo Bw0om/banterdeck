@@ -369,6 +369,12 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
   },
   async gavekoder_liste(db) { return (await db.prepare('SELECT * FROM gavekoder ORDER BY laget DESC LIMIT 50').all<any>()).results; },
   async gavekode_slett(db, a) { await db.prepare('DELETE FROM gavekoder WHERE kode = ?').bind(rensKode(a.p_kode)).run(); return null; },
+  /** Alle som har Pluss nå, lengst igjen først */
+  async pluss_liste(db) {
+    return (await db.prepare(`SELECT pl.user_id, pl.til, pl.kveldspass, p.brukernavn, b.epost FROM pluss pl
+      LEFT JOIN profiler p ON p.user_id = pl.user_id LEFT JOIN brukere b ON b.id = pl.user_id
+      WHERE pl.til > ? ORDER BY pl.til DESC LIMIT 200`).bind(naa()).all<any>()).results;
+  },
   async admin_finn_bruker(db, a) {
     const s = String(a.p_sok || '').trim().toLowerCase();
     return (await db.prepare(`SELECT b.id AS user_id, b.epost, p.brukernavn, pl.til FROM brukere b

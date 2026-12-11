@@ -1379,6 +1379,7 @@ struct EtasjeProfilArk: View {
                 liste
                 merker
                 if !p.venner.isEmpty { venner }
+                AdminKnapp()
             }
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 28)
         }

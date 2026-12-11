@@ -12,6 +12,7 @@ export const GET: APIRoute = async ({ request }) => {
   if (!admin) return json({ feil: 'nei', melding: 'Logg inn på Profil med admin-kontoen.' }, 403);
   const q = new URL(request.url).searchParams;
   try {
+    if (q.get('liste')) return json({ liste: await rpc('pluss_liste', {}) });
     if (q.get('koder')) return json({ koder: await rpc('gavekoder_liste', {}) });
     const sok = String(q.get('sok') || '').trim();
     if (sok.length < 3) return json({ treff: [] });

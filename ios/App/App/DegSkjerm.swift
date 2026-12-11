@@ -150,15 +150,13 @@ struct DegSkjerm: View {
                         rad(m.T("Kortstokkene", "Decks"), verdi: m.stokker, action: { m.visning("stokker") })
                         strek
                         rad(m.T("Replikkene", "Lines"), verdi: m.replikker, action: { m.visning("replikker") })
-                        if m.stat {
-                            strek
-                            rad(m.T("Statistikk", "Stats"), action: { m.gaa(m.engelsk ? "/stats" : "/no/statistikk") })
-                        }
                         strek
                         rad(m.T("Verv en venn", "Refer a friend"), action: { m.visning("verv") })
                         strek
                         rad(m.T("Brukernavn, passord og e-post", "Username, password and email"), under: m.epost, action: { m.visning("innstillinger") })
                     }
+
+                    AdminKnapp()
 
                     Button(action: { spoerLoggUt = true }) {
                         Text(m.T("Logg ut", "Sign out")).font(.archivo(17, vekt: 800)).foregroundColor(rust)

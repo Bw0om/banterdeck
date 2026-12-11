@@ -39,6 +39,7 @@ import * as leilighet from '../../src/pages/api/leilighet';
 import * as verv from '../../src/pages/api/verv/index';
 import * as vervFullfor from '../../src/pages/api/verv/fullfor';
 import * as statistikk from '../../src/pages/api/statistikk';
+import * as adminPluss from '../../src/pages/api/admin/pluss';
 import { CORS, json, feil, kontoRute, kobleTil } from './kobling';
 import { denne } from './erstatt/vercel';
 
@@ -52,7 +53,7 @@ const MAKS_BODY = 512 * 1024;
 /** Nettsidens API-filer, på samme adresser som der */
 const RUTER: Record<string, any> = {
   rom: romNytt, tv, gjeng, 'gjeng/vis': gjengVis, 'konto/pynt': pynt, 'konto/brukernavn': brukernavn, 'konto/stokker': stokker, 'konto/data': kontodata, 'konto/samlet': kontoSamlet, 'konto/leilighet': kontoLeilighet, leilighet,
-  verv, 'verv/fullfor': vervFullfor, statistikk,
+  verv, 'verv/fullfor': vervFullfor, statistikk, 'admin/pluss': adminPluss,
   'pluss/status': plussStatus, 'pluss/gratis': plussGratis, 'pluss/kode': plussKode, 'pluss/apple': plussApple,
 };
 

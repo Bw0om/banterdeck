@@ -5,7 +5,7 @@ import { gyldigKode, rensLang } from '../../src/lib/rom';
 import { kobleTil, kontoRute, feil, type Env } from './kobling';
 import { denne } from './erstatt/vercel';
 
-const KONTO = new Set(['apple', 'meg', 'ut', 'slett']);
+const KONTO = new Set(['apple', 'meg', 'ut', 'slett', 'adminlenke']);
 /** Ord som ser ut som romkoder, men ikke er det (samme liste som i vercel.json) */
 const IKKE_KODE = new Set(['room', 'crew', 'plan', 'deck', 'plus', 'home', 'null']);
 

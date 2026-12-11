@@ -3,7 +3,7 @@
 import { rensLang } from '../../src/lib/rom';
 import { melding } from '../../src/lib/rommelding';
 import { brukRpc } from '../../src/lib/spilt';
-import { brukInnlogging } from '../../src/lib/konto';
+import { brukInnlogging, erAdminKonto } from '../../src/lib/konto';
 import { brukKodelengde } from '../../src/lib/rom';
 import { d1Rpc } from './db';
 import { verifiserApple, hentAppleNokler, appleBruker, lagOkt, innlogget, loggUt, slettKonto } from './konto';
@@ -46,6 +46,11 @@ export async function kontoRute(request: Request, env: Env, hva: string, lang: s
   }
   if (hva === 'ut' && request.method === 'POST') { await loggUt(db, request); return json({ ok: true }); }
   if (hva === 'slett' && request.method === 'POST') { await slettKonto(db, u.id); return json({ ok: true }); }
+  // Admin-knappen i appen: en egen innlogging til nettleseren, så adminsiden åpner ferdig innlogget. Tokenen ligger etter # og sendes aldri til serveren.
+  if (hva === 'adminlenke' && request.method === 'POST') {
+    if (!erAdminKonto(await skyInnlogging(env)(request))) return json({ feil: 'nei', melding: 'Denne kontoen har ikke tilgang.' }, 403);
+    return json({ lenke: 'https://www.mittvors.no/no/statistikk/#s=' + (await lagOkt(db, u.id)) });
+  }
   return json({ feil: 'finnes-ikke' }, 404);
 }
 

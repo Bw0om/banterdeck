@@ -34,6 +34,15 @@ const KEY = supabaseAnonKey();
   var lyttere = [], brukerLagret = null, oppfrisker = null, avvist = false;   // avvist: serveren sa klart nei til fornyelsen
   // Uten den gamle databasen (nettsiden hos Cloudflare) finnes bare Apple-kontoene: en gammel e-postinnlogging er over
   if (!URL_) { var gammel = les(); if (gammel && !gammel.sky) lagre(null); }
+  // Admin-knappen i appen åpner statistikksiden med innloggingen etter #. Den tas imot bare der, og fjernes fra adressen med en gang.
+  try {
+    var hm = /^#s=([A-Za-z0-9_-]{20,200})$/.exec(location.hash || '');
+    if (hm && /\/statistikk\/?$/.test(location.pathname)) {
+      history.replaceState(null, '', location.pathname + location.search);
+      localStorage.setItem(NOKKEL, JSON.stringify({ access_token: hm[1], sky: true }));
+      localStorage.removeItem(BRUKER_NOKKEL);
+    }
+  } catch (e) {}
 
   /* Appen: er nettleserlageret tømt, hentes innloggingen tilbake fra telefonens lager før noe annet spør etter den. */
   var klarLofte = Promise.resolve();

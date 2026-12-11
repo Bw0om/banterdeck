@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 import WebKit
 
 /// Kontoen i appen: innloggingen (Logg inn med Apple hos romverten på Cloudflare) og kallene som trenger den.
@@ -15,6 +16,9 @@ final class Konto {
     private(set) var token = ""
     private(set) var brukernavn = ""
     var innlogget: Bool { !token.isEmpty }
+    /// Eierens konto (id i ADMIN_BRUKERE på serveren). Serveren avgjør; appen spør én gang per innlogging.
+    private(set) var erAdmin = false
+    @ObservationIgnored private var adminSpurtFor = ""
 
     private static let oktNokkel = "CapacitorStorage.bd_session"
     private static let brukerNokkel = "CapacitorStorage.bd_bruker"
@@ -78,6 +82,25 @@ final class Konto {
         return d
     }
 
+    // MARK: Admin
+
+    /// Skal Admin-knappen vises? Spør serveren første gang, og på nytt når en annen konto logger inn.
+    func sjekkAdmin() async {
+        guard !token.isEmpty else { erAdmin = false; adminSpurtFor = ""; return }
+        guard adminSpurtFor != token else { return }
+        let t = token
+        let d = await api("api/statistikk", sporring: ["sjekk": "1"])
+        guard t == token, (d["status"] as? Int ?? 0) != 0 else { return }
+        adminSpurtFor = t
+        erAdmin = d["ok"] as? Bool ?? false
+    }
+
+    /// Adressen til adminsiden i nettleseren, ferdig innlogget (en egen innlogging, så appen forblir innlogget om du logger ut der)
+    func adminLenke() async -> URL? {
+        let d = await api("api/konto/adminlenke", erPost: true)
+        return (d["lenke"] as? String).flatMap { URL(string: $0) }
+    }
+
     // MARK: Inn og ut
 
     /// Logg inn med Apple: romverten sjekker Apples id-token og gir en innlogging. «brukernavn» er tomt for en ny konto.
@@ -126,5 +149,45 @@ final class Konto {
         guard let w = SkallViewController.delt?.spillNett else { return }
         let js = "var K = window.BDKonto; if (K && K.lagre) { K.lagre(t ? { access_token: t, sky: true } : null); if (t && K.bruker) K.bruker(true); document.dispatchEvent(new CustomEvent('bd:bruker-endret')); }"
         w.callAsyncJavaScript(js, arguments: ["t": token], in: nil, in: .page, completionHandler: nil)
+    }
+}
+
+/// «Admin» under profilen: bare eierens konto ser den. Åpner adminsiden (statistikk, hvem som har Pluss, gi Pluss, gavekoder) i nettleseren.
+struct AdminKnapp: View {
+    @State private var henter = false
+    @State private var feil = false
+
+    var body: some View {
+        let konto = Konto.delt
+        Group {
+            if konto.erAdmin {
+                Button {
+                    guard !henter else { return }
+                    henter = true; feil = false
+                    Task {
+                        let adresse = await konto.adminLenke()
+                        henter = false
+                        if let adresse { await UIApplication.shared.open(adresse) } else { feil = true }
+                    }
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "wrench.and.screwdriver.fill").font(.system(size: 15, weight: .bold))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Admin").font(.archivo(17, vekt: 800))
+                            Text(feil ? "Fikk ikke åpnet. Prøv igjen." : "Statistikk, Pluss og gavekoder").font(.archivo(13, vekt: 600)).opacity(0.65)
+                        }
+                        Spacer(minLength: 8)
+                        if henter { ProgressView() } else { Image(systemName: "arrow.up.right").font(.system(size: 14, weight: .bold)).opacity(0.5) }
+                    }
+                    .padding(.horizontal, 16).frame(minHeight: 58)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Tema.lys))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.morkBlekk, lineWidth: 3))
+                    .foregroundColor(Tema.morkBlekk)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("admin")
+            }
+        }
+        .task(id: konto.token) { await konto.sjekkAdmin() }
     }
 }
