@@ -4,8 +4,11 @@ name: iPhone-app til TestFlight
 
 # Bygges bare når du trykker «Run workflow» (Actions → iPhone-app til TestFlight). Ingenting bygges av seg selv,
 # så TestFlight ikke fylles opp. Kjør det når appen skal få med seg nye endringer.
+# Det kan også startes uten nettleser: et merke som heter testflight-… (git tag + push) starter akkurat ett bygg.
 on:
   workflow_dispatch:
+  push:
+    tags: ['testflight-*']
 
 jobs:
   bygg:
