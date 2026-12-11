@@ -81,6 +81,8 @@ export function lagLeilighet(vert, valg) {
     festSlutt: function () { if (!iFest) return; iFest = false; clearInterval(maalKlokke); kall('festSlutt', []); },
     /** Snakkeboble over en figur i festen */
     si: function (id, tekst, erMeg) { kall('festSi', [id, tekst, !!erMeg]); },
+    /** Det som skjer i leken, vist på figurene (se APP.festHend) */
+    hend: function (type, ider, tekst) { kall('festHend', [type, JSON.stringify(ider || []), tekst || '']); },
     /** Gjestens figur i startleiligheten (forsiden) */
     gjest: function (fig, nokkel, pynt) { kall('gjest', [fig ? JSON.stringify(fig) : '', nokkel || 'gjest', pynt ? JSON.stringify(pynt) : '']); },
     stopp: function () {
@@ -106,7 +108,7 @@ export function festData(d, megId, tv) {
     // Rommet bygges på nytt bare når verten har innredet om
     romV: (d.kode || '') + '|' + (rom ? sum(JSON.stringify(rom)) : '0'),
     rom: rom || {},
-    folk: (d.spillere || []).map(function (p) { return { id: p.id, navn: p.navn || '', fig: p.fig || null, nokkel: p.figur || p.id, pynt: p.pynt || null, meg: !tv && p.id === megId }; }),
+    folk: (d.spillere || []).concat(stua.sofa || []).map(function (p) { return { id: p.id, navn: p.navn || '', fig: p.fig || null, nokkel: p.figur || p.id, pynt: p.pynt || null, meg: !tv && p.id === megId }; }),
     pos: stua.lpos || {},
   };
 }

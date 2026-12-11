@@ -54,8 +54,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
   </script>
   <script>
     // Stua (src/klient/stua.js): de samme figurene som på telefonene
-    import { lagStua, figurHtml, utseende, hodeHtml, synkAnimasjoner } from '../../klient/stua.js';
-    (window as any).mvLagStua = lagStua; (window as any).mvSynk = synkAnimasjoner;
+    import { figurHtml, utseende, hodeHtml } from '../../klient/stua.js';
     // Figuren til en spiller (samme som i stua), til «kortet er til»-visningen
     (window as any).mvHodeSvg = (p: any, uttrykk?: string) => '<svg class="mv-hode" viewBox="-30 -42 60 92" aria-hidden="true">' + hodeHtml(utseende(p.figur || p.id, p.pynt, p.fig), uttrykk) + '</svg>';
     // Bare hodet (uten skuldre), i stedet for initialer – og hudfargen, til nesa i Løgnhalsen
@@ -1699,32 +1698,30 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
       return '<div class="tv-scene tv-sentrert">' + topp + '<h1>' + T('Følg med på telefonene', 'Follow along on your phones') + '</h1><div class="tv-chips">' + (d.spillere || []).map(function (p) { return '<span>' + esc(p.navn) + '</span>'; }).join('') + '</div></div>';
     }
     /* ---------- stua: de samme figurene som på telefonene, og TV-en i stua viser kortet ---------- */
-    var tvStuaEl = null, tvStua = null, tvStraffSett = null;
-    var tvUteEl = null, tvUte = null;
     document.addEventListener('mv-stua-klar', function () { if (tilstand && startet) tegn(); });
     var REAK_LYD = { '🍻': 'klirr', '😂': 'latter', '😱': 'ooh', '👏': 'applaus', '🤘': 'latter' };
     function stuaReak(liste, forrige) {
-      if (!tvStua || !forrige) return;
+      if (!tvLeil || !forrige) return;
       liste.forEach(function (r) {
         if (r.nr <= forrige || r.til) return;
         if (r.t) { tvSnakk(r.fra, r.t); return; }
-        if (r.slurk) { tvStua.straff(r.fra, 'Ikke sånt her 🍺'); spill('ooh'); return; }
-        tvStua.reaksjon(r.fra, r.e, r.b || null); if (REAK_LYD[r.e]) spill(REAK_LYD[r.e]);
+        if (r.slurk) { tvLeil.hend('straff', [r.fra], 'Ikke sånt her 🍺'); spill('ooh'); return; }
+        tvLeil.si(r.fra, r.e); if (r.b) tvLeil.hend(r.b, [r.fra]); if (REAK_LYD[r.e]) spill(REAK_LYD[r.e]);
       });
     }
     /* Snakkebobler på TV-en, med de samme små overraskelsene som på telefonene */
     function tvSnakk(fra, tekst) {
-      tvStua.personSi(fra, tekst, 20000);
+      tvLeil.si(fra, tekst);
       var t = String(tekst).toLowerCase(), alle = (tilstand.spillere || []).map(function (p) { return p.id; });
-      if (/sk[åa]l|cheers|🍻/.test(t)) { setTimeout(function () { tvStua.hendelse('drikk', alle); }, 400); spill('klirr'); }
-      else if (/disco|disko|🪩/.test(t)) { try { tvStua.disco(); } catch (e) {} }
-      else if (/❤|elsker|love|😍/.test(t)) setTimeout(function () { tvStua.reaksjon(fra, '😍', null); }, 400);
-      else if (/😂|haha|lol/.test(t)) { setTimeout(function () { tvStua.reaksjon(fra, '😂', null); }, 400); spill('latter'); }
+      if (/sk[åa]l|cheers|🍻/.test(t)) { setTimeout(function () { tvLeil.hend('skaal', alle); }, 400); spill('klirr'); }
+      else if (/❤|elsker|love|😍/.test(t)) tvLeil.hend('kyss', [fra]);
+      else if (/😂|haha|lol/.test(t)) spill('latter');
       (tilstand.spillere || []).forEach(function (p) {
-        if (p.id !== fra && p.navn && p.navn.length >= 3 && t.indexOf(p.navn.toLowerCase()) !== -1) setTimeout(function () { tvStua.reaksjon(p.id, '✨', 'vink'); }, 600);
+        if (p.id !== fra && p.navn && p.navn.length >= 3 && t.indexOf(p.navn.toLowerCase()) !== -1) setTimeout(function () { tvLeil.hend('vink', [p.id]); }, 600);
       });
     }
     /* ---------- lobbyen: vertens leilighet med alle i rommet, romkoden på avgangstavla og hvem som kom inn døra ---------- */
+    var tvHendSett = null, tvPallVist = false, tvStraffSett = null;
     var tvLeilEl = null, tvLeil = null, tvLeilSist = '', tvTavleEl = null, tvTavleKode = '', tvKjente = null, tvDorListe = [];
     /** Nye i rommet havner øverst i «kom inn døra»-lista (lyden spilles i hendelser()) */
     function tvDorSjekk(d) {
@@ -1742,6 +1739,14 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
       plass.appendChild(tvLeilEl);
       var fd = window.mvLeil.data(d, '', true), tekst = JSON.stringify(fd);
       if (tekst !== tvLeilSist) { tvLeilSist = tekst; tvLeil.fest(fd); }
+      // Det som skjer i leken, vises på figurene – og vinneren jubler når kvelden er over
+      var hn = d.stuaHend, st = d.stua || {};
+      if (hn) { if (tvHendSett === null) tvHendSett = hn.nr; else if (hn.nr > tvHendSett) { tvHendSett = hn.nr; tvLeil.hend(hn.type, hn.ider); if (hn.type === 'bom') spill('ooh'); if (hn.type === 'vinner') spill('applaus'); } }
+      if (d.ferdig && d.kaaringer && !tvPallVist) { tvPallVist = true; var kv = d.kaaringer.find(function (k) { return k.kode === 'vinner'; }) || d.kaaringer.find(function (k) { return k.kode === 'slapp'; }), kt = d.kaaringer.find(function (k) { return k.kode === 'torst'; }); if (kv) { tvLeil.hend('pall', [kv.id, kt && kt.id !== kv.id ? kt.id : '']); spill('virvel'); setTimeout(function () { spill('applaus'); }, 1500); } }
+      if (!d.ferdig) tvPallVist = false;
+      var snr = st.straff ? st.straff.nr : 0;
+      if (tvStraffSett === null) tvStraffSett = snr;
+      else if (snr > tvStraffSett) { tvStraffSett = snr; tvLeil.hend('straff', [st.straff.hvem], d.alkoholfri ? T('Straffepoeng!', 'Penalty!') : T('Skål da …', 'Fine, cheers …')); }
       // Avgangstavla: flappene blar seg på plass én gang per romkode
       var tp = document.getElementById('tvTavlePlass');
       if (tp) {
@@ -1763,50 +1768,13 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
         tvDorListe.forEach(function (x) { x.ny = false; });
       }
     }
-    var tvHendSett = null, tvPallVist = false;
-    function tegnTvStua(d) {
-      var plass = document.getElementById('tvStuaPlass'); if (!plass || !window.mvLagStua) return;
-      if (!tvStuaEl) {
-        tvStuaEl = document.createElement('div'); tvStuaEl.className = 'tv-stua';
-        tvStuaEl.innerHTML = '<svg role="img" aria-label="' + T('Stua med alle i rommet', 'The living room with everyone in the room') + '"></svg>';
-        tvStua = window.mvLagStua(tvStuaEl.querySelector('svg'), { lang: LANG, navn: true, vandre: true, kanDra: false });
-      }
-      plass.appendChild(tvStuaEl);
-      var st = d.stua || {};
-      var ute = st.ute || [], alle = (d.spillere || []).concat(st.sofa || []);
-      tvStua.tema(st.tema || 'stue');
-      tvStua.stil({ gulv: st.gulv, lys: st.lys });
-      tvStua.ekstra(st.ekstra || []);
-      tvStua.settFolk(alle.filter(function (p) { return ute.indexOf(p.id) === -1; }), st.pos);
-      // Noen ute på takterrassen? Den vises ved siden av stua
-      if (ute.length) {
-        if (!tvUteEl) {
-          tvUteEl = document.createElement('div'); tvUteEl.className = 'tv-stua tv-ute';
-          tvUteEl.innerHTML = '<svg role="img" aria-label="' + T('Takterrassen', 'The rooftop') + '"></svg>';
-          tvUte = window.mvLagStua(tvUteEl.querySelector('svg'), { lang: LANG, navn: true, vandre: true, kanDra: false }); tvUte.scene(true);
-        }
-        plass.appendChild(tvUteEl); plass.classList.add('to');
-        tvUte.settFolk(alle.filter(function (p) { return ute.indexOf(p.id) !== -1; }), st.pos);
-      } else if (tvUteEl) { tvUteEl.remove(); plass.classList.remove('to'); }
-      var s = d.spill, kt = '';
-      if (s) kt = s.kort ? (s.kort.regel ? s.kort.regel : (s.kort.t || '')) : (s.tekst || (s.offentlig && s.offentlig.tekst) || '');
-      if (kt) tvStua.tv(kt, s.navn); else tvStua.kode(kode);
-      // Det som skjer i spillet, vises på figurene – og pallen når kvelden er over
-      var hn = d.stuaHend;
-      if (hn) { if (tvHendSett === null) tvHendSett = hn.nr; else if (hn.nr > tvHendSett) { tvHendSett = hn.nr; tvStua.hendelse(hn.type, hn.ider); if (hn.type === 'bom') spill('ooh'); if (hn.type === 'vinner') spill('applaus'); } }
-      if (d.ferdig && d.kaaringer && !tvPallVist) { tvPallVist = true; var kv = d.kaaringer.find(function (k) { return k.kode === 'vinner'; }) || d.kaaringer.find(function (k) { return k.kode === 'slapp'; }), kt = d.kaaringer.find(function (k) { return k.kode === 'torst'; }); if (kv) { tvStua.pall(kv.id, kt && kt.id !== kv.id ? kt.id : null); spill('virvel'); setTimeout(function () { spill('applaus'); }, 1500); } }
-      if (!d.ferdig) tvPallVist = false;
-      var nr = st.straff ? st.straff.nr : 0;
-      if (tvStraffSett === null) tvStraffSett = nr;
-      else if (nr > tvStraffSett) { tvStraffSett = nr; tvStua.straff(st.straff.hvem, d.alkoholfri ? T('Straffepoeng!', 'Penalty!') : T('Skål da …', 'Fine, cheers …')); }
-    }
     var rofKortTid = 0, rofDempT = null;
     function tegn() {
       var d = tilstand; if (!d) return;
       tvDorSjekk(d);
       if (!startet) return tegnStart();
       var meldt = d.bors && d.bors.meldte && d.bors.meldte.length ? '<div class="tv-meldt">📣 ' + d.bors.meldte.map(function (a) { return (a.type === 'hvem' ? esc(navn(a.utfall)) + ' – ' : '') + esc(a.q); }).join(' · ') + ' <small>' + T('stem på telefonen', 'vote on your phone') + '</small></div>' : '';
-      var side = d.ferdig ? '' : (d.spill ? '<section class="tv-stua-seksjon"><div class="tv-stua-plass" id="tvStuaPlass"></div></section>' : '') + sidebar(d);
+      var side = d.ferdig ? '' : (d.spill ? '<section class="tv-stua-seksjon"><div class="tv-leil-plass" id="tvLeilPlass"></div></section>' : '') + sidebar(d);
       // Nytt kort eller nytt spørsmål? Da deles det ut på TV-en også – alle ser mot skjermen samtidig
       var sp = d.spill, nokkel = sp ? [sp.type, sp.lek, sp.pos, sp.fase, sp.tekst, sp.kort ? (sp.kort.t || '') + (sp.kort.v || '') + (sp.kort.s || '') : ''].join('|') : '';
       var nyttKort = !!(nokkel && nokkel !== sistTvKort); sistTvKort = nokkel;
@@ -1814,7 +1782,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
       rot.innerHTML = '<header class="tv-hode"><span class="tv-logo">mitt<b>vors</b></span>' + (d.gjeng ? '<span class="tv-gjeng">' + esc(d.gjeng.navn) + '</span>' : '') +
         '<span class="tv-kode">' + T('Bli med: ', 'Join: ') + '<b>' + esc(lenkeTekst()) + '</b></span></header>' +
         '<div class="tv-hoved' + (side ? '' : ' uten-side') + '"><div class="tv-scenebox">' + scene(d) + '</div>' + (side ? '<aside class="tv-side">' + side + '</aside>' : '') + '</div>' + meldt;
-      tegnTvLeil(d); tegnTvStua(d); if (window.mvSynk) window.mvSynk(document.getElementById('tvStuaPlass'));
+      tegnTvLeil(d);
       tvKbFly(kbFra); tvBenkGli(benkFra);
       if (nyttKort) { var inn = rot.querySelector('.tv-kort, .tv-sporsmal, .tv-rof-kort .rof-kort'); if (inn) inn.classList.add('kort-inn'); }
       // Ring of Fire: kortet står stort i ti sekunder, så trekker det seg tilbake – slik det forsvinner fra telefonene
@@ -2081,6 +2049,8 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
     .tv-leil{background:#FF5B1F;border:4px solid #FFF8EE;border-radius:8px;box-shadow:10px 10px 0 #FFD23F;padding:1vh 1vw;display:flex;align-items:center;justify-content:center}
     .tv-leil .leil-svg{display:block;width:100%;height:auto;max-height:74vh}
     @media (prefers-reduced-motion:reduce){.tv-tavle-kode b,.tv-dor li.ny{animation:none}}
+    .tv-side .tv-leil{box-shadow:6px 6px 0 #FFD23F;border-width:3px;padding:.4vh .4vw}
+    .tv-side .tv-leil .leil-svg{max-height:32vh}
     .tv-stua-plass.to{display:grid;grid-template-columns:1fr 1fr;gap:1vw}
     .tv-ute{background:#1C1B1F}
     .tv-stua-seksjon{padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}

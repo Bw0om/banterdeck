@@ -90,7 +90,7 @@ globalThis.APP = (() => {
             ROM[id] = { eier: '', etg: 0, navn: d.vertNavn ? `Hos ${d.vertNavn}` : 'Festen', nx: Math.min(10, Math.max(5, r.nx | 0)), ny: Math.min(10, Math.max(5, r.ny | 0)), gulv: r.gulv || ['#F6E3C3', '#EED3A8'], gulvF: r.gulvF, gulvM: r.gulvM, vegg: r.vegg || '#BFEFD8', veggM: r.veggM, dor: 1,
               vegger: (r.vegger || []).filter((w) => w.t === 'v' && vkat[w.k]), ting: (r.ting || []).filter((m) => kat[m.k]).map((m) => Object.assign(T(m.k, m.x, m.y, m.rot), m.av ? { av: m.av } : {})), gjester: [], dyr: DYRDEF[r.dyr] ? r.dyr : null, innredere: 'meg', dorL: 'apen', besok: 0, liker: 0 }; }
           if (innred) settModus(false);
-          FEST = { nokkel, vert: d.vertErMeg ? meg.id : 'p:' + d.vert, pos: {}, tv: !!d.tv };
+          FEST = { nokkel, vert: d.vertErMeg ? meg.id : 'p:' + d.vert, pos: {}, tv: !!d.tv, megId: jeg ? String(jeg.id) : '' };
           ROM[id].gjester = andre.map((p) => 'p:' + p.id); byggRom(id, !d.vertErMeg); ROM[id].gjester = [];
           FEST.vert = d.vertErMeg ? meg.id : 'p:' + d.vert; megFri = false;
           for (const f of folk) { if (f.meg) { const q = jeg && pos[jeg.id]; if (q && d.vertErMeg) { const [x, y] = ledigNaer(q[0] | 0, q[1] | 0); f.x = x; f.y = y; f.sti = []; } continue; }
@@ -111,6 +111,18 @@ globalThis.APP = (() => {
     },
     /* Noe en i festen har sagt (eller reagert med): snakkeboble over figuren. Lange setninger kortes ned. */
     festSi(id, tekst, erMeg) { if (!FEST) return; const f = erMeg ? meg : folk.find((x) => x.id === 'p:' + id), t = [...String(tekst || '').trim()]; if (f && t.length) si(f, t.length > 22 ? t.slice(0, 21).join('') + '…' : t.join('')); },
+    /* Det som skjer i leken, vist på figurene. type: drikk | bom | pekt | vinner | pall | straff, eller en gest (vink, juble, skaal, klapp, kyss).
+       ider (JSON): de det gjelder; for pall er det [vinneren, den som drakk mest]. */
+    festHend(type, idTekst, tekst) { if (!FEST) return; let ider = []; try { ider = JSON.parse(idTekst) || []; } catch (e) {}
+      const av = (id) => folk.find((x) => x.id === 'p:' + id) || (!FEST.tv && id && FEST.megId === String(id) ? meg : null), mine = ider.map(av).filter(Boolean), andre = folk.filter((f) => !mine.includes(f) && !(FEST.tv && f.meg));
+      const lenge = (f, t, sek) => { f.sier = { t, til: tid + sek }; };
+      if (type === 'drikk') mine.forEach((f) => { gjor(f, 'skaal', 3); si(f, '🍺'); });
+      else if (type === 'bom') { mine.forEach((f) => si(f, '💥')); andre.forEach((f) => si(f, '😱')); }
+      else if (type === 'pekt') mine.forEach((f) => si(f, '😳'));
+      else if (type === 'vinner') { mine.forEach((f) => { gjor(f, 'juble', 4); si(f, '🏆'); }); andre.forEach((f) => gjor(f, 'klapp', 3)); }
+      else if (type === 'pall') { const v = av(ider[0]), t = av(ider[1]); if (v) { gjor(v, 'juble', 60); lenge(v, '🏆', 60); } if (t && t !== v) lenge(t, '😵', 20); folk.filter((f) => f !== v && f !== t && !(FEST.tv && f.meg)).forEach((f) => gjor(f, 'klapp', 4)); }
+      else if (type === 'straff') mine.forEach((f) => { gjor(f, 'skaal', 3); const k = [...String(tekst || '🍺').trim()]; si(f, k.length > 22 ? k.slice(0, 21).join('') + '…' : k.join('')); });
+      else if (GESTER.some((g) => g[0] === type)) mine.forEach((f) => gjor(f, type)); },
     /* Ruta du er på vei til (eller står på) – appen sender den til de andre */
     festMaal() { if (!FEST || !meg) return ''; const s = meg.vilSete || meg.sete, t = s ? s.rute : meg.sti.length ? meg.sti[meg.sti.length - 1] : rute(meg); return JSON.stringify([t[0] | 0, t[1] | 0]); },
     /* Festen er over (eller du gikk): hjem til din egen leilighet, alene */
