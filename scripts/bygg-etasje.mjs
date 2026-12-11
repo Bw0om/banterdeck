@@ -59,7 +59,7 @@ const figurNett = (() => {
   if (fra < 0 || figStart < fra || til < 0 || s0 < 0 || s1 < s0) throw new Error('figur-ny: fant ikke figuren i prototypen');
   return ['// LAGET AV scripts/bygg-etasje.mjs fra scripts/etasje/prototype.html – ikke rediger her.', '// Den nye figuren (samme tegning som i appen), til hodene på nettsiden og TV-en.',
     linje('const B = '), linje('const F = '), linje('const mork = '), linje('const st = '), ...L.slice(fra, til + 1), linje('const HUD = '), linje('const HAARF = '), linje('const KLF = '), ...L.slice(s0, s1 + 1),
-    'export { fig, standardFig, portrettFig, FIGUR_GAMMEL_PYNT };', ''].join('\n');
+    'export { fig, standardFig, portrettFig, FIGUR_VALG };', ''].join('\n');
 })();
 writeFileSync(new URL('../src/lib/figur-ny.js', import.meta.url), figurNett);
 console.log('figur-ny.js skrevet:', Math.round(figurNett.length / 1024), 'kB');
@@ -74,7 +74,7 @@ if (process.argv.includes('--test')) {
       { const N = await import('../src/lib/figur-ny.js?' + Date.now()); let ulike = 0, n = 0;
         const figs = k(`JSON.stringify(Object.entries(GARD).flatMap(([slot, g]) => g.bryter ? [] : g.ting.map((t) => { const o = { hud: "#F2C6A0", haar: { t: "lang", f: "#E8B84A" }, over: { t: "tee", f: "#FFF8EE" }, under: { t: "shorts", f: "#1C1B1F" }, sko: { t: "sko", f: "#1C1B1F" }, hatt: { t: "ingen", f: "#FF5B1F" }, hals: { t: "ingen", f: "#D8362F" }, briller: "" }; g.sett(o, t.id); return o; })))`);
         for (const o of JSON.parse(figs)) for (const u of ['', 'oi', 'flat']) { n++; if (N.fig(N.portrettFig(o, 'x', null), 0, 0, false, 0, u ? { ut: u } : null) !== k(`APP.portrett(${JSON.stringify(JSON.stringify(o))}, 'x', '${u}')`)) ulike++; }
-        const pj = '{"fhud":"#5A3A26","fh":"#FF9CC2","ftopp":"#D8362F","haar":"hanekam","skjegg":"bart"}', gjest = k(`APP.portrett('', 'gjest', '', '${pj}')`);
+        const pj = '{"fhud":"#5A3A26","fh":"#FF9CC2","ftopp":"#D8362F","haar":"mohawk","skjegg":"bart"}', gjest = k(`APP.portrett('', 'gjest', '', '${pj}')`);
         console.log('figur-ny (nett) mot kjernen:', n, 'tegninger,', ulike, 'ulike | gjestens valg:', gjest === N.fig(N.portrettFig(null, 'gjest', JSON.parse(pj)), 0, 0, false, 0, null) && gjest.includes('#5A3A26') && gjest.includes('#FF9CC2') && gjest.includes('#D8362F') && gjest !== k("APP.portrett('', 'gjest', '')")); }
       if (process.env.PORTRETT_UT) writeFileSync(process.env.PORTRETT_UT, JSON.stringify(['spiller-a', 'spiller-b', 'vert', 'Ola', 'k3j2', 'zz9'].flatMap((n) => ['', 'oi', 'flat'].map((u) => k(`APP.portrett('', '${n}', '${u}')`))).concat(['', 'oi', 'flat'].map((u) => k(`APP.portrett('{"hud":"#8A5A3A","haar":{"t":"bolle","f":"#1C1B1F"},"over":{"t":"topp","f":"#FFD23F"},"briller":"briller","hatt":{"t":"krone","f":"#F2B92C"},"skjegg":"full"}', 'x', '${u}')`))))); }
     console.log('EKTE: rom', k('Object.keys(ROM).join()'), '|', b.ti, '| figurer', b.d.filter((d) => d[2].startsWith('f:')).length, '| møbler', k('ROM[MITT].ting.map((m) => m.k).join()'), '| står lovlig:', k("(() => { const c = ROM[MITT], alle = c.ting; let ok = true; alle.forEach((m, i) => { c.ting = alle.filter((x) => x !== m); beregn(); if (!passer(m)) ok = false; }); c.ting = alle; beregn(); return ok; })()"));

@@ -2,10 +2,10 @@
 // Ligger i en egen fil i stedet for inne i HTML-en: nettleseren og service workeren lagrer den, de to
 // språkversjonene deler den, og telefonen slipper å tolke 200 kB JavaScript på nytt hver gang rommet åpnes.
 // Startes fra Rom.astro ved hver sidevisning (astro:page-load), med lekenavnene og språket som argumenter.
-import { lagStua, figurHtml, utseende, PYNT_SVG, BEVEG_SVG, hodeHtml, synkAnimasjoner } from './stua.js';
-import { lagFigurVelger, FV_FRISYRER, fvSynlig, FV_NAVN, FV_FARGENAVN, FV_SKJEGGNAVN, FV_FRISYRENAVN, FV_BOKS } from './figurvelger.js';
+import { lagStua, figurHtml, utseende, hodeHtml, synkAnimasjoner } from './stua.js';
+import { lagFigurVelger, FV_FRISYRER, FV_SKJEGG, FV_FARGER, FV_NAVN, FV_FARGENAVN, FV_SKJEGGNAVN, FV_FRISYRENAVN } from './figurvelger.js';
 import { klistremerke } from '../lib/klistremerker';
-import { TEMAER, temaLov, pyntNavn, PYNT, EKSTRA, sesong, STIL, STIL_PLUSS, SKJEGG, FARGER, FARGBAR, synligPynt } from '../lib/pynt.js';
+import { TEMAER, temaLov, EKSTRA, sesong, STIL, STIL_PLUSS } from '../lib/pynt.js';
 
 export function startRom(LEKNAVN, LANG) {
   // Språk: samme kode for /no/rom og /room. T('norsk', 'English') velger tekst.
@@ -671,7 +671,7 @@ export function startRom(LEKNAVN, LANG) {
       .then(function (d) {
         if (!d._ok) return { feil: d.melding || T('Det gikk ikke. Prøv igjen.', 'That didn’t work. Try again.'), kode: d.feil || '' };
         kode = d.kode; meg = { id: d.id, pollett: d.pollett }; skriv('bd_rom_' + kode, meg); settAdresse(kode);
-        versjon = 0; hent();
+        versjon = 0; hent(); gjestFigurInn();
         return { ok: true, kode: d.kode };
       }, function () { return { feil: T('Fikk ikke kontakt. Prøv igjen.', 'Couldn’t connect. Try again.') }; });
   }
@@ -742,7 +742,7 @@ export function startRom(LEKNAVN, LANG) {
       skriv('bd_mittnavn', n);
       if (alder) { try { localStorage.setItem('la_age_ok', '1'); } catch (x) {} }
       return api('POST', romSti(k), { handling: 'bli-med', navn: n, lang: LANG }).then(function (d) {
-        kode = k; meg = { id: d.id, pollett: d.pollett }; skriv('bd_rom_' + kode, meg); settAdresse(kode); ta(d); planlegg();
+        kode = k; meg = { id: d.id, pollett: d.pollett }; skriv('bd_rom_' + kode, meg); settAdresse(kode); ta(d); planlegg(); gjestFigurInn();
         return { ok: true, kode: k };
       }, function (err) { return { feil: err.message }; });
     }
@@ -754,7 +754,7 @@ export function startRom(LEKNAVN, LANG) {
       if (alder) { try { localStorage.setItem('la_age_ok', '1'); } catch (x) {} }
       return api('POST', romSti(''), { navn: n, lek: onsketLek, modus: onsketModus, lang: LANG }).then(function (d) {
         kode = d.kode; meg = { id: d.id, pollett: d.pollett }; skriv('bd_rom_' + kode, meg); settAdresse(kode);
-        versjon = 0; hent();
+        versjon = 0; hent(); gjestFigurInn();
         return { ok: true, kode: d.kode };
       }, function (err) { return { feil: err.message }; });
     }
@@ -1328,6 +1328,12 @@ export function startRom(LEKNAVN, LANG) {
   /* Figuren endres i stua med en gang du trykker. Lagringen (kontoen, så rommet) går i bakgrunnen som før.
      Til serveren har bekreftet, tegnes figuren din med det du nettopp valgte, så en henting i mellomtiden ikke tar valget tilbake. */
   var pyntLokal = null, pyntLagreT = null;
+  /** Gjest som har valgt frisyre og farger før: ta dem med inn i det nye rommet */
+  function gjestFigurInn() {
+    if (innlogget()) return;
+    var v = null; try { v = JSON.parse(localStorage.getItem('bd_figur') || 'null'); } catch (x) {}
+    if (v && typeof v === 'object') gjorAlltid({ handling: 'min-pynt', pynt: v });
+  }
   function lagrePynt(valgt) {
     var ren = {}; Object.keys(valgt || {}).forEach(function (k) { if (valgt[k] != null) ren[k] = valgt[k]; });
     pyntLokal = ren;
@@ -1337,6 +1343,8 @@ export function startRom(LEKNAVN, LANG) {
       var denne = pyntLokal;
       function ferdig() { if (pyntLokal === denne) pyntLokal = null; }
       function feil() { ferdig(); toast(T('Fikk ikke lagret. Prøv igjen.', 'Could not save. Try again.')); if (meg && tilstand) tegnStua(tilstand.spill); }
+      // Uten konto: valget huskes på telefonen og sendes til rommet (serveren renser det)
+      if (!innlogget()) { try { localStorage.setItem('bd_figur', JSON.stringify(denne)); } catch (x) {} gjorAlltid({ handling: 'min-pynt', pynt: denne }); ko = ko.then(ferdig); return; }
       kontoApi('/api/konto/pynt', { method: 'POST', body: JSON.stringify({ valgt: denne }) }).then(function (r) {
         if (!r.ok) return feil();
         gjorAlltid({ handling: 'min-pynt' }); ko = ko.then(ferdig);
@@ -1354,31 +1362,22 @@ export function startRom(LEKNAVN, LANG) {
       return fvSt;
     }).catch(function () { return fvSt; });
   }
+  // Appens gamle «Figuren din»-ark (FigurArk.swift) bruker dette til det er byttet ut: bare frisyre, skjegg og farger
   function fvData() {
     return fvStart().then(function (st) {
-      var har = {}; st.laast.forEach(function (id) { har[id] = true; });
-      var p = utseende(st.nokkel, st.valgt), ses = sesong(), L = EN ? 1 : 0, jobber = [];
-      var ting = synligPynt(st.laast).filter(fvSynlig).map(function (x) {
-        var svg = x.slot === 'beveg' ? BEVEG_SVG[x.id] || '' : PYNT_SVG[x.id] || '';
-        if (x.slot === 'hode' && st.valgt.fhode && FARGBAR[x.id]) svg = svg.split(FARGBAR[x.id]).join(st.valgt.fhode);
-        var t = { id: x.id, slot: x.slot, navn: x.navn[L], kan: st.inne && !!har[x.id] && (!x.sesong || x.sesong === ses), har: !!har[x.id], laas: !har[x.id] ? x.laas[L] : T('Kommer tilbake i sesongen', 'Back in season'), png: '' };
-        jobber.push(svgTilPng(svg, FV_BOKS[x.slot], 120).then(function (b) { t.png = b; }));
-        return t;
-      });
-      var frisyrer = FV_FRISYRER.map(function (f) { var t = { id: f, navn: (FV_FRISYRENAVN[f] || [f, f])[L], png: '' }; jobber.push(svgTilPng(FIGUR_RO + figurHtml(Object.assign({}, p, { haar: f }), {}), '-24 -84 48 44', 120).then(function (b) { t.png = b; })); return t; });
-      var skjegg = SKJEGG.map(function (k) { var t = { id: k, navn: FV_SKJEGGNAVN[k][L], png: '' }; jobber.push(svgTilPng(FIGUR_RO + figurHtml(Object.assign({}, p, { skjegg: k === 'ingen' ? null : k }), {}), '-24 -84 48 50', 120).then(function (b) { t.png = b; })); return t; });
+      var p = utseende(st.nokkel, st.valgt), f = p.ny, L = EN ? 1 : 0, jobber = [];
+      var bilde = function (x, boks) { var t = { png: '' }; jobber.push(svgTilPng(FIGUR_RO + figurHtml(utseende(st.nokkel, Object.assign({}, st.valgt, x))), boks, 120).then(function (b) { t.png = b; })); return t; };
+      var frisyrer = FV_FRISYRER.map(function (id) { return Object.assign(bilde({ haar: id }, '-24 -90 48 46'), { id: id, navn: (FV_FRISYRENAVN[id] || [id, id])[L] }); });
+      var skjegg = FV_SKJEGG.map(function (id) { return Object.assign(bilde({ skjegg: id }, '-24 -84 48 44'), { id: id, navn: (FV_SKJEGGNAVN[id] || [id, id])[L] }); });
       return Promise.all(jobber).then(function () {
         var fn = {}; Object.keys(FV_FARGENAVN).forEach(function (k) { fn[k] = FV_FARGENAVN[k][L]; });
         var valgt = {}; Object.keys(st.valgt).forEach(function (k) { if (st.valgt[k] != null && typeof st.valgt[k] !== 'object') valgt[k] = String(st.valgt[k]); });
-        return { inne: st.inne, kvelder: st.kvelder, valgt: valgt, naa: { haar: p.haar || '', h: p.h || '', hud: p.hud || '', topp: p.topp || '', skjegg: p.skjegg || 'ingen' },
-          slots: ['hode', 'deg', 'ansikt', 'bryst', 'venn', 'beveg'].map(function (s) { return { id: s, navn: FV_NAVN[EN ? 'en' : 'no'][s] }; }),
-          ting: ting, frisyrer: frisyrer, skjegg: skjegg, farger: FARGER, fargenavn: fn, fargbar: FARGBAR, konto: RUTE.konto + '#signin',
-          tekst: { tittel: T('Figuren din', 'Your figure'), ingenting: T('Ingenting', 'Nothing'), frisyre: T('Frisyre', 'Hairstyle'), skjegg: T('Skjegg', 'Beard'), av: T('av', 'of'), laastOpp: T('låst opp', 'unlocked'),
-            laasOpp: T('Lås opp', 'Unlock'), laasOppTekst: T('Alt er gratis. Spill kvelder, vinn kåringer og ta det på her.', 'Everything is free. Play nights, win awards and wear it here.'),
-            altLaastOpp: T('Du har låst opp alt. Imponerende.', 'You’ve unlocked everything. Impressive.'), seLaas: T('Se hva du kan låse opp', 'See what you can unlock'),
-            kveld: T('kveld spilt', 'night played'), kvelder: T('kvelder spilt', 'nights played'), laast: T('låst', 'locked'), loggInn: T('Logg inn', 'Sign in'), nyKonto: T('Ny konto', 'New account'),
-            beveg: T('Trykk på deg selv i stua, så gjør figuren bevegelsen – hos alle.', 'Tap yourself in the living room and your figure does the move – for everyone.'),
-            gjest: T('Logg inn for å låse opp og ta på ting.', 'Sign in to unlock and wear things.') } };
+        return { inne: st.inne, kvelder: 0, valgt: valgt, naa: { haar: (f.haar && f.haar.t) || 'ingen', h: (f.haar && f.haar.f) || '', hud: f.hud || '', topp: (f.over && f.over.f) || '', skjegg: f.skjegg || 'ingen' },
+          slots: [{ id: 'deg', navn: FV_NAVN[EN ? 'en' : 'no'].deg }, { id: 'bryst', navn: FV_NAVN[EN ? 'en' : 'no'].genser }],
+          ting: [], frisyrer: frisyrer, skjegg: skjegg, farger: FV_FARGER, fargenavn: fn, fargbar: {}, konto: RUTE.konto + '#signin',
+          tekst: { tittel: T('Figuren din', 'Your figure'), ingenting: T('Ingenting', 'Nothing'), frisyre: T('Frisyre', 'Hairstyle'), skjegg: T('Skjegg', 'Beard'), av: T('av', 'of'), laastOpp: '',
+            laasOpp: '', laasOppTekst: '', altLaastOpp: '', seLaas: '', kveld: '', kvelder: '', laast: '', loggInn: T('Logg inn', 'Sign in'), nyKonto: T('Ny konto', 'New account'), beveg: '',
+            gjest: T('Klær, hatter og kjæledyr kjøper du med vorskroner i leiligheten din.', 'Clothes, hats and pets are bought with vorskroner in your apartment.') } };
       });
     });
   }
@@ -6610,19 +6609,9 @@ export function startRom(LEKNAVN, LANG) {
     return T('Du tjente ' + n + ' vorskroner i kveld.', 'You earned ' + n + ' vorskroner tonight.') + ' ' + (iAppen ? T('Bruk dem på leiligheten din.', 'Spend them on your apartment.') : T('Bruk dem på leiligheten din i appen.', 'Spend them on your apartment in the app.'));
   }
   function kronerBoks() { var t = kronerTekst(false); return t ? '<div class="rom-nypynt"><b>' + esc(t) + '</b></div>' : ''; }
-  /** Nytt i garderoben etter kvelden – eller et lite dytt om å lage bruker, så pynten kan samles på. */
-  function nyPyntBoks() {
-    var meg2 = (tilstand.spillere || []).find(function (p) { return p.id === tilstand.meg; });
-    if (tilstand.nyPynt && tilstand.nyPynt.length) {
-      return '<div class="rom-nypynt">' + klistremerke('gnist', 'rom-inline-merke') + '<b>' + T('Nytt i garderoben: ', 'New in your wardrobe: ') + esc(tilstand.nyPynt.map(function (id) { return pyntNavn(id, EN ? 'en' : 'no'); }).join(', ')) + '</b>' +
-        '<button class="btn small gold" type="button" data-g="figur-ark">' + T('Ta det på nå', 'Put it on now') + '</button></div>';
-    }
-    if (meg2 && !meg2.bruker) return '<p class="rom-nypynt-dytt">' + T('Med en bruker låser du opp luer, briller og kjæledyr til figuren din når du spiller. Alt er gratis.', 'With an account you unlock hats, glasses and pets for your figure as you play. All free.') + ' <a href="' + RUTE.konto + '">' + T('Lag bruker', 'Create an account') + '</a></p>';
-    return '';
-  }
   function oppsummering() {
     var t = kveldsTall();
-    return kveldVinnerBoks() + kronerBoks() + nyPyntBoks() + '<div class="kveld-sum"><p class="rom-etikett">' + T('Kvelden er over', 'The night is over') + '</p><h2 class="rom-h2" style="margin-top:0">' + T('Kveldens oppsummering', 'Tonight\'s recap') + '</h2>' +
+    return kveldVinnerBoks() + kronerBoks() + '<div class="kveld-sum"><p class="rom-etikett">' + T('Kvelden er over', 'The night is over') + '</p><h2 class="rom-h2" style="margin-top:0">' + T('Kveldens oppsummering', 'Tonight\'s recap') + '</h2>' +
       '<div class="stat-tall"><div><b>' + t.sumSlurker + '</b><span>' + T('slurker til sammen', 'sips in total') + '</span></div><div><b>' + t.leker.length + '</b><span>' + T('leker spilt', 'games played') + '</span></div>' +
       '<div><b>' + t.sumSendt + '</b><span>' + T('🍺 sendt', '🍺 sent') + '</span></div><div><b>' + (t.minutter >= 60 ? Math.floor(t.minutter / 60) + T('t ', 'h ') + (t.minutter % 60) + 'm' : t.minutter + ' min') + '</b><span>' + T('i rommet', 'in the room') + '</span></div></div>' +
       (t.kaaring.length ? '<div class="rom-kaaring">' + t.kaaring.map(function (x) { return '<div><span>' + x.ikon + '</span><small>' + esc(x.tittel) + '</small><b>' + esc(x.navn) + ' · ' + esc(x.tall) + '</b></div>'; }).join('') + '</div>' : '') +
@@ -6671,8 +6660,7 @@ export function startRom(LEKNAVN, LANG) {
     } else if (tilstand.kveld) d.ingenPoeng = T('Ingen fikk kveldspoeng i kveld.', 'Nobody got night points tonight.');
     var meg2 = (tilstand.spillere || []).find(function (p) { return p.id === meg; });
     d.kroner = kronerTekst(true);
-    if (tilstand.nyPynt && tilstand.nyPynt.length) { d.pynt = T('Nytt i garderoben: ', 'New in your wardrobe: ') + tilstand.nyPynt.map(function (id) { return pyntNavn(id, EN ? 'en' : 'no'); }).join(', '); d.pyntKnapp = T('Ta det på nå', 'Put it on now'); }
-    else if (meg2 && !meg2.bruker) { d.pyntDytt = T('Med en bruker låser du opp luer, briller og kjæledyr til figuren din når du spiller. Alt er gratis.', 'With an account you unlock hats, glasses and pets for your figure as you play. All free.'); d.pyntLenkeTekst = T('Lag bruker', 'Create an account'); d.pyntLenke = RUTE.konto; }
+    if (meg2 && !meg2.bruker) { d.pyntDytt = T('Med en bruker tjener du vorskroner hver kveld og kler på figuren din i leiligheten.', 'With an account you earn vorskroner every night and dress your figure in your apartment.'); d.pyntLenkeTekst = T('Lag bruker', 'Create an account'); d.pyntLenke = RUTE.konto; }
     if (g) { d.gjengTekst = T('🏆 Kvelden er lagret i sesongtabellen til ', '🏆 Tonight is saved in the season table for ') + g.navn + '.'; d.gjengLenke = RUTE.gjeng + '?k=' + g.kode; }
     else if (erVert()) d.lagGjeng = { tekst: T('Spiller dere ofte sammen? Lag en fast gjeng, så samles poengene fra kveld til kveld.', 'Play together often? Make a crew and your points add up night after night.'), knapp: T('Lag en fast gjeng', 'Make a crew'), lenke: RUTE.gjeng };
     return Promise.all(jobber).then(function () { return d; });
@@ -7144,7 +7132,7 @@ export function startRom(LEKNAVN, LANG) {
         onSlipp: function (id, x, y) { gjorAlltid({ handling: 'stua-flytt', hvem: id, x: x, y: y }); },
         onFerdig: function () { if (stuaVentTegn) { stuaVentTegn = false; tegn(); } },
         // Trykk på deg selv: figuren gjør «din» bevegelse (vink er gratis). Arket åpnes fra lenka under stua.
-        onTrykk: function (id) { if (id === meg.id) { var b = (pyntLokal || megSpiller().pynt || {}).beveg || 'vink'; gjorAlltid({ handling: 'beveg', b: b }); } },
+        onTrykk: function (id) { if (id === meg.id) { gjorAlltid({ handling: 'beveg', b: 'vink' }); } },
         onDor: dorArk,
       });
       stuaEl.appendChild(Object.assign(document.createElement('p'), { className: 'rom-stua-tips' }));

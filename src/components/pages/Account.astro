@@ -2,7 +2,6 @@
 import Base from '../../layouts/Base.astro';
 import { supabaseUrl, supabaseAnonKey } from '../../config';
 import { ui, type Lang } from '../../lib/i18n';
-import { PYNT } from '../../lib/pynt.js';
 import '../../styles/profil.css';
 /** Farger og ideKnapper til egne kortstokker */
 const STOKK_FARGER = ['#FF9CC2', '#FFD23F', '#63E2A8', '#5A8DEE', '#FF5B1F'];
@@ -329,13 +328,13 @@ const T = no ? {
 
       <script>
         // Figuren tegnes med de samme delene som i stua
-        import { figurHtml, utseende, PYNT_SVG } from '../../klient/stua.js';
+        import { figurHtml, utseende } from '../../klient/stua.js';
         import { figurNokkel } from '../../lib/pynt.js';
         import { lagFigurVelger } from '../../klient/figurvelger.js';
-        (window as any).mvFigur = figurHtml; (window as any).mvUtseende = utseende; (window as any).mvFigurNokkel = figurNokkel; (window as any).mvPyntSvg = PYNT_SVG; (window as any).mvFigurVelger = lagFigurVelger;
+        (window as any).mvFigur = figurHtml; (window as any).mvUtseende = utseende; (window as any).mvFigurNokkel = figurNokkel; (window as any).mvFigurVelger = lagFigurVelger;
         document.dispatchEvent(new CustomEvent('mv-figur-klar'));
       </script>
-      <script is:inline data-astro-rerun define:vars={{ LANG: lang, PYNT, T: {
+      <script is:inline data-astro-rerun define:vars={{ LANG: lang, T: {
         linkSent: L.linkSent, syncing: L.syncing, synced: L.synced, none: L.noLines,
         del: L.delete, generic: L.errGeneric, copyHint: L.copyHint, linkBad: L.linkBad, ...T } }}>
       (function () {
@@ -764,14 +763,13 @@ const T = no ? {
           el.innerHTML += ' · <a href="' + (LANG === 'no' ? '/no/kvittering?ref=' : '/receipt?ref=') + encodeURIComponent(l[0]) + '">' + (LANG === 'no' ? 'Kvittering' : 'Receipt') + '</a>';
         }
 
-        /* ---------- Figuren din: pynt du har låst opp, og hva du har på deg ---------- */
+        /* ---------- Figuren din: frisyre, skjegg og farger (klær og resten ligger i leiligheten i appen) ---------- */
         var figur = { laast: [], valgt: {}, kvelder: 0, sesong: null }, figurTimer = null, velger = null;
         function tegnFigur() {
           meldDeg();
           if (!window.mvFigur || !bruker) return;
           $('figurNavn').textContent = bruker.brukernavn || (EN ? 'You' : 'Du');
-          var n = figur.laast.length;
-          $('figurTekst').textContent = figur.kvelder + (figur.kvelder === 1 ? (EN ? ' night' : ' kveld') : (EN ? ' nights' : ' kvelder')) + ' · ' + n + (EN ? ' of ' : ' av ') + PYNT.filter(function (p) { return !p.eier || figur.laast.indexOf(p.id) !== -1; }).length + (EN ? ' unlocked' : ' låst opp');
+          $('figurTekst').textContent = figur.kvelder + (figur.kvelder === 1 ? (EN ? ' night' : ' kveld') : (EN ? ' nights' : ' kvelder'));
         }
         function lagreFigur(valgt) {
           figur.valgt = valgt; tegnFigur();

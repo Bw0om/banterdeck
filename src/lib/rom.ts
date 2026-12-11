@@ -412,7 +412,7 @@ export function visning(data: any, versjon: number, meg: any, sprak: Lang | stri
     spill: lok(spill, lang),
     hendelse: hd ? { nr: hd.nr, tekst: lang === 'en' && hd.en ? hd.en : tr(hd.tekst, lang) } : null,
     nr: data.nr, reak: data.reak || [], stuaHend: data.stuaHend || null, utdeling: data.utdeling || null, utdelinger: data.utdelinger || [], valgt: data.valgt || null, naa: Date.now(), hjul: data.hjul ? hjulVisning(data, lang) : null,
-    stua: stuaVisning(data, meg), tvEkstra: null, nyPynt: meg && data.nyPynt ? data.nyPynt[meg.id] || null : null, kroner: meg && data.kroner ? data.kroner[meg.id] || 0 : 0,
+    stua: stuaVisning(data, meg), tvEkstra: null, kroner: meg && data.kroner ? data.kroner[meg.id] || 0 : 0,
     hjulListe: data.hjulListe || (lang === 'en' ? HJUL_STANDARD_EN : HJUL_STANDARD), oppdrag: lok(oppdragVisning(data, meg), lang), bors: lok(borsVisning(data, meg), lang), pluss: data.pluss && data.pluss.til > Date.now() ? { til: data.pluss.til } : null, gratisPlasser: GRATIS_PLASSER, fullForsok: data.fullForsok || null, laget: data.laget, ferdig: data.ferdig || null, historikk: lok(data.historikk || [], lang),
     alkoholfri: !!data.alkoholfri, gjeng: data.gjeng ? { navn: data.gjeng.navn, kode: data.gjeng.kode, kveld: !!data.gjengKveld, regler: data.gjeng.regler || [] } : null,
     kveld: lok(kveldVisning(data), lang), plan: data.plan || null,
@@ -1428,6 +1428,7 @@ function handlingInne(data: any, meg: any, h: any) {
     case 'min-pynt': {
       // Figuren min: det kontoen har på seg (API-ruta har hentet og renset det)
       if (h._pynt) meg.pynt = h._pynt;
+      else if (!meg.konto && !meg.bruker && h.pynt) meg.pynt = rensPynt(h.pynt);   // gjest: frisyre, skjegg og farger
       if (h._fig) meg.fig = h._fig;
       if (h._bruker) meg.bruker = h._bruker;
       if (h._kvelder != null) { meg.kvelder = h._kvelder; meg.laast = h._laast || []; }
@@ -1519,9 +1520,9 @@ function handlingInne(data: any, meg: any, h: any) {
         if (!REAKSJONER.includes(h.e)) return { feil: 'ukjent' };
         reak.e = h.e;
       } else if (h.handling === 'beveg') {
-        // «Din» bevegelse: den du har valgt på kontoen (vink er gratis for alle)
-        const b = String(h.b || ''); const min = (meg.pynt && meg.pynt.beveg) || BEVEG_GRATIS;
-        if (b !== min && b !== BEVEG_GRATIS) return { feil: 'ukjent' };
+        // Trykk på deg selv i stua: figuren vinker
+        const b = String(h.b || '');
+        if (b !== BEVEG_GRATIS) return { feil: 'ukjent' };
         reak.e = '✨'; reak.b = b;
       } else if (h.handling === 'si') {
         // Snakkeboble over figuren i stua – hos alle, og på TV-en

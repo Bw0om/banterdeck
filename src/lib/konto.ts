@@ -1,7 +1,6 @@
 // Felles for kontoene på serveren. Service-nøkkelen brukes bare til databasefunksjonene (rpc),
 // mens selve innloggingen går mot Supabase Auth med den offentlige anon-nøkkelen.
 import { supabaseServer } from './spilt';
-import { PYNT } from './pynt.js';
 import { supabaseAnonKey } from '../config';
 
 export const json = (d: any, status = 200) =>
@@ -67,7 +66,6 @@ async function epostFor(userId: string) {
     return e;
   } catch { return ''; }
 }
-const ALT_VANLIG: string[] = (PYNT as any[]).filter((p) => !p.eier).map((p) => p.id);
 const navnSvar = new Map<string, string>();
 async function brukernavnFor(userId: string) {
   if (navnSvar.has(userId)) return navnSvar.get(userId)!;
@@ -91,7 +89,7 @@ export async function eksklusivFor(userId: string) {
     if (faste.length) ja = faste.includes(userId);
     else if (e.epost) { if (epost === null) epost = await epostFor(userId); ja = !!epost && epost === e.epost; }
     else { if (navn === null) navn = await brukernavnFor(userId); ja = navn === e.navn; }
-    if (ja) { ut.push(...e.ting); if (e.alt) ut.push(...ALT_VANLIG); }
+    if (ja) ut.push(...e.ting);
   }
   return ut;
 }

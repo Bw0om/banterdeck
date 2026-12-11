@@ -3,28 +3,17 @@
 import { kaaringer, hentRom, endreRom, handling, varsle, kveldForGjeng } from './rom';
 import { rpc } from './spilt';
 import { etterpaa } from './etterpaa';
-import { laasOppForKveld } from './pynt.js';
 import { kveldInn } from './lovbok';
 import { nyLeilighet, KRONER } from './leilighet.js';
 
-/** Etter kvelden: tell kvelden på hver konto, og lås opp pynt etter kåringene. Det nye vises i oppsummeringen. */
+/** Etter kvelden: tell kvelden på hver konto (stua låser opp ting for verten etter antall kvelder). */
 export async function delUtPynt(kode: string, data: any) {
   try {
     const med = data.spillere.filter((p: any) => p.konto || p.bruker).map((p: any) => ({ id: p.id, konto: p.konto || p.bruker }));
     const kvelder: Record<string, number> = {};
     for (const p of med) { try { kvelder[p.konto] = Number(await rpc('kveld_tell', { p_user: p.konto })) || 0; } catch { kvelder[p.konto] = 0; } }
-    const ka = kaaringer(data).filter((k: any) => k.kode && k.id).map((k: any) => ({ kode: k.kode, id: k.id }));
-    const nye = laasOppForKveld({ kaaringer: ka, spillere: med, kvelder, gjengKveld: !!data.gjengKveld, naa: Date.now() });
-    const nyPynt: Record<string, string[]> = {};
-    for (const p of med) {
-      const ider = nye[p.konto] || []; if (!ider.length) continue;
-      const fikk: any = await rpc('pynt_laas_opp', { p_user: p.konto, p_ider: ider });
-      if (Array.isArray(fikk) && fikk.length) nyPynt[p.id] = fikk;
-    }
-    const nytt = Object.keys(nyPynt).length > 0;
-    const r: any = await endreRom(kode, (d) => { d.pyntDelt = true; if (nytt) d.nyPynt = nyPynt; return { ok: true }; });
-    if (!r.feil && nytt) await varsle(kode, r.versjon);
-  } catch (e) { console.warn('Pynt ble ikke delt ut:', (e as Error).message); }
+    await endreRom(kode, (d) => { d.pyntDelt = true; return { ok: true }; });
+  } catch (e) { console.warn('Kvelden ble ikke telt:', (e as Error).message); }
 }
 
 /** Har noen med konto spilt leker de ikke har fått vorskroner for ennå? (Billig sjekk før delUtKroner.) */
