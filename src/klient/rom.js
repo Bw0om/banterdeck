@@ -3,6 +3,7 @@
 // språkversjonene deler den, og telefonen slipper å tolke 200 kB JavaScript på nytt hver gang rommet åpnes.
 // Startes fra Rom.astro ved hver sidevisning (astro:page-load), med lekenavnene og språket som argumenter.
 import { lagStua, figurHtml, utseende, hodeHtml, synkAnimasjoner } from './stua.js';
+import { lagLeilighet, festData } from './leilighet.js';
 import { lagFigurVelger } from './figurvelger.js';
 import { klistremerke } from '../lib/klistremerker';
 import { TEMAER, temaLov, EKSTRA, sesong, STIL, STIL_PLUSS } from '../lib/pynt.js';
@@ -687,6 +688,8 @@ export function startRom(LEKNAVN, LANG) {
       '<h1 class="rom-h1">' + (medKode ? T('Bli med i rom ', 'Join room ') + esc(kode) : ln ? T(esc(ln) + ' fra hver sin telefon', 'Play ' + esc(ln) + ' on your phones') : T('Spill sammen', 'Play together')) + '</h1>' +
       (medKode ? '<div class="rom-kikk" id="romKikk" aria-live="polite"><p class="lead">' + T('Skriv navnet ditt, så er du med.', 'Enter your name and you’re in.') + '</p></div>'
         : '') +
+      // Gjester på nett: en ferdig innredet leilighet med figuren din. Innredning og egne ting finnes i appen.
+      (medKode || erApp || harSkall() ? '' : '<div class="rom-leil-plass" id="romStartLeil"></div>') +
       (erApp ? '' : '<p class="small">' + sprakLenke() + '</p>') +   // i appen byttes språk under Deg
       (melding ? '<p class="rom-feil" role="alert">' + esc(melding) + '</p>' : '') +
       fortsettBanner() + gjengStartBoks() +
@@ -712,6 +715,16 @@ export function startRom(LEKNAVN, LANG) {
       // Swift-skallet: forsiden er native (StartSkjerm.swift) med nettsidens demo-stue i et hull – gjestene går inn døra for hver bokstav
       (harSkall() ? '<div class="rom-stua-plass start-stua" id="romStartStua"><div class="rom-stua"><svg role="img" aria-hidden="true"></svg>' +
         '<span class="rom-stua-hint" aria-hidden="true">' + T('Dra i folka', 'Drag the people') + '</span></div></div>' : '');
+    var startLeilPlass = root.querySelector('#romStartLeil');
+    if (startLeilPlass) {
+      if (!startLeil) {
+        startLeilEl = document.createElement('div'); startLeilEl.className = 'rom-leil';
+        startLeil = lagLeilighet(startLeilEl, { merkelapp: T('Leiligheten din. Trykk på gulvet for å gå dit.', 'Your apartment. Tap the floor to walk there.') });
+        var egen = null; try { egen = JSON.parse(localStorage.getItem('bd_figur') || 'null'); } catch (x) {}
+        startLeil.gjest(null, navn || 'gjest', egen);
+      }
+      startLeilPlass.appendChild(startLeilEl);
+    }
     var startStua = null, startSvg = root.querySelector('#romStartStua svg');
     if (startSvg) {
       startStua = lagStua(startSvg, { demo: true, lang: EN ? 'en' : 'no' });
@@ -5066,8 +5079,9 @@ export function startRom(LEKNAVN, LANG) {
       document.body.appendChild(el);
       setTimeout(function () { el.remove(); }, 2600);
       // Figuren i stua gjør det samme – hos alle
-      if (r.t) { if (stua) stuaSnakk(stua, r.fra, r.t); el.remove(); return; }
+      if (r.t) { leilSi(r.fra, r.t); if (stua) stuaSnakk(stua, r.fra, r.t); el.remove(); return; }
       if (r.slurk) { if (stua) stua.straff(r.fra, T('Ikke sånt her 🍺', 'Not here 🍺')); if (r.fra === tilstand.meg) { spillLyd('womp'); toast(T('Sånt sier vi ikke her. Det kostet en slurk 🍺', 'We don’t say that here. That cost you a sip 🍺')); } return; }
+      if (!r.til) leilSi(r.fra, r.e);
       if (stua && !r.til) stua.reaksjon(r.fra, r.e, r.b || null);
       if (!(r.til && r.til === tilstand.meg) && r.fra !== tilstand.meg) spillLyd('pop');
       if (r.til && r.til === tilstand.meg) {
@@ -7065,10 +7079,35 @@ export function startRom(LEKNAVN, LANG) {
   var STUA_PLASS = '<div class="rom-stua-plass" id="romStuaPlass"></div>';
   function settRot(html) {
     var plassEl = document.getElementById('romStuaPlass'), i = html.indexOf(STUA_PLASS);
-    if (!plassEl || plassEl.parentNode !== root || i === -1 || !stuaEl || stuaEl.parentNode !== plassEl) { root.innerHTML = html; return; }
+    var bor = (stuaEl && stuaEl.parentNode === plassEl) || (leilEl && leilEl.parentNode === plassEl);
+    if (!plassEl || plassEl.parentNode !== root || i === -1 || !bor) { root.innerHTML = html; return; }
     Array.prototype.slice.call(root.childNodes).forEach(function (n) { if (n !== plassEl) root.removeChild(n); });
     plassEl.insertAdjacentHTML('beforebegin', html.slice(0, i));
     plassEl.insertAdjacentHTML('afterend', html.slice(i + STUA_PLASS.length));
+  }
+  /* Lobbyen: festen foregår hjemme hos verten, i samme leilighet som appen viser (src/klient/leilighet.js). */
+  var leilEl = null, leil = null, leilSist = '', startLeil = null, startLeilEl = null;
+  function leilVises() { return !!(leil && leilEl && leilEl.isConnected && leilEl.parentNode !== stuaGjemEl); }
+  /** Det noen sier eller reagerer med, som snakkeboble over figuren deres */
+  function leilSi(fra, tekst) { if (leilVises()) leil.si(fra, String(tekst), fra === tilstand.meg); }
+  function tegnLeil(plass) {
+    if (!plass) { if (leilEl && leilEl.parentNode !== stuaGjem()) stuaGjem().appendChild(leilEl); return; }
+    if (startLeil) { startLeil.stopp(); startLeil = null; startLeilEl = null; }
+    if (!leilEl) {
+      leilEl = document.createElement('div'); leilEl.className = 'rom-leil';
+      leil = lagLeilighet(leilEl, {
+        merkelapp: T('Leiligheten til verten med alle i rommet. Trykk på gulvet for å gå dit.', 'The host’s apartment with everyone in the room. Tap the floor to walk there.'),
+        maal: function (r) { gjorAlltid({ handling: 'leil-gaa', x: r[0], y: r[1] }); },
+      });
+      var tips = document.createElement('p'); tips.className = 'rom-stua-tips';
+      tips.innerHTML = '<button type="button" class="linkbtn" data-g="figur-ark">' + T('Figuren din', 'Your figure') + '</button>' +
+        '<button type="button" class="linkbtn" data-g="si-aapne">💬 ' + T('Si noe', 'Say something') + '</button>';
+      leilEl.appendChild(tips);
+    }
+    if (leilEl.parentNode !== plass) plass.appendChild(leilEl);
+    var alle = (tilstand.spillere || []).map(function (p) { return pyntLokal && p.id === meg.id ? Object.assign({}, p, { pynt: pyntLokal }) : p; });
+    var fd = festData({ kode: kode, vert: tilstand.vert, spillere: alle, stua: tilstand.stua }, meg.id, false), tekst = JSON.stringify(fd);
+    if (tekst !== leilSist) { leilSist = tekst; leil.fest(fd); }
   }
   var stuaGjemEl = null;
   /** Stedet stua ligger når den ikke synes (under leken på mobil). Skjult, så ingen animasjoner tegnes. */
@@ -7076,7 +7115,11 @@ export function startRom(LEKNAVN, LANG) {
   function tegnStua(s) {
     if (!meg) return;
     var iArk = !!(aapentArk && aapentArk.stua), plass = iArk ? aapentArk.el.querySelector('.ark-kropp') : root.querySelector('#romStuaPlass');
-    if (!plass) { if (stuaEl && stuaEl.parentNode !== stuaGjem()) stuaGjem().appendChild(stuaEl); if (aapentArk) aapentArk.oppdater(); return; }
+    if (!plass) { tegnLeil(null); if (stuaEl && stuaEl.parentNode !== stuaGjem()) stuaGjem().appendChild(stuaEl); if (aapentArk) aapentArk.oppdater(); return; }
+    // Ingen lek i gang: alle er i leiligheten til verten. Under leken (og i arket) vises stua som før.
+    var iLeil = !s && !iArk && !harSkall() && !tilstand.ferdig;
+    tegnLeil(iLeil ? plass : null);
+    if (iLeil) { if (stuaEl && stuaEl.parentNode !== stuaGjem()) stuaGjem().appendChild(stuaEl); if (aapentArk) aapentArk.oppdater(); return; }
     if (!stuaEl) {
       stuaEl = document.createElement('div'); stuaEl.className = 'rom-stua';
       stuaEl.innerHTML = '<svg role="img" aria-label="' + T('Stua: alle i rommet som tegnede figurer. Trykk på gulvet for å gå dit, dra i folka for å flytte dem.', 'The living room: everyone in the room as drawn figures. Tap the floor to walk there, drag people to move them.') + '"></svg>' +

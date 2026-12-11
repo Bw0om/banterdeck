@@ -2699,3 +2699,11 @@ button.vl-bane:active{transform:translate(2px,2px)}
 .qz-konger li span{color:var(--muted);font-size:13px}
 .qz-kaaringer{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:14px}
 @media (prefers-reduced-motion: reduce){.qz-hand .qz-kort,.qz-nykonge.inn{animation:none}}
+
+/* Leiligheten (samme kjerne som i appen): festen i lobbyen og gjestens startleilighet på forsiden */
+.rom-leil{position:relative;margin:8px 0 22px;padding:6px 8px 4px;background:var(--oransje);border:var(--strek) solid var(--blekk);border-radius:6px;box-shadow:var(--skygge)}
+.rom-leil .leil-svg{display:block;width:100%;height:auto;max-height:62vh;touch-action:manipulation;-webkit-user-select:none;user-select:none;cursor:pointer}
+.rom-leil .rom-stua-tips{margin:4px 0 6px}
+.rom-leil.leil-feil{display:none}
+#romStartLeil .rom-leil{margin:10px 0 16px}
+#romStartLeil .leil-svg{max-height:46vh}

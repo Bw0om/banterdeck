@@ -62,6 +62,9 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
     (window as any).mvMiniHode = (p: any, uttrykk?: string) => '<svg class="mv-mini" viewBox="-28 -36 56 62" aria-hidden="true">' + hodeHtml(utseende(p.figur || p.id, p.pynt, p.fig), uttrykk) + '</svg>';
     (window as any).mvHud = (p: any) => utseende(p.figur || p.id, p.pynt, p.fig).ny.hud;
     (window as any).mvFigurSvg = (p: any) => '<svg class="tvsd-figur" viewBox="-36 -106 72 112" aria-hidden="true">' + figurHtml(utseende(p.figur || p.id, p.pynt, p.fig), p.pynt || null) + '</svg>';
+    // Leiligheten (samme kjerne som i appen): festen i lobbyen foregår hjemme hos verten
+    import { lagLeilighet, festData } from '../../klient/leilighet.js';
+    (window as any).mvLeil = { lag: lagLeilighet, data: festData };
     document.dispatchEvent(new CustomEvent('mv-stua-klar'));
   </script>
   <script is:inline define:vars={{ LANG, SB }}>
@@ -1576,9 +1579,10 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
       }
       if (!s) {
         var qr = window.BDqr ? window.BDqr(lenke()) : '';
-        return '<div class="tv-scene tv-lobby"><div class="tv-lobby-venstre"><div class="tv-qr">' + qr + '</div><div><p class="tv-etikett">' + T('Bli med fra telefonen', 'Join from your phone') + '</p><h1>' + esc(lenkeTekst()) + '</h1>' +
-          (d.valgt ? '<p class="tv-stor">' + T('Neste: ', 'Up next: ') + '<b>' + esc(d.valgt.navn || d.valgt.lek) + '</b></p>' : '<p class="tv-stor">' + T('Scan koden – så er du med.', 'Scan the code – and you’re in.') + '</p>') +
-          '<div class="tv-chips">' + (d.spillere || []).map(function (p) { return '<span>' + (p.id === d.vert ? '👑 ' : '') + esc(p.navn) + '</span>'; }).join('') + '</div></div></div><div class="tv-stua-plass" id="tvStuaPlass"></div></div>';
+        return '<div class="tv-scene tv-lobby"><div class="tv-lobby-venstre"><div id="tvTavlePlass"></div>' +
+          '<div class="tv-lobby-rad"><div class="tv-qr">' + qr + '</div><div><p class="tv-etikett">' + T('Bli med fra telefonen', 'Join from your phone') + '</p><p class="tv-lobby-lenke">' + esc(kortDomene ? 'mittvors.no/' + kode : location.host) + '</p>' +
+          (d.valgt ? '<p class="tv-stor">' + T('Neste: ', 'Up next: ') + '<b>' + esc(d.valgt.navn || d.valgt.lek) + '</b></p>' : '<p class="tv-stor">' + T('Skann koden, så er du med.', 'Scan the code and you’re in.') + '</p>') + '</div></div>' +
+          '<ul class="tv-dor" id="tvDor" aria-live="polite"></ul></div><div class="tv-leil-plass" id="tvLeilPlass"></div></div>';
       }
       var topp = '<p class="tv-etikett">' + esc(s.navn) + '</p>';
       if (s.type === 'nyhetsrunden' && s.nr) return tvMedBenk(nrScene(d, s.nr), s.nr.fase === 'spm' ? tvBenk(d, d.spillere || [], { oppe: s.nr.harSvart || [] }) : '');
@@ -1720,6 +1724,45 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
         if (p.id !== fra && p.navn && p.navn.length >= 3 && t.indexOf(p.navn.toLowerCase()) !== -1) setTimeout(function () { tvStua.reaksjon(p.id, '✨', 'vink'); }, 600);
       });
     }
+    /* ---------- lobbyen: vertens leilighet med alle i rommet, romkoden på avgangstavla og hvem som kom inn døra ---------- */
+    var tvLeilEl = null, tvLeil = null, tvLeilSist = '', tvTavleEl = null, tvTavleKode = '', tvKjente = null, tvDorListe = [];
+    /** Nye i rommet havner øverst i «kom inn døra»-lista (lyden spilles i hendelser()) */
+    function tvDorSjekk(d) {
+      var ider = (d.spillere || []).map(function (p) { return p.id; });
+      if (tvKjente) (d.spillere || []).forEach(function (p) { if (tvKjente.indexOf(p.id) === -1) tvDorListe.unshift({ id: p.id, navn: p.navn, ny: true }); });
+      tvKjente = ider;
+      tvDorListe = tvDorListe.filter(function (x) { return ider.indexOf(x.id) !== -1; }).slice(0, 4);
+    }
+    function tegnTvLeil(d) {
+      var plass = document.getElementById('tvLeilPlass'); if (!plass || !window.mvLeil) return;
+      if (!tvLeilEl) {
+        tvLeilEl = document.createElement('div'); tvLeilEl.className = 'tv-leil';
+        tvLeil = window.mvLeil.lag(tvLeilEl, { kanGaa: false, merkelapp: T('Leiligheten med alle i rommet', 'The apartment with everyone in the room') });
+      }
+      plass.appendChild(tvLeilEl);
+      var fd = window.mvLeil.data(d, '', true), tekst = JSON.stringify(fd);
+      if (tekst !== tvLeilSist) { tvLeilSist = tekst; tvLeil.fest(fd); }
+      // Avgangstavla: flappene blar seg på plass én gang per romkode
+      var tp = document.getElementById('tvTavlePlass');
+      if (tp) {
+        if (!tvTavleEl || tvTavleKode !== kode) {
+          tvTavleKode = kode;
+          tvTavleEl = document.createElement('div'); tvTavleEl.className = 'tv-tavle';
+          tvTavleEl.innerHTML = '<p class="tv-tavle-topp"><span>' + T('Avgang', 'Departure') + '</span><span id="tvTavleTil"></span></p>' +
+            '<div class="tv-tavle-kode" role="img" aria-label="' + T('Romkode ', 'Room code ') + esc(kode.split('').join(' ')) + '">' + kode.split('').map(function (c, i) { return '<b style="animation-delay:' + (i * 0.16) + 's">' + esc(c) + '</b>'; }).join('') + '</div>' +
+            '<p class="tv-tavle-bunn"><span>' + T('Spor', 'Track') + ' 1</span><span id="tvTavleAnt"></span></p>';
+        }
+        tp.appendChild(tvTavleEl);
+        var vert = (d.spillere || []).find(function (p) { return p.id === d.vert; }), n = (d.spillere || []).length;
+        tvTavleEl.querySelector('#tvTavleTil').textContent = d.gjeng ? d.gjeng.navn : vert ? T('Til: ', 'To: ') + vert.navn : '';
+        tvTavleEl.querySelector('#tvTavleAnt').textContent = n + T(' om bord', ' on board');
+      }
+      var dor = document.getElementById('tvDor');
+      if (dor) {
+        dor.innerHTML = tvDorListe.map(function (x) { return '<li' + (x.ny ? ' class="ny"' : '') + '><b>' + esc(x.navn) + '</b> ' + T('kom inn døra', 'came in the door') + '</li>'; }).join('');
+        tvDorListe.forEach(function (x) { x.ny = false; });
+      }
+    }
     var tvHendSett = null, tvPallVist = false;
     function tegnTvStua(d) {
       var plass = document.getElementById('tvStuaPlass'); if (!plass || !window.mvLagStua) return;
@@ -1760,6 +1803,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
     var rofKortTid = 0, rofDempT = null;
     function tegn() {
       var d = tilstand; if (!d) return;
+      tvDorSjekk(d);
       if (!startet) return tegnStart();
       var meldt = d.bors && d.bors.meldte && d.bors.meldte.length ? '<div class="tv-meldt">📣 ' + d.bors.meldte.map(function (a) { return (a.type === 'hvem' ? esc(navn(a.utfall)) + ' – ' : '') + esc(a.q); }).join(' · ') + ' <small>' + T('stem på telefonen', 'vote on your phone') + '</small></div>' : '';
       var side = d.ferdig ? '' : (d.spill ? '<section class="tv-stua-seksjon"><div class="tv-stua-plass" id="tvStuaPlass"></div></section>' : '') + sidebar(d);
@@ -1770,7 +1814,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
       rot.innerHTML = '<header class="tv-hode"><span class="tv-logo">mitt<b>vors</b></span>' + (d.gjeng ? '<span class="tv-gjeng">' + esc(d.gjeng.navn) + '</span>' : '') +
         '<span class="tv-kode">' + T('Bli med: ', 'Join: ') + '<b>' + esc(lenkeTekst()) + '</b></span></header>' +
         '<div class="tv-hoved' + (side ? '' : ' uten-side') + '"><div class="tv-scenebox">' + scene(d) + '</div>' + (side ? '<aside class="tv-side">' + side + '</aside>' : '') + '</div>' + meldt;
-      tegnTvStua(d); if (window.mvSynk) window.mvSynk(document.getElementById('tvStuaPlass'));
+      tegnTvLeil(d); tegnTvStua(d); if (window.mvSynk) window.mvSynk(document.getElementById('tvStuaPlass'));
       tvKbFly(kbFra); tvBenkGli(benkFra);
       if (nyttKort) { var inn = rot.querySelector('.tv-kort, .tv-sporsmal, .tv-rof-kort .rof-kort'); if (inn) inn.classList.add('kort-inn'); }
       // Ring of Fire: kortet står stort i ti sekunder, så trekker det seg tilbake – slik det forsvinner fra telefonene
@@ -1819,7 +1863,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
         '<ol class="tv-par-steg"><li>' + T('Åpne kameraet på telefonen til verten', 'Open the camera on the host’s phone') + '</li><li>' + T('Skann QR-koden', 'Scan the QR code') + '</li><li>' + T('Ferdig – TV-en kobler seg til rommet', 'Done – the TV joins the room') + '</li></ol>' +
         (feilmelding ? '<p class="tv-feil">' + esc(feilmelding) + '</p>' : '') +
         '<details class="tv-manuell"><summary>' + T('Har du romkode og PIN i stedet?', 'Got a room code and PIN instead?') + '</summary><form class="tv-kobling" id="tvSkjema">' +
-        '<div class="tv-felt"><label>' + T('Romkode', 'Room code') + '<input id="tvKode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(kode) + '" required></label>' +
+        '<div class="tv-felt"><label>' + T('Romkode', 'Room code') + '<input id="tvKode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(kode) + '" required></label>' +
         '<label>PIN<input id="tvPin" inputmode="numeric" maxlength="6" autocomplete="off" value="' + esc(pin) + '" required></label></div>' +
         '<button class="btn gold tv-start" type="submit">' + T('Koble til', 'Connect') + '</button></form></details></div></div>';
       document.getElementById('tvSkjema').onsubmit = function (e) {
@@ -2021,6 +2065,22 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
     .tv-qr{border:4px solid #16120F;box-shadow:8px 8px 0 #FFD23F;border-radius:8px!important;width:min(30vh,20vw)!important}
     .tv-stua{background:#FF5B1F;border:4px solid #FFF8EE;border-radius:8px;box-shadow:10px 10px 0 #FFD23F;padding:1vh 1vw .4vh}
     .tv-stua svg{display:block;width:100%;height:auto;overflow:visible}
+    .tv-lobby-rad{display:flex;align-items:center;gap:2vw}
+    .tv-lobby-lenke{font-family:var(--display);font-stretch:80%;font-weight:900;font-size:2.4em;color:#FFD23F;margin:.1em 0;word-break:break-word}
+    .tv-tavle{background:#1C1B1F;border:4px solid #FFF8EE;border-radius:8px;box-shadow:8px 8px 0 #FFD23F;padding:1.6vh 1.4vw;display:inline-block;max-width:100%}
+    .tv-tavle p{display:flex;justify-content:space-between;gap:2vw;margin:0;font-family:var(--display);font-stretch:85%;font-weight:850;text-transform:uppercase;letter-spacing:.08em;font-size:1.25em;color:#FFE07A}
+    .tv-tavle-kode{display:flex;gap:.9vw;margin:1.2vh 0}
+    .tv-tavle-kode b{display:grid;place-items:center;width:min(8.2vw,13vh);height:min(10.6vw,17vh);background:#2A292E;color:#FFE07A;border-radius:8px;font-family:var(--display);font-stretch:80%;font-weight:900;font-size:min(7vw,11vh);line-height:1;
+      background-image:linear-gradient(transparent calc(50% - 1.5px),#0b0b0d calc(50% - 1.5px),#0b0b0d calc(50% + 1.5px),transparent calc(50% + 1.5px));transform-origin:50% 50%;animation:tvFlapp .5s cubic-bezier(.3,.7,.3,1) both}
+    @keyframes tvFlapp{0%{transform:perspective(600px) rotateX(-90deg);opacity:0}60%{transform:perspective(600px) rotateX(18deg);opacity:1}100%{transform:none}}
+    .tv-dor{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.8vh;min-height:4.4em}
+    .tv-dor li{font-size:1.35em;font-weight:700;color:#FFF8EE}
+    .tv-dor li b{color:#63E2A8}
+    .tv-dor li.ny{animation:tvDorInn .45s cubic-bezier(.3,.7,.3,1) both}
+    @keyframes tvDorInn{from{transform:translateX(-24px);opacity:0}to{transform:none;opacity:1}}
+    .tv-leil{background:#FF5B1F;border:4px solid #FFF8EE;border-radius:8px;box-shadow:10px 10px 0 #FFD23F;padding:1vh 1vw;display:flex;align-items:center;justify-content:center}
+    .tv-leil .leil-svg{display:block;width:100%;height:auto;max-height:74vh}
+    @media (prefers-reduced-motion:reduce){.tv-tavle-kode b,.tv-dor li.ny{animation:none}}
     .tv-stua-plass.to{display:grid;grid-template-columns:1fr 1fr;gap:1vw}
     .tv-ute{background:#1C1B1F}
     .tv-stua-seksjon{padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}

@@ -1293,6 +1293,7 @@ function gestPose(f, t) {
   return { arm: { h: -128 + Math.sin(w * .8) * 20, v: null }, hjerte: 1 };
 }
 function svarPaa(t) {
+  if (FEST) return;   /* på fest er de andre ekte folk: ingen svarer av seg selv */
   const andre = folk.filter((f) => !f.meg).sort((p, q) => Math.abs(p.x - meg.x) + Math.abs(p.y - meg.y) - Math.abs(q.x - meg.x) - Math.abs(q.y - meg.y))[0]; if (!andre) return;
   const svar = { 'Skål!': ['Skål!', 'skaal'], 'Hei!': ['Hei!', 'vink'], 'Kom hit': ['Kommer!', null], 'Haha': ['😂', null], 'Bra spilt!': ['Takk!', 'juble'], 'Én til?': ['Ja!', 'juble'], '🍻': ['🍻', 'skaal'], '❤️': ['❤️', 'kyss'] }[t]; if (!svar) return;
   setTimeout(() => { if (!folk.includes(andre)) return; si(andre, svar[0]); if (svar[1]) gjor(andre, svar[1]); if (t === 'Kom hit') gaaTil(andre, ledigNaer(...rute(meg))); }, 800);
@@ -1612,6 +1613,7 @@ function tegn() {
   c.vegger.forEach((w) => { if (w.t !== 'v') return; const k = vkat[w.k]; if (!k.ut) return; const y = w.v !== 'x'; liste.push({ ref: w, vegg: 1, hoyt: k.hoyt, x0: y ? w.a : 0, x1: y ? w.b : k.ut, y0: y ? 0 : w.a, y1: y ? k.ut : w.b, s: `<g pointer-events="none"${w.prove ? ' opacity=".6"' : ''}>${w.av ? slukk(k.tegn(vlok(P, w)), w.k) : k.tegn(vlok(P, w))}</g>` }); });
   fliser.sort((p, q) => p[0] - q[0]); flatt = fliser.map((q) => q[1]).join('') + flatt;
   if (!innred) folk.forEach((f, i) => {
+    if (FEST && FEST.tv && f.meg) return;   /* TV-en er tilskuer: ingen egen figur i rommet */
     const [a, b0] = P(f.x + .5, f.y + .5), dyp = f.dyp || 0, sk = f.sk == null ? 1 : f.sk, b = b0 - (f.hz || 0) - (f.gh || 0) + dyp * (f.badS === 2 ? 34 : f.badS ? 46 : 22) * KS, o = FOLK[f.id], navn = (f.meg ? 'Deg' : o.navn) + (f.id === VERT || (FEST && f.id === FEST.vert) ? ' · vert' : ''), bw = navn.length * 6.6 + 16;
     const lg = f.liggV != null ? (f.q || 0) : 0, ps = poseAv(f);
     if (f.haand && tid > f.haand.til) f.haand = null;
@@ -1887,7 +1889,7 @@ function bilde(naaTid) {
   const dt = Math.min(.05, (naaTid - forrige) / 1000); forrige = naaTid; tid += dt;
   if (!innred) { for (const f of folk) flytt(f, dt); for (const d of dyrene) dyrFlytt(d, dt); }
   musikk(dt);
-  if (!innred) { pratTid -= dt; if (pratTid < 0) { pratTid = 7 + Math.random() * 9; const np = folk.filter((f) => !f.meg && !f.stup && f.liggV == null); if (np.length) { const f = np[Math.floor(Math.random() * np.length)]; si(f, FRASER[Math.floor(Math.random() * FRASER.length)]); if (Math.random() < .5 && !f.sti.length) gjor(f, GESTER[Math.floor(Math.random() * GESTER.length)][0]); } } }
+  if (!innred) { pratTid -= dt; if (pratTid < 0) { pratTid = 7 + Math.random() * 9; const np = folk.filter((f) => !f.meg && !f.styrt && !f.stup && f.liggV == null);   /* ekte spillere sier bare det de selv har sagt */ if (np.length) { const f = np[Math.floor(Math.random() * np.length)]; si(f, FRASER[Math.floor(Math.random() * FRASER.length)]); if (Math.random() < .5 && !f.sti.length) gjor(f, GESTER[Math.floor(Math.random() * GESTER.length)][0]); } } }
   tegn();
   document.getElementById('speil').innerHTML = fig(meg0, speilRetn, tid * 9, speilGaar, 0);
   const pf = document.getElementById('pfig'); if (pf) { const dp = profDans && tid < profDans.til ? dansPose(profDans.n, tid) : null; pf.innerHTML = dp ? `<g transform="${dp.tf || ''}">${fig(meg0, dp.retning ?? 0, dp.fase ?? 0, !!dp.gaar, 0, dp.arm)}</g>` : fig(meg0, 0, 0, false, 0); }

@@ -1225,6 +1225,7 @@ function gestPose(f, t) {
   return { arm: { h: -128 + Math.sin(w * .8) * 20, v: null }, hjerte: 1 };
 }
 function svarPaa(t) {
+  if (FEST) return;   /* på fest er de andre ekte folk: ingen svarer av seg selv */
   const andre = folk.filter((f) => !f.meg).sort((p, q) => Math.abs(p.x - meg.x) + Math.abs(p.y - meg.y) - Math.abs(q.x - meg.x) - Math.abs(q.y - meg.y))[0]; if (!andre) return;
   const svar = { 'Skål!': ['Skål!', 'skaal'], 'Hei!': ['Hei!', 'vink'], 'Kom hit': ['Kommer!', null], 'Haha': ['😂', null], 'Bra spilt!': ['Takk!', 'juble'], 'Én til?': ['Ja!', 'juble'], '🍻': ['🍻', 'skaal'], '❤️': ['❤️', 'kyss'] }[t]; if (!svar) return;
   setTimeout(() => { if (!folk.includes(andre)) return; si(andre, svar[0]); if (svar[1]) gjor(andre, svar[1]); if (t === 'Kom hit') gaaTil(andre, ledigNaer(...rute(meg))); }, 800);
@@ -1544,6 +1545,7 @@ function tegn() {
   c.vegger.forEach((w) => { if (w.t !== 'v') return; const k = vkat[w.k]; if (!k.ut) return; const y = w.v !== 'x'; liste.push({ ref: w, vegg: 1, hoyt: k.hoyt, x0: y ? w.a : 0, x1: y ? w.b : k.ut, y0: y ? 0 : w.a, y1: y ? k.ut : w.b, s: APPM(w, [w.k, w.v, w.a, w.b, w.av ? 1 : 0, w.prove ? 1 : 0], () => `<g pointer-events="none"${w.prove ? ' opacity=".6"' : ''}>${w.av ? slukk(k.tegn(vlok(P, w)), w.k) : k.tegn(vlok(P, w))}</g>`) }); });
   fliser.sort((p, q) => p[0] - q[0]); flatt = fliser.map((q) => q[1]).join('') + flatt;
   if (!innred) folk.forEach((f, i) => {
+    if (FEST && FEST.tv && f.meg) return;   /* TV-en er tilskuer: ingen egen figur i rommet */
     const [a, b0] = P(f.x + .5, f.y + .5), dyp = f.dyp || 0, sk = f.sk == null ? 1 : f.sk, b = b0 - (f.hz || 0) - (f.gh || 0) + dyp * (f.badS === 2 ? 34 : f.badS ? 46 : 22) * KS, o = FOLK[f.id], navn = (f.meg ? 'Deg' : o.navn) + (f.id === VERT || (FEST && f.id === FEST.vert) ? ' · vert' : ''), bw = navn.length * 6.6 + 16;
     const lg = f.liggV != null ? (f.q || 0) : 0, ps = poseAv(f);
     if (f.haand && tid > f.haand.til) f.haand = null;
@@ -1819,7 +1821,7 @@ function bilde(naaTid) {
   const dt = Math.min(.05, (naaTid - forrige) / 1000); forrige = naaTid; tid += dt;
   if (!innred) { for (const f of folk) flytt(f, dt); for (const d of dyrene) dyrFlytt(d, dt); }
   musikk(dt);
-  if (!innred) { pratTid -= dt; if (pratTid < 0) { pratTid = 7 + Math.random() * 9; const np = folk.filter((f) => !f.meg && !f.stup && f.liggV == null); if (np.length) { const f = np[Math.floor(Math.random() * np.length)]; si(f, FRASER[Math.floor(Math.random() * FRASER.length)]); if (Math.random() < .5 && !f.sti.length) gjor(f, GESTER[Math.floor(Math.random() * GESTER.length)][0]); } } }
+  if (!innred) { pratTid -= dt; if (pratTid < 0) { pratTid = 7 + Math.random() * 9; const np = folk.filter((f) => !f.meg && !f.styrt && !f.stup && f.liggV == null);   /* ekte spillere sier bare det de selv har sagt */ if (np.length) { const f = np[Math.floor(Math.random() * np.length)]; si(f, FRASER[Math.floor(Math.random() * FRASER.length)]); if (Math.random() < .5 && !f.sti.length) gjor(f, GESTER[Math.floor(Math.random() * GESTER.length)][0]); } } }
   if (!APPHOPP) tegn();
   const pf = null; if (pf) { const dp = profDans && tid < profDans.til ? dansPose(profDans.n, tid) : null; pf.innerHTML = dp ? `<g transform="${dp.tf || ''}">${fig(meg0, dp.retning ?? 0, dp.fase ?? 0, !!dp.gaar, 0, dp.arm)}</g>` : fig(meg0, 0, 0, false, 0); }
   requestAnimationFrame(bilde);
@@ -1920,18 +1922,22 @@ globalThis.APP = (() => {
     fest(tekst) {
       try {
         const d = JSON.parse(tekst); if (!d || !Array.isArray(d.folk)) return '';
-        const andre = d.folk.filter((p) => !p.meg), jeg = d.folk.find((p) => p.meg), pos = d.pos || {}, nokkel = (d.vertErMeg ? 'meg' : 'v:' + d.vert) + '|' + (d.romV || '');
+        const andre = d.folk.filter((p) => !p.meg), jeg = d.folk.find((p) => p.meg), pos = d.pos || {};
+        /* Nettsiden: gjesten har ingen konto, så figuren er den de valgte da de ble med */
+        if (d.gjest && jeg) { Object.assign(meg0, portrettFig(jeg.fig || null, String(jeg.nokkel || jeg.id), jeg.pynt || null)); meg0.navn = String(jeg.navn || '').slice(0, 20) || 'Du'; }
+        const nokkel = (d.vertErMeg ? 'meg' : 'v:' + d.vert) + '|' + (d.romV || '');
         for (const p of andre) { const o = portrettFig(p.fig || null, String(p.nokkel || p.id), p.pynt || null); o.navn = String(p.navn || '').slice(0, 20); FOLK['p:' + p.id] = o; }
         const gaa = (f, q) => { const c = ROM[naa], x = Math.max(0, Math.min(c.nx - 1, q[0] | 0)), y = Math.max(0, Math.min(c.ny - 1, q[1] | 0));
           const s = seter.find((z) => z.rute[0] === x && z.rute[1] === y && !(z.opptatt && z.opptatt !== f));
           if (s) { if (s !== f.sete && s !== f.vilSete) gaaTilSete(f, s); } else if (!gaaTil(f, [x, y])) gaaTil(f, ledigNaer(x, y)); };
         if (!FEST || FEST.nokkel !== nokkel) {
           let id = MITT;
-          if (!d.vertErMeg) { id = 'b:fest'; const r = d.rom || {};
+          if (!d.vertErMeg) { id = 'b:fest'; /* verten har ingen leilighet (nettgjest): startleiligheten */
+            const r = d.rom && d.rom.nx ? d.rom : { nx: 5, ny: 5, ting: [{ k: 'sofa', x: 0, y: 1, rot: 1 }, { k: 'bord', x: 2, y: 2 }, { k: 'lampe', x: 0, y: 4 }, { k: 'plante', x: 4, y: 0 }] };
             ROM[id] = { eier: '', etg: 0, navn: d.vertNavn ? `Hos ${d.vertNavn}` : 'Festen', nx: Math.min(10, Math.max(5, r.nx | 0)), ny: Math.min(10, Math.max(5, r.ny | 0)), gulv: r.gulv || ['#F6E3C3', '#EED3A8'], gulvF: r.gulvF, gulvM: r.gulvM, vegg: r.vegg || '#BFEFD8', veggM: r.veggM, dor: 1,
               vegger: (r.vegger || []).filter((w) => w.t === 'v' && vkat[w.k]), ting: (r.ting || []).filter((m) => kat[m.k]).map((m) => Object.assign(T(m.k, m.x, m.y, m.rot), m.av ? { av: m.av } : {})), gjester: [], dyr: null, innredere: 'meg', dorL: 'apen', besok: 0, liker: 0 }; }
           if (innred) settModus(false);
-          FEST = { nokkel, vert: d.vertErMeg ? meg.id : 'p:' + d.vert, pos: {} };
+          FEST = { nokkel, vert: d.vertErMeg ? meg.id : 'p:' + d.vert, pos: {}, tv: !!d.tv };
           ROM[id].gjester = andre.map((p) => 'p:' + p.id); byggRom(id, !d.vertErMeg); ROM[id].gjester = [];
           FEST.vert = d.vertErMeg ? meg.id : 'p:' + d.vert; megFri = false;
           for (const f of folk) { if (f.meg) { const q = jeg && pos[jeg.id]; if (q && d.vertErMeg) { const [x, y] = ledigNaer(q[0] | 0, q[1] | 0); f.x = x; f.y = y; f.sti = []; } continue; }
@@ -1950,6 +1956,8 @@ globalThis.APP = (() => {
         return naa;
       } catch (e) { return ''; }
     },
+    /* Noe en i festen har sagt (eller reagert med): snakkeboble over figuren. Lange setninger kortes ned. */
+    festSi(id, tekst, erMeg) { if (!FEST) return; const f = erMeg ? meg : folk.find((x) => x.id === 'p:' + id), t = [...String(tekst || '').trim()]; if (f && t.length) si(f, t.length > 22 ? t.slice(0, 21).join('') + '…' : t.join('')); },
     /* Ruta du er på vei til (eller står på) – appen sender den til de andre */
     festMaal() { if (!FEST || !meg) return ''; const s = meg.vilSete || meg.sete, t = s ? s.rute : meg.sti.length ? meg.sti[meg.sti.length - 1] : rute(meg); return JSON.stringify([t[0] | 0, t[1] | 0]); },
     /* Festen er over (eller du gikk): hjem til din egen leilighet, alene */
@@ -2004,6 +2012,8 @@ globalThis.APP = (() => {
     /* Navnet ditt, slik det står over figuren */
     navn(n) { meg0.navn = String(n || '').trim().slice(0, 20) || 'Du'; },
     figur() { return fig(meg0, 0, 0, false, 0); },
+    /* Nettsiden: gjestens figur (valgt i figurvelgeren) i startleiligheten */
+    gjest(fj, nokkel, pj) { try { const les = (t) => { try { return t ? JSON.parse(t) : null; } catch (e) { return null; } }; Object.assign(meg0, portrettFig(les(fj), String(nokkel || 'gjest'), les(pj))); } catch (e) {} },
     /* En hvilken som helst spiller, til lobbyen og spillene (appen klipper ut hode og overkropp).
        fj: figuren rommet sendte (JSON) eller '' – da en fast figur ut fra nøkkelen, lik hver gang (pj: gjestens valg fra nettsiden). ut: '' | 'oi' | 'flat' */
     portrett(fj, nokkel, ut, pj) {

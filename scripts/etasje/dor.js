@@ -75,18 +75,22 @@ globalThis.APP = (() => {
     fest(tekst) {
       try {
         const d = JSON.parse(tekst); if (!d || !Array.isArray(d.folk)) return '';
-        const andre = d.folk.filter((p) => !p.meg), jeg = d.folk.find((p) => p.meg), pos = d.pos || {}, nokkel = (d.vertErMeg ? 'meg' : 'v:' + d.vert) + '|' + (d.romV || '');
+        const andre = d.folk.filter((p) => !p.meg), jeg = d.folk.find((p) => p.meg), pos = d.pos || {};
+        /* Nettsiden: gjesten har ingen konto, så figuren er den de valgte da de ble med */
+        if (d.gjest && jeg) { Object.assign(meg0, portrettFig(jeg.fig || null, String(jeg.nokkel || jeg.id), jeg.pynt || null)); meg0.navn = String(jeg.navn || '').slice(0, 20) || 'Du'; }
+        const nokkel = (d.vertErMeg ? 'meg' : 'v:' + d.vert) + '|' + (d.romV || '');
         for (const p of andre) { const o = portrettFig(p.fig || null, String(p.nokkel || p.id), p.pynt || null); o.navn = String(p.navn || '').slice(0, 20); FOLK['p:' + p.id] = o; }
         const gaa = (f, q) => { const c = ROM[naa], x = Math.max(0, Math.min(c.nx - 1, q[0] | 0)), y = Math.max(0, Math.min(c.ny - 1, q[1] | 0));
           const s = seter.find((z) => z.rute[0] === x && z.rute[1] === y && !(z.opptatt && z.opptatt !== f));
           if (s) { if (s !== f.sete && s !== f.vilSete) gaaTilSete(f, s); } else if (!gaaTil(f, [x, y])) gaaTil(f, ledigNaer(x, y)); };
         if (!FEST || FEST.nokkel !== nokkel) {
           let id = MITT;
-          if (!d.vertErMeg) { id = 'b:fest'; const r = d.rom || {};
+          if (!d.vertErMeg) { id = 'b:fest'; /* verten har ingen leilighet (nettgjest): startleiligheten */
+            const r = d.rom && d.rom.nx ? d.rom : { nx: 5, ny: 5, ting: [{ k: 'sofa', x: 0, y: 1, rot: 1 }, { k: 'bord', x: 2, y: 2 }, { k: 'lampe', x: 0, y: 4 }, { k: 'plante', x: 4, y: 0 }] };
             ROM[id] = { eier: '', etg: 0, navn: d.vertNavn ? `Hos ${d.vertNavn}` : 'Festen', nx: Math.min(10, Math.max(5, r.nx | 0)), ny: Math.min(10, Math.max(5, r.ny | 0)), gulv: r.gulv || ['#F6E3C3', '#EED3A8'], gulvF: r.gulvF, gulvM: r.gulvM, vegg: r.vegg || '#BFEFD8', veggM: r.veggM, dor: 1,
               vegger: (r.vegger || []).filter((w) => w.t === 'v' && vkat[w.k]), ting: (r.ting || []).filter((m) => kat[m.k]).map((m) => Object.assign(T(m.k, m.x, m.y, m.rot), m.av ? { av: m.av } : {})), gjester: [], dyr: null, innredere: 'meg', dorL: 'apen', besok: 0, liker: 0 }; }
           if (innred) settModus(false);
-          FEST = { nokkel, vert: d.vertErMeg ? meg.id : 'p:' + d.vert, pos: {} };
+          FEST = { nokkel, vert: d.vertErMeg ? meg.id : 'p:' + d.vert, pos: {}, tv: !!d.tv };
           ROM[id].gjester = andre.map((p) => 'p:' + p.id); byggRom(id, !d.vertErMeg); ROM[id].gjester = [];
           FEST.vert = d.vertErMeg ? meg.id : 'p:' + d.vert; megFri = false;
           for (const f of folk) { if (f.meg) { const q = jeg && pos[jeg.id]; if (q && d.vertErMeg) { const [x, y] = ledigNaer(q[0] | 0, q[1] | 0); f.x = x; f.y = y; f.sti = []; } continue; }
@@ -105,6 +109,8 @@ globalThis.APP = (() => {
         return naa;
       } catch (e) { return ''; }
     },
+    /* Noe en i festen har sagt (eller reagert med): snakkeboble over figuren. Lange setninger kortes ned. */
+    festSi(id, tekst, erMeg) { if (!FEST) return; const f = erMeg ? meg : folk.find((x) => x.id === 'p:' + id), t = [...String(tekst || '').trim()]; if (f && t.length) si(f, t.length > 22 ? t.slice(0, 21).join('') + '…' : t.join('')); },
     /* Ruta du er på vei til (eller står på) – appen sender den til de andre */
     festMaal() { if (!FEST || !meg) return ''; const s = meg.vilSete || meg.sete, t = s ? s.rute : meg.sti.length ? meg.sti[meg.sti.length - 1] : rute(meg); return JSON.stringify([t[0] | 0, t[1] | 0]); },
     /* Festen er over (eller du gikk): hjem til din egen leilighet, alene */
@@ -159,6 +165,8 @@ globalThis.APP = (() => {
     /* Navnet ditt, slik det står over figuren */
     navn(n) { meg0.navn = String(n || '').trim().slice(0, 20) || 'Du'; },
     figur() { return fig(meg0, 0, 0, false, 0); },
+    /* Nettsiden: gjestens figur (valgt i figurvelgeren) i startleiligheten */
+    gjest(fj, nokkel, pj) { try { const les = (t) => { try { return t ? JSON.parse(t) : null; } catch (e) { return null; } }; Object.assign(meg0, portrettFig(les(fj), String(nokkel || 'gjest'), les(pj))); } catch (e) {} },
     /* En hvilken som helst spiller, til lobbyen og spillene (appen klipper ut hode og overkropp).
        fj: figuren rommet sendte (JSON) eller '' – da en fast figur ut fra nøkkelen, lik hver gang (pj: gjestens valg fra nettsiden). ut: '' | 'oi' | 'flat' */
     portrett(fj, nokkel, ut, pj) {

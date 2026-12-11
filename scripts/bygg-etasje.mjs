@@ -1,7 +1,8 @@
 // Lager ios/App/App/Etasje/motor.js av scripts/etasje/prototype.html: den delte kjernen for etasjene (figurer, møbler,
 // gange, sitting, dyr, prat). Kjernen er ren JavaScript uten nettside: appen kjører den i JavaScriptCore og tegner selv.
 // Kjør `node scripts/bygg-etasje.mjs` når prototypen endres. `--test` kjører kjernen her og måler den.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import vm from 'node:vm';
 
 const html = readFileSync(new URL('./etasje/prototype.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');   // samme resultat uansett linjeskift i arbeidsmappa
@@ -48,6 +49,45 @@ const ETTER = '\n' + readFileSync(new URL('./etasje/dor.js', import.meta.url), '
 
 const ut = FOR + js + ETTER;
 writeFileSync(new URL('../ios/App/App/Etasje/motor.js', import.meta.url), ut);
+
+// Nettsiden og TV-en kjører samme kjerne i en egen tråd (Web Worker) og får ferdige SVG-lag tilbake. src/klient/leilighet.js tegner dem.
+const ARBEIDER = String.raw`
+;(function () {
+  var sist = { vb: '', s: -1, f: -1, d: '', m: '', ti: '' }, paa = true, rolig = 0;
+  function send() {
+    var b = JSON.parse(APP.steg(33)), ut = { t: 'b' }, endret = false;
+    var vb = b.vb.join(' '); if (vb !== sist.vb) { sist.vb = vb; ut.vb = b.vb; endret = true; }
+    if (b.s !== sist.s) { sist.s = b.s; ut.s = APP.lag('s'); endret = true; }
+    if (b.f !== sist.f) { sist.f = b.f; ut.f = APP.lag('f'); endret = true; }
+    if (b.m !== sist.m) { sist.m = b.m; ut.m = b.m; endret = true; }
+    var d = ''; for (var i = 0; i < b.d.length; i++) d += '<g data-t="' + b.d[i][2] + '">' + APP.svg(b.d[i][1]) + '</g>'; d += b.k;
+    if (d !== sist.d) { sist.d = d; ut.d = d; endret = true; }
+    if (b.ti !== sist.ti) { sist.ti = b.ti; ut.ti = b.ti; endret = true; }
+    rolig = b.g ? 0 : rolig + 1;
+    if (endret) postMessage(ut);
+  }
+  var n = 0;
+  setInterval(function () {
+    if (!paa) return;
+    /* Står alt stille, holder det med noen få bilder i sekundet (blunking og lamper) */
+    n++; if (rolig > 30 && n % 4) { APP.steg(33); return; }
+    try { send(); } catch (e) { postMessage({ t: 'feil', m: String(e && e.message || e) }); }
+  }, 33);
+  onmessage = function (e) {
+    var q = e.data || {};
+    if (q.t === 'paa') { paa = !!q.v; return; }
+    if (q.t === 'kall' && typeof APP[q.m] === 'function') {
+      var v = ''; try { v = APP[q.m].apply(APP, q.a || []); } catch (x) { v = ''; }
+      rolig = 0;
+      if (q.id) postMessage({ t: 'svar', id: q.id, v: v == null ? '' : v });
+    }
+  };
+  postMessage({ t: 'klar' });
+})();
+`;
+mkdirSync(new URL('../public/etasje/', import.meta.url), { recursive: true });
+writeFileSync(new URL('../public/etasje/arbeider.js', import.meta.url), ut + ARBEIDER);
+writeFileSync(new URL('../src/lib/etasje-versjon.js', import.meta.url), `// LAGET AV scripts/bygg-etasje.mjs – ikke rediger her.\nexport const ETASJE_VERSJON = '${createHash('sha1').update(ut + ARBEIDER).digest('hex').slice(0, 10)}';\n`);
 console.log('motor.js skrevet:', Math.round(ut.length / 1024), 'kB');
 
 // Nettsiden og TV-en tegner samme figur: figuren og standardblokka klippes ut av prototypen til en liten modul
