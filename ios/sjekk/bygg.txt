@@ -1,20 +1,21 @@
-** BUILD SUCCEEDED **
+/Users/runner/work/banterdeck/banterdeck/ios/App/App/EtasjeSkjerm.swift:461:69: error: call to main actor-isolated instance method 'settKundenr' in a synchronous nonisolated context
+** BUILD FAILED **
 ----- siste linjer -----
+    
 
-AppIntentsSSUTraining (in target 'App' from project 'App')
-2026-12-11 17:58:41.803 appintentsnltrainingprocessor[8505:26913] Parsing options for appintentsnltrainingprocessor
-2026-12-11 17:58:41.804 appintentsnltrainingprocessor[8505:26913] Starting AppIntents SSU YAML Generation
-2026-12-11 17:58:41.810 appintentsnltrainingprocessor[8505:26913] No AppShortcuts found - Skipping.
+SwiftCompile normal arm64 /Users/runner/work/banterdeck/banterdeck/ios/App/App/RomStyring.swift (in target 'App' from project 'App')
+    
 
-RegisterExecutionPolicyException /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
+SwiftDriverJobDiscovery normal arm64 Emitting module for App (in target 'App' from project 'App')
 
-Validate /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
+** BUILD FAILED **
 
-Touch /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
-    /usr/bin/touch -c /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app
 
-** BUILD SUCCEEDED **
-
+The following build commands failed:
+	SwiftCompile normal arm64 Compiling\ Lyd.swift,\ EtasjeSkjerm.swift,\ EtasjeMotor.swift,\ SvgListe.swift,\ FigurTegner.swift,\ SkriveDialog.swift,\ KortKjerne.swift,\ Tema.swift,\ RomKlient.swift,\ LekesideSkjerm.swift,\ PannekortSkjerm.swift,\ SkalSkjerm.swift,\ SofaSkjerm.swift,\ BingoSkjerm.swift,\ ReglerArk.swift,\ DegSkjerm.swift,\ LekerSkjerm.swift,\ GeneratedAssetSymbols.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/Lyd.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/EtasjeSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/EtasjeMotor.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/SvgListe.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/FigurTegner.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/SkriveDialog.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/KortKjerne.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/Tema.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/RomKlient.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/LekesideSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/PannekortSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/SkalSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/SofaSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/BingoSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/ReglerArk.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/DegSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/LekerSkjerm.swift /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Intermediates.noindex/App.build/Debug-iphonesimulator/App.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'App' from project 'App')
+	SwiftCompile normal arm64 /Users/runner/work/banterdeck/banterdeck/ios/App/App/EtasjeSkjerm.swift (in target 'App' from project 'App')
+	Building project App with scheme App and configuration Debug
+(3 failures)
 ----- skjemaer -----
     Targets:
         App
