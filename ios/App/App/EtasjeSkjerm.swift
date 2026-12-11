@@ -100,6 +100,8 @@ struct EtasjeProfil {
     var motto: Int = 0, niva: Int = 1, saldo: Int = 0
     var stat: [Int] = [0, 0, 0]
     var farge: String = "", poeng: String = "", melding: String = ""
+    /// Hvor langt du har kommet mot neste nivå (0–1)
+    var del: Double = 0
     var bilde: UIImage? = nil
 
     init?(_ json: String) {
@@ -135,6 +137,7 @@ struct EtasjeProfil {
         if let st = d["stat"] as? [NSNumber], st.count == 3 { stat = st.map { $0.intValue } }
         farge = d["farge"] as? String ?? ""
         poeng = d["poeng"] as? String ?? ""
+        del = (d["del"] as? NSNumber)?.doubleValue ?? 0
         melding = d["melding"] as? String ?? ""
         bilde = EtasjeMotor.figurbilde(d["figur"] as? String ?? "")
     }
@@ -686,6 +689,22 @@ final class EtasjeStyring {
             guard let ny = EtasjeProfil(tekst) else { return }
             self?.profil = ny
             self?.ark = .profil
+        }
+        friskFrem()
+    }
+
+    /// Nivå, merker og titler regnes ut på serveren (den teller leker, seire og kvelder). Leses på nytt når profilen
+    /// åpnes, så det du nettopp har spilt, er med.
+    private func friskFrem() {
+        Task { @MainActor in
+            guard Konto.delt.innlogget else { return }
+            let d: [String: Any] = await Konto.delt.api("api/konto/leilighet")
+            guard d["feil"] == nil, let f = d["frem"] as? [String: Any], JSONSerialization.isValidJSONObject(f),
+                  let data = try? JSONSerialization.data(withJSONObject: f) else { return }
+            self.motor.kall("frem", [String(decoding: data, as: UTF8.self)])
+            self.motor.kall("profil") { [weak self] tekst in
+                if let ny = EtasjeProfil(tekst), self?.ark == .profil { self?.profil = ny }
+            }
         }
     }
 
@@ -1406,6 +1425,7 @@ struct EtasjeProfilArk: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Profilen din").font(.archivo(17, vekt: 900)).frame(maxWidth: .infinity).padding(.top, 4)
                 kort
+                if p.niva > 0 { nivaa }
                 tall
                 liste
                 merker
@@ -1448,6 +1468,28 @@ struct EtasjeProfilArk: View {
         }
         .padding(14)
         .background(flate(farge))
+    }
+
+    /// Nivået ditt, og hvor langt det er til neste (poeng for leker, seire og kvelder – serveren teller)
+    private var nivaa: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("NIVÅ \(p.niva)").font(.archivo(17, vekt: 900)).tracking(0.5)
+                Spacer(minLength: 8)
+                Text(p.poeng).font(.archivo(12, vekt: 700)).opacity(0.75).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white)
+                    Capsule().fill(Tema.gul).frame(width: max(14, g.size.width * CGFloat(p.del)))
+                }
+                .overlay(Capsule().stroke(Tema.morkBlekk, lineWidth: 2.5))
+            }
+            .frame(height: 14)
+        }
+        .padding(14)
+        .background(flate(Tema.lys, radius: 14, skygge: 3))
+        .accessibilityElement(children: .combine)
     }
 
     private var tall: some View {

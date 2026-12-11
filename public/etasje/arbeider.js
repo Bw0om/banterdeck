@@ -1847,6 +1847,8 @@ requestAnimationFrame(bilde);
 
 /* Appens dør inn til kjernen. Limes bak prototypen av scripts/bygg-etasje.mjs – redigeres her. */
 /* ---------- Appens dør inn til kjernen ---------- */
+/* Nivået ditt slik serveren har regnet det ut (APP.frem). 0 = ikke lest ennå: da vises ikke noe nivå. */
+let FREM = { niva: 0, xp: 0, fra: 0, til: 0, kvelder: 0, seire: 0 };
 function APPM(m, deler, lag) {
   const hva = deler.join('|'); let anim = APPANIM[hva];
   if (anim === undefined) { const t0 = tid, a = lag(); tid = t0 + .37; const b = lag(); tid = t0; anim = APPANIM[hva] = a !== b; }
@@ -1984,11 +1986,17 @@ globalThis.APP = (() => {
     bytte() { const bt = bytte; if (!bt) return ''; const rad = (o) => Object.entries(o).filter(([, n]) => n > 0).map(([k, n]) => ({ id: k, navn: (kat[k] || vkat[k]).navn, n }));
       return JSON.stringify({ med: bt.med, navn: FOLK[bt.med].navn, mitt: rad(bt.mitt), deres: rad(bt.deres), kr: bt.kr, okMeg: bt.okMeg ? 1 : 0, okDem: bt.okDem ? 1 : 0, saldo,
         sekk: Object.entries(sekk).map(([k, n]) => [k, n - (bt.mitt[k] || 0)]).filter(([k, n]) => n > 0 && (kat[k] || vkat[k]) && !(kat[k] || vkat[k]).vunnet).map(([k, n]) => ({ id: k, navn: (kat[k] || vkat[k]).navn, n })) }); },
+    /* Nivå, merker og titler fra serveren (den teller leker, seire og kvelder): { niva, xp, fra, til, kvelder, seire, titler: [plass], merker: [plass] } */
+    frem(tekst) { try { const d = JSON.parse(tekst); if (!d || !d.niva) return;
+      FREM = { niva: d.niva | 0, xp: d.xp | 0, fra: d.fra | 0, til: d.til | 0, kvelder: d.kvelder | 0, seire: d.seire | 0 };
+      TITLER.forEach((t, i) => t[1] = (d.titler || []).includes(i) ? 1 : 0); MERKER.forEach((m, i) => m[2] = (d.merker || []).includes(i) ? 1 : 0);
+      if (!TITLER[PROF.tittel] || !TITLER[PROF.tittel][1]) PROF.tittel = 1; } catch (e) {} },
     /* Din egen profil */
     profil() { const alle = [...Object.values(kat), ...Object.values(vkat)], rare = alle.filter((k) => k.sj === 2).reduce((n, k) => n + harAnt(k.id), 0);
       PROF.hylle = PROF.hylle.map((id) => id && harAnt(id) > 0 ? id : null);
       return JSON.stringify({ tittel: PROF.tittel, titler: TITLER.map(([n, har, hvordan]) => [n, har ? 1 : 0, hvordan]), motto: PROF.motto, mottoer: MOTTO, farge: PROF.farge, farger: [F.gull, ...VEGGF.slice(0, 7)],
-        niva: globalThis.APPDEMO ? 7 : 0, poeng: globalThis.APPDEMO ? '620 av 1000 poeng til nivå 8' : '', stat: globalThis.APPDEMO ? [14, 9, rare] : [0, 0, rare], merker: MERKER.map((m) => [m[0], m[1], m[2] ? 1 : 0, m[3]]), venner: [...VENNER].map((id) => FOLK[id].navn),
+        niva: globalThis.APPDEMO ? 7 : FREM.niva, poeng: globalThis.APPDEMO ? '620 av 1000 poeng til nivå 8' : FREM.niva ? `${FREM.xp - FREM.fra} av ${FREM.til - FREM.fra} poeng til nivå ${FREM.niva + 1}` : '',
+        del: globalThis.APPDEMO ? .62 : FREM.til > FREM.fra ? Math.max(0, Math.min(1, (FREM.xp - FREM.fra) / (FREM.til - FREM.fra))) : 0, stat: globalThis.APPDEMO ? [14, 9, rare] : [FREM.kvelder, FREM.seire, rare], merker: MERKER.map((m) => [m[0], m[1], m[2] ? 1 : 0, m[3]]), venner: [...VENNER].map((id) => FOLK[id].navn),
         hylle: PROF.hylle.map((id) => id ? { id, navn: (kat[id] || vkat[id]).navn } : null), dans: DANSER.map(([n, har, hvordan, pris], i) => [n, har ? 1 : 0, hvordan, pris || 0, PROF.dans.includes(i) ? 1 : 0]),
         dyr: Object.entries(DYRDEF).map(([id, D]) => ({ id, navn: D.navn, pris: D.pris, eid: PROF.dyrEid[id] ? 1 : 0, valgt: PROF.dyr === id ? 1 : 0 })), melding: profMeld, saldo, figur: fig(FOLK[meg.id], 0, 0, false, 0) }); },
     kortValg(h) { if (fkort) APP.klikk('fkort', { fk: h }); },
@@ -2044,7 +2052,7 @@ globalThis.APP = (() => {
         if (d.fig) { const navn = meg0.navn; Object.assign(meg0, d.fig); meg0.navn = navn; }
         eier.clear(); (d.eier || []).forEach((x) => eier.add(x)); saldo = d.saldo | 0; for (const k of Object.keys(sekk)) delete sekk[k]; Object.assign(sekk, d.ny ? {} : d.sekk || {});   /* helt ny konto: startmøblene står alt ute i rommet */
         if (d.prof) Object.assign(PROF, d.prof); if (d.dyrEid) PROF.dyrEid = d.dyrEid; if (!PROF.dyrEid) PROF.dyrEid = {};
-        (d.dans || []).forEach((har, i) => { if (har && DANSER[i]) DANSER[i][1] = 1; }); VENNER = new Set(d.venner || []); GAVER = (d.gaver || []).filter((x) => FOLK[x.fra] && (kat[x.id] || vkat[x.id]));
+        (d.dans || []).forEach((har, i) => { if (har && DANSER[i]) DANSER[i][1] = 1; }); if (d.frem) APP.frem(JSON.stringify(d.frem)); VENNER = new Set(d.venner || []); GAVER = (d.gaver || []).filter((x) => FOLK[x.fra] && (kat[x.id] || vkat[x.id]));
         if (d.rom) { const r = d.rom; if (r.utv == null) r.utv = Math.max(0, r.nx + r.ny - 10);
           r.ting = (r.ting || []).filter((m) => kat[m.k]).map((m) => Object.assign(T(m.k, m.x, m.y, m.rot), m.av ? { av: m.av } : {})); r.vegger = (r.vegger || []).filter((w) => w.t !== 'v' || vkat[w.k]);
           Object.assign(ROM[MITT], { veggM: undefined, gulvM: undefined, gulvF: undefined }, r); }

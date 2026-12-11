@@ -14,6 +14,8 @@ const ut = JSON.parse(vm.runInContext(`JSON.stringify({
   dans: DANSER.map((d, i) => i < 2 ? 0 : d[3] ? d[3] : -1),
   dyr: Object.fromEntries(Object.entries(DYRDEF).map(([id, d]) => [id, d.pris || 0])),
   utvid: [200, 100], maks: 10,
+  // titlene, merkene og dansetrinnene i kjernens rekkefølge (serveren avgjør hvem som har dem, se src/lib/fremgang.js)
+  titler: TITLER.map((t) => t[0]), merker: MERKER.map((m) => m[0]), dansNavn: DANSER.map((d) => d[0]),
   // navnene, så serveren kan si hva en gave eller et bytte gjelder
   navn: Object.fromEntries([...Object.values(kat), ...Object.values(vkat)].map((k) => [k.id, k.navn])),
 })`, ctx));

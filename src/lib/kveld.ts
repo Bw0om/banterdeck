@@ -63,10 +63,12 @@ function ranger(data: any, a: any): string[][] | null {
   return noe ? grupper(netto) : null;
 }
 
-function giPoeng(data: any, navn: any, plass: string[][], manuell = false) {
+function giPoeng(data: any, navn: any, plass: string[][], manuell = false, mer: any = {}) {
   const k = kveld(data), topp = plass.slice(0, 3);
   topp.forEach((gruppe, i) => gruppe.forEach((id) => { k.poeng[id] = (k.poeng[id] || 0) + POENG[i]; if (i === 0) k.ettere[id] = (k.ettere[id] || 0) + 1; }));
-  k.runder.push({ navn, plass: topp, manuell, t: Date.now() });
+  // nr, type og hvem som var med: grunnlaget for seire og «på rad» på kontoene (lib/kveldslutt.ts)
+  k.rundeNr = (k.rundeNr || 0) + 1;
+  k.runder.push({ navn, plass: topp, manuell, t: Date.now(), nr: k.rundeNr, ...mer });
   k.runder = k.runder.slice(-40);
 }
 
@@ -80,7 +82,7 @@ export function lekFerdig(data: any) {
   const med = data.spillere.map((p: any) => p.id).filter((id: string) => a.start[id]);
   if (med.length >= MIN_MED) { k.spilt = k.spilt || {}; med.forEach((id: string) => { k.spilt[id] = (k.spilt[id] || 0) + 1; }); }
   const plass = ranger(data, a);
-  if (plass) giPoeng(data, a.navn, plass);
+  if (plass) giPoeng(data, a.navn, plass, false, { type: a.type, med });
   else if (data.spillere.length >= 2) k.sporsmal = { navn: a.navn, t: Date.now() };   // verten velger vinneren selv
 }
 

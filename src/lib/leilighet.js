@@ -35,8 +35,9 @@ function utvidPris(fra, til) { let s = 0; for (let i = fra; i < til; i++) s += V
 /**
  * Kontrollerer leiligheten appen sender, mot det kontoen eier. Svaret er { rad } (ny saldo, nytt eie, lagret leilighet)
  * eller { feil } («ugyldig», «saldo», «laast»). `rad` er det som ligger på serveren fra før (eller nyLeilighet()).
+ * `titler`: plassene til titlene kontoen har låst opp (fremgang.js) – en tittel den ikke har, blir til «Nybegynner».
  */
-export function lagre(rad, inn) {
+export function lagre(rad, inn, titler) {
   if (!inn || typeof inn !== 'object' || !inn.rom || typeof inn.rom !== 'object' || !inn.fig || typeof inn.fig !== 'object') return { feil: 'ugyldig' };
   // En gave eller et bytte har endret Sekken siden telefonen leste den: da skal den lese på nytt, ikke lagre over
   // (ellers ville det som mangler i Sekken, blitt kjøpt på nytt). Eldre apper sender ikke «rev» og slipper gjennom.
@@ -107,7 +108,7 @@ export function lagre(rad, inn) {
   if (JSON.stringify(fig).length > 2000) return { feil: 'ugyldig' };
   const g = Array.isArray(inn.rom.gulv) ? inn.rom.gulv : [];
   const data = {
-    v: 1, fig, prof: { tittel: tall(prof.tittel, 1), farge: farge(prof.farge, '#F2B632'), motto: tall(prof.motto), hylle, dans: (Array.isArray(prof.dans) ? prof.dans : []).map((i) => tall(i)).filter((i) => eid.dans.includes(i)).slice(0, 9), dyr },
+    v: 1, fig, prof: { tittel: Array.isArray(titler) && !titler.includes(tall(prof.tittel, 1)) ? 1 : tall(prof.tittel, 1), farge: farge(prof.farge, '#F2B632'), motto: tall(prof.motto), hylle, dans: (Array.isArray(prof.dans) ? prof.dans : []).map((i) => tall(i)).filter((i) => eid.dans.includes(i)).slice(0, 9), dyr },
     rom: { nx, ny, vegg: farge(inn.rom.vegg, '#BFEFD8'), veggM: tekst(inn.rom.veggM, 10) || undefined, gulv: [farge(g[0], '#F6E3C3'), farge(g[1], '#EED3A8')], gulvF: farge(inn.rom.gulvF, undefined), gulvM: tekst(inn.rom.gulvM, 10) || undefined,
       innredere: 'meg', dorL: ['apen', 'ringe', 'last'].includes(inn.rom.dorL) ? inn.rom.dorL : 'apen', ting, vegger },
   };

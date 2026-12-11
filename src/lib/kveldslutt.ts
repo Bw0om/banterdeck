@@ -12,6 +12,11 @@ export async function delUtPynt(kode: string, data: any) {
     const med = data.spillere.filter((p: any) => p.konto || p.bruker).map((p: any) => ({ id: p.id, konto: p.konto || p.bruker }));
     const kvelder: Record<string, number> = {};
     for (const p of med) { try { kvelder[p.konto] = Number(await rpc('kveld_tell', { p_user: p.konto })) || 0; } catch { kvelder[p.konto] = 0; } }
+    // Verten: en kveld som vert teller når hen selv var med på minst én lek som telte (minst tre spillere)
+    const vert = med.find((p: any) => p.id === data.vert);
+    if (vert && data.kveld && data.kveld.spilt && data.kveld.spilt[vert.id] > 0) {
+      try { await rpc('fremgang_tell', { p_user: vert.konto, p_vert: 1, p_gjester: data.spillere.length }); } catch { /* fremgangen bor bare hos Cloudflare */ }
+    }
     await endreRom(kode, (d) => { d.pyntDelt = true; return { ok: true }; });
   } catch (e) { console.warn('Kvelden ble ikke telt:', (e as Error).message); }
 }
@@ -31,21 +36,42 @@ export function kronerVenter(data: any, slutt = false) {
 export async function delUtKroner(kode: string, slutt = false) {
   try {
     let gi: { id: string; konto: string; sum: number }[] = [];
+    // Fremgangen på kontoene (nivå, merker, titler): leker som telte, og seier eller ikke i hver av dem, i rekkefølge
+    let frem: Record<string, { leker: number; res: number[]; skaal: number; quiz: number }> = {};
     const r: any = await endreRom(kode, (d) => {
-      gi = [];
+      gi = []; frem = {};
       const k = d.kveld; if (!k || !k.spilt) return { feil: 'ingenting' };
       const betalt = d.kronerBetalt || (d.kronerBetalt = {});
       for (const p of d.spillere) {
         const konto = p.konto || p.bruker, spilt = k.spilt[p.id] || 0; if (!konto) continue;
         let sum = Math.max(0, spilt - (betalt[p.id] || 0)) * KRONER.perLek;
         if (slutt && !d.kronerVinner && k.vinner === p.id && spilt > 0) sum += KRONER.vinner;
+        if (spilt > (betalt[p.id] || 0)) frem[konto] = { leker: spilt - (betalt[p.id] || 0), res: [], skaal: 0, quiz: 0 };
         betalt[p.id] = spilt;
         if (sum) gi.push({ id: p.id, konto, sum });
       }
+      // Seire: bare leker appen selv kåret (ikke vertens valg), med minst tre spillere
+      const telt = d.fremNr || 0;
+      for (const runde of k.runder || []) {
+        if (!runde.nr || runde.nr <= telt || runde.manuell || !Array.isArray(runde.med) || runde.med.length < KRONER.minSpillere) continue;
+        const vinnere: string[] = (runde.plass && runde.plass[0]) || [];
+        for (const id of runde.med) {
+          const p = d.spillere.find((x: any) => x.id === id), konto = p && (p.konto || p.bruker); if (!konto) continue;
+          const f = frem[konto] || (frem[konto] = { leker: 0, res: [], skaal: 0, quiz: 0 }), vant = vinnere.includes(id);
+          f.res.push(vant ? 1 : 0);
+          if (vant && runde.type === 'skal') f.skaal++;
+          if (vant && runde.type === 'quiz') f.quiz++;
+        }
+      }
+      d.fremNr = k.rundeNr || telt;
       if (slutt) d.kronerVinner = true;
-      return gi.length ? { ok: true } : { feil: 'ingenting' };
+      return gi.length || Object.keys(frem).length ? { ok: true } : { feil: 'ingenting' };
     });
-    if (r.feil || !gi.length) return;
+    if (r.feil) return;
+    for (const [konto, f] of Object.entries(frem)) {
+      try { await rpc('fremgang_tell', { p_user: konto, p_leker: f.leker, p_res: f.res, p_skaal: f.skaal, p_quiz: f.quiz }); } catch { /* fremgangen bor bare hos Cloudflare */ }
+    }
+    if (!gi.length) return;
     const fikk: Record<string, number> = {};
     for (const g of gi) {
       try { const n = Number(await rpc('vorskroner_gi', { p_user: g.konto, p_sum: g.sum, p_tak: KRONER.dagstak, p_start: nyLeilighet() })) || 0; if (n) fikk[g.id] = n; }

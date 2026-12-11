@@ -342,6 +342,30 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
     ]);
     return { lobby: lobby.results.map(ut), tilfeldige: tilf.results.map(ut), populaere: pop.results.map(ut), lite: lite.results.map(ut) };
   },
+  // ---------- fremgang: det nivå, merker og titler regnes ut av ----------
+  /** Teller opp: p_leker, p_res (1 = seier, 0 = ikke, i rekkefølge – styrer «på rad»), p_skaal, p_quiz, p_vert, p_gjester, p_bytter. */
+  async fremgang_tell(db, a) {
+    const u = String(a.p_user || ''); if (!u) return null;
+    const n = (x: any) => Math.max(0, Math.trunc(Number(x) || 0));
+    await db.prepare('INSERT INTO fremgang (user_id) VALUES (?) ON CONFLICT (user_id) DO NOTHING').bind(u).run();
+    const r = await db.prepare('SELECT rad, rad_best FROM fremgang WHERE user_id = ?').bind(u).first<any>();
+    let rad = r ? r.rad : 0, best = r ? r.rad_best : 0, seire = 0;
+    for (const x of (Array.isArray(a.p_res) ? a.p_res : []).slice(0, 60)) { if (x) { rad++; seire++; if (rad > best) best = rad; } else rad = 0; }
+    await db.prepare('UPDATE fremgang SET leker = leker + ?, seire = seire + ?, rad = ?, rad_best = ?, skaal = skaal + ?, quiz = quiz + ?, vert = vert + ?, bytter = bytter + ?, maks_gjester = max(maks_gjester, ?) WHERE user_id = ?')
+      .bind(n(a.p_leker), seire, rad, best, n(a.p_skaal), n(a.p_quiz), n(a.p_vert), n(a.p_bytter), n(a.p_gjester), u).run();
+    return true;
+  },
+  /** Tallene for én konto, med antall kvelder og når kontoen ble laget. */
+  async fremgang_hent(db, a) {
+    const u = String(a.p_user || '');
+    const [f, p, b] = await Promise.all([
+      db.prepare('SELECT leker, seire, rad_best, skaal, quiz, vert, maks_gjester, bytter FROM fremgang WHERE user_id = ?').bind(u).first<any>(),
+      db.prepare('SELECT kvelder FROM profiler WHERE user_id = ?').bind(u).first<any>(),
+      db.prepare('SELECT laget FROM brukere WHERE id = ?').bind(u).first<any>(),
+    ]);
+    return { ...(f || {}), kvelder: p ? p.kvelder : 0, laget: b ? b.laget : '' };
+  },
+
   // ---------- venner, gaver og bytte ----------
   /** Kontoen bak et brukernavn eller en leilighetsadresse (pid). null hvis den ikke finnes eller ikke har leilighet ennå. */
   async venner_finn(db, a) {
@@ -458,7 +482,10 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
       const laas = await db.prepare('UPDATE bytter SET status = 1, oppdatert = ? WHERE id = ? AND status = 0 AND a_ok = 1 AND b_ok = 1').bind(naa(), r.id).run();
       if (!laas.meta.changes) return { ok: true };
       flytt(la.eid, lb.eid, at); flytt(lb.eid, la.eid, bt);
-      if (await skrivTo(db, la, lb)) return { ok: true, ferdig: true };
+      if (await skrivTo(db, la, lb)) {
+        await FUNKSJONER.fremgang_tell(db, { p_user: r.a, p_bytter: 1 }); await FUNKSJONER.fremgang_tell(db, { p_user: r.b, p_bytter: 1 });
+        return { ok: true, ferdig: true };
+      }
       await db.prepare('UPDATE bytter SET status = 0 WHERE id = ?').bind(r.id).run();
     }
     await db.prepare('UPDATE bytter SET a_ok = 0, b_ok = 0 WHERE id = ? AND status = 0').bind(r.id).run();

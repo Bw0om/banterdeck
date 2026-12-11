@@ -4,17 +4,30 @@
 import type { APIRoute } from 'astro';
 import { rpc } from '../../../lib/spilt';
 import { json, innloggetBruker } from '../../../lib/konto';
-import { nyLeilighet, lagre, tilEier as svar } from '../../../lib/leilighet.js';
+import { nyLeilighet, lagre, tilEier } from '../../../lib/leilighet.js';
+import { fremgang } from '../../../lib/fremgang.js';
 export const prerender = false;
 
 const hent = (u: string) => rpc('leilighet_hent', { p_user: u, p_start: nyLeilighet() }) as Promise<any>;
+/** Nivå, merker og titler for kontoen. Dansetrinn den har låst opp, legges i eiet (så de kan velges og lagres). */
+async function frem(u: string, rad: any) {
+  let f: any = null;
+  try { f = fremgang(await rpc('fremgang_hent', { p_user: u }), rad); } catch { return null; }
+  const nye = f.dans.filter((i: number) => !rad.eid.dans.includes(i));
+  if (nye.length) {
+    const eid = { ...rad.eid, dans: [...rad.eid.dans, ...nye] };
+    if (await rpc('leilighet_skriv', { p_user: u, p_saldo: rad.saldo, p_eid: eid, p_data: rad.data, p_versjon: rad.versjon })) { rad.eid = eid; rad.versjon++; }
+  }
+  return f;
+}
+const svar = (rad: any, f: any) => ({ ...tilEier(rad), ...(f ? { frem: { niva: f.niva, xp: f.xp, fra: f.fra, til: f.til, kvelder: f.kvelder, seire: f.seire, titler: f.titler, merker: f.merker } } : {}) });
 
 export const GET: APIRoute = async ({ request }) => {
   try {
     const u = await innloggetBruker(request);
     if (!u) return json({ feil: 'logg-inn' }, 401);
     const rad = await hent(u.id);
-    return rad ? json(svar(rad)) : json({ feil: 'server' }, 503);
+    return rad ? json(svar(rad, await frem(u.id, rad))) : json({ feil: 'server' }, 503);
   } catch (e) {
     console.warn('Leiligheten feilet:', (e as Error).message);
     return json({ feil: 'server' }, 503);
@@ -30,13 +43,14 @@ export const POST: APIRoute = async ({ request }) => {
     for (let forsok = 0; forsok < 4; forsok++) {
       const rad = await hent(u.id);
       if (!rad) break;
-      const r: any = lagre(rad, d);
+      const f = await frem(u.id, rad);
+      const r: any = lagre(rad, d, f ? f.titler : undefined);
       // Avvist (ikke råd, kan ikke kjøpes, ugyldig): appen får det som gjelder og leser det inn igjen
-      if (r.feil) return json({ feil: r.feil, leilighet: svar(rad) }, r.feil === 'ugyldig' ? 400 : 409);
+      if (r.feil) return json({ feil: r.feil, leilighet: svar(rad, f) }, r.feil === 'ugyldig' ? 400 : 409);
       // «rev» hører til eiet og følger med videre (lagre() bygger eiet fra det som lå der)
       
       if (await rpc('leilighet_skriv', { p_user: u.id, p_saldo: r.rad.saldo, p_eid: r.rad.eid, p_data: r.rad.data, p_versjon: rad.versjon })) {
-        return json({ ok: true, betalt: r.pris, leilighet: svar({ ...rad, ...r.rad }) });
+        return json({ ok: true, betalt: r.pris, leilighet: svar({ ...rad, ...r.rad }, f) });
       }
     }
     return json({ feil: 'server' }, 503);
