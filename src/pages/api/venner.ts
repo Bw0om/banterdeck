@@ -49,7 +49,7 @@ export const GET: APIRoute = async ({ request }) => {
     // Det som ligger i Sekken og kan gis bort (ingenting før leiligheten er lagret første gang: da står startmøblene ute)
     if (q.get('sekk')) { const rad: any = await rpc('leilighet_hent', { p_user: u.id, p_start: nyLeilighet() }); return json({ sekk: medNavn(rad && rad.data ? tilEier(rad).sekk : {}) }); }
     const [liste, gaver, bytte]: any[] = await Promise.all([rpc('venner_liste', { p_user: u.id }), rpc('gaver_nye', { p_user: u.id }), rpc('bytte_hent', { p_user: u.id })]);
-    return json({ ...liste, gaver: (gaver || []).map((g: any) => ({ fra: g.fra, ...(medNavn({ [g.ting]: 1 })[0] || { id: g.ting, navn: g.ting, n: 1 }) })), bytte: bytteUt(bytte) });
+    return json({ ...liste, gaver: (gaver || []).map((g: any) => ({ fra: g.fra, ...(g.fra ? {} : { premie: true }), ...(medNavn({ [g.ting]: 1 })[0] || { id: g.ting, navn: g.ting, n: 1 }) })), bytte: bytteUt(bytte) });
   } catch (e) {
     console.warn('Venner feilet:', (e as Error).message);
     return feil('server', request);

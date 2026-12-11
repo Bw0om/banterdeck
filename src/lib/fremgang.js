@@ -21,6 +21,17 @@ const MERKER = {
 const DANS = {
   Disko: (t) => t.kvelder >= 5, Snurr: (t) => t.niva >= 5, 'Bølgen': (t) => t.seire >= 10, Hopp: (t) => t.vert >= 3, 'Måneskritt': (t) => t.niva >= 15, Gullregn: (t) => t.grunnlegger,
 };
+/**
+ * Sjeldne ting kan ikke kjøpes: de deles ut én gang per konto når kravet er nådd (og kan siden byttes eller gis bort).
+ * Nøkkelen er tingens id i katalogen. Gullsofaen og Gullkiosken har ingen regel ennå – de er spart til senere.
+ */
+export const SJELDNE = {
+  gteppe: (t) => t.grunnlegger, gplakett: (t) => t.grunnlegger && t.kvelder >= 1, gneon: (t) => t.grunnlegger && t.kvelder >= 10,
+  vinnerpokal: (t) => t.seire >= 5, pokal: (t) => t.seire >= 25, krone: (t) => t.rad_best >= 5,
+  neon: (t) => t.niva >= 5, gulltoalett: (t) => t.niva >= 10, drage: (t) => t.niva >= 20, drageh: (t) => t.niva >= 30,
+  kule: (t) => t.kvelder >= 10, svane: (t) => t.kvelder >= 25, gstatue: (t) => t.kvelder >= 50,
+  gullplate: (t) => t.vert >= 10, gullflaske: (t) => t.maks_gjester >= 8, gullskal: (t) => t.skaal >= 25, gullbong: (t) => t.leker >= 100,
+};
 const plasser = (navn, regler, t) => (navn || []).map((n, i) => (regler[n] && regler[n](t) ? i : -1)).filter((i) => i >= 0);
 
 /**
@@ -37,5 +48,6 @@ export function fremgang(tall, rad) {
   let niva = 1; while (niva < 99 && xp >= krav(niva + 1)) niva++;
   t.niva = niva;
   return { niva, xp, fra: krav(niva), til: krav(niva + 1), kvelder: t.kvelder, seire: t.seire, leker: t.leker,
-    titler: plasser(VARER.titler, TITLER, t), merker: plasser(VARER.merker, MERKER, t), dans: plasser(VARER.dansNavn, DANS, t) };
+    titler: plasser(VARER.titler, TITLER, t), merker: plasser(VARER.merker, MERKER, t), dans: plasser(VARER.dansNavn, DANS, t),
+    sjeldne: Object.keys(SJELDNE).filter((k) => VARER.mobler[k] && VARER.mobler[k][1] === 2 && SJELDNE[k](t)) };
 }

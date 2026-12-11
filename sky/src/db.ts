@@ -440,6 +440,11 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
     return { feil: 'server' };
   },
   /** Gavene du ikke har fått beskjed om ennå – og så er de sett. */
+  /** Sjeldne ting kontoen har gjort seg fortjent til: beskjed i appen, som en gave uten avsender. */
+  async premie_meld(db, a) {
+    for (const k of (Array.isArray(a.p_ting) ? a.p_ting : []).slice(0, 20)) await db.prepare("INSERT INTO gaver (fra, til, ting, laget, sett) VALUES ('', ?, ?, ?, 0)").bind(String(a.p_user), String(k), naa()).run();
+    return true;
+  },
   async gaver_nye(db, a) {
     const r = await db.prepare('SELECT g.id, g.ting, p.brukernavn FROM gaver g LEFT JOIN profiler p ON p.user_id = g.fra WHERE g.til = ? AND g.sett = 0 ORDER BY g.id LIMIT 20').bind(a.p_user).all<any>();
     if (r.results.length) await db.prepare('UPDATE gaver SET sett = 1 WHERE til = ? AND sett = 0 AND id <= ?').bind(a.p_user, r.results[r.results.length - 1].id).run();

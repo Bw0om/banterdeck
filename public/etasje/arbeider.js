@@ -2007,7 +2007,11 @@ globalThis.APP = (() => {
       stil = st || ''; sokT = (sok || '').trim().toLowerCase();
       const c = ROM[naa], alleV = [...Object.values(kat), ...Object.values(vkat)], rare = alleV.filter((k) => k.sj === 2), iSekk = Object.values(sekk).reduce((a, b) => a + b, 0);
       const varer = sokT ? alleV.filter((k) => k.sj < 2 && k.navn.toLowerCase().includes(sokT)) : fane === 'rom' ? [] : fane === 'sekk' ? Object.keys(sekk).filter((id) => sekk[id] > 0).map((id) => kat[id] || vkat[id]) : fane === 'rar' ? rare.filter((k) => harAnt(k.id) > 0) : alleV.filter((k) => k.sj < 2 && (fane === 'ny' ? k.ny : typeAv(k) === fane) && (!stil || k.tema === stil));
-      const under = (k) => fane === 'rar' && !sokT ? `Du har ${harAnt(k.id)} · opplag ${opplagAv(k)}` : fane === 'sekk' && !sokT ? `Du har ${sekk[k.id]} · settes ut gratis` : k.sj === 2 ? 'Spesialutgave' : `${k.pris} vorskroner${k.sj === 1 ? ' · sjelden' : ''}${sekk[k.id] > 0 ? ' · har ' + sekk[k.id] + ' i Sekken' : ''}`;
+      /* Hvordan den sjeldne tingen fås (reglene ligger på serveren: SJELDNE i src/lib/fremgang.js) */
+      const KRAV = { gteppe: 'grunnlegger', gplakett: 'grunnlegger, første kveld', gneon: 'grunnlegger, 10 kvelder', vinnerpokal: '5 seire', pokal: '25 seire', krone: '5 seire på rad',
+        neon: 'nivå 5', gulltoalett: 'nivå 10', drage: 'nivå 20', drageh: 'nivå 30', kule: '10 kvelder', svane: '25 kvelder', gstatue: '50 kvelder',
+        gullplate: 'vert 10 kvelder', gullflaske: 'fullt hus som vert', gullskal: '25 skålsprinter vunnet', gullbong: '100 leker' };
+      const under = (k) => fane === 'rar' && !sokT ? `Du har ${harAnt(k.id)}${KRAV[k.id] ? ' · ' + KRAV[k.id] : ''}` : fane === 'sekk' && !sokT ? `Du har ${sekk[k.id]} · settes ut gratis` : k.sj === 2 ? 'Spesialutgave' : `${k.pris} vorskroner${k.sj === 1 ? ' · sjelden' : ''}${sekk[k.id] > 0 ? ' · har ' + sekk[k.id] + ' i Sekken' : ''}`;
       const vk = valgtVare && (kat[valgtVare] || vkat[valgtVare]), g0 = c.gulvF || c.gulv[0];
       return JSON.stringify({ fane, stil, faner: TEMA.map(([id, n]) => [id, id === 'sekk' ? `${n} (${iSekk})` : n]), stiler: ['rar', 'sekk', 'rom'].includes(fane) || sokT ? [] : STIL,
         varer: varer.map((k) => ({ id: k.id, navn: k.navn, under: under(k), sj: k.sj, ny: k.ny ? 1 : 0, valgt: valgtVare === k.id ? 1 : 0 })),

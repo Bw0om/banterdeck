@@ -85,7 +85,9 @@ final class Venner {
             let fra: String = g["fra"] as? String ?? ""
             let ting: String = g["navn"] as? String ?? ""
             let flere: String = gaver.count > 1 ? " og \(gaver.count - 1) til" : ""
-            SkallViewController.delt?.visToast("🎁 " + (fra.isEmpty ? "En venn" : fra) + " ga deg " + ting + flere)
+            // Uten avsender: en sjelden ting du har gjort deg fortjent til
+            let premie: Bool = (g["premie"] as? NSNumber)?.boolValue == true
+            SkallViewController.delt?.visToast(premie ? "🏆 Du har fått en sjelden ting: " + ting + flere : "🎁 " + (fra.isEmpty ? "En venn" : fra) + " ga deg " + ting + flere)
             Haptikk.melding(.success)
             EtasjeStyring.felles.oppfrisk(nil)
         }

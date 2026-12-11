@@ -9,14 +9,27 @@ import { fremgang } from '../../../lib/fremgang.js';
 export const prerender = false;
 
 const hent = (u: string) => rpc('leilighet_hent', { p_user: u, p_start: nyLeilighet() }) as Promise<any>;
-/** Nivå, merker og titler for kontoen. Dansetrinn den har låst opp, legges i eiet (så de kan velges og lagres). */
+/**
+ * Nivå, merker og titler for kontoen. Dansetrinn den har låst opp, legges i eiet (så de kan velges og lagres).
+ * Sjeldne ting den har gjort seg fortjent til, legges i Sekken – én gang per konto (eid.gitt husker hvilke).
+ */
 async function frem(u: string, rad: any) {
   let f: any = null;
   try { f = fremgang(await rpc('fremgang_hent', { p_user: u }), rad); } catch { return null; }
   const nye = f.dans.filter((i: number) => !rad.eid.dans.includes(i));
-  if (nye.length) {
+  const gitt: string[] = Array.isArray(rad.eid.gitt) ? rad.eid.gitt : [], premier = f.sjeldne.filter((k: string) => !gitt.includes(k));
+  if (nye.length || premier.length) {
     const eid = { ...rad.eid, dans: [...rad.eid.dans, ...nye] };
-    if (await rpc('leilighet_skriv', { p_user: u, p_saldo: rad.saldo, p_eid: eid, p_data: rad.data, p_versjon: rad.versjon })) { rad.eid = eid; rad.versjon++; }
+    if (premier.length) {
+      eid.mobler = { ...(eid.mobler || {}) };
+      for (const k of premier) eid.mobler[k] = (Number(eid.mobler[k]) || 0) + 1;
+      eid.gitt = [...gitt, ...premier];
+      eid.rev = (eid.rev || 0) + 1;   // Sekken er endret: en telefon med gammel Sekk må lese på nytt før den lagrer
+    }
+    if (await rpc('leilighet_skriv', { p_user: u, p_saldo: rad.saldo, p_eid: eid, p_data: rad.data, p_versjon: rad.versjon })) {
+      rad.eid = eid; rad.versjon++;
+      if (premier.length) try { await rpc('premie_meld', { p_user: u, p_ting: premier }); } catch { /* tingen er gitt; beskjeden er bare pynt */ }
+    }
   }
   return f;
 }
