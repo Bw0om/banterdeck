@@ -134,7 +134,11 @@ globalThis.APP = (() => {
       ROM[MITT].gjester = []; if (innred) settModus(false); megFri = true; byggRom(MITT, false); },
     hjem() { if (naa !== MITT) { if (innred) settModus(false); byggRom(MITT, false); } for (const id of Object.keys(ROM)) if (id.startsWith('b:')) delete ROM[id]; },
     gaaInn(id) { if (id !== naa) gaaInn(id); },
-    kort() { if (!fkort) return ''; const id = fkort.id, p = NPROF[id] || NPROF.emil; return JSON.stringify({ id, navn: FOLK[id].navn, tittel: p.tittel, niva: p.niva, motto: p.motto, farge: p.farge, venn: VENNER.has(id), figur: fig(FOLK[id], 0, 0, false, 0),
+    kort() { if (!fkort) return ''; const id = fkort.id;
+      /* Ekte folk (p:…): kortet viser det serveren sendte med figuren (fig.prof) – ellers bare navn og figur, aldri noe oppdiktet */
+      const e = id.startsWith('p:') ? FOLK[id].prof || {} : null;
+      const p = e ? { tittel: e.n && TITLER[e.t] ? TITLER[e.t][0] : '', niva: e.n | 0, motto: e.n && MOTTO[e.m] ? MOTTO[e.m] : '', farge: figurFarge(e.f) || '#FFE3A3', merker: (Array.isArray(e.k) ? e.k : []).filter((i) => MERKER[i]) } : NPROF[id] || NPROF.emil;
+      return JSON.stringify({ id, navn: FOLK[id].navn, tittel: p.tittel, niva: p.niva, motto: p.motto, farge: p.farge, venn: VENNER.has(id), figur: fig(FOLK[id], 0, 0, false, 0),
       merker: p.merker.map((i) => [MERKER[i][0], MERKER[i][1]]), hylle: Object.keys(NPCSEKK[id] || {}).filter((k) => NPCSEKK[id][k] > 0 && (kat[k] || vkat[k])).slice(0, 3).map((k) => ({ id: k, navn: (kat[k] || vkat[k]).navn })),
       gaver: Object.keys(sekk).filter((k) => sekk[k] > 0 && (kat[k] || vkat[k]) && !(kat[k] || vkat[k]).vunnet && !(kat[k] || vkat[k]).grunnl).map((k) => ({ id: k, navn: (kat[k] || vkat[k]).navn, n: sekk[k] })) }); },
     /* Bytting: begge legger inn, begge må godta */
@@ -162,16 +166,16 @@ globalThis.APP = (() => {
       if (f && f !== fane) { fane = f; valgtVare = null; visValgt(); }
       stil = st || ''; sokT = (sok || '').trim().toLowerCase();
       const c = ROM[naa], alleV = [...Object.values(kat), ...Object.values(vkat)], rare = alleV.filter((k) => k.sj === 2), iSekk = Object.values(sekk).reduce((a, b) => a + b, 0);
-      const varer = sokT ? alleV.filter((k) => k.sj < 2 && k.navn.toLowerCase().includes(sokT)) : fane === 'rom' ? [] : fane === 'sekk' ? Object.keys(sekk).filter((id) => sekk[id] > 0).map((id) => kat[id] || vkat[id]) : fane === 'rar' ? rare.filter((k) => harAnt(k.id) > 0) : alleV.filter((k) => k.sj < 2 && (fane === 'ny' ? k.ny : typeAv(k) === fane) && (!stil || k.tema === stil));
       /* Hvordan den sjeldne tingen fås (reglene ligger på serveren: SJELDNE i src/lib/fremgang.js) */
       const KRAV = { gteppe: 'grunnlegger', gplakett: 'grunnlegger, 10 kvelder', gneon: 'grunnlegger, 50 kvelder', vinnerpokal: '25 seire', pokal: '100 seire', krone: '7 seire på rad',
         kule: '50 kvelder', gstatue: '150 kvelder', gullplate: 'vert 50 kvelder', drage: 'nivå 30', drageh: 'nivå 40' };
+      const varer = sokT ? alleV.filter((k) => k.sj < 2 && k.navn.toLowerCase().includes(sokT)) : fane === 'rom' ? [] : fane === 'sekk' ? Object.keys(sekk).filter((id) => sekk[id] > 0).map((id) => kat[id] || vkat[id]) : fane === 'rar' ? [...rare.filter((k) => harAnt(k.id) > 0), ...rare.filter((k) => harAnt(k.id) <= 0 && KRAV[k.id])] : alleV.filter((k) => k.sj < 2 && (fane === 'ny' ? k.ny : typeAv(k) === fane) && (!stil || k.tema === stil));
       const nrTekst = (id) => { const o = OPPLAG[id]; return o && Array.isArray(o.nr) && o.nr.length ? 'nr. ' + o.nr.join(', ') + ' av ' + o.av : ''; };
-      const under = (k) => fane === 'rar' && !sokT ? `Du har ${harAnt(k.id)}${KRAV[k.id] ? ' · ' + KRAV[k.id] : ''}${nrTekst(k.id) ? ' · ' + nrTekst(k.id) : ''}` : fane === 'sekk' && !sokT ? `Du har ${sekk[k.id]} · settes ut gratis` : k.sj === 2 ? 'Spesialutgave' : `${k.pris} vorskroner${k.sj === 1 ? ' · sjelden' : ''}${sekk[k.id] > 0 ? ' · har ' + sekk[k.id] + ' i Sekken' : ''}`;
+      const under = (k) => fane === 'rar' && !sokT && harAnt(k.id) <= 0 ? 'Fås ved: ' + KRAV[k.id] : fane === 'rar' && !sokT ? `Du har ${harAnt(k.id)}${KRAV[k.id] ? ' · ' + KRAV[k.id] : ''}${nrTekst(k.id) ? ' · ' + nrTekst(k.id) : ''}` : fane === 'sekk' && !sokT ? `Du har ${sekk[k.id]} · settes ut gratis` : k.sj === 2 ? 'Spesialutgave' : `${k.pris} vorskroner${k.sj === 1 ? ' · sjelden' : ''}${sekk[k.id] > 0 ? ' · har ' + sekk[k.id] + ' i Sekken' : ''}`;
       const vk = valgtVare && (kat[valgtVare] || vkat[valgtVare]), g0 = c.gulvF || c.gulv[0];
       return JSON.stringify({ fane, stil, faner: TEMA.map(([id, n]) => [id, id === 'sekk' ? `${n} (${iSekk})` : n]), stiler: ['rar', 'sekk', 'rom'].includes(fane) || sokT ? [] : STIL,
-        varer: varer.map((k) => ({ id: k.id, navn: k.navn, under: under(k), sj: k.sj, ny: k.ny ? 1 : 0, valgt: valgtVare === k.id ? 1 : 0 })),
-        info: sokT ? `${varer.length} treff på «${sokT}» i hele katalogen.` : fane === 'rar' ? `Du har ${varer.length} av ${rare.length} sjeldne ting. De deles ut ved spesielle anledninger og kommer aldri tilbake. De du ikke har, er hemmelige.` : fane === 'sekk' && !varer.length ? 'Sekken er tom. Alt du kjøper, tar ned eller bytter til deg havner her.' : '',
+        varer: varer.map((k) => ({ id: k.id, navn: k.navn, under: under(k), sj: k.sj, ny: k.ny ? 1 : 0, valgt: valgtVare === k.id ? 1 : 0, laast: fane === 'rar' && !sokT && harAnt(k.id) <= 0 ? 1 : 0 })),
+        info: sokT ? `${varer.length} treff på «${sokT}» i hele katalogen.` : fane === 'rar' ? `Du har ${varer.filter((k) => harAnt(k.id) > 0).length} av ${rare.length} sjeldne ting. De kan ikke kjøpes, men de kan byttes og gis bort. De nedtonede får du når du når milepælen; resten er hemmelige.` : fane === 'sekk' && !varer.length ? 'Sekken er tom. Alt du kjøper, tar ned eller bytter til deg havner her.' : '',
         vis: vk ? { id: vk.id, navn: vk.navn, tekst: `${vk.vegg ? `Henger på veggen, ${vk.w} ${vk.w === 1 ? 'rute' : 'ruter'} bred` : `${vk.w} × ${vk.d} ruter`}. Du har ${harAnt(vk.id)}, og ${sekk[vk.id] || 0} av dem ligger i Sekken.`, pris: vk.sj === 2 ? 0 : vk.pris } : null,
         rom: fane === 'rom' && !sokT ? { nx: c.nx, ny: c.ny, utv: utvPris(c), vegg: c.vegg, veggF: VEGGF, veggM: c.veggM || 'ens', gulv: g0, gulvF: GULVF, gulvM: c.gulvM || 'rute', mitt: naa === MITT ? 1 : 0, innredere: c.innredere, dorL: c.dorL } : null });
     },

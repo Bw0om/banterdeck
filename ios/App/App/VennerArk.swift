@@ -7,6 +7,8 @@ struct Venn: Identifiable, Equatable {
     let navn: String
     /// Er i sin egen leilighet akkurat nå
     var hjemme: Bool = false
+    /// Figuren deres, slik serveren har den lagret (JSON-tekst). Tom = ingen lagret figur ennå.
+    var fig: String = ""
     var id: String { pid }
 
     static func les(_ raa: Any?) -> [Venn] {
@@ -14,7 +16,10 @@ struct Venn: Identifiable, Equatable {
         return rader.compactMap { (d: [String: Any]) -> Venn? in
             guard let pid = d["pid"] as? String, !pid.isEmpty else { return nil }
             let navn: String = d["navn"] as? String ?? ""
-            return Venn(pid: pid, navn: navn.isEmpty ? "Uten navn" : navn, hjemme: (d["hjemme"] as? NSNumber)?.boolValue == true)
+            var fig: String = ""
+            if let f = d["fig"] as? [String: Any], JSONSerialization.isValidJSONObject(f),
+               let data = try? JSONSerialization.data(withJSONObject: f, options: [.sortedKeys]) { fig = String(decoding: data, as: UTF8.self) }
+            return Venn(pid: pid, navn: navn.isEmpty ? "Uten navn" : navn, hjemme: (d["hjemme"] as? NSNumber)?.boolValue == true, fig: fig)
         }
     }
 }
@@ -332,6 +337,21 @@ private struct TingRad: View {
     }
 }
 
+/// Hodet til en venn, tegnet av den samme kjernen som leiligheten
+private struct VennHode: View {
+    let venn: Venn
+    @State private var bilde: UIImage? = nil
+    var body: some View {
+        ZStack {
+            Circle().fill(Color.white)
+            if let bilde { Image(uiImage: bilde).resizable().scaledToFill() }
+        }
+        .frame(width: 40, height: 40).clipShape(Circle())
+        .overlay(Circle().stroke(Tema.morkBlekk, lineWidth: 2))
+        .task(id: venn.fig) { bilde = FigurData.bilde(FigurTegner.png(venn.pid, fig: venn.fig, bredde: 44)) }
+    }
+}
+
 // MARK: - Vennelista
 
 /// Vennene dine: legg til med brukernavn, svar på forespørsler, besøk, gi en gave eller start et bytte
@@ -422,6 +442,7 @@ struct VennerArk: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Button(action: { withAnimation(.spring(response: 0.28, dampingFraction: 0.9)) { aapen = aapen == v.pid ? "" : v.pid } }) {
                             HStack {
+                                VennHode(venn: v)
                                 Text(v.navn).font(.archivo(17, vekt: 900)).lineLimit(1).minimumScaleFactor(0.7)
                                 if v.hjemme {
                                     Text("HJEMME NÅ").font(.archivo(10, vekt: 900)).tracking(0.5).foregroundColor(Tema.morkBlekk)

@@ -13,6 +13,7 @@ import type { APIRoute } from 'astro';
 import { rpc } from '../../lib/spilt';
 import { json, innloggetBruker } from '../../lib/konto';
 import { rensFig, rensRom } from '../../lib/leilighet.js';
+import { figMedProf } from '../../lib/fremgang.js';
 import { erSlurkeord, PRAT_TEGN } from '../../lib/rom';
 export const prerender = false;
 
@@ -80,7 +81,7 @@ export const POST: APIRoute = async ({ request }) => {
       if (!t || t.feil) return feil((t && t.feil) || 'server', request);
       const ed = t.eier.data || {}, md = t.meg.data || {};
       if (!t.erEier && ed.rom && ed.rom.dorL === 'last') return feil('last', request);
-      const jeg = { u: u.id, id: t.meg.pid, navn: rens(t.meg.navn, 20) || '?', fig: rensFig(md.fig), sist: naa, ...(t.erEier ? { eier: 1 } : {}) };
+      const jeg = { u: u.id, id: t.meg.pid, navn: rens(t.meg.navn, 20) || '?', fig: await figMedProf(rpc, rensFig, u.id, { eid: {}, data: md }), sist: naa, ...(t.erEier ? { eier: 1 } : {}) };
       let stemple = false;
       const r: any = await endre(t.eier.pid, true, (d) => {
         rydd(d, naa);

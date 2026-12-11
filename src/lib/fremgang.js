@@ -53,3 +53,19 @@ export function fremgang(tall, rad) {
     titler: plasser(VARER.titler, TITLER, t), merker: plasser(VARER.merker, MERKER, t), dans: plasser(VARER.dansNavn, DANS, t),
     sjeldne: Object.keys(SJELDNE).filter((k) => VARER.mobler[k] && VARER.mobler[k][1] === 2 && SJELDNE[k](t)) };
 }
+
+/**
+ * Figuren slik andre får den, med det som står på profilkortet (fig.prof): tittelen, mottoet og fargen kontoen har valgt,
+ * nivået og merkene – regnet ut her, så kortet aldri viser noe kontoen ikke har. `hent` er rpc, `rens` er rensFig.
+ * null = ingen lagret figur.
+ */
+export async function figMedProf(hent, rens, u, rad) {
+  const d = (rad && rad.data) || {}, fig = rens(d.fig);
+  if (!fig || !d.prof) return fig;
+  try {
+    const f = fremgang(await hent('fremgang_hent', { p_user: u }), rad);
+    const farge = typeof d.prof.farge === 'string' && /^#[0-9a-f]{6}$/i.test(d.prof.farge) ? d.prof.farge : '#FFE3A3';
+    fig.prof = { t: d.prof.tittel | 0, m: d.prof.motto | 0, f: farge, n: f.niva, k: f.merker.slice(0, 12) };
+  } catch { /* uten tall: kortet viser bare navn og figur */ }
+  return fig;
+}

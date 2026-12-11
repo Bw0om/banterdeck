@@ -14,8 +14,10 @@ export const GET: APIRoute = async ({ request }) => {
   try {
     if (q.get('liste')) return json({ liste: await rpc('pluss_liste', {}) });
     if (q.get('koder')) return json({ koder: await rpc('gavekoder_liste', {}) });
-    const sok = String(q.get('sok') || '').trim();
-    if (sok.length < 3) return json({ treff: [] });
+    // Uten søk: de nyeste kontoene. Kunder finnes med brukernavn eller kundenummer – e-posten fra Apple er ofte skjult.
+    if (q.get('nye')) return json({ treff: await rpc('admin_finn_bruker', { p_sok: '' }) });
+    const sok = String(q.get('sok') || '').trim().slice(0, 80);
+    if (sok.length < 2) return json({ treff: [] });
     return json({ treff: await rpc('admin_finn_bruker', { p_sok: sok }) });
   } catch (e) {
     return json({ feil: 'server', melding: 'Fikk ikke kontakt med databasen. Har du kjørt pluss-gave-supabase.sql?' }, 503);

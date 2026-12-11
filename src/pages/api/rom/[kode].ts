@@ -10,6 +10,7 @@ import { romLekGodkjent } from '../../../lib/godkjente';
 import { plussStatus } from '../../../lib/pluss';
 import { rensPynt } from '../../../lib/pynt.js';
 import { rensFig, rensRom } from '../../../lib/leilighet.js';
+import { figMedProf } from '../../../lib/fremgang.js';
 import { kveldInn, vinnerValg, reglerForRom, startSaldo } from '../../../lib/lovbok';
 import { etterAvslutt, endreBok, kveldData, kveldId, kronerVenter, delUtKroner } from '../../../lib/kveldslutt';
 export const prerender = false;
@@ -90,7 +91,7 @@ export const POST: APIRoute = async ({ params, request }) => {
       const u = await innloggetBruker(request);
       if (u) { d._bruker = u.id; const ph: any = await rpc('pynt_hent', { p_user: u.id }); if (ph) { const laast = await laastFor(u.id, Array.isArray(ph.laast) ? ph.laast : []); d._pynt = rensPynt(ph.valgt, laast); d._kvelder = Number(ph.kvelder) || 0; d._laast = laast; }
         // …og den nye figuren (klær, hår, hatt) fra leiligheten sin
-        try { const le: any = await rpc('leilighet_hent', { p_user: u.id }); const f = le && le.data ? rensFig(le.data.fig) : null; if (f) d._fig = f; const lr = le && le.data ? rensRom(le.data.rom, le.data.prof && le.data.prof.dyr) : null; if (lr) d._leil = lr; } catch { /* leilighetene bor bare hos Cloudflare */ }
+        try { const le: any = await rpc('leilighet_hent', { p_user: u.id }); const f = le && le.data ? await figMedProf(rpc, rensFig, u.id, le) : null; if (f) d._fig = f; const lr = le && le.data ? rensRom(le.data.rom, le.data.prof && le.data.prof.dyr) : null; if (lr) d._leil = lr; } catch { /* leilighetene bor bare hos Cloudflare */ }
       }
     } catch { /* uten pynt */ }
   }

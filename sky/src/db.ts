@@ -662,11 +662,20 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
       LEFT JOIN profiler p ON p.user_id = pl.user_id LEFT JOIN brukere b ON b.id = pl.user_id
       WHERE pl.til > ? ORDER BY pl.til DESC LIMIT 200`).bind(naa()).all<any>()).results;
   },
+  /**
+   * Finn en kunde. Med Apple-innlogging er e-posten ofte en skjult videresendingsadresse kunden ikke kjenner selv, så
+   * det sikre er kundenummeret (leilighetens adresse, vises i appen under Admin/Logg ut) eller brukernavnet.
+   * Treff på: del av brukernavn, del av e-post, kundenummer (med eller uten bindestreker) eller konto-id.
+   * Tomt søk = de nyeste kontoene.
+   */
   async admin_finn_bruker(db, a) {
-    const s = String(a.p_sok || '').trim().toLowerCase();
-    return (await db.prepare(`SELECT b.id AS user_id, b.epost, p.brukernavn, pl.til FROM brukere b
-      LEFT JOIN profiler p ON p.user_id = b.id LEFT JOIN pluss pl ON pl.user_id = b.id
-      WHERE lower(b.epost) = ? OR lower(p.brukernavn) = ? LIMIT 5`).bind(s, s).all<any>()).results;
+    const s = String(a.p_sok || '').trim().toLowerCase().replace(/^@/, ''), nr = s.replace(/[^a-z0-9]/g, '');
+    const felt = `SELECT b.id AS user_id, b.epost, b.laget, p.brukernavn, p.kvelder, pl.til, l.pid FROM brukere b
+      LEFT JOIN profiler p ON p.user_id = b.id LEFT JOIN pluss pl ON pl.user_id = b.id LEFT JOIN leilighet l ON l.user_id = b.id`;
+    if (!s) return (await db.prepare(felt + ' ORDER BY b.laget DESC LIMIT 30').all<any>()).results;
+    const lik = '%' + s.replace(/[%_\\]/g, (c) => '\\' + c) + '%';
+    return (await db.prepare(felt + ` WHERE lower(p.brukernavn) LIKE ?1 ESCAPE '\\' OR lower(b.epost) LIKE ?1 ESCAPE '\\' OR l.pid = ?2 OR b.id = ?3
+      ORDER BY lower(p.brukernavn) = ?3 DESC, b.laget DESC LIMIT 20`).bind(lik, nr, s).all<any>()).results;
   },
   async registrer_feil(db, a) {
     const k = (v: any, n: number) => String(v || '').slice(0, n), t = naa();

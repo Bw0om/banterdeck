@@ -66,10 +66,16 @@ const SITS = allSituations.map((x: any) => ({ id: x.id, label: `${x.emoji} ${x.t
       <section class="konto-boks">
         <h2>Gi Pluss til en konto</h2>
         <div class="pickrow">
-          <div class="field"><label class="lab" for="plussSok">Brukernavn eller e-post</label><input id="plussSok" autocomplete="off" /></div>
+          <div class="field"><label class="lab" for="plussSok">Brukernavn eller kundenummer</label><input id="plussSok" autocomplete="off" autocapitalize="off" /></div>
           <button class="btn" id="plussSokBtn" type="button">Finn</button>
         </div>
+        <p class="small">De fleste logger inn med Apple og skjuler e-posten sin, så be kunden om <b>kundenummeret</b>: det står nederst på profilen i appen, og de kopierer det med ett trykk. Brukernavn virker også (det holder med en del av det).</p>
         <div id="plussTreff"></div>
+      </section>
+      <section class="konto-boks">
+        <h2>Nyeste kontoer</h2>
+        <p class="small">De 30 siste som har laget konto.</p>
+        <div id="plussNye"></div>
       </section>
       <section class="konto-boks">
         <h2>Gavekoder</h2>
@@ -514,29 +520,40 @@ const SITS = allSituations.map((x: any) => ({ id: x.id, label: `${x.emoji} ${x.t
       if (!K || !K.les()) { $('plussInnlogg').hidden = false; return Promise.reject(new Error('Logg inn på Profil først.')); }
       return K.api(sti, opts).then(function (r) { return r.json().then(function (d) { if (!r.ok) { if (r.status === 403) $('plussInnlogg').hidden = false; throw new Error(d.melding || 'Feil'); } return d; }); });
     }
+    /* Kundenummeret er leilighetens adresse, vist i grupper på fire: ABCD-EFGH-JKLM */
+    function kundenr(pid) { return pid ? String(pid).toUpperCase().replace(/(.{4})(?=.)/g, '$1-') : ''; }
+    function skjult(e) { return /privaterelay\.appleid\.com$/i.test(e || ''); }
+    function kort(u) {
+      var aktiv = u.til && new Date(u.til) > new Date();
+      return '<article class="card item"><p class="line"><b>' + esc(u.brukernavn || '(uten brukernavn)') + '</b>' + (u.pid ? ' · ' + esc(kundenr(u.pid)) : '') + '</p>' +
+        '<p class="small">' + (u.epost ? (skjult(u.epost) ? 'Skjult e-post hos Apple' : esc(u.epost)) : 'Ingen e-post') + ' · konto laget ' + esc(dato(u.laget)) + ' · ' + (u.kvelder || 0) + ' kvelder</p>' +
+        '<p class="sugmeta">' + (aktiv ? '✨ Pluss til ' + esc(dato(u.til)) : 'Har ikke Pluss nå') + '</p>' +
+        '<div class="acts">' + [[1, '1 dag'], [7, '1 uke'], [30, '30 dager'], [365, '1 år']].map(function (x) {
+          return '<button class="mini" data-gi="' + esc(u.user_id) + '" data-dager="' + x[0] + '">+ ' + x[1] + '</button>'; }).join('') + '</div></article>';
+    }
     function sok() {
-      var q = $('plussSok').value.trim(); if (q.length < 3) return;
+      var q = $('plussSok').value.trim(); if (q.length < 2) return;
       $('plussTreff').innerHTML = '<p class="small">Søker …</p>';
       api('/api/admin/pluss?sok=' + encodeURIComponent(q)).then(function (d) {
-        if (!d.treff.length) { $('plussTreff').innerHTML = '<p class="small">Fant ingen konto med det brukernavnet eller den e-posten.</p>'; return; }
-        $('plussTreff').innerHTML = d.treff.map(function (u) {
-          var aktiv = u.til && new Date(u.til) > new Date();
-          return '<article class="card item"><p class="line"><b>' + esc(u.brukernavn || '(uten brukernavn)') + '</b> · ' + esc(u.epost) + '</p>' +
-            '<p class="sugmeta">' + (aktiv ? '✨ Pluss til ' + esc(dato(u.til)) : 'Har ikke Pluss nå') + '</p>' +
-            '<div class="acts">' + [[1, '1 dag'], [7, '1 uke'], [30, '30 dager'], [365, '1 år']].map(function (x) {
-              return '<button class="mini" data-gi="' + u.user_id + '" data-dager="' + x[0] + '">+ ' + x[1] + '</button>'; }).join('') + '</div></article>';
-        }).join('');
+        $('plussTreff').innerHTML = d.treff.length ? d.treff.map(kort).join('') : '<p class="small">Fant ingen konto med det brukernavnet eller kundenummeret.</p>';
       }).catch(function (e) { $('plussTreff').innerHTML = '<p class="small">' + esc(e.message) + '</p>'; });
+    }
+    function hentNye() {
+      api('/api/admin/pluss?nye=1').then(function (d) {
+        $('plussNye').innerHTML = d.treff.length ? d.treff.map(kort).join('') : '<p class="small">Ingen kontoer ennå.</p>';
+      }).catch(function (e) { $('plussNye').innerHTML = '<p class="small">' + esc(e.message) + '</p>'; });
     }
     $('plussSokBtn').addEventListener('click', sok);
     $('plussSok').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); sok(); } });
-    $('plussTreff').addEventListener('click', function (e) {
+    function gi(e) {
       var b = e.target.closest('[data-gi]'); if (!b) return;
       b.disabled = true;
       api('/api/admin/pluss', { method: 'POST', body: JSON.stringify({ handling: 'gi', user_id: b.dataset.gi, dager: Number(b.dataset.dager) }) })
         .then(function (d) { b.closest('article').querySelector('.sugmeta').textContent = '✨ Pluss til ' + dato(d.status.til); b.disabled = false; })
         .catch(function (err) { alert(err.message); b.disabled = false; });
-    });
+    }
+    $('plussTreff').addEventListener('click', gi);
+    $('plussNye').addEventListener('click', gi);
     function lenke(kode) { return location.origin + '/no/pluss?kode=' + encodeURIComponent(kode); }
     function hentKoder() {
       api('/api/admin/pluss?koder=1').then(function (d) {
@@ -565,7 +582,7 @@ const SITS = allSituations.map((x: any) => ({ id: x.id, label: `${x.emoji} ${x.t
       if (k) { var l = lenke(k.dataset.kopier); if (navigator.share) navigator.share({ title: 'mittvors pluss', text: 'Her er mittvors pluss til deg 🎁', url: l }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(l).then(function () { k.textContent = 'Kopiert ✓'; }); }
       if (sl) { if (!confirm('Slette koden ' + sl.dataset.slett + '? Den slutter å virke.')) return; api('/api/admin/pluss', { method: 'POST', body: JSON.stringify({ handling: 'kode-slett', kode: sl.dataset.slett }) }).then(hentKoder); }
     });
-    document.querySelector('.tab[data-tab=pluss]').addEventListener('click', function () { if (!fane.dataset.hentet) { fane.dataset.hentet = '1'; hentKoder(); } });
+    document.querySelector('.tab[data-tab=pluss]').addEventListener('click', function () { if (!fane.dataset.hentet) { fane.dataset.hentet = '1'; hentKoder(); hentNye(); } });
   })();
   </script>
 </Base>

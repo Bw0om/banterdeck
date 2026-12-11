@@ -157,6 +157,7 @@ struct DegSkjerm: View {
                     }
 
                     AdminKnapp()
+                    Kundenummer()
 
                     Button(action: { spoerLoggUt = true }) {
                         Text(m.T("Logg ut", "Sign out")).font(.archivo(17, vekt: 800)).foregroundColor(rust)

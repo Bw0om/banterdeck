@@ -171,7 +171,7 @@ struct EtasjeKort: Identifiable {
         navn = d["navn"] as? String ?? id
         tittel = d["tittel"] as? String ?? ""
         motto = d["motto"] as? String ?? ""
-        niva = (d["niva"] as? NSNumber)?.intValue ?? 1
+        niva = (d["niva"] as? NSNumber)?.intValue ?? 0
         venn = (d["venn"] as? NSNumber)?.boolValue ?? false
         bilde = EtasjeMotor.figurbilde(d["figur"] as? String ?? "")
         let raaMerker: [[String]] = d["merker"] as? [[String]] ?? []
@@ -191,6 +191,8 @@ struct EtasjeVare: Identifiable {
     let id: String, navn: String, under: String
     let sjelden: Int
     let ny: Bool, valgt: Bool
+    /// En sjelden ting du ikke har ennå: vises nedtonet med hvordan den fås, og kan ikke velges
+    var laast: Bool = false
 }
 
 /// Valgene under «Rommet»: størrelse, farger, mønster og hvem som slipper til
@@ -231,7 +233,7 @@ struct EtasjeKatalog {
         varer = raa.compactMap { (v: [String: Any]) -> EtasjeVare? in
             guard let id = v["id"] as? String else { return nil }
             return EtasjeVare(id: id, navn: v["navn"] as? String ?? id, under: v["under"] as? String ?? "", sjelden: (v["sj"] as? NSNumber)?.intValue ?? 0,
-                              ny: (v["ny"] as? NSNumber)?.intValue == 1, valgt: (v["valgt"] as? NSNumber)?.intValue == 1)
+                              ny: (v["ny"] as? NSNumber)?.intValue == 1, valgt: (v["valgt"] as? NSNumber)?.intValue == 1, laast: (v["laast"] as? NSNumber)?.intValue == 1)
         }
         if let v = d["vis"] as? [String: Any] {
             visNavn = v["navn"] as? String ?? ""
@@ -456,6 +458,7 @@ final class EtasjeStyring {
     private func lesInn(_ d: [String: Any]) {
         guard let tekst = Self.tekst(d) else { return }
         if let r = d["rev"] as? NSNumber { rev = r.intValue }
+        if let pid = d["pid"] as? String, !pid.isEmpty { Konto.delt.settKundenr(pid) }
         besokPid = ""
         motor.kall("last", [tekst])
         hentFigur()
@@ -1408,6 +1411,7 @@ struct EtasjeSkjerm: View {
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.blekk, lineWidth: v.sjelden >= 1 ? 2.5 : 1.5))
         }
         .buttonStyle(.plain)
+        .disabled(v.laast).opacity(v.laast ? 0.55 : 1)
         .onAppear { styring.trengerMini(v.id) }
     }
 
@@ -1650,6 +1654,7 @@ struct EtasjeProfilArk: View {
                 merker
                 vennerKnapp
                 AdminKnapp()
+                Kundenummer()
             }
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 28)
         }
@@ -1995,8 +2000,8 @@ private struct EtasjeKortArk: View {
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.blekk, lineWidth: 2))
             VStack(alignment: .leading, spacing: 6) {
                 Text(k.navn).font(.archivo(26, vekt: 900))
-                Text("Nivå \(k.niva) · \(k.tittel)").font(.archivo(14, vekt: 800)).opacity(0.7)
-                Text("«\(k.motto)»").font(.archivo(15, vekt: 700))
+                if k.niva > 0 { Text("Nivå \(k.niva)" + (k.tittel.isEmpty ? "" : " · " + k.tittel)).font(.archivo(14, vekt: 800)).opacity(0.7) }
+                if !k.motto.isEmpty { Text("«\(k.motto)»").font(.archivo(15, vekt: 700)) }
                 Text(k.venn ? "Dere er venner" : "Ikke venn ennå").font(.archivo(13, vekt: 600)).opacity(0.6)
             }
         }

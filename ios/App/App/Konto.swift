@@ -18,6 +18,9 @@ final class Konto {
     var innlogget: Bool { !token.isEmpty }
     /// Eierens konto (id i ADMIN_BRUKERE på serveren). Serveren avgjør; appen spør én gang per innlogging.
     private(set) var erAdmin = false
+    /// Kundenummeret: adressen til leiligheten din. Det kundestøtte finner deg med (Apple skjuler ofte e-posten).
+    private(set) var kundenr = ""
+    func settKundenr(_ pid: String) { if kundenr != pid { kundenr = pid } }
     @ObservationIgnored private var adminSpurtFor = ""
 
     private static let oktNokkel = "CapacitorStorage.bd_session"
@@ -131,6 +134,7 @@ final class Konto {
 
     func loggUt() {
         guard innlogget else { return }
+        kundenr = ""
         let gammel = token
         Task { [okt] in
             var r = URLRequest(url: RomKlient.sky.appendingPathComponent("api/konto/ut"))
@@ -189,5 +193,48 @@ struct AdminKnapp: View {
             }
         }
         .task(id: konto.token) { await konto.sjekkAdmin() }
+    }
+}
+
+/// Kundenummeret ditt, til å kopiere når du skriver til oss. Vises i grupper på fire: ABCD-EFGH-JKLM
+struct Kundenummer: View {
+    @State private var kopiert = false
+
+    var body: some View {
+        let konto = Konto.delt
+        Group {
+            if konto.innlogget && !konto.kundenr.isEmpty {
+                let vist: String = Kundenummer.vis(konto.kundenr)
+                Button {
+                    UIPasteboard.general.string = vist
+                    kopiert = true
+                    Haptikk.melding(.success)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { kopiert = false }
+                } label: {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Kundenummer").font(.archivo(13, vekt: 700)).opacity(0.65)
+                            Text(vist).font(.archivo(17, vekt: 800)).lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        Spacer(minLength: 8)
+                        Text(kopiert ? "Kopiert ✓" : "Kopier").font(.archivo(13, vekt: 800)).opacity(0.65)
+                    }
+                    .padding(.horizontal, 16).frame(minHeight: 58)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Tema.lys))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.morkBlekk.opacity(0.25), lineWidth: 1.5))
+                    .foregroundColor(Tema.morkBlekk)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("kundenummer")
+            }
+        }
+    }
+
+    static func vis(_ pid: String) -> String {
+        let tegn: [Character] = Array(pid.uppercased())
+        var deler: [String] = []
+        var i: Int = 0
+        while i < tegn.count { deler.append(String(tegn[i..<min(i + 4, tegn.count)])); i += 4 }
+        return deler.joined(separator: "-")
     }
 }
