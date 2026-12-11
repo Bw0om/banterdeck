@@ -38,6 +38,9 @@ function utvidPris(fra, til) { let s = 0; for (let i = fra; i < til; i++) s += V
  */
 export function lagre(rad, inn) {
   if (!inn || typeof inn !== 'object' || !inn.rom || typeof inn.rom !== 'object' || !inn.fig || typeof inn.fig !== 'object') return { feil: 'ugyldig' };
+  // En gave eller et bytte har endret Sekken siden telefonen leste den: da skal den lese på nytt, ikke lagre over
+  // (ellers ville det som mangler i Sekken, blitt kjøpt på nytt). Eldre apper sender ikke «rev» og slipper gjennom.
+  if (inn.rev != null && tall(inn.rev) !== (rad.eid.rev || 0)) return { feil: 'utdatert' };
   const eid = JSON.parse(JSON.stringify(rad.eid));
   let pris = 0;
   const kjop = (p) => { if (!p) return 'ugyldig'; if (p[1] === 2) return 'laast'; pris += p[0]; return ''; };
@@ -117,8 +120,16 @@ export function tilApp(rad) {
   for (const m of [...((d.rom && d.rom.ting) || []), ...((d.rom && d.rom.vegger) || [])]) ute[m.k] = (ute[m.k] || 0) + 1;
   const sekk = {};
   for (const [k, n] of Object.entries(eid.mobler)) if (n - (ute[k] || 0) > 0) sekk[k] = n - (ute[k] || 0);
-  return { v: 1, ny: rad.data ? 0 : 1, saldo: rad.saldo, eier: eid.plagg, sekk, dans: VARER.dans.map((_, i) => (eid.dans.includes(i) ? 1 : 0)), dyrEid: Object.fromEntries(eid.dyr.map((id) => [id, 1])),
+  return { v: 1, ny: rad.data ? 0 : 1, rev: eid.rev || 0, saldo: rad.saldo, eier: eid.plagg, sekk, dans: VARER.dans.map((_, i) => (eid.dans.includes(i) ? 1 : 0)), dyrEid: Object.fromEntries(eid.dyr.map((id) => [id, 1])),
     fig: d.fig || null, prof: d.prof || null, rom: d.rom || null };
+}
+
+/** Svaret appen får om sin egen leilighet: det den leser inn, pluss adressen og tallene */
+export function tilEier(rad) { return { ...tilApp(rad), pid: rad.pid, besok: rad.besok, liker: rad.liker }; }
+
+/** Ting med navn, slik appen viser dem: { sofa: 2 } → [{ id, navn, n }] */
+export function medNavn(ting) {
+  return Object.entries(ting || {}).filter(([k, n]) => VARER.mobler[k] && n > 0).map(([k, n]) => ({ id: k, navn: (VARER.navn && VARER.navn[k]) || k, n }));
 }
 
 /** Det en besøkende får se: rommet og hylla, ikke saldo eller Sekk. */

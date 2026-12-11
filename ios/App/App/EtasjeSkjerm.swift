@@ -292,6 +292,9 @@ final class EtasjeStyring {
     @ObservationIgnored private var serverLest: Bool = false
     @ObservationIgnored private var henterServer: Bool = false
     @ObservationIgnored private var sistSendt: String = ""
+    /// Hvor mange gaver og bytter serveren har ført på kontoen da Sekken sist ble lest (-1 = ikke lest). Sendes med når
+    /// leiligheten lagres, så en telefon med gammel Sekk ikke lagrer over det nye.
+    @ObservationIgnored private var rev: Int = -1
     @ObservationIgnored private var sistFig: String = ""
     @ObservationIgnored private var besokPid: String = ""
     @ObservationIgnored private var varselNr: Int = 0
@@ -417,6 +420,7 @@ final class EtasjeStyring {
     /// Serveren eier saldoen, klesskapet og Sekken: det den sier, leses inn i kjernen
     private func lesInn(_ d: [String: Any]) {
         guard let tekst = Self.tekst(d) else { return }
+        if let r = d["rev"] as? NSNumber { rev = r.intValue }
         besokPid = ""
         motor.kall("last", [tekst])
         hentFigur()
@@ -434,8 +438,20 @@ final class EtasjeStyring {
             if d["feil"] != nil || d["v"] == nil { return }
             self.serverLest = true
             self.lesInn(d)
+            Venner.delt.start()
         }
     }
+
+    /// En gave eller et bytte har endret Sekken på serveren: det som gjelder, leses inn (`d`, eller hentes på nytt).
+    /// Er du i en fest eller på besøk, venter det – neste lagring blir da avvist som utdatert og leser inn det riktige.
+    func oppfrisk(_ d: [String: Any]?) {
+        guard !iFest, besokPid.isEmpty else { return }
+        sistSendt = ""
+        if let d, d["v"] != nil { lesInn(d) } else { serverLest = false; hentFraServer() }
+    }
+
+    /// Står leiligheten på skjermen akkurat nå?
+    var noenSynlig: Bool { flater.allObjects.contains(where: { $0.synlig }) }
 
     /// Lagrer på telefonen og sender leiligheten til serveren. Den kontrollerer kjøpene og trekker vorskronene;
     /// sier den nei (ikke råd), leses det som gjelder inn igjen.
@@ -448,7 +464,9 @@ final class EtasjeStyring {
         guard let data = tekst.data(using: .utf8), let kropp = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
         Task { @MainActor in
             guard Konto.delt.innlogget else { return }
-            let d: [String: Any] = await Konto.delt.api("api/konto/leilighet", post: kropp)
+            var sendes: [String: Any] = kropp
+            if self.rev >= 0 { sendes["rev"] = self.rev }
+            let d: [String: Any] = await Konto.delt.api("api/konto/leilighet", post: sendes)
             if (d["ok"] as? NSNumber)?.boolValue == true {
                 self.sistSendt = tekst
                 // Sitter du i et rom, får de andre se den nye figuren, og verten sin nyinnredede leilighet og kjæledyret,
@@ -468,9 +486,10 @@ final class EtasjeStyring {
             }
             guard let gjelder = d["leilighet"] as? [String: Any] else { return }   // ingen kontakt: prøves igjen ved neste lagring
             let feil: String = d["feil"] as? String ?? ""
-            self.visVarsel(feil == "saldo" ? "Du har ikke nok vorskroner. Det du ikke hadde råd til, er tatt bort."
+            // Utdatert: en gave eller et bytte kom i mellomtiden. Da er det ikke noe galt – det riktige leses bare inn.
+            if feil != "utdatert" { self.visVarsel(feil == "saldo" ? "Du har ikke nok vorskroner. Det du ikke hadde råd til, er tatt bort."
                            : feil == "laast" ? "Det kan ikke kjøpes. Leiligheten er satt tilbake."
-                           : "Leiligheten kunne ikke lagres og er satt tilbake til sist lagret.")
+                           : "Leiligheten kunne ikke lagres og er satt tilbake til sist lagret.") }
             self.lesInn(gjelder)
         }
     }
@@ -1390,7 +1409,7 @@ struct EtasjeProfilArk: View {
                 tall
                 liste
                 merker
-                if !p.venner.isEmpty { venner }
+                vennerKnapp
                 AdminKnapp()
             }
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 28)
@@ -1655,11 +1674,27 @@ struct EtasjeProfilArk: View {
         .accessibilityLabel(m.navn + (m.har ? "" : ", låst"))
     }
 
-    private var venner: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("VENNER").font(.archivo(13, vekt: 900)).tracking(1.5)
-            Text(p.venner.joined(separator: ", ")).font(.archivo(15, vekt: 700))
+    /// Vennene dine (ekte kontoer): lista, forespørsler, gaver og bytte ligger i sitt eget ark
+    private var vennerKnapp: some View {
+        let nye: Int = Venner.delt.inn.count
+        return Button(action: { Haptikk.valg(); Venner.visArk(VennerArk()) }) {
+            HStack(spacing: 10) {
+                Image(systemName: "person.2.fill").font(.system(size: 17, weight: .bold))
+                Text("Venner").font(.archivo(17, vekt: 900))
+                if nye > 0 {
+                    Text("\(nye)").font(.archivo(12, vekt: 900)).foregroundColor(.white)
+                        .padding(.horizontal, 6).frame(minWidth: 22, minHeight: 22)
+                        .background(Capsule().fill(Tema.kortRod)).overlay(Capsule().stroke(Tema.morkBlekk, lineWidth: 2))
+                }
+                Spacer(minLength: 6)
+                Text(Venner.delt.venner.isEmpty ? "Legg til" : "\(Venner.delt.venner.count)").font(.archivo(14, vekt: 800)).opacity(0.7)
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).opacity(0.6)
+            }
+            .padding(.horizontal, 14).frame(height: 54)
+            .background(RoundedRectangle(cornerRadius: 16).fill(Tema.lys))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Tema.morkBlekk, lineWidth: 2.5))
         }
+        .buttonStyle(.plain).accessibilityIdentifier("venner")
     }
 }
 

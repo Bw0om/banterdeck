@@ -12,6 +12,7 @@
 //   /api/pluss/status, /api/pluss/gratis, /api/pluss/kode, /api/pluss/apple     som på nettsiden
 //   GET/POST /api/konto/leilighet   leiligheten din: det du eier, vorskronene og rommet (serveren kontrollerer kjøpene)
 //   GET/POST /api/leilighet         besøk en annens leilighet (?id=), lista over leiligheter å besøke, og liker
+//   GET/POST /api/venner            venner, gaver og bytte mellom kontoer
 //   POST /api/konto/apple        Logg inn med Apple: { id_token, nonce } → { access_token, user: { id }, ny, brukernavn }
 //   GET  /api/konto/meg          hvem er innlogget, med Pluss og pynt (Authorization: Bearer …)
 //   POST /api/konto/ut           logg ut denne telefonen
@@ -36,6 +37,7 @@ import * as kontodata from '../../src/pages/api/konto/data';
 import * as kontoSamlet from '../../src/pages/api/konto/samlet';
 import * as kontoLeilighet from '../../src/pages/api/konto/leilighet';
 import * as leilighet from '../../src/pages/api/leilighet';
+import * as venner from '../../src/pages/api/venner';
 import * as verv from '../../src/pages/api/verv/index';
 import * as vervFullfor from '../../src/pages/api/verv/fullfor';
 import * as statistikk from '../../src/pages/api/statistikk';
@@ -52,7 +54,7 @@ const DOGN = 24 * 60 * 60 * 1000;
 const MAKS_BODY = 512 * 1024;
 /** Nettsidens API-filer, på samme adresser som der */
 const RUTER: Record<string, any> = {
-  rom: romNytt, tv, gjeng, 'gjeng/vis': gjengVis, 'konto/pynt': pynt, 'konto/brukernavn': brukernavn, 'konto/stokker': stokker, 'konto/data': kontodata, 'konto/samlet': kontoSamlet, 'konto/leilighet': kontoLeilighet, leilighet,
+  rom: romNytt, tv, gjeng, 'gjeng/vis': gjengVis, 'konto/pynt': pynt, 'konto/brukernavn': brukernavn, 'konto/stokker': stokker, 'konto/data': kontodata, 'konto/samlet': kontoSamlet, 'konto/leilighet': kontoLeilighet, leilighet, venner,
   verv, 'verv/fullfor': vervFullfor, statistikk, 'admin/pluss': adminPluss,
   'pluss/status': plussStatus, 'pluss/gratis': plussGratis, 'pluss/kode': plussKode, 'pluss/apple': plussApple,
 };

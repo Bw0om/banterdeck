@@ -4,11 +4,10 @@
 import type { APIRoute } from 'astro';
 import { rpc } from '../../../lib/spilt';
 import { json, innloggetBruker } from '../../../lib/konto';
-import { nyLeilighet, lagre, tilApp } from '../../../lib/leilighet.js';
+import { nyLeilighet, lagre, tilEier as svar } from '../../../lib/leilighet.js';
 export const prerender = false;
 
 const hent = (u: string) => rpc('leilighet_hent', { p_user: u, p_start: nyLeilighet() }) as Promise<any>;
-const svar = (rad: any) => ({ ...tilApp(rad), pid: rad.pid, besok: rad.besok, liker: rad.liker });
 
 export const GET: APIRoute = async ({ request }) => {
   try {
@@ -34,6 +33,8 @@ export const POST: APIRoute = async ({ request }) => {
       const r: any = lagre(rad, d);
       // Avvist (ikke råd, kan ikke kjøpes, ugyldig): appen får det som gjelder og leser det inn igjen
       if (r.feil) return json({ feil: r.feil, leilighet: svar(rad) }, r.feil === 'ugyldig' ? 400 : 409);
+      // «rev» hører til eiet og følger med videre (lagre() bygger eiet fra det som lå der)
+      
       if (await rpc('leilighet_skriv', { p_user: u.id, p_saldo: r.rad.saldo, p_eid: r.rad.eid, p_data: r.rad.data, p_versjon: rad.versjon })) {
         return json({ ok: true, betalt: r.pris, leilighet: svar({ ...rad, ...r.rad }) });
       }

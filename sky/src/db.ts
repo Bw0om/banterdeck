@@ -9,6 +9,37 @@ const om = (ms: number, fra = Date.now()) => new Date(fra + ms).toISOString();
 const DOGN = 24 * 60 * 60 * 1000;
 const KODETEGN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const json = (t: unknown, ellers: any) => { try { return t == null ? ellers : JSON.parse(String(t)); } catch { return ellers; } };
+/** Leiligheten til en konto, med versjonen den ble lest i (for venner, gaver og bytte) */
+async function lesLeil(db: any, u: string) {
+  const r = await db.prepare('SELECT user_id, eid, data, versjon FROM leilighet WHERE user_id = ?').bind(String(u || '')).first();
+  return r ? { u: r.user_id as string, eid: json(r.eid, {}) as any, data: json(r.data, null) as any, versjon: r.versjon as number } : null;
+}
+/** Det som ligger i Sekken: det kontoen eier minus det som står ute i rommet. Bare det kan gis bort eller byttes. */
+function ledig(l: { eid: any; data: any }): Record<string, number> {
+  if (!l.data) return {};   // ingen lagret leilighet ennå: startmøblene står ute i rommet hos appen
+  const ute: Record<string, number> = {}, rom = l.data.rom || {};
+  for (const m of [...(rom.ting || []), ...(rom.vegger || [])]) ute[m.k] = (ute[m.k] || 0) + 1;
+  const ut: Record<string, number> = {};
+  for (const [k, n] of Object.entries((l.eid && l.eid.mobler) || {})) { const igjen = (Number(n) || 0) - (ute[k] || 0); if (igjen > 0) ut[k] = igjen; }
+  return ut;
+}
+/** Flytter ting fra ett eie til et annet. «rev» teller opp, så en telefon med gammel Sekk ikke kan lagre over det nye. */
+function flytt(fra: any, til: any, ting: Record<string, any>) {
+  fra.mobler = fra.mobler || {}; til.mobler = til.mobler || {};
+  for (const [k, n] of Object.entries(ting)) {
+    const ant = Number(n) || 0;
+    fra.mobler[k] = (fra.mobler[k] || 0) - ant; if (fra.mobler[k] <= 0) delete fra.mobler[k];
+    til.mobler[k] = (til.mobler[k] || 0) + ant;
+  }
+  fra.rev = (fra.rev || 0) + 1; til.rev = (til.rev || 0) + 1;
+}
+/** Skriver to leiligheter i én setning: begge må stå i versjonen de ble lest i, ellers skrives ingen av dem. */
+async function skrivTo(db: any, x: { u: string; eid: any; versjon: number }, y: { u: string; eid: any; versjon: number }) {
+  const r = await db.prepare(`UPDATE leilighet SET eid = CASE user_id WHEN ?1 THEN ?2 ELSE ?3 END, versjon = versjon + 1, oppdatert = ?4
+    WHERE user_id IN (?1, ?5) AND (SELECT COUNT(*) FROM leilighet WHERE (user_id = ?1 AND versjon = ?6) OR (user_id = ?5 AND versjon = ?7)) = 2`)
+    .bind(x.u, JSON.stringify(x.eid), JSON.stringify(y.eid), naa(), y.u, x.versjon, y.versjon).run();
+  return r.meta.changes === 2;
+}
 function nyKode(n: number) {
   const a = new Uint32Array(n); crypto.getRandomValues(a);
   return Array.from(a, (x) => KODETEGN[x % KODETEGN.length]).join('');
@@ -310,6 +341,132 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
       pider.length ? db.prepare(fra + ` AND l.pid IN (${pider.map(() => '?').join(',')})`).bind(u, ...pider).all<any>() : Promise.resolve({ results: [] as any[] }),
     ]);
     return { lobby: lobby.results.map(ut), tilfeldige: tilf.results.map(ut), populaere: pop.results.map(ut), lite: lite.results.map(ut) };
+  },
+  // ---------- venner, gaver og bytte ----------
+  /** Kontoen bak et brukernavn eller en leilighetsadresse (pid). null hvis den ikke finnes eller ikke har leilighet ennå. */
+  async venner_finn(db, a) {
+    const r = a.p_pid
+      ? await db.prepare('SELECT user_id FROM leilighet WHERE pid = ?').bind(String(a.p_pid)).first<any>()
+      : await db.prepare('SELECT l.user_id FROM profiler p JOIN leilighet l ON l.user_id = p.user_id WHERE lower(p.brukernavn) = lower(?)').bind(String(a.p_navn || '')).first<any>();
+    return r ? r.user_id : null;
+  },
+  /** Vennene dine, og forespørslene som venter (inn = til deg, ut = fra deg). */
+  async venner_liste(db, a) {
+    const u = String(a.p_user || '');
+    const r = await db.prepare(`SELECT v.a, v.status, l.pid, l.data, p.brukernavn FROM venner v
+      JOIN leilighet l ON l.user_id = CASE WHEN v.a = ?1 THEN v.b ELSE v.a END
+      LEFT JOIN profiler p ON p.user_id = l.user_id WHERE v.a = ?1 OR v.b = ?1 ORDER BY lower(p.brukernavn)`).bind(u).all<any>();
+    const ut = { venner: [] as any[], inn: [] as any[], ut: [] as any[] };
+    for (const x of r.results) {
+      const rad = { pid: x.pid, navn: x.brukernavn || '', fig: (json(x.data, null) || {}).fig || null };
+      (x.status === 1 ? ut.venner : x.a === u ? ut.ut : ut.inn).push(rad);
+    }
+    return ut;
+  },
+  async venner_er(db, a) {
+    return !!(await db.prepare('SELECT 1 FROM venner WHERE status = 1 AND ((a = ?1 AND b = ?2) OR (a = ?2 AND b = ?1))').bind(String(a.p_user), String(a.p_annen)).first());
+  },
+  /** spor (spør, eller godta hvis den andre alt har spurt), godta, fjern (avslå, trekke tilbake eller slutte å være venner). */
+  async venner_sett(db, a) {
+    const u = String(a.p_user || ''), v = String(a.p_annen || '');
+    if (!u || !v || u === v) return { feil: 'ugyldig' };
+    if (a.p_hva === 'fjern') { await db.prepare('DELETE FROM venner WHERE (a = ?1 AND b = ?2) OR (a = ?2 AND b = ?1)').bind(u, v).run(); return { ok: true }; }
+    const godta = await db.prepare('UPDATE venner SET status = 1 WHERE a = ? AND b = ? AND status = 0').bind(v, u).run();
+    if (godta.meta.changes > 0 || a.p_hva === 'godta') return { ok: true, venn: godta.meta.changes > 0 };
+    const n = await db.prepare('SELECT COUNT(*) AS n FROM venner WHERE a = ?1 OR b = ?1').bind(u).first<any>();
+    if ((n ? n.n : 0) >= 200) return { feil: 'fullt' };
+    await db.prepare('INSERT INTO venner (a, b, status, laget) VALUES (?, ?, 0, ?) ON CONFLICT DO NOTHING').bind(u, v, naa()).run();
+    return { ok: true, venn: false };
+  },
+  /** Gir én ting fra Sekken til en annen konto. Begge leilighetene skrives i ett – eller ingen av dem. */
+  async gave_gi(db, a) {
+    const k = String(a.p_ting || '');
+    for (let i = 0; i < 4; i++) {
+      const [fra, til] = await Promise.all([lesLeil(db, a.p_fra), lesLeil(db, a.p_til)]);
+      if (!fra || !til) return { feil: 'finnes-ikke' };
+      if ((ledig(fra)[k] || 0) < 1) return { feil: 'har-ikke' };
+      flytt(fra.eid, til.eid, { [k]: 1 });
+      if (await skrivTo(db, fra, til)) {
+        await db.prepare('INSERT INTO gaver (fra, til, ting, laget) VALUES (?, ?, ?, ?)').bind(a.p_fra, a.p_til, k, naa()).run();
+        return { ok: true };
+      }
+    }
+    return { feil: 'server' };
+  },
+  /** Gavene du ikke har fått beskjed om ennå – og så er de sett. */
+  async gaver_nye(db, a) {
+    const r = await db.prepare('SELECT g.id, g.ting, p.brukernavn FROM gaver g LEFT JOIN profiler p ON p.user_id = g.fra WHERE g.til = ? AND g.sett = 0 ORDER BY g.id LIMIT 20').bind(a.p_user).all<any>();
+    if (r.results.length) await db.prepare('UPDATE gaver SET sett = 1 WHERE til = ? AND sett = 0 AND id <= ?').bind(a.p_user, r.results[r.results.length - 1].id).run();
+    return r.results.map((x: any) => ({ fra: x.brukernavn || '', ting: x.ting }));
+  },
+  /** Byttet du er i (p_id: akkurat det byttet, også etter at det er over). Bytter ingen har rørt på ti minutter, avbrytes. */
+  async bytte_hent(db, a) {
+    const u = String(a.p_user || '');
+    await db.prepare('UPDATE bytter SET status = 2 WHERE status = 0 AND oppdatert < ?').bind(new Date(Date.now() - 10 * 60 * 1000).toISOString()).run();
+    const r = a.p_id
+      ? await db.prepare('SELECT * FROM bytter WHERE id = ? AND (a = ?2 OR b = ?2)').bind(Number(a.p_id) || 0, u).first<any>()
+      : await db.prepare('SELECT * FROM bytter WHERE status = 0 AND (a = ?1 OR b = ?1) ORDER BY id DESC').bind(u).first<any>();
+    if (!r) return null;
+    const jegA = r.a === u, annen = jegA ? r.b : r.a;
+    const [meg, de] = await Promise.all([lesLeil(db, u), db.prepare('SELECT l.pid, p.brukernavn FROM leilighet l LEFT JOIN profiler p ON p.user_id = l.user_id WHERE l.user_id = ?').bind(annen).first<any>()]);
+    const mitt = json(jegA ? r.a_ting : r.b_ting, {}), sekk = meg ? ledig(meg) : {};
+    for (const [k, n] of Object.entries(mitt)) sekk[k] = (sekk[k] || 0) - (n as number);
+    return { id: r.id, status: r.status, pid: de ? de.pid : '', navn: de ? de.brukernavn || '' : '', mitt, deres: json(jegA ? r.b_ting : r.a_ting, {}),
+      okMeg: !!(jegA ? r.a_ok : r.b_ok), okDem: !!(jegA ? r.b_ok : r.a_ok), sekk: Object.fromEntries(Object.entries(sekk).filter(([, n]) => (n as number) > 0)) };
+  },
+  /** Starter et bytte med en venn. Er en av dere alt i et bytte, er svaret «opptatt» (eller byttet dere to alt har). */
+  async bytte_start(db, a) {
+    const u = String(a.p_user || ''), v = String(a.p_annen || '');
+    const aapne = await db.prepare('SELECT id, a, b FROM bytter WHERE status = 0 AND (a IN (?1, ?2) OR b IN (?1, ?2))').bind(u, v).all<any>();
+    for (const x of aapne.results) { if ((x.a === u && x.b === v) || (x.a === v && x.b === u)) return { id: x.id }; }
+    if (aapne.results.length) return { feil: 'opptatt' };
+    const r = await db.prepare('INSERT INTO bytter (a, b, oppdatert) VALUES (?, ?, ?)').bind(u, v, naa()).run();
+    return { id: r.meta.last_row_id };
+  },
+  /** Det du legger i byttet (hele tilbudet ditt på nytt). Endres tilbudet, må begge godta på nytt. */
+  async bytte_legg(db, a) {
+    const u = String(a.p_user || '');
+    const r = await db.prepare('SELECT * FROM bytter WHERE status = 0 AND (a = ?1 OR b = ?1) ORDER BY id DESC').bind(u).first<any>();
+    const meg = await lesLeil(db, u);
+    if (!r || !meg) return { feil: 'finnes-ikke' };
+    const har = ledig(meg), ting: Record<string, number> = {};
+    for (const [k, n] of Object.entries(a.p_ting && typeof a.p_ting === 'object' ? a.p_ting : {})) {
+      const ant = Math.min(Math.trunc(Number(n) || 0), har[k] || 0);
+      if (ant > 0) ting[k] = ant;
+    }
+    if (Object.keys(ting).length > 12) return { feil: 'ugyldig' };
+    await db.prepare(`UPDATE bytter SET ${r.a === u ? 'a_ting' : 'b_ting'} = ?, a_ok = 0, b_ok = 0, oppdatert = ? WHERE id = ? AND status = 0`).bind(JSON.stringify(ting), naa(), r.id).run();
+    return { ok: true };
+  },
+  /** Godta (eller angre). Når begge har godtatt, flyttes tingene – begge leilighetene skrives i ett, eller ingen av dem. */
+  async bytte_ok(db, a) {
+    const u = String(a.p_user || '');
+    const r = await db.prepare('SELECT * FROM bytter WHERE status = 0 AND (a = ?1 OR b = ?1) ORDER BY id DESC').bind(u).first<any>();
+    if (!r) return { feil: 'finnes-ikke' };
+    const jegA = r.a === u, ok = a.p_ok ? 1 : 0;
+    const at = json(r.a_ting, {}), bt = json(r.b_ting, {});
+    if (ok && !Object.keys(at).length && !Object.keys(bt).length) return { feil: 'tomt' };
+    await db.prepare(`UPDATE bytter SET ${jegA ? 'a_ok' : 'b_ok'} = ?, oppdatert = ? WHERE id = ? AND status = 0`).bind(ok, naa(), r.id).run();
+    if (!ok || !(jegA ? r.b_ok : r.a_ok)) return { ok: true };
+    for (let i = 0; i < 4; i++) {
+      const [la, lb] = await Promise.all([lesLeil(db, r.a), lesLeil(db, r.b)]);
+      if (!la || !lb) break;
+      const ha = ledig(la), hb = ledig(lb);
+      const mangler = Object.entries(at).some(([k, n]) => (ha[k] || 0) < (n as number)) || Object.entries(bt).some(([k, n]) => (hb[k] || 0) < (n as number));
+      if (mangler) break;
+      // Byttet låses først (bare ett forsøk kan vinne), så flyttes tingene
+      const laas = await db.prepare('UPDATE bytter SET status = 1, oppdatert = ? WHERE id = ? AND status = 0 AND a_ok = 1 AND b_ok = 1').bind(naa(), r.id).run();
+      if (!laas.meta.changes) return { ok: true };
+      flytt(la.eid, lb.eid, at); flytt(lb.eid, la.eid, bt);
+      if (await skrivTo(db, la, lb)) return { ok: true, ferdig: true };
+      await db.prepare('UPDATE bytter SET status = 0 WHERE id = ?').bind(r.id).run();
+    }
+    await db.prepare('UPDATE bytter SET a_ok = 0, b_ok = 0 WHERE id = ? AND status = 0').bind(r.id).run();
+    return { feil: 'har-ikke' };
+  },
+  async bytte_avbryt(db, a) {
+    await db.prepare('UPDATE bytter SET status = 2, oppdatert = ? WHERE status = 0 AND (a = ?2 OR b = ?2)').bind(naa(), String(a.p_user || '')).run();
+    return { ok: true };
   },
   /** Adressen (pid) til leilighetene til disse kontoene – for dem som er i samme rom. */
   async leilighet_pider(db, a) {

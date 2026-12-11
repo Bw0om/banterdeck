@@ -891,6 +891,8 @@ final class RomStyring {
 /// Romkoden står ikke på skjermen – den ligger på avgangstavla bak «Inviter» (InviterArk.swift) og på TV-en.
 struct RomLobbySkjerm: View {
     @Bindable var m: RomLobbyModell
+    /// Den du trykket på i navnerekka (for å legge til som venn)
+    @State private var vennValg: RomFolk? = nil
 
     var body: some View {
         GeometryReader { g in
@@ -1005,9 +1007,19 @@ struct RomLobbySkjerm: View {
                         .foregroundColor(p.vert ? Tema.morkBlekk : Tema.blekk)
                         .background(RoundedRectangle(cornerRadius: 7).fill(p.vert ? Tema.gul : Tema.kort))
                         .overlay(RoundedRectangle(cornerRadius: 7).stroke(Tema.blekk, lineWidth: 2))
+                        .contentShape(Rectangle())
+                        .onTapGesture { if !p.meg { Haptikk.valg(); vennValg = p } }
                 }
             }
             .padding(.vertical, 1)
+        }
+        // Trykk på et navn: legg dem til som venn (de må ha konto, og de må godta)
+        .confirmationDialog(vennValg?.navn ?? "", isPresented: Binding(get: { vennValg != nil }, set: { if !$0 { vennValg = nil } }), titleVisibility: .visible, presenting: vennValg) { p in
+            Button(m.T("Legg til som venn", "Add as a friend")) {
+                let kode: String = m.kode
+                Task { await Venner.delt.spor(rom: kode, spiller: p.id, navn: p.navn) }
+            }
+            Button(m.T("Avbryt", "Cancel"), role: .cancel) {}
         }
     }
 

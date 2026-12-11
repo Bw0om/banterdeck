@@ -14,6 +14,8 @@ const ut = JSON.parse(vm.runInContext(`JSON.stringify({
   dans: DANSER.map((d, i) => i < 2 ? 0 : d[3] ? d[3] : -1),
   dyr: Object.fromEntries(Object.entries(DYRDEF).map(([id, d]) => [id, d.pris || 0])),
   utvid: [200, 100], maks: 10,
+  // navnene, så serveren kan si hva en gave eller et bytte gjelder
+  navn: Object.fromEntries([...Object.values(kat), ...Object.values(vkat)].map((k) => [k.id, k.navn])),
 })`, ctx));
 writeFileSync(new URL('../src/lib/leilighet-varer.js', import.meta.url), '// LAGET AV scripts/bygg-leilighet-varer.mjs – ikke rediger for hånd.\nexport default ' + JSON.stringify(ut) + ';\n');
 console.log('leilighet-varer.js:', Object.keys(ut.mobler).length, 'møbler,', Object.keys(ut.plagg).length, 'plagg,', ut.dans.length, 'dansetrinn,', Object.keys(ut.dyr).length, 'dyr');

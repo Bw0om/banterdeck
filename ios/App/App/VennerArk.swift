@@ -1,0 +1,578 @@
+import SwiftUI
+import UIKit
+
+/// En venn (eller en som har spurt, eller som du har spurt). `pid` er adressen til leiligheten deres.
+struct Venn: Identifiable, Equatable {
+    let pid: String
+    let navn: String
+    var id: String { pid }
+
+    static func les(_ raa: Any?) -> [Venn] {
+        let rader: [[String: Any]] = raa as? [[String: Any]] ?? []
+        return rader.compactMap { (d: [String: Any]) -> Venn? in
+            guard let pid = d["pid"] as? String, !pid.isEmpty else { return nil }
+            let navn: String = d["navn"] as? String ?? ""
+            return Venn(pid: pid, navn: navn.isEmpty ? "Uten navn" : navn)
+        }
+    }
+}
+
+/// Et bytte med en venn, slik serveren har det: ingenting flyttes før begge har godtatt
+struct EkteBytte {
+    let id: Int
+    /// 0 = åpent, 1 = gjennomført, 2 = avbrutt
+    let status: Int
+    let navn: String
+    let mitt: [EtasjeTing], deres: [EtasjeTing], sekk: [EtasjeTing]
+    let okMeg: Bool, okDem: Bool
+
+    init?(_ raa: Any?) {
+        guard let d = raa as? [String: Any], let nr = d["id"] as? NSNumber else { return nil }
+        id = nr.intValue
+        status = (d["status"] as? NSNumber)?.intValue ?? 0
+        let n: String = d["navn"] as? String ?? ""
+        navn = n.isEmpty ? "vennen din" : n
+        mitt = EtasjeTing.les(d["mitt"]); deres = EtasjeTing.les(d["deres"]); sekk = EtasjeTing.les(d["sekk"])
+        okMeg = (d["okMeg"] as? NSNumber)?.boolValue ?? false
+        okDem = (d["okDem"] as? NSNumber)?.boolValue ?? false
+    }
+}
+
+/// Venner, gaver og bytte mellom ekte kontoer. Alt avgjøres på serveren (/api/venner): den eier Sekken, så ingen kan
+/// gi bort eller bytte noe de ikke har. Bare ting fra Sekken kan gis og byttes – ikke vorskroner.
+@MainActor
+@Observable
+final class Venner {
+    static let delt = Venner()
+
+    var venner: [Venn] = []
+    /// Forespørsler til deg, og dem du selv har sendt
+    var inn: [Venn] = []
+    var ut: [Venn] = []
+    var bytte: EkteBytte? = nil
+    /// Det som ligger i Sekken din og kan gis bort
+    var sekk: [EtasjeTing] = []
+    var melding: String = ""
+    var opptatt: Bool = false
+    @ObservationIgnored private var puls: Timer?
+    @ObservationIgnored private var bytteKlokke: Timer?
+    @ObservationIgnored private var bytteVises: Bool = false
+
+    /// Ser etter forespørsler, gaver og bytter med jevne mellomrom, men bare mens leiligheten står på skjermen
+    func start() {
+        if puls != nil { return }
+        let k = Timer(timeInterval: 30, repeats: true) { _ in
+            Task { @MainActor in
+                guard EtasjeStyring.felles.noenSynlig, UIApplication.shared.applicationState == .active else { return }
+                await Venner.delt.hent()
+            }
+        }
+        RunLoop.main.add(k, forMode: .common)
+        puls = k
+        Task { await hent() }
+    }
+
+    func hent() async {
+        guard Konto.delt.innlogget else { return }
+        let d: [String: Any] = await Konto.delt.api("api/venner")
+        if d["feil"] != nil { return }
+        les(d)
+        // Gaver du har fått siden sist: beskjed, og Sekken leses på nytt
+        let gaver: [[String: Any]] = d["gaver"] as? [[String: Any]] ?? []
+        if let g = gaver.first {
+            let fra: String = g["fra"] as? String ?? ""
+            let ting: String = g["navn"] as? String ?? ""
+            let flere: String = gaver.count > 1 ? " og \(gaver.count - 1) til" : ""
+            SkallViewController.delt?.visToast("🎁 " + (fra.isEmpty ? "En venn" : fra) + " ga deg " + ting + flere)
+            Haptikk.melding(.success)
+            EtasjeStyring.felles.oppfrisk(nil)
+        }
+        // En venn har startet et bytte med deg: vinduet kommer opp
+        if let b = EkteBytte(d["bytte"]), b.status == 0 {
+            bytte = b
+            visBytte()
+        }
+    }
+
+    private func les(_ d: [String: Any]) {
+        let v: [Venn] = Venn.les(d["venner"]), i: [Venn] = Venn.les(d["inn"]), u: [Venn] = Venn.les(d["ut"])
+        if v != venner { venner = v }
+        if i != inn { inn = i }
+        if u != ut { ut = u }
+    }
+
+    /// Sender en handling. Svaret er tomt hvis den ble avvist – da står grunnen i `melding`.
+    private func send(_ kropp: [String: Any]) async -> [String: Any]? {
+        opptatt = true
+        defer { opptatt = false }
+        let d: [String: Any] = await Konto.delt.api("api/venner", post: kropp)
+        if d["feil"] != nil {
+            melding = d["melding"] as? String ?? "Det gikk ikke. Prøv igjen."
+            Haptikk.melding(.error)
+            return nil
+        }
+        return d
+    }
+
+    func spor(navn: String) async {
+        let n: String = navn.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !n.isEmpty else { return }
+        guard let d = await send(["hva": "spor", "navn": n]) else { return }
+        les(d)
+        let venn: Bool = (d["venn"] as? NSNumber)?.boolValue ?? false
+        melding = venn ? "Dere er venner nå." : "Forespørselen er sendt."
+        Haptikk.melding(.success)
+    }
+
+    /// En som er i samme fest som deg: serveren finner kontoen deres ut fra plassen i rommet
+    func spor(rom: String, spiller: String, navn: String) async {
+        guard Konto.delt.innlogget else { SkallViewController.delt?.visToast("Logg inn for å legge til venner."); return }
+        let d: [String: Any] = await Konto.delt.api("api/venner", post: ["hva": "spor", "rom": rom, "spiller": spiller])
+        if d["feil"] != nil {
+            SkallViewController.delt?.visToast(d["melding"] as? String ?? "Det gikk ikke. Prøv igjen.")
+            return
+        }
+        les(d)
+        let venn: Bool = (d["venn"] as? NSNumber)?.boolValue ?? false
+        SkallViewController.delt?.visToast(venn ? "Du og " + navn + " er venner nå." : "Venneforespørsel sendt til " + navn + ".")
+        Haptikk.melding(.success)
+    }
+
+    func svar(_ v: Venn, godta: Bool) async {
+        guard let d = await send(["hva": godta ? "godta" : "fjern", "pid": v.pid]) else { return }
+        les(d)
+        melding = ""
+        Haptikk.valg()
+    }
+
+    func fjern(_ v: Venn) async {
+        guard let d = await send(["hva": "fjern", "pid": v.pid]) else { return }
+        les(d)
+        melding = ""
+    }
+
+    /// Det som ligger i Sekken akkurat nå (serveren regner det ut)
+    func hentSekk() async {
+        let d: [String: Any] = await Konto.delt.api("api/venner", sporring: ["sekk": "1"])
+        if d["feil"] == nil { sekk = EtasjeTing.les(d["sekk"]) }
+    }
+
+    func gi(_ v: Venn, _ ting: EtasjeTing) async -> Bool {
+        guard let d = await send(["hva": "gi", "pid": v.pid, "ting": ting.id]) else { return false }
+        EtasjeStyring.felles.oppfrisk(d["leilighet"] as? [String: Any])
+        melding = ting.navn + " er gitt til " + v.navn + "."
+        Haptikk.melding(.success)
+        await hentSekk()
+        return true
+    }
+
+    // MARK: Bytte
+
+    func bytteStart(_ v: Venn) async {
+        guard let d = await send(["hva": "bytte-start", "pid": v.pid]) else { return }
+        guard let b = EkteBytte(d["bytte"]) else { return }
+        melding = ""
+        bytte = b
+        visBytte()
+    }
+
+    /// Tilbudet ditt på nytt: `id` får én mer (eller én mindre). Endres tilbudet, må begge godta på nytt.
+    func bytteEndre(_ id: String, _ hvor: Int) async {
+        guard let b = bytte, b.status == 0 else { return }
+        var ting: [String: Int] = [:]
+        for t in b.mitt { ting[t.id] = t.n }
+        ting[id] = max(0, (ting[id] ?? 0) + hvor)
+        guard let d = await send(["hva": "bytte-legg", "ting": ting]) else { return }
+        if let ny = EkteBytte(d["bytte"]) { bytte = ny }
+        Haptikk.trykk()
+    }
+
+    func bytteOk(_ ok: Bool) async {
+        guard let d = await send(["hva": "bytte-ok", "ok": ok]) else { await bytteLes(); return }
+        if let ny = EkteBytte(d["bytte"]) { bytte = ny }
+        if let l = d["leilighet"] as? [String: Any] { EtasjeStyring.felles.oppfrisk(l) }
+        ferdigSjekk()
+    }
+
+    func bytteAvbryt() async {
+        guard let b = bytte, b.status == 0 else { return }
+        _ = await Konto.delt.api("api/venner", post: ["hva": "bytte-avbryt"])
+        bytteSlutt()
+    }
+
+    /// Leser byttet på nytt (den andre kan ha lagt inn noe, godtatt eller gått)
+    private func bytteLes() async {
+        guard let b = bytte else { return }
+        let d: [String: Any] = await Konto.delt.api("api/venner", sporring: ["bytte": String(b.id)])
+        if d["feil"] != nil { return }
+        guard let ny = EkteBytte(d["bytte"]) else { return }
+        bytte = ny
+        ferdigSjekk()
+    }
+
+    private func ferdigSjekk() {
+        guard let b = bytte, b.status != 0 else { return }
+        if b.status == 1 {
+            SkallViewController.delt?.visToast("🤝 Byttet med " + b.navn + " er gjennomført.")
+            Haptikk.melding(.success)
+            EtasjeStyring.felles.oppfrisk(nil)
+        } else {
+            SkallViewController.delt?.visToast("Byttet med " + b.navn + " ble avbrutt.")
+        }
+        bytteSlutt()
+    }
+
+    private func bytteSlutt() {
+        bytteKlokke?.invalidate()
+        bytteKlokke = nil
+        bytte = nil
+    }
+
+    /// Byttevinduet kommer opp (én gang), og byttet leses jevnlig så lenge det er åpent
+    private func visBytte() {
+        if bytteKlokke == nil {
+            let k = Timer(timeInterval: 1.5, repeats: true) { _ in
+                Task { @MainActor in await Venner.delt.bytteLes() }
+            }
+            RunLoop.main.add(k, forMode: .common)
+            bytteKlokke = k
+        }
+        if bytteVises { return }
+        bytteVises = true
+        Venner.visArk(EkteBytteArk())
+    }
+
+    /// Vinduet ble lukket: et åpent bytte avbrytes
+    func bytteLukket() {
+        bytteVises = false
+        Task { await bytteAvbryt() }
+    }
+
+    /// Legger et ark øverst på det som står på skjermen (også oppå et annet ark)
+    static func visArk<V: View>(_ innhold: V) {
+        guard let rot = SkallViewController.delt else { return }
+        var topp: UIViewController = rot
+        while let neste = topp.presentedViewController { topp = neste }
+        let h = UIHostingController(rootView: innhold)
+        if let sp = h.sheetPresentationController {
+            sp.detents = [.large()]
+            sp.prefersGrabberVisible = true
+        }
+        topp.present(h, animated: true)
+    }
+}
+
+// MARK: - Felles utseende
+
+private struct VennKort<Innhold: View>: View {
+    @ViewBuilder var innhold: () -> Innhold
+    var body: some View {
+        innhold()
+            .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 16).fill(Tema.lys))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Tema.morkBlekk, lineWidth: 2.5))
+    }
+}
+
+private func vennKnapp(_ tekst: String, gul: Bool) -> some View {
+    Text(tekst).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.8)
+        .padding(.horizontal, 14).frame(height: 40)
+        .foregroundColor(Tema.morkBlekk)
+        .background(RoundedRectangle(cornerRadius: 10).fill(gul ? Tema.gul : Color.white))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Tema.morkBlekk, lineWidth: 2.5))
+}
+
+/// En ting med bilde, navn og antall – til gavevelgeren og byttevinduet
+private struct TingRad: View {
+    let t: EtasjeTing
+    var merke: String = ""
+    var body: some View {
+        let styring: EtasjeStyring = EtasjeStyring.felles
+        HStack(spacing: 10) {
+            ZStack {
+                if let bilde = styring.minier[t.bildeId] { Image(uiImage: bilde).resizable().scaledToFit() } else { Color.clear }
+            }
+            .frame(width: 44, height: 44)
+            .onAppear { styring.trengerMini(t.bildeId) }
+            Text(t.navn).font(.archivo(15, vekt: 800)).lineLimit(1).minimumScaleFactor(0.8)
+            if t.n > 1 { Text("× \(t.n)").font(.archivo(13, vekt: 800)).opacity(0.6) }
+            Spacer(minLength: 6)
+            if !merke.isEmpty { Text(merke).font(.archivo(13, vekt: 900)).opacity(0.7) }
+        }
+        .padding(.vertical, 2).contentShape(Rectangle())
+    }
+}
+
+// MARK: - Vennelista
+
+/// Vennene dine: legg til med brukernavn, svar på forespørsler, besøk, gi en gave eller start et bytte
+struct VennerArk: View {
+    private var m: Venner { Venner.delt }
+    @State private var navn: String = ""
+    @State private var aapen: String = ""
+    @State private var gaveTil: Venn? = nil
+    @Environment(\.dismiss) private var lukk
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text("VENNER").font(.archivo(24, vekt: 900)).tracking(-0.5)
+                    Spacer(minLength: 8)
+                    Button(action: { lukk() }) { Text("Lukk").font(.archivo(15, vekt: 800)).underline().frame(minWidth: 44, minHeight: 44) }
+                        .buttonStyle(.plain)
+                }
+                .padding(.top, 14)
+                leggTil
+                if !m.melding.isEmpty {
+                    Text(m.melding).font(.archivo(14, vekt: 800)).fixedSize(horizontal: false, vertical: true)
+                }
+                if !m.inn.isEmpty { foresporsler }
+                vennene
+                if !m.ut.isEmpty { venter }
+            }
+            .padding(.horizontal, 16).padding(.bottom, 28)
+        }
+        .background(Tema.oransje.ignoresSafeArea())
+        .foregroundColor(Tema.morkBlekk)
+        .task { m.melding = ""; await m.hent() }
+        .sheet(item: $gaveTil) { v in GaveArk(venn: v) }
+    }
+
+    private var leggTil: some View {
+        VennKort {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("LEGG TIL EN VENN").font(.archivo(12, vekt: 900)).tracking(1).opacity(0.6)
+                HStack(spacing: 8) {
+                    TextField("Brukernavn", text: $navn)
+                        .font(.archivo(16, vekt: 700)).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.send)
+                        .padding(.horizontal, 12).frame(height: 44)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Tema.morkBlekk, lineWidth: 2.5))
+                        .onSubmit { sporNavn() }
+                        .accessibilityIdentifier("venn-navn")
+                    Button(action: { sporNavn() }) { vennKnapp("Legg til", gul: true) }
+                        .buttonStyle(.plain).disabled(m.opptatt).accessibilityIdentifier("venn-legg-til")
+                }
+                Text("I en fest kan du også trykke på navnet til noen for å legge dem til.").font(.archivo(13, vekt: 600)).opacity(0.7)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func sporNavn() {
+        let n: String = navn
+        navn = ""
+        Task { await m.spor(navn: n) }
+    }
+
+    private var foresporsler: some View {
+        VennKort {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("VIL BLI VENN MED DEG").font(.archivo(12, vekt: 900)).tracking(1).opacity(0.6)
+                ForEach(m.inn) { v in
+                    HStack(spacing: 8) {
+                        Text(v.navn).font(.archivo(17, vekt: 900)).lineLimit(1).minimumScaleFactor(0.7)
+                        Spacer(minLength: 6)
+                        Button(action: { Task { await m.svar(v, godta: true) } }) { vennKnapp("Godta", gul: true) }.buttonStyle(.plain)
+                        Button(action: { Task { await m.svar(v, godta: false) } }) { vennKnapp("Avslå", gul: false) }.buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    private var vennene: some View {
+        VennKort {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("VENNENE DINE").font(.archivo(12, vekt: 900)).tracking(1).opacity(0.6)
+                if m.venner.isEmpty {
+                    Text("Ingen venner ennå.").font(.archivo(15, vekt: 700)).opacity(0.7)
+                }
+                ForEach(m.venner) { v in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Button(action: { withAnimation(.spring(response: 0.28, dampingFraction: 0.9)) { aapen = aapen == v.pid ? "" : v.pid } }) {
+                            HStack {
+                                Text(v.navn).font(.archivo(17, vekt: 900)).lineLimit(1).minimumScaleFactor(0.7)
+                                Spacer(minLength: 6)
+                                Image(systemName: aapen == v.pid ? "chevron.up" : "chevron.down").font(.system(size: 14, weight: .bold)).opacity(0.6)
+                            }
+                            .frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        if aapen == v.pid { valg(v) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func valg(_ v: Venn) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Button(action: { besok(v) }) { vennKnapp("Besøk", gul: true) }.buttonStyle(.plain)
+                Button(action: { gaveTil = v }) { vennKnapp("Gi gave", gul: false) }.buttonStyle(.plain)
+                Button(action: { Task { await m.bytteStart(v) } }) { vennKnapp("Bytt", gul: false) }.buttonStyle(.plain).disabled(m.opptatt)
+            }
+            Button(action: { Task { await m.fjern(v) } }) {
+                Text("Fjern som venn").font(.archivo(13, vekt: 700)).underline().opacity(0.7).frame(minHeight: 36)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    /// Besøket skjer i leiligheten bak arkene: alle ark lukkes først
+    private func besok(_ v: Venn) {
+        SkallViewController.delt?.dismiss(animated: true) {
+            EtasjeStyring.felles.gaaInn(v.pid)
+        }
+    }
+
+    private var venter: some View {
+        VennKort {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("VENTER PÅ SVAR").font(.archivo(12, vekt: 900)).tracking(1).opacity(0.6)
+                ForEach(m.ut) { v in
+                    HStack(spacing: 8) {
+                        Text(v.navn).font(.archivo(16, vekt: 800)).lineLimit(1).minimumScaleFactor(0.7)
+                        Spacer(minLength: 6)
+                        Button(action: { Task { await m.fjern(v) } }) {
+                            Text("Trekk tilbake").font(.archivo(13, vekt: 700)).underline().frame(minHeight: 40)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Gave
+
+/// Velg noe fra Sekken og gi det til en venn. Det er borte hos deg med en gang.
+private struct GaveArk: View {
+    let venn: Venn
+    private var m: Venner { Venner.delt }
+    @State private var valgt: EtasjeTing? = nil
+    @State private var lastet: Bool = false
+    @Environment(\.dismiss) private var lukk
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text("GAVE TIL " + venn.navn.uppercased()).font(.archivo(22, vekt: 900)).tracking(-0.5).lineLimit(1).minimumScaleFactor(0.6)
+                    Spacer(minLength: 8)
+                    Button(action: { lukk() }) { Text("Lukk").font(.archivo(15, vekt: 800)).underline().frame(minWidth: 44, minHeight: 44) }
+                        .buttonStyle(.plain)
+                }
+                .padding(.top, 14)
+                if !m.melding.isEmpty {
+                    Text(m.melding).font(.archivo(14, vekt: 800)).fixedSize(horizontal: false, vertical: true)
+                }
+                VennKort {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("SEKKEN DIN").font(.archivo(12, vekt: 900)).tracking(1).opacity(0.6)
+                        if m.sekk.isEmpty {
+                            Text(lastet ? "Sekken er tom. Det som står ute i rommet, må du ta inn i Sekken før du kan gi det bort." : "Henter …")
+                                .font(.archivo(15, vekt: 700)).opacity(0.7).fixedSize(horizontal: false, vertical: true)
+                        }
+                        ForEach(m.sekk) { t in
+                            Button(action: { valgt = t }) { TingRad(t: t, merke: "Gi") }.buttonStyle(.plain).disabled(m.opptatt)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 16).padding(.bottom, 28)
+        }
+        .background(Tema.oransje.ignoresSafeArea())
+        .foregroundColor(Tema.morkBlekk)
+        .task { m.melding = ""; await m.hentSekk(); lastet = true }
+        .confirmationDialog("Gi bort?", isPresented: Binding(get: { valgt != nil }, set: { if !$0 { valgt = nil } }), titleVisibility: .visible, presenting: valgt) { t in
+            Button("Gi " + t.navn + " til " + venn.navn) { Task { _ = await m.gi(venn, t) } }
+            Button("Avbryt", role: .cancel) {}
+        } message: { _ in
+            Text("Gaven kan ikke tas tilbake.")
+        }
+    }
+}
+
+// MARK: - Bytte
+
+/// Byttevinduet: begge legger inn ting fra Sekken, og ingenting flyttes før begge har godtatt.
+/// Endrer en av dere tilbudet, må begge godta på nytt.
+struct EkteBytteArk: View {
+    private var m: Venner { Venner.delt }
+    @Environment(\.dismiss) private var lukk
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if let b = m.bytte {
+                    HStack {
+                        Text("BYTTE MED " + b.navn.uppercased()).font(.archivo(22, vekt: 900)).tracking(-0.5).lineLimit(1).minimumScaleFactor(0.6)
+                        Spacer(minLength: 8)
+                        Button(action: { lukk() }) { Text("Avbryt").font(.archivo(15, vekt: 800)).underline().frame(minWidth: 44, minHeight: 44) }
+                            .buttonStyle(.plain).accessibilityIdentifier("bytte-avbryt")
+                    }
+                    .padding(.top, 14)
+                    if !m.melding.isEmpty {
+                        Text(m.melding).font(.archivo(14, vekt: 800)).fixedSize(horizontal: false, vertical: true)
+                    }
+                    side("DU GIR", b.mitt, tom: "Trykk på noe i Sekken for å legge det inn.", godtatt: b.okMeg, fjern: true)
+                    side(b.navn.uppercased() + " GIR", b.deres, tom: "Ingenting ennå.", godtatt: b.okDem, fjern: false)
+                    Button(action: { Task { await m.bytteOk(!b.okMeg) } }) {
+                        Text(b.okMeg ? "Angre" : "Godta byttet").font(.archivo(17, vekt: 900)).frame(maxWidth: .infinity).frame(height: 52)
+                            .foregroundColor(Tema.morkBlekk)
+                            .background(ZStack {
+                                RoundedRectangle(cornerRadius: 14).fill(Tema.morkBlekk).offset(x: 3, y: 3)
+                                RoundedRectangle(cornerRadius: 14).fill(b.okMeg ? Color.white : Tema.gul)
+                                RoundedRectangle(cornerRadius: 14).stroke(Tema.morkBlekk, lineWidth: 3)
+                            })
+                    }
+                    .buttonStyle(.plain).disabled(m.opptatt || (b.mitt.isEmpty && b.deres.isEmpty)).accessibilityIdentifier("bytte-godta")
+                    Text(b.okMeg && !b.okDem ? "Venter på at " + b.navn + " godtar." : "Ingenting flyttes før dere begge har godtatt.")
+                        .font(.archivo(13, vekt: 700)).opacity(0.8).frame(maxWidth: .infinity)
+                    VennKort {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("SEKKEN DIN").font(.archivo(12, vekt: 900)).tracking(1).opacity(0.6)
+                            if b.sekk.isEmpty { Text("Ikke mer i Sekken.").font(.archivo(15, vekt: 700)).opacity(0.7) }
+                            ForEach(b.sekk) { t in
+                                Button(action: { Task { await m.bytteEndre(t.id, 1) } }) { TingRad(t: t, merke: "Legg inn") }
+                                    .buttonStyle(.plain).disabled(m.opptatt)
+                            }
+                        }
+                    }
+                } else {
+                    Text("Byttet er over.").font(.archivo(17, vekt: 800)).frame(maxWidth: .infinity).padding(.top, 40)
+                }
+            }
+            .padding(.horizontal, 16).padding(.bottom, 28)
+        }
+        .background(Tema.oransje.ignoresSafeArea())
+        .foregroundColor(Tema.morkBlekk)
+        .onAppear { m.melding = "" }
+        .onDisappear { m.bytteLukket() }
+        .onChange(of: m.bytte == nil) { _, borte in if borte { lukk() } }
+    }
+
+    private func side(_ tittel: String, _ ting: [EtasjeTing], tom: String, godtatt: Bool, fjern: Bool) -> some View {
+        VennKort {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(tittel).font(.archivo(12, vekt: 900)).tracking(1).opacity(0.6).lineLimit(1)
+                    Spacer(minLength: 6)
+                    if godtatt { Text("✓ GODTATT").font(.archivo(12, vekt: 900)) }
+                }
+                if ting.isEmpty { Text(tom).font(.archivo(15, vekt: 700)).opacity(0.7).fixedSize(horizontal: false, vertical: true) }
+                ForEach(ting) { t in
+                    if fjern {
+                        Button(action: { Task { await m.bytteEndre(t.id, -1) } }) { TingRad(t: t, merke: "Ta ut") }.buttonStyle(.plain).disabled(m.opptatt)
+                    } else {
+                        TingRad(t: t)
+                    }
+                }
+            }
+        }
+    }
+}
