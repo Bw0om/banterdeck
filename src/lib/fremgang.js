@@ -22,15 +22,17 @@ const DANS = {
   Disko: (t) => t.kvelder >= 5, Snurr: (t) => t.niva >= 5, 'Bølgen': (t) => t.seire >= 10, Hopp: (t) => t.vert >= 3, 'Måneskritt': (t) => t.niva >= 15, Gullregn: (t) => t.grunnlegger,
 };
 /**
- * Sjeldne ting kan ikke kjøpes: de deles ut én gang per konto når kravet er nådd (og kan siden byttes eller gis bort).
- * Nøkkelen er tingens id i katalogen. Gullsofaen og Gullkiosken har ingen regel ennå – de er spart til senere.
+ * Sjeldne ting kan ikke kjøpes. Disse elleve deles ut én gang per konto når kravet er nådd (og kan siden byttes eller
+ * gis bort – de låses aldri til kontoen). Kravene er satt høyt med vilje (eier, 11. des 2026): en vanlig kveld gir
+ * rundt 100 poeng, så nivå 30 er ca. 115 kvelder. Nøkkelen er tingens id i katalogen.
+ * De åtte andre (neon, gulltoalett, svane, gullflaske, gullskal, gullbong, gullsofa, gullkiosk) er nummererte opplag
+ * som skal deles ut på annen måte senere – de har ingen regel her.
  */
 export const SJELDNE = {
-  gteppe: (t) => t.grunnlegger, gplakett: (t) => t.grunnlegger && t.kvelder >= 1, gneon: (t) => t.grunnlegger && t.kvelder >= 10,
-  vinnerpokal: (t) => t.seire >= 5, pokal: (t) => t.seire >= 25, krone: (t) => t.rad_best >= 5,
-  neon: (t) => t.niva >= 5, gulltoalett: (t) => t.niva >= 10, drage: (t) => t.niva >= 20, drageh: (t) => t.niva >= 30,
-  kule: (t) => t.kvelder >= 10, svane: (t) => t.kvelder >= 25, gstatue: (t) => t.kvelder >= 50,
-  gullplate: (t) => t.vert >= 10, gullflaske: (t) => t.maks_gjester >= 8, gullskal: (t) => t.skaal >= 25, gullbong: (t) => t.leker >= 100,
+  gteppe: (t) => t.grunnlegger, gplakett: (t) => t.grunnlegger && t.kvelder >= 10, gneon: (t) => t.grunnlegger && t.kvelder >= 50,
+  vinnerpokal: (t) => t.seire >= 25, pokal: (t) => t.seire >= 100, krone: (t) => t.rad_best >= 7,
+  kule: (t) => t.kvelder >= 50, gstatue: (t) => t.kvelder >= 150, gullplate: (t) => t.vert >= 50,
+  drage: (t) => t.niva >= 30, drageh: (t) => t.niva >= 40,
 };
 const plasser = (navn, regler, t) => (navn || []).map((n, i) => (regler[n] && regler[n](t) ? i : -1)).filter((i) => i >= 0);
 
