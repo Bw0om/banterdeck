@@ -327,6 +327,7 @@ export function skjermVisning(data: any, versjon: number, sprak: Lang | string =
     if (s.type === 'quiz') spill.qz = quizVisning(s, null, data);
     if (s.type === 'gjettaret') spill.gy = gyVisning(s, null, data);
     if (s.type === 'powerhour') spill.ph = phVisning(s, null, data);
+    if (s.type === 'tjueen') spill.tj = tjVisning(s, null, data);
     if (s.type === 'regelfabrikken') spill.rf = ekstraVisning(s, null, data);
   }
   // Børsen: bare det som er offentlig – tavla, meldte og avgjorte aksjer og sakene. Aldri hendene til folk.
@@ -2209,7 +2210,7 @@ function rfMottakere(data: any, k: any, trekker: string | null): string[] {
 }
 const PY_VINDU = 10000;
 function pyRad(pos: number) { return pos < 5 ? 1 : pos < 9 ? 2 : pos < 12 ? 3 : pos < 14 ? 4 : 5; }
-export const EKSTRA = ['opus', 'overunder', 'veddelopet', 'pyramiden', 'gris', 'president', 'regelfabrikken', 'tosannheter', 'bussruta', 'yatzy', 'nyhetsrunden', 'dealer', 'quiz', 'gjettaret', 'powerhour', ...SOS];
+export const EKSTRA = ['opus', 'overunder', 'veddelopet', 'pyramiden', 'gris', 'president', 'regelfabrikken', 'tosannheter', 'bussruta', 'yatzy', 'nyhetsrunden', 'dealer', 'quiz', 'gjettaret', 'powerhour', 'tjueen', ...SOS];
 export const REAKSJONER = ['🍻', '😂', '🔥', '😱', '👏', '😍', '🤢', '🥴', '🙈', '🤘', '🫡'];
 /** Noe skjedde i rommet som figurene reagerer på (drikk, bom, pekt, vinner). Siste gjelder; telefonene spiller den av én gang. */
 function stuaHendelse(data: any, type: string, ider: string[]) {
@@ -2237,6 +2238,7 @@ const EKSTRA_INFO: EkstraInfo[] = [
   ['president', 'President', 'President', 'Bli kvitt kortene først. Toere er høyest og rydder bordet.', 'Get rid of your cards first. Twos are highest and clear the table.'],
   ['dealer', 'Fuck the Dealer', 'Fuck the Dealer', 'Bare dealeren har kortstokken. De andre gjetter høyt – treff, og dealeren drikker kortet.', 'Only the dealer holds the deck. The others guess out loud – a hit, and the dealer drinks the card.'],
   ['opus', 'Opus', 'Opus', '', ''],
+  ['tjueen', '21 med terninger', '21 with dice', 'Ett felles tall stiger mot 21. Trill én eller to terninger på din tur – treff akkurat og del ut, gå over og drikk.', 'One shared number climbs towards 21. Roll one or two dice on your turn – hit it exactly and hand out, go over and drink.'],
   ['powerhour', 'Power hour', 'Power hour', 'Én slurk hvert minutt, med felles klokke på alle telefonene. Trykk «Drukket» før neste skål og hold rekka.', 'One sip every minute, with a shared clock on every phone. Tap “Done” before the next cheers and keep your streak.'],
   ['gjettaret', 'Gjett året', 'Guess the Year', 'Verten trykker, sangen spilles, og alle gjetter utgivelsesåret på sin telefon. Én slurk per år du bommer.', 'The host taps, the song plays, and everyone guesses the release year on their phone. One sip per year you are off.'],
 ];
@@ -2258,6 +2260,7 @@ export function ekstraLeker(lang: Lang | string = 'no') {
     info('hvemskrev'), info('bloff'), info('samme'), info('spion', [{ v: 'alle', t: en ? 'All themes' : 'Alle temaer' }].concat((MULDVARP as any).temaer.map((t: any) => ({ v: t.id, t: en ? t.en : t.navn })))), info('pannekort'), info('skal'), info('bussruta'), info('yatzy'), info('tosannheter'),
     info('regelfabrikken', [{ v: '45', t: '45 ' + sek }, { v: '60', t: '60 ' + sek }, { v: '90', t: '90 ' + sek }]),
     info('overunder'), info('veddelopet'), info('pyramiden'), info('gris'), info('president'), info('dealer'),
+    info('tjueen', [{ v: '5', t: en ? '5 busts' : '5 sprekker' }, { v: '10', t: en ? '10 busts' : '10 sprekker' }]),
     info('powerhour', [{ v: '20', t: en ? '20 minutes' : '20 minutter' }, { v: '40', t: en ? '40 minutes' : '40 minutter' }, { v: '60', t: en ? '60 minutes' : '60 minutter' }]),
     info('gjettaret', [{ v: 'alle', t: en ? 'All decades' : 'Alle tiår' }, { v: 'norsk', t: en ? 'Norwegian songs' : 'Norske låter' }]),
   ];
@@ -2281,6 +2284,7 @@ export function startEkstra(data: any, lek: string, modus = ''): any {
   if (lek === 'quiz') return startQuiz(data, modus, ider);
   if (lek === 'gjettaret') return startGjettAaret(data, modus, ider);
   if (lek === 'powerhour') return startPowerHour(data, modus, ider);
+  if (lek === 'tjueen') return startTjueen(data, modus, ider);
   if (lek === 'tosannheter') {
     if (n < 2) return feilL('for-faa', 'Trenger minst to spillere.', 'Needs at least two players.');
     data.spill = { type: 'tosannheter', lek, navn: EKSTRA_NAVN.tosannheter, aktiv: ider[0], fase: 'skriv', pastander: [], logn: -1, stemmer: {}, runde: 1, sittet: [], lurt: {}, forrige: null };
@@ -2388,6 +2392,7 @@ export function ekstraHandling(data: any, meg: any, h: any): any {
   if (s.type === 'quiz') return quizHandling(data, meg, h);
   if (s.type === 'gjettaret') return gyHandling(data, meg, h);
   if (s.type === 'powerhour') return phHandling(data, meg, h);
+  if (s.type === 'tjueen') return tjHandling(data, meg, h);
   const ider = aktiveIder(data);
   const min = ider.indexOf(meg.id);
   switch (s.type) {
@@ -2840,6 +2845,7 @@ export function ekstraVisning(s: any, meg: any, data: any) {
   if (s.type === 'quiz') return quizVisning(s, meg, data);
   if (s.type === 'gjettaret') return gyVisning(s, meg, data);
   if (s.type === 'powerhour') return phVisning(s, meg, data);
+  if (s.type === 'tjueen') return tjVisning(s, meg, data);
   const ider = aktiveIder(data);
   if (s.type === 'tosannheter') return { aktiv: s.aktiv, fase: s.fase, pastander: s.pastander, harStemt: Object.keys(s.stemmer),
     minStemme: meg ? (s.stemmer[meg.id] ?? null) : null, logn: meg && meg.id === s.aktiv && s.fase === 'stem' ? s.logn : null,
@@ -3558,6 +3564,103 @@ function gyVisning(s: any, meg: any, data: any) {
   };
 }
 
+
+/* =====================================================================
+   21 med terninger: ett felles tall som stiger mot 21. Den som har turen, triller én eller to terninger på sin egen
+   telefon. Akkurat 21 = del ut 3. Over 21 = du sprakk og drikker det du gikk over (høyst 5), og neste starter på 0.
+   Lander tallet akkurat på 7 eller 14, drikker alle de andre én. Leken er over etter 5 eller 10 sprekker.
+   ===================================================================== */
+const TJ_LENGDER = [5, 10], TJ_MAAL = 21, TJ_LYKKE = [7, 14];
+/** Den som har turen – har hen gått, er det neste i rekka som fortsatt er med. */
+function tjTur(s: any, data: any): string {
+  const med = aktiveIder(data, true), rekke: string[] = s.rekke || [];
+  if (med.includes(s.tur)) return s.tur;
+  const fra = Math.max(0, rekke.indexOf(s.tur));
+  for (let i = 1; i <= rekke.length; i++) { const id = rekke[(fra + i) % rekke.length]; if (med.includes(id)) return id; }
+  return med[0] || s.tur;
+}
+function tjNeste(s: any, data: any) {
+  const med = aktiveIder(data, true);
+  med.forEach((id) => { if (!s.rekke.includes(id)) s.rekke.push(id); });   // de som kom inn underveis, stiller seg bakerst
+  const fra = Math.max(0, s.rekke.indexOf(s.tur));
+  for (let i = 1; i <= s.rekke.length; i++) { const id = s.rekke[(fra + i) % s.rekke.length]; if (med.includes(id)) { s.tur = id; return; } }
+}
+function tjTavle(s: any, data: any) {
+  return data.spillere.map((p: any) => { const x = s.stat[p.id] || {}; return { id: p.id, navn: p.navn, sprekk: x.sprekk || 0, blink: x.blink || 0, slurker: x.slurker || 0 }; })
+    .sort((a: any, b: any) => b.sprekk - a.sprekk || b.slurker - a.slurker || b.blink - a.blink);
+}
+function startTjueen(data: any, modus: string, ider: string[]): any {
+  if (ider.length < 2) return feilL('for-faa', '21 med terninger trenger minst to spillere.', '21 with dice needs at least two players.');
+  const forrige = data.spill && data.spill.type === 'tjueen' ? data.spill : null;
+  const lengde = TJ_LENGDER.includes(Number(modus)) ? Number(modus) : forrige ? forrige.lengde : 5;
+  // Ny omgang: den som sprakk sist, begynner – ellers verten
+  const forst = forrige && forrige.sist && ider.includes(forrige.sist.id) ? forrige.sist.id : ider.includes(data.vert) ? data.vert : ider[0];
+  data.spill = { type: 'tjueen', lek: 'tjueen', navn: EKSTRA_NAVN.tjueen, modus: L(lengde + ' sprekker', lengde + ' busts'), fase: 'klar', lengde,
+    tall: 0, tur: forst, rekke: ider.slice(), sprekk: 0, nr: 0, sist: null, stat: {}, runde: forrige ? (forrige.runde || 1) + 1 : 1 };
+  melde(data, 'Nytt spill: 21 med terninger', 'New game: 21 with dice');
+  return { ok: true };
+}
+function tjHandling(data: any, meg: any, h: any): any {
+  const s = data.spill, erVert = meg.id === data.vert;
+  const bareVert = () => feilL('bare-vert', 'Verten bestemmer hva som skjer nå.', 'The host decides what happens next.');
+  if (h.handling === 'nytt' || h.handling === 'runde') {
+    if (!erVert) return bareVert();
+    if (s.fase !== 'ferdig') return { ok: true };
+    return startTjueen(data, String(s.lengde), aktiveIder(data, true));
+  }
+  if (h.handling === 'tj-lengde') {
+    if (!erVert) return bareVert();
+    const n = Number(h.antall);
+    if (s.fase === 'klar' && TJ_LENGDER.includes(n)) { s.lengde = n; s.modus = L(n + ' sprekker', n + ' busts'); }
+    return { ok: true };
+  }
+  if (h.handling === 'tj-start') {
+    if (!erVert) return bareVert();
+    if (s.fase === 'klar') { s.fase = 'spill'; s.tur = tjTur(s, data); }
+    return { ok: true };
+  }
+  if (s.fase !== 'spill') return h.handling && String(h.handling).startsWith('tj-') ? { ok: true } : null;
+  s.tur = tjTur(s, data);
+  if (h.handling === 'tj-hopp') {
+    // Verten sender turen videre når noen er borte fra telefonen – verten triller aldri for andre
+    if (!erVert) return bareVert();
+    tjNeste(s, data);
+    return { ok: true };
+  }
+  if (h.handling === 'tj-trill') {
+    if (meg.id !== s.tur) return feilL('ikke-din-tur', 'Det er ikke din tur.', 'It is not your turn.');
+    const n = Number(h.n) === 2 ? 2 : 1, t: number[] = [];
+    for (let i = 0; i < n; i++) t.push(1 + Math.floor(Math.random() * 6));
+    const sum = t.reduce((a, x) => a + x, 0), for1 = s.tall, etter = for1 + sum, navn = meg.navn;
+    const st = s.stat[meg.id] || (s.stat[meg.id] = { sprekk: 0, blink: 0, slurker: 0 });
+    let utfall = 'vanlig', slurker = 0;
+    if (etter > TJ_MAAL) {
+      utfall = 'sprekk'; slurker = Math.min(5, etter - TJ_MAAL);
+      giSlurker(data, meg.id, slurker); st.sprekk++; st.slurker += slurker; s.sprekk++; s.tall = 0;
+      melde(data, `${navn} sprakk på ${etter} – drikker ${slurker}`, `${navn} went bust on ${etter} – drinks ${slurker}`);
+    } else if (etter === TJ_MAAL) {
+      utfall = 'blink'; giUtdeling(data, meg.id, 3); st.blink++; s.tall = 0;
+      melde(data, `${navn} traff akkurat 21 – deler ut 3`, `${navn} hit exactly 21 – hands out 3`);
+    } else {
+      s.tall = etter;
+      if (TJ_LYKKE.includes(etter)) {
+        utfall = 'lykke';
+        aktiveIder(data, true).filter((id) => id !== meg.id).forEach((id) => giSlurker(data, id, 1));
+        melde(data, `Lykketall ${etter}! Alle unntatt ${navn} drikker 1`, `Lucky ${etter}! Everyone but ${navn} drinks 1`);
+      }
+    }
+    s.nr++;
+    s.sist = { id: meg.id, t, sum, for: for1, etter, utfall, slurker, nr: s.nr };
+    if (s.sprekk >= s.lengde) { s.fase = 'ferdig'; melde(data, '21 med terninger er ferdig', '21 with dice is over'); }
+    else tjNeste(s, data);
+    return { ok: true };
+  }
+  return null;
+}
+function tjVisning(s: any, meg: any, data: any) {
+  return { fase: s.fase, lengde: s.lengde, runde: s.runde || 1, vert: data.vert, tall: s.tall, tur: s.fase === 'spill' ? tjTur(s, data) : s.tur,
+    sprekk: s.sprekk, nr: s.nr, sist: s.sist, stat: s.stat, tavle: s.fase === 'ferdig' ? tjTavle(s, data) : [] };
+}
 
 /* =====================================================================
    Power hour: én slurk hvert minutt, med felles klokke på alle telefonene og TV-en.

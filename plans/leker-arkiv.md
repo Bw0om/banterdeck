@@ -22,7 +22,7 @@ Appen har fokus på rommet. Lekene som er tatt ut, finnes fortsatt på nettsiden
 | Løgnhalsen (`forraeder`) | 4+ | Pek, stem og avslør | Ja (romlek fra 12. des 2026) |
 | Jeg har aldri (`jeg-har-aldri`) | 3+ | Pek, stem og avslør | Nei («Uten rom» tatt ut 12. des 2026 – kommer tilbake som romlek) |
 | 100 spørsmål (`100-sporsmal`) | 5+ | Pek, stem og avslør | Nei |
-| 21 med terninger (`21-med-terninger`) | 2+ | Terninger og hjul | Nei |
+| 21 med terninger (`21-med-terninger`) | 2+ | Terninger og hjul | Ja – romlek fra 12. des 2026 (felles tall mot 21, én eller to terninger, 5/10 sprekker) |
 | Enten eller (`enten-eller`) | 4+ | Bli kjent og andre | Nei («Uten rom» tatt ut 12. des 2026 – kommer tilbake som romlek) |
 | Eurovision (`eurovision`) | 3+ | Foran skjermen | Nei |
 | Fotballkamp (`fotballkamp`) | 2+ | Foran skjermen | Nei |

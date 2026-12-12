@@ -548,8 +548,8 @@ final class VlKommentator: NSObject, AVAudioPlayerDelegate {
     private static let navn: [String: String] = ["♥": "hjerter", "♠": "spar", "♦": "ruter", "♣": "klover"]
     private static let farger: [String] = ["♥", "♠", "♦", "♣"]
     private static let antall: [String: Int] = [
-        "start": 4, "fram": 4, "tilbake": 2, "leder": 3, "jevnt": 3, "vinner": 2, "seier": 3, "fyll": 4, "igjen": 3, "ifra": 2, "innspurt": 2,
-        "henter": 1, "side": 1, "heia": 4, "tomaal": 2, "nese": 2, "reiser": 2, "frati": 2, "mister": 1, "stille": 1, "comeback": 1,
+        "start": 8, "fram": 6, "tilbake": 4, "leder": 5, "jevnt": 5, "vinner": 4, "seier": 5, "fyll": 8, "igjen": 3, "ifra": 2, "innspurt": 2,
+        "henter": 1, "side": 1, "heia": 8, "tomaal": 4, "nese": 4, "reiser": 2, "frati": 2, "mister": 3, "stille": 3, "comeback": 1, "halv": 2,
     ]
     private let volum: Float = 0.9
     private var musikk: AVAudioPlayer? = nil
@@ -561,12 +561,12 @@ final class VlKommentator: NSObject, AVAudioPlayerDelegate {
     private var vakt: Task<Void, Never>? = nil
 
     // Det han husker om løpet
-    private var runde = 0, fase = "", leder = "", jevnt = false, sistSagt = false, ifra = "", tomaal = false
+    private var runde = 0, fase = "", leder = "", jevnt = false, sistSagt = false, ifra = "", tomaal = false, halv = false
     private var n = -1, snudd = 0, falt = "", forrigeF = "", rad = 0, kortNr = 0
     private var pos: [String: Int] = [:], innspurt: Set<String> = [], varSist: Set<String> = [], stilleSagt: Set<String> = [], flyttet: [String: Int] = [:]
 
     private func nytt(_ r: Int) {
-        runde = r; fase = ""; leder = ""; jevnt = false; sistSagt = false; ifra = ""; tomaal = false
+        runde = r; fase = ""; leder = ""; jevnt = false; sistSagt = false; ifra = ""; tomaal = false; halv = false
         n = -1; snudd = 0; falt = ""; forrigeF = ""; rad = 0; kortNr = 0
         pos = [:]; innspurt = []; varSist = []; stilleSagt = []; flyttet = [:]
     }
@@ -574,7 +574,7 @@ final class VlKommentator: NSObject, AVAudioPlayerDelegate {
     private func varianter(_ navn: String) -> [String] {
         let forste: String = String(navn.split(separator: "-").first ?? "")
         guard let ant = VlKommentator.antall[forste] else { return [navn] }
-        let bokstaver: [String] = ["a", "b", "c", "d"]
+        let bokstaver: [String] = ["a", "b", "c", "d", "e", "f", "g", "h"]
         return (0..<ant).map { navn + "-" + bokstaver[$0] }
     }
 
@@ -734,11 +734,13 @@ final class VlKommentator: NSObject, AVAudioPlayerDelegate {
         if !f.isEmpty, p >= 7, !innspurt.contains(f) { innspurt.insert(f); viktigSi(velg(varianter(fil("innspurt", f)))); return }
         if best >= 2, !delt, naa.leder != leder { leder = naa.leder; viktigSi(velg(varianter(fil("leder", naa.leder)))); return }
         if best >= 6, delt, !jevnt { jevnt = true; viktigSi(velg(varianter("jevnt"))); return }
+        // Halvveis: sies én gang, når den første hesten er midt på banen
+        if best == 4, !halv { halv = true; if si(velg(varianter("halv"))) { return } }
         if !f.isEmpty, f == naa.leder, !delt, p - nest >= 2, ifra != f { if si(velg(varianter(fil("ifra", f)))) { ifra = f }; return }
         if sistAlene, !sistSagt { if si(fil("sist", sisteListe[0])) { sistSagt = true }; return }
         // 3) En hest som ikke har rørt seg på lenge
         if kortNr >= 8, let stille = farger.first(where: { !stilleSagt.contains($0) && kortNr - (flyttet[$0] ?? 0) >= 7 }) {
-            if si(fil("stille", stille) + "-a") { stilleSagt.insert(stille); return }
+            if si(velg(varianter(fil("stille", stille)))) { stilleSagt.insert(stille); return }
         }
         guard !f.isEmpty else { return }
         // 4) Et vanlig steg: henter inn, oppe på siden, igjen – eller han heier

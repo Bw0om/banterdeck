@@ -107,7 +107,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
     function horn(t0, d) { [466, 470, 587, 592, 698].forEach(function (f) { tone(f * 0.97, t0, d, 'sawtooth', 0.06, f); }); }
     /* TV-ens lyder som filer (public/lyd/tv/ og public/lyd/), laget i samme rolige palett som telefonens. Det som ikke har fil, lages som toner under. */
     var TVFIL = { intro: 'tv/intro', applaus: 'tv/applaus', ooh: 'tv/ooh', virvel: 'tv/virvel', sirene: 'tv/sirene', inn: 'tv/inn', bingo: 'tv/bingo', rekke: 'tv/rekke', avsloring: 'tv/avsloring', poeng: 'tv/poeng', sau: 'tv/sau', hemmelig: 'tv/hemmelig',
-      fanfare: 'fanfare', vann: 'vann', skaal: 'skaal', knus: 'knus', slurk: 'slurk', dundun: 'dundun', svar: 'kort', pop: 'kort' };
+      fanfare: 'fanfare', vann: 'vann', skaal: 'skaal', sprekk: 'sprekk', blink: 'blink', lykketall: 'lykketall', terning: 'terning', knus: 'knus', slurk: 'slurk', dundun: 'dundun', svar: 'kort', pop: 'kort' };
     var tvFiler = {}, tvSist = {};
     function tvFil(navn) { if (!tvFiler[navn]) { var a = new Audio('/lyd/' + navn + '.mp3'); a.preload = 'auto'; a.volume = 0.8; tvFiler[navn] = a; } return tvFiler[navn]; }
     function tvSpillFil(navn) {
@@ -1009,6 +1009,44 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
         '<p class="tv-stor">' + T('Gjett året på telefonen. Én slurk per år du bommer.', 'Guess the year on your phone. One sip per year you are off.') + '</p>' +
         '<div class="tvou-folk">' + alle.map(function (p) { var laast = har.indexOf(p.id) !== -1; return '<div class="' + (laast ? '' : 'tvgy-venter') + '">' + tvHode(d, p.id, '', '') + '<b>' + esc(p.navn) + '</b><span>' + (laast ? T('Låst', 'Locked') : '…') + '</span></div>'; }).join('') + '</div></div></div></div>';
     }
+    /* ---------- 21 med terninger: tallet kjempestort, stigen mot 21 ---------- */
+    var tvTjNr = null, TVPR = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
+    function tvTerning(n) { var t = '<span class="tvtj-t">'; for (var i = 1; i <= 9; i++) t += '<i' + (TVPR[n].indexOf(i) !== -1 ? ' class="p"' : '') + '></i>'; return t + '</span>'; }
+    function tjScene(d, s) {
+      var g = s.tj, alle = d.spillere || [], x = g.sist;
+      var hode = function (chip) { return '<div class="tvnr-hode"><p class="tv-etikett">' + T('21 med terninger · rom ', '21 with dice · room ') + esc(kode || '') + '</p><span class="tvlh-chip">' + chip + '</span></div>'; };
+      if (g.fase === 'klar') { tvTjNr = g.nr;
+        return '<div class="tv-scene tvnr"><div class="tvgy"><div class="tvtj-tall">21</div><div class="tvgy-hoyre">' + hode(g.lengde + T(' sprekker', ' busts')) +
+          '<h1 class="tv-sporsmal">' + esc(navn(d.vert)) + T(' starter leken', ' starts the game') + '</h1>' +
+          '<p class="tv-stor">' + T('Tallet stiger mot 21. Treff akkurat og del ut 3. Går du over, drikker du det du gikk over.', 'The number climbs towards 21. Hit it exactly and hand out 3. Go over and you drink what you went over by.') + '</p>' +
+          '<div class="tvou-folk">' + alle.map(function (p) { return '<div>' + tvHode(d, p.id, '', '') + '<b>' + esc(p.navn) + '</b></div>'; }).join('') + '</div></div></div></div>';
+      }
+      if (tvTjNr !== null && g.nr !== tvTjNr && x) spill(x.utfall === 'sprekk' ? 'sprekk' : x.utfall === 'blink' ? 'blink' : x.utfall === 'lykke' ? 'lykketall' : 'terning');
+      tvTjNr = g.nr;
+      if (g.fase === 'ferdig') {
+        var l = g.tavle || [];
+        return '<div class="tv-scene tvnr"><div class="tvgy"><div class="tvgy-hoyre">' + hode(T('Ferdig', 'Done')) +
+          '<h1 class="tv-sporsmal">' + (l[0] ? esc(l[0].navn) + T(' sprakk mest', ' went bust the most') : '') + '</h1>' +
+          '<p class="tv-stor">' + esc(navn(d.vert)) + T(' velger: spill igjen eller neste lek.', ' picks: play again or the next game.') + '</p>' +
+          '<div class="tvou-folk">' + l.map(function (p) { return '<div>' + tvHode(d, p.id, '', '') + '<b>' + esc(p.navn) + '</b><span>' + (p.blink ? T('traff 21 · ', 'hit 21 · ') : '') + T('sprakk ', 'bust ') + p.sprekk + '</span></div>'; }).join('') + '</div></div></div></div>';
+      }
+      var u = x ? x.utfall : '', fersk = u === 'sprekk' || u === 'blink', tall = fersk ? x.etter : g.tall, ny = x && u !== 'sprekk' ? x.sum : 0, stige = '';
+      for (var i = 1; i <= 21; i++) stige += '<i class="' + (i === 21 ? 'maal ' : '') + (i <= Math.min(21, tall) - ny ? 'pa' : i <= Math.min(21, tall) ? 'ny' : '') + '"></i>';
+      var hvem = x ? esc(navn(x.id)) : '';
+      var tittel = !x ? esc(navn(g.tur)) + T(' triller først', ' rolls first')
+        : u === 'sprekk' ? hvem + T(' sprakk – drikker ', ' went bust – drinks ') + x.slurker
+        : u === 'blink' ? hvem + T(' traff 21 – deler ut 3', ' hit 21 – hands out 3')
+        : u === 'lykke' ? T('Lykketall ', 'Lucky ') + x.etter + T('! Alle andre drikker 1', '! Everyone else drinks 1')
+        : esc(navn(g.tur)) + T(' triller', ' rolls');
+      var under = !x ? T('Én eller to terninger?', 'One die or two?')
+        : fersk ? x.for + ' + ' + x.sum + ' = ' + x.etter + '. ' + esc(navn(g.tur)) + T(' starter på 0.', ' starts at 0.')
+        : hvem + T(' trillet ', ' rolled ') + x.sum + '. ' + (21 - g.tall) + T(' igjen til 21.', ' left to 21.');
+      return '<div class="tv-scene tvnr tvtj' + (fersk ? ' ' + u : u === 'lykke' ? ' lykke' : '') + '"><div class="tvgy"><div class="tvtj-venstre"><div class="tvtj-tall">' + tall + '</div>' +
+        (x ? '<div class="tvtj-tern">' + x.t.map(tvTerning).join('') + '</div>' : '') + '</div><div class="tvgy-hoyre">' +
+        hode(T('Sprekk ', 'Bust ') + Math.min(g.lengde, g.sprekk + 1) + T(' av ', ' of ') + g.lengde) +
+        '<h1 class="tv-sporsmal">' + tittel + '</h1><p class="tv-stor">' + under + '</p><div class="tvtj-stige">' + stige + '</div>' +
+        '<div class="tvou-folk">' + alle.map(function (p) { return '<div class="' + (p.id === g.tur ? 'tur' : '') + '">' + tvHode(d, p.id, '', '') + '<b>' + esc(p.navn) + '</b></div>'; }).join('') + '</div></div></div></div>';
+    }
     /* ---------- Power hour: klokka på TV-en, gul skål hvert minutt ---------- */
     var tvPhTimer = null, tvPhNok = '';
     function tvPhNaa() { return Date.now() + tvAvvik; }
@@ -1077,15 +1115,15 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
        – musikken stoppes på ordentlig: iPhone lar ikke nettsiden skru ned volumet, så stoppen venter ikke på volum 0 */
     function lagVlKommentator(volum) {
       var F = { '♥': 'hjerter', '♠': 'spar', '♦': 'ruter', '♣': 'klover' }, FARGER = ['♥', '♠', '♦', '♣'];
-      var ANT = { start: 4, fram: 4, tilbake: 2, leder: 3, jevnt: 3, vinner: 2, seier: 3, fyll: 4, igjen: 3, ifra: 2, innspurt: 2, henter: 1, side: 1,
-        heia: 4, tomaal: 2, nese: 2, reiser: 2, frati: 2, mister: 1, stille: 1, comeback: 1 };
+      var ANT = { start: 8, fram: 6, tilbake: 4, leder: 5, jevnt: 5, vinner: 4, seier: 5, fyll: 8, igjen: 3, ifra: 2, innspurt: 2, henter: 1, side: 1,
+        heia: 8, tomaal: 4, nese: 4, reiser: 2, frati: 2, mister: 3, stille: 3, comeback: 1, halv: 2 };
       var musikk = null, fadeT = null, stemme = null, ko = [], brukt = [], pause = 0, st = null, viktig = null;
       function nytt(r) {
         st = { runde: r, fase: '', leder: '', jevnt: false, sistSagt: false, innspurt: {}, ifra: '', tomaal: false, n: null, pos: {}, forrigeF: '', rad: 0,
-          snudd: 0, falt: '', varSist: {}, stilleSagt: {}, flyttet: {}, kort: 0 };
+          snudd: 0, falt: '', varSist: {}, stilleSagt: {}, flyttet: {}, kort: 0, halv: false };
       }
       nytt(0);
-      function varianter(navn) { var n = ANT[navn.split('-')[0]]; if (!n) return [navn]; var l = []; for (var i = 0; i < n; i++) l.push(navn + '-' + 'abcd'.charAt(i)); return l; }
+      function varianter(navn) { var n = ANT[navn.split('-')[0]]; if (!n) return [navn]; var l = []; for (var i = 0; i < n; i++) l.push(navn + '-' + 'abcdefgh'.charAt(i)); return l; }
       function velg(liste) {
         var friske = liste.filter(function (x) { return brukt.indexOf(x) < 0; });
         if (!friske.length) friske = liste.filter(function (x) { return x !== brukt[brukt.length - 1]; });
@@ -1186,12 +1224,14 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
         if (f && p >= 7 && !st.innspurt[f]) { st.innspurt[f] = true; return viktigSi(velg(varianter('innspurt-' + F[f]))); }
         if (best >= 2 && !delt && leder !== st.leder) { st.leder = leder; return viktigSi(velg(varianter('leder-' + F[leder]))); }
         if (best >= 6 && delt && !st.jevnt) { st.jevnt = true; return viktigSi(velg(varianter('jevnt'))); }
+        // Halvveis: sies én gang, når den første hesten er midt på banen
+        if (best === 4 && !st.halv) { st.halv = true; if (si(velg(varianter('halv')))) return; }
         if (f && f === leder && !delt && p - nest >= 2 && st.ifra !== f) { if (si(velg(varianter('ifra-' + F[f])))) st.ifra = f; return; }
         if (sistAlene && !st.sistSagt) { if (si('sist-' + F[sist])) st.sistSagt = true; return; }
         // 3) En hest som ikke har rørt seg på lenge
         if (st.kort >= 8) {
           var stille = FARGER.filter(function (x) { return !st.stilleSagt[x] && st.kort - (st.flyttet[x] || 0) >= 7; })[0];
-          if (stille && si('stille-' + F[stille] + '-a')) { st.stilleSagt[stille] = true; return; }
+          if (stille && si(velg(varianter('stille-' + F[stille])))) { st.stilleSagt[stille] = true; return; }
         }
         if (!f) return;
         // 4) Et vanlig steg: henter inn, oppe på siden, igjen – eller han heier
@@ -1773,6 +1813,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
       if (s.type === 'dealer' && s.ftd) return ftdScene(d, s);
       if (s.type === 'gjettaret' && s.gy) return gyScene(d, s);
       if (s.type === 'powerhour' && s.ph) return phScene(d, s);
+      if (s.type === 'tjueen' && s.tj) return tjScene(d, s);
       if (s.type === 'gris' && s.gr) return grScene(d, s);
       if (s.type === 'president' && s.pr) return prScene(d, s);
       if (s.type === 'veddelopet' && s.vl) return vlScene(d, s);
@@ -2651,6 +2692,28 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
     .tvbg-slutt.inn p,.tvbg-slutt.inn small{animation:tvtsInn 460ms cubic-bezier(.23,1,.32,1) 400ms both}
     @media (prefers-reduced-motion:reduce){.tvts-prikker i,.tvts-plass.inn,.tvts-plass.rist,.tvts-kort.ny,.tvts-land.inn,.tvts-stempel.inn,.tvts-drikk.inn,.tvts-neste.inn,.tvts-pallplass,.tvbg-plate,.tvbg-prikker i.inn,.tvbg-prikker path.inn,.tvbg-slutt.inn .tvbg-bingo,.tvbg-slutt.inn p,.tvbg-slutt.inn small{animation:none}.tvbg-rekke{animation:none}.tvbg-prikker i{transition:none}}
     /* Over eller under */
+    .tvtj-venstre{flex:none;width:24vw;display:flex;flex-direction:column;align-items:center;gap:2vh}
+    .tvtj-tall{flex:none;min-width:22vw;text-align:center;font-family:var(--display);font-size:19vw;font-weight:900;font-stretch:74%;line-height:.82;color:#FFD23F;font-variant-numeric:tabular-nums}
+    .tvtj-tern{display:flex;gap:1vw}
+    .tvtj-t{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);width:5.4vw;height:5.4vw;padding:.7vw;gap:.2vw;background:#FFF8EE;border:4px solid #16120F;border-radius:1vw}
+    .tvtj-t i{border-radius:50%}
+    .tvtj-t i.p{background:#16120F}
+    .tvtj .tvgy-hoyre{min-width:0;flex:1}
+    .tvtj-stige{display:grid;grid-template-columns:repeat(21,minmax(0,1fr));gap:.3vw;width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+    .tvtj-stige i{height:3.4vh;border:3px solid #000;border-radius:5px;background:#34323a}
+    .tvtj-stige i.pa{background:#FFD23F}
+    .tvtj-stige i.ny{background:#FF5B1F}
+    .tvtj-stige i.maal{background:#63E2A8}
+    .tv-scene.tvtj{transition:background-color 160ms ease-out}
+    .tv-scene.tvtj.sprekk{background:#FF5B1F;color:#16120F}
+    .tv-scene.tvtj.blink{background:#FFD23F;color:#16120F}
+    .tv-scene.tvtj.lykke{background:#63E2A8;color:#16120F}
+    .tvtj.sprekk .tv-etikett,.tvtj.blink .tv-etikett,.tvtj.lykke .tv-etikett,.tvtj.sprekk .tv-sporsmal,.tvtj.blink .tv-sporsmal,.tvtj.lykke .tv-sporsmal,.tvtj.sprekk .tv-stor,.tvtj.blink .tv-stor,.tvtj.lykke .tv-stor,.tvtj.sprekk .tvtj-tall,.tvtj.blink .tvtj-tall,.tvtj.lykke .tvtj-tall{color:#16120F}
+    .tvtj.sprekk .tvtj-stige i,.tvtj.blink .tvtj-stige i,.tvtj.lykke .tvtj-stige i{background:#FFF8EE}
+    .tvtj.blink .tvtj-stige i.pa,.tvtj.blink .tvtj-stige i.ny{background:#FF5B1F}
+    .tvtj.lykke .tvtj-stige i.pa{background:#FFD23F}
+    .tvtj.lykke .tvtj-stige i.ny{background:#FF5B1F}
+    @media (prefers-reduced-motion:reduce){.tv-scene.tvtj{transition:none}}
     .tvph-ring{position:relative;flex:none;width:27vw;height:27vw}
     .tvph-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
     .tvph-ring circle{fill:none;stroke-width:9}

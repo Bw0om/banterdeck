@@ -2720,6 +2720,37 @@ button.vl-bane:active{transform:translate(2px,2px)}
 .rom-leil.kompakt .leil-svg{max-height:30vh}
 .ark-kropp .rom-leil{margin:10px 0 0}
 
+/* 21 med terninger */
+.tj-flate{margin:0 0 12px;padding:14px 14px 12px;background:var(--card);color:var(--ink);border:var(--strek) solid var(--ink);border-radius:8px;box-shadow:var(--skygge);transition:background-color 160ms ease-out}
+.tj-flate.sprekk{background:var(--oransje);color:var(--blekk);border-color:var(--blekk)}
+.tj-flate.blink{background:var(--gul);color:var(--blekk);border-color:var(--blekk)}
+.tj-flate.lykke{background:var(--mint);color:var(--blekk);border-color:var(--blekk)}
+.tj-tall{text-align:center;font:900 112px var(--display);font-stretch:74%;line-height:.86;font-variant-numeric:tabular-nums}
+.tj-tall small{display:block;margin:8px 0 10px;font-family:var(--sans);font-size:12px;font-weight:900;font-stretch:100%;line-height:1.2;letter-spacing:.08em;text-transform:uppercase;opacity:.65}
+.tj-tall.fare{color:#C63C11}
+.tj-stige{display:grid;grid-template-columns:repeat(21,minmax(0,1fr));gap:2px}
+.tj-stige i{height:20px;border:2px solid currentColor;border-radius:3px;background:var(--papir)}
+.tj-stige i.pa{background:var(--gul)}
+.tj-stige i.ny{background:var(--oransje)}
+.tj-stige i.maal{background:var(--mint)}
+.tj-stige i.lykke{border-style:dashed}
+.tj-flate.sprekk .tj-stige i,.tj-flate.blink .tj-stige i,.tj-flate.lykke .tj-stige i{border-color:var(--blekk)}
+.tj-flate.blink .tj-stige i.pa,.tj-flate.blink .tj-stige i.ny{background:var(--oransje)}
+.tj-stigetekst{display:flex;justify-content:space-between;margin-top:3px;font-size:11px;font-weight:800;opacity:.65}
+.tj-tern{display:flex;gap:10px;justify-content:center;align-items:center;margin:12px 0 6px}
+.tj-tern .dice{width:60px;height:60px;padding:8px;animation:tjRull 420ms cubic-bezier(.23,1,.32,1)}
+.tj-tern .dice i{width:10px;height:10px}
+.tj-tern>b{font:900 24px var(--display)}
+@keyframes tjRull{0%{transform:rotate(-40deg) scale(.7)}60%{transform:rotate(12deg) scale(1.08)}100%{transform:none}}
+.tj-sist{margin:6px 0 0;font-size:15px;font-weight:800;line-height:1.3;text-align:center}
+.tj-neste{margin:4px 0 0;font-size:13px;font-weight:700;text-align:center;opacity:.8}
+.tj-valg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 8px}
+.tj-valg .rom-stor-knapp{margin:0;min-height:72px;font-size:18px;white-space:normal;line-height:1.1}
+.tj-valg .rom-stor-knapp small{display:block;margin-top:4px;font:700 11px var(--body,inherit);text-transform:none;opacity:.75}
+.tj-valg .rom-stor-knapp.lys{background:#fff!important}
+.tj-lengder{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (prefers-reduced-motion:reduce){.tj-tern .dice{animation:none}.tj-flate{transition:none}}
+
 /* Power hour */
 .ph-ring{position:relative;width:196px;height:196px;margin:4px auto 10px}
 .ph-ring svg{width:100%;height:100%;transform:rotate(-90deg)}

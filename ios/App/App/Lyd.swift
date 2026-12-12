@@ -16,6 +16,7 @@ enum Lyd {
         "tikk": "hjul", "grip": "trykk", "pek": "trykk", "tur": "tur", "pop": "kort", "svar": "kort", "ding": "kort", "knus": "knus", "bom": "bombe", "slurk": "slurk",
         "naa": "naa", "fanfare": "fanfare", "womp": "womp", "lunte": "lunte", "vann": "vann", "skaal": "skaal", "forsent": "forsent", "terning": "terning",
         "kortsnu": "kortsnu", "kortlegg": "kortlegg", "dundun": "dundun", "bytt": "bytt", "kaching": "kaching", "mynt": "mynt",
+        "sprekk": "sprekk", "blink": "blink", "lykketall": "lykketall",
     ]
     private static var spillere: [String: AVAudioPlayer] = [:]
     private static var sist: [String: Date] = [:]

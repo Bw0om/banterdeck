@@ -127,7 +127,7 @@ final class RomLobbyModell {
     var leker: [RomLek] = []
     /// Leken som står øverst i lekvelgeren: den første i denne rekkefølgen som passer antallet i rommet (og Pluss-lekene bare når rommet har Pluss)
     var anbefalt: RomLek? {
-        let rekke: [String] = ["nyhetsrunden", "quiz", "gjettaret", "skal", "powerhour", "overunder", "ring-of-fire", "dealer", "veddelopet", "gris", "forraeder"]
+        let rekke: [String] = ["nyhetsrunden", "quiz", "gjettaret", "skal", "powerhour", "tjueen", "overunder", "ring-of-fire", "dealer", "veddelopet", "gris", "forraeder"]
         let n: Int = max(1, folk.count)
         for id in rekke {
             if let l = leker.first(where: { $0.id == id }), LekeData.romMin(id) <= n, !l.pluss || pluss { return l }
@@ -505,7 +505,7 @@ final class RomStyring {
         let egne: [String: String] = [
             "veddelopet": "vl", "yatzy": "yz", "pyramiden": "py", "bussruta": "br", "president": "pr", "gris": "gr", "bingo": "bg",
             "tosannheter": "ts", "regelfabrikken": "sd", "overunder": "ou", "opus": "op", "dealer": "ftd", "quiz": "qz",
-            "nyhetsrunden": "nr", "pannekort": "pk2", "skal": "sk", "en": "en", "gjettaret": "gy", "powerhour": "ph",
+            "nyhetsrunden": "nr", "pannekort": "pk2", "skal": "sk", "en": "en", "gjettaret": "gy", "powerhour": "ph", "tjueen": "tj",
         ]
         if let e = egne[type] { return e }
         if let ring = s["ring"], ring != .null, ring != .bool(false) {

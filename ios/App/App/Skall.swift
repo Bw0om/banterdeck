@@ -391,7 +391,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     private var arkOppe = false
     private func settDekket(_ i: Int, _ d: Bool) { dekket[i] = d; oppdaterDekket() }
     private func oppdaterDekket() { for (i, v) in visninger { v.webView?.accessibilityElementsHidden = (dekket[i] ?? false) && !arkOppe } }
-    private static let heleSkjermer = ["lek", "kort", "rof", "vl", "yz", "py", "br", "pr", "gr", "bg", "ts", "sd", "ou", "op", "ftd", "nr", "qz", "pk2", "sk", "en", "gy", "ph", "slutt", "romlobby"]
+    private static let heleSkjermer = ["lek", "kort", "rof", "vl", "yz", "py", "br", "pr", "gr", "bg", "ts", "sd", "ou", "op", "ftd", "nr", "qz", "pk2", "sk", "en", "gy", "ph", "tj", "slutt", "romlobby"]
 
     /// Siden i en skjerm sier hvilken skjerm den viser: «start» → vis den native startskjermen over Spill-fanen, ellers ta den bort
     func skjerm(_ d: [String: Any], fra: UIViewController?) {
@@ -498,6 +498,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         if hva != "en" { visEn(nil, over: side) }
         if hva != "gy" { visGy(nil, over: side) }
         if hva != "ph" { visPh(nil, over: side) }
+        if hva != "tj" { visTj(nil, over: side) }
         if hva != "slutt" { visSlutt(nil, over: side) }
         if hva != "romlobby" { visRomLobby(false, over: side) }
         if hva == "romlobby" { visStart(i: side, false); visRomLobby(true, over: side); return }
@@ -525,6 +526,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         if hva == "en" { visStart(i: side, false); enModell.nett = v.webView; visEn(d, over: side); return } else { visEn(nil, over: side) }
         if hva == "gy" { visStart(i: side, false); gyModell.nett = v.webView; visGy(d, over: side); return } else { visGy(nil, over: side) }
         if hva == "ph" { visStart(i: side, false); phModell.nett = v.webView; visPh(d, over: side); return } else { visPh(nil, over: side) }
+        if hva == "tj" { visStart(i: side, false); tjModell.nett = v.webView; visTj(d, over: side); return } else { visTj(nil, over: side) }
         // Kvelden er over: oppsummeringen native (SluttSkjerm.swift)
         if hva == "slutt" { visStart(i: side, false); sluttModell.nett = v.webView; visSlutt(d, over: side); return } else { visSlutt(nil, over: side) }
         if hva == "start" {
@@ -959,7 +961,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
 
     func settOverleggSkjult(_ skjult: Bool) {
         arkOppe = skjult; oppdaterDekket()
-        let hoster: [UIView?] = [lekVert?.view, kortVert?.view, rofVert?.view, vlVert?.view, yzVert?.view, pyVert?.view, brVert?.view, prVert?.view, grVert?.view, bgVert?.view, tsVert?.view, sdVert?.view, ouVert?.view, opVert?.view, ftdVert?.view, nrVert?.view, pk2Vert?.view, skVert?.view, enVert?.view, gyVert?.view, phVert?.view, sluttVert?.view, romLobbyVert?.view, degVert?.view, gjengVert?.view, lekerVert?.view]
+        let hoster: [UIView?] = [lekVert?.view, kortVert?.view, rofVert?.view, vlVert?.view, yzVert?.view, pyVert?.view, brVert?.view, prVert?.view, grVert?.view, bgVert?.view, tsVert?.view, sdVert?.view, ouVert?.view, opVert?.view, ftdVert?.view, nrVert?.view, pk2Vert?.view, skVert?.view, enVert?.view, gyVert?.view, phVert?.view, tjVert?.view, sluttVert?.view, romLobbyVert?.view, degVert?.view, gjengVert?.view, lekerVert?.view]
         for v in hoster { ((v?.superview as? HullVisning) ?? v)?.isHidden = skjult }
         lobbyHull?.isHidden = skjult; startHull?.isHidden = skjult
     }
@@ -1043,6 +1045,16 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         qzModell.sett(d)
         if qzVert == nil { qzVert = leggOverlegg(UIHostingController(rootView: QuizSkjerm(m: qzModell)), over: side, nett: qzModell.nett) }
         fram(qzVert?.view.superview)
+    }
+
+    // 21 med terninger (TjueenSkjerm.swift)
+    private let tjModell = TjModell()
+    private var tjVert: UIHostingController<TjueenSkjerm>?
+    private func visTj(_ d: [String: Any]?, over side: UIViewController) {
+        guard let d = d else { if tjVert != nil { tjModell.slipp() }; fjernOverlegg(&tjVert); return }
+        tjModell.sett(d)
+        if tjVert == nil { tjVert = leggOverlegg(UIHostingController(rootView: TjueenSkjerm(m: tjModell)), over: side, nett: tjModell.nett) }
+        fram(tjVert?.view.superview)
     }
 
     // Power hour (PowerHourSkjerm.swift)
