@@ -22,9 +22,11 @@ async function sok(artist, tittel) {
 
 const alle = eras.flatMap((e) => e.songs);
 let nye = 0, bom = 0;
-for (const [artist, tittel] of alle) {
-  const nokkel = artist + '|' + tittel;
-  if (nokkel in ut) continue;
+for (const [helArtist, tittel] of alle) {
+  const nokkel = helArtist + '|' + tittel;
+  if (ut[nokkel]) continue;
+  // Søk på hovedartisten: «Drake ft. Wizkid & Kyla» står som «Drake» hos Apple
+  const artist = helArtist.split(/ ft\. |, | & /)[0];
   const res = await sok(artist, tittel);
   if (!res) { console.log('GA OPP', nokkel); break; }
   const a = norm(artist).split(' ')[0] === 'the' ? norm(artist).slice(4) : norm(artist), t = norm(tittel);

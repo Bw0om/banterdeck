@@ -361,11 +361,11 @@ struct GjettAaretSkjerm: View {
         }
     }
 
-    /// Tidslinja: fasiten i midten, og hver spiller der de gjettet (lenger unna enn kanten havner på kanten)
+    /// Tidslinja: fasiten i midten, og hver spiller der de gjettet. Linja rekker akkurat til den som bommet mest.
     private func tidslinje(_ d: GyData, _ f: GyFasit) -> some View {
         let med: [GyRad] = d.rader.filter { $0.aar != nil }
         var storst: Int = 5
-        for r in med { storst = max(storst, min(15, abs((r.aar ?? f.aar) - f.aar))) }
+        for r in med { storst = max(storst, abs((r.aar ?? f.aar) - f.aar)) }
         let spenn: Int = storst
         return kort(GeometryReader { g in
             let w: CGFloat = g.size.width
@@ -377,7 +377,7 @@ struct GjettAaretSkjerm: View {
                 ForEach(Array(med.enumerated()), id: \.element.id) { par in
                     let avstand: Double = Double((par.element.aar ?? f.aar) - f.aar) / Double(spenn)
                     let andel: CGFloat = CGFloat(max(-1, min(1, avstand)))
-                    Figur(par.element.png, 34).offset(x: w * (0.5 + andel * 0.45) - 17, y: CGFloat(par.offset % 3) * 9)
+                    Figur(par.element.png, 34).offset(x: w * (0.5 + andel * 0.45) - 17, y: CGFloat(par.offset % 3) * 12)
                 }
             }
         }.frame(height: 88))

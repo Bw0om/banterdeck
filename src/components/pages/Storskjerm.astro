@@ -995,7 +995,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
       }
       if (g.fase === 'fasit' && g.fasit) {
         var f = g.fasit, res = g.resultat || {}, spenn = 5;
-        alle.forEach(function (p) { var r = res[p.id]; if (r && r.bom != null) spenn = Math.max(spenn, Math.min(15, r.bom)); });
+        alle.forEach(function (p) { var r = res[p.id]; if (r && r.bom != null) spenn = Math.max(spenn, r.bom); });
         var pos = function (aar) { return (50 + Math.max(-1, Math.min(1, (aar - f.aar) / spenn)) * 46).toFixed(1); };
         var naaler = alle.filter(function (p) { return res[p.id] && res[p.id].aar != null; }).map(function (p, i) {
           return '<div class="tvgy-naal" style="left:' + pos(res[p.id].aar) + '%;--i:' + i + ';--h:' + (i % 3) + '">' + tvHode(d, p.id, '', res[p.id].bom === 0 ? '' : 'flat') + '<b>' + res[p.id].aar + '</b></div>'; }).join('');
@@ -2603,11 +2603,11 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
     .tvgy-venter{opacity:.4}
     .tvgy-fasit{display:flex;align-items:center;gap:3vw}
     .tvgy-stempel{flex:none;padding:0 .25em;font-size:9vw;font-weight:900;letter-spacing:-.04em;line-height:1.05;color:#16120F;background:#FFD23F;border:6px solid #16120F;border-radius:14px;box-shadow:10px 10px 0 #000;transform:rotate(-4deg);font-variant-numeric:tabular-nums}
-    .tvgy-linje{position:relative;height:17vh;margin:1vh 2vw 0}
+    .tvgy-linje{position:relative;height:23vh;margin:1vh 2vw 0}
     .tvgy-linje::before{content:"";position:absolute;left:0;right:0;bottom:4vh;height:6px;border-radius:3px;background:#FFF8EE}
     .tvgy-linje>em{position:absolute;left:calc(50% - 4px);bottom:2.4vh;width:8px;height:4.6vh;background:#FF5B1F;border-radius:4px}
     .tvgy-linje>i{position:absolute;bottom:0;transform:translateX(-50%);font-style:normal;font-size:1.3vw;font-weight:800;opacity:.7}
-    .tvgy-naal{position:absolute;bottom:calc(5.4vh + var(--h) * 1.2vh);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;animation:tvgyNed 420ms cubic-bezier(.2,.9,.3,1.2) both;animation-delay:calc(var(--i) * 90ms)}
+    .tvgy-naal{position:absolute;bottom:calc(5.4vh + var(--h) * 5vh);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;animation:tvgyNed 420ms cubic-bezier(.2,.9,.3,1.2) both;animation-delay:calc(var(--i) * 90ms)}
     .tvgy-naal .tvnr-h{width:4.4vw;height:4.4vw}
     .tvgy-naal .tvnr-h svg{width:100%!important;height:100%!important}
     .tvgy-naal b{font-size:1.2vw;font-weight:900}
