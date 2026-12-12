@@ -1421,6 +1421,8 @@ enum Lognhalsen: KortLek {
             if iRommet {
                 ut.append(Blokk.benk(k, status: "\(stemt.count)" + T(" av ", " of ") + "\(max(0, k.t.spillere.count - 1))" + T(" har stemt", " voted"), oppe: Set(stemt), stol: aktiv))
             }
+            // Ingen klokke: verten kan avsløre uten å vente på alle (ikke stemt = drikk 2)
+            if k.vert && !stemt.isEmpty && stemt.count < k.t.spillere.count - 1 { ut.append(Blokk.knapp("avslor", T("Avslør nå", "Reveal now"), stil: "link")) }
             return ut
         }
 
@@ -1442,6 +1444,8 @@ enum Lognhalsen: KortLek {
             if !mitt.isEmpty {
                 if mitt == svar { rad(sikker ? T("Helt sikker – og rett", "Sure – and right") : T("Du så det", "You saw it"), sikker ? T("Del ut 1", "Hand out 1") : T("Slipper", "Safe"), rett: true) }
                 else { rad(sikker ? T("Helt sikker – og lurt", "Sure – and fooled") : T("Du ble lurt", "You were fooled"), T("Drikk ", "Drink ") + (sikker ? "4" : "2"), feil: true) }
+            } else {
+                rad(T("Du stemte ikke", "You didn’t vote"), T("Drikk 2", "Drink 2"), feil: true)
             }
             if lurte > 0 { rad(han + T(" lurte ", " fooled ") + "\(lurte)", T("Deler ut ", "Hands out ") + "\(lurte)") }
             else { rad(han + T(" lurte ingen", " fooled nobody"), T("Drikker 3", "Drinks 3")) }
@@ -1468,7 +1472,7 @@ enum Lognhalsen: KortLek {
         switch g {
         case "lh-grill": return ["_merk": "grill\(k.merker.count)"]
         case "lh-ide": return ["_glem": "ide:", "_merk": "ide:" + ide(k.en)]
-        case "lh-bytt", "svart", "runde": return ["handling": g]
+        case "lh-bytt", "svart", "runde", "avslor": return ["handling": g]
         case "lh-stem":
             guard let paa = attrs["paa"], paa == "sannhet" || paa == "lyv" else { return nil }
             return ["handling": "stem", "paa": paa, "sikker": attrs["sikker"] == "1"]

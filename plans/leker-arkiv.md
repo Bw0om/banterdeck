@@ -19,14 +19,14 @@ Appen har fokus på rommet. Lekene som er tatt ut, finnes fortsatt på nettsiden
 |---|---|---|---|
 | Pekeleken (`pekeleken`) | 4+ | Pek, stem og avslør | Nei («Uten rom» tatt ut 12. des 2026 – kommer tilbake som romlek) |
 | Ring of Fire (`ring-of-fire`) | 3+ | Med kortstokk | Ja (romlek fra 12. des 2026) |
-| Løgnhalsen (`forraeder`) | 4+ | Pek, stem og avslør | Nei («Uten rom» tatt ut 12. des 2026 – kommer tilbake som romlek) |
+| Løgnhalsen (`forraeder`) | 4+ | Pek, stem og avslør | Ja (romlek fra 12. des 2026) |
 | Jeg har aldri (`jeg-har-aldri`) | 3+ | Pek, stem og avslør | Nei («Uten rom» tatt ut 12. des 2026 – kommer tilbake som romlek) |
 | 100 spørsmål (`100-sporsmal`) | 5+ | Pek, stem og avslør | Nei |
 | 21 med terninger (`21-med-terninger`) | 2+ | Terninger og hjul | Nei |
 | Enten eller (`enten-eller`) | 4+ | Bli kjent og andre | Nei («Uten rom» tatt ut 12. des 2026 – kommer tilbake som romlek) |
 | Eurovision (`eurovision`) | 3+ | Foran skjermen | Nei |
 | Fotballkamp (`fotballkamp`) | 2+ | Foran skjermen | Nei |
-| Fuck the Dealer (`fuck-the-dealer`) | 3+ | Med kortstokk | Nei («Uten rom» tatt ut 12. des 2026 – kommer tilbake som romlek) |
+| Fuck the Dealer (`fuck-the-dealer`) | 3+ | Med kortstokk | Ja (romlek fra 12. des 2026) |
 | Gjett året (`gjett-aret`) | 2+ | Med musikk | Nei («Uten rom» tatt ut 12. des 2026 – kommer tilbake som romlek) |
 | Kategorier (`kategorier`) | 3+ | Regler hele kvelden | Nei («Uten rom» tatt ut 12. des 2026 – kommer tilbake som romlek) |
 | Krig (`krig`) | 2 | Med kortstokk | Nei |

@@ -1929,7 +1929,8 @@ function handlingInne(data: any, meg: any, h: any) {
     case 'svart': {  // Forræder: den aktive har svart, nå kan resten stemme
       if (!s || s.type !== 'forraeder' || s.fase !== 'svar') return { ok: true };
       if (meg.id !== s.aktiv && !erVert) return { feil: 'ikke-din-tur' };
-      s.fase = 'stem'; settFrist(s, FRIST.forraeder); return { ok: true };
+      // Ingen klokke på stemmingen: avsløringen kommer når alle har stemt (2 sekunder pust), eller når verten trykker «Avslør nå»
+      s.fase = 'stem'; s.frist = null; return { ok: true };
     }
     case 'avslor': {
       if (!s) return { ok: true };
@@ -1940,7 +1941,8 @@ function handlingInne(data: any, meg: any, h: any) {
       }
       if (s.type === 'forraeder' && s.fase === 'stem') {
         const mangler = data.spillere.length - 1 - Object.keys(s.stemmer).length;
-        if (mangler > 0 && !fristUte(s)) return venter(s, mangler);
+        if (mangler > 0 && !erVert) return feilL('vent', `Venter på ${mangler} svar. Verten kan avsløre nå.`, `Waiting for ${mangler} ${mangler === 1 ? 'answer' : 'answers'}. The host can reveal now.`);
+        if (mangler === 0 && !erVert && !fristUte(s)) return { ok: true };
         avgjorForraeder(data);
       }
       if (s.type === 'kort' && s.aldri && s.aldri.fase === 'svar') {
@@ -1976,7 +1978,7 @@ function handlingInne(data: any, meg: any, h: any) {
       if (s.type === 'kort' && s.lb && ['skriv', 'gjett', 'stem'].includes(s.lb.fase)) lbVidere(s, data);
       if (s.type === 'kort' && s.ns && s.ns.fase === 'velg') nsVelg(s, data, tilfeldig(2) ? 'nodt' : 'sannhet', true);   // ingen valgte: appen velger
       if (s.type === 'mest' && s.fase === 'stem') avgjorMest(data);
-      if (s.type === 'forraeder' && s.fase === 'stem') avgjorForraeder(data);
+      if (s.type === 'forraeder' && s.fase === 'stem' && s.frist) avgjorForraeder(data);
       return { ok: true };
     }
     case 'runde': {
@@ -2048,6 +2050,8 @@ function avgjorForraeder(data: any) {
     const a = data.spillere.find((p: any) => p.id === s.aktiv); if (a) a.lurt = (a.lurt || 0) + feil.length;
   }
   feil.forEach((id) => { const n = sikker[id] ? 4 : 2; giSlurker(data, id, n); s.drikker.push({ id, navn: navnPaa(data, id), slurker: n, sikker: !!sikker[id] }); });
+  // Ikke stemt teller som feil (verten avslørte før alle hadde svart)
+  data.spillere.forEach((p: any) => { if (p.id !== s.aktiv && !s.stemmer[p.id]) { giSlurker(data, p.id, 2); s.drikker.push({ id: p.id, navn: p.navn, slurker: 2, ingen: true }); } });
   Object.keys(s.stemmer).forEach((id) => { if (sikker[id] && !feil.includes(id)) { giUtdeling(data, id, 1); s.utdeling.push({ id, n: 1, sikker: true }); } });
   s.fase = 'avslort';
   melde(data, `${navnPaa(data, s.aktiv)} ${s.hemmelig === 'lyv' ? 'løy' : 'sa sannheten'}!`, `${navnPaa(data, s.aktiv)} ${s.hemmelig === 'lyv' ? 'lied' : 'told the truth'}!`);
