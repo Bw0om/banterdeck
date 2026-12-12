@@ -8,6 +8,12 @@ const ERME = { fotball: 9, trening: 22, allvaer: 22, band: 9, batikk: 9, paljett
 /* Hatter som dekker issen: håret tegnes da bare der det faktisk stikker ut under hatten */
 const TETT = { hijab: 1, turban: 1, russelue: 1, nisselue: 1, viking: 1, caps: 1, lue: 1, botte: 1, cowboy: 1, solhatt: 1, floss: 1 };
 /* retning: 0 = mot deg til høyre, 1 = mot deg til venstre, 2 = fra deg til venstre, 3 = fra deg til høyre. sitt: 0..1 */
+/* Krona glitrer: små stjerner som tennes etter tur rundt taggene (klokka finnes ikke på nettsidens stillbilder – da står de stille) */
+function kroneGlitter() {
+  const k = Math.floor((typeof tid === 'number' ? tid : 0) * 2.5) % 5;
+  const stj = (x, y, s) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0 -3.4L.9 -.9L3.4 0L.9 .9L0 3.4L-.9 .9L-3.4 0L-.9 -.9z" fill="#fff" stroke="${B}" stroke-width=".7" stroke-linejoin="round"/>`;
+  return k === 0 ? stj(-13, -93, 1) : k === 1 ? stj(-13, -93, .6) + stj(12.6, -96, 1) : k === 2 ? stj(12.6, -96, .6) + stj(0, -99, 1.1) : k === 3 ? stj(0, -99, .6) : '';
+}
 function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
   const PH = pose ? pose.h : null, PV = pose ? pose.v : null, UT = (pose && pose.ut) || '', LAG = !!(pose && pose.lag); /* LAG: stua-klassene (arm-ro, oyne, pupiller, munn-s) som CSS-bevegelsene på nettsiden styrer. UT: '' | 'oi' (store øyne, åpen munn) | 'flat' – brukes av portrettene i spillene */
   const bak = retning >= 2, snu = retning === 1 || retning === 2;
@@ -225,7 +231,7 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
       cowboy: p('M-22 -78q5 5.5 22 5.5t22 -5.5q-2.5 -4.5 -7 -2h-30q-4.5 -2.5 -7 2z', '#8A5A33') + p('M-9.5 -79.5v-9q0-4.5 4.7-3q4.8 2.2 9.6 0q4.7-1.5 4.7 3v9z', '#A06A3C') + `<path d="M-9.5 -82.5h19" stroke="${B}" stroke-width="3.4"/><path d="M-9 -82.5h18" stroke="${hfg}" stroke-width="1.8"/>`,
       solhatt: `<ellipse cx="0" cy="-77.5" rx="23" ry="5" fill="#E8CF8E" ${S()}/>` + p('M-10.5 -78v-5q0-8 10.5-8t10.5 8v5z', '#F1DDA4') + `<path d="M-10.5 -80.5h21" stroke="${B}" stroke-width="3.6"/><path d="M-10 -80.5h20" stroke="${hfg}" stroke-width="2"/>`,
       floss: `<rect x="-10.5" y="-102" width="21" height="22" rx="2" fill="${F.sort}" ${S()}/><rect x="-10.5" y="-86" width="21" height="4" fill="${F.gull}"/><rect x="-17" y="-82" width="34" height="5" rx="2.5" fill="${F.sort}" ${S()}/>`,
-      krone: apen(`<path d="M-12 -80v-11l6 5 6-8 6 8 6-5v11z" fill="${F.gull}" ${S()}/><circle cx="0" cy="-83.5" r="1.6" fill="${F.rod}"/><circle cx="-7" cy="-83.5" r="1.2" fill="${F.bla}"/><circle cx="7" cy="-83.5" r="1.2" fill="${F.bla}"/>`),
+      krone: apen(`<path d="M-12 -80v-11l6 5 6-8 6 8 6-5v11z" fill="${F.gull}" ${S()}/><circle cx="0" cy="-83.5" r="1.6" fill="${F.rod}"/><circle cx="-7" cy="-83.5" r="1.2" fill="${F.bla}"/><circle cx="7" cy="-83.5" r="1.2" fill="${F.bla}"/>` + kroneGlitter()),
       pannebaand: r(-13.6, -82.5, 27.2, 4.6, hfg, 2.2) + (bak ? `<path d="M-2 -78l-3 6M2 -78l3 6" ${S(1.6)}/>` : ''),
       hodetlf: `<path d="M-14 -72q0 ${-19 - loft} 14 ${-19 - loft}t14 ${19 + loft}" fill="none" stroke="${B}" stroke-width="5.4"/><path d="M-14 -72q0 ${-19 - loft} 14 ${-19 - loft}t14 ${19 + loft}" fill="none" stroke="${hfg}" stroke-width="2.8"/>` + r(-18, -77, 6, 11, hfg, 2.6) + r(12, -77, 6, 11, hfg, 2.6),
       hijab: bak ? p('M-15.5 -72Q-15.5 -89.5 0 -89.5Q15.5 -89.5 15.5 -72V-56q0 4 -5 4.5h-21q-5 -.5 -5 -4.5z', hfg) + skH(-15, -86, 30, 32, 6) + strek('M-9 -60q9 5 18 0', .35) : `<path fill-rule="evenodd" d="M-15.5 -72Q-15.5 -89.5 0 -89.5Q15.5 -89.5 15.5 -72V-58q0 5 -5 6.5h-21q-5 -1.5 -5 -6.5zM-9.4 -72Q-9.4 -80.6 2.6 -80.6Q13.3 -80.6 13.3 -72Q13.3 -61 2.6 -60.4Q-9.4 -61 -9.4 -72z" fill="${hfg}" ${S()}/>` + tone('M-14.3 -58V-72Q-14.3 -85 -6 -88Q-11 -82 -11 -72Q-11 -62 -7 -59q-3 3 -7.3 1z') + strek('M-8 -57q6 3.4 12 3.6', .4),

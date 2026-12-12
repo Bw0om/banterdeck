@@ -163,7 +163,7 @@ globalThis.APP = (() => {
         niva: globalThis.APPDEMO ? 7 : FREM.niva, poeng: globalThis.APPDEMO ? '620 av 1000 poeng til nivå 8' : FREM.niva ? `${FREM.xp - FREM.fra} av ${FREM.til - FREM.fra} poeng til nivå ${FREM.niva + 1}` : '',
         del: globalThis.APPDEMO ? .62 : FREM.til > FREM.fra ? Math.max(0, Math.min(1, (FREM.xp - FREM.fra) / (FREM.til - FREM.fra))) : 0, stat: globalThis.APPDEMO ? [14, 9, rare] : [FREM.kvelder, FREM.seire, rare], merker: MERKER.map((m) => [m[0], m[1], m[2] ? 1 : 0, m[3]]), venner: [...VENNER].map((id) => FOLK[id].navn),
         hylle: PROF.hylle.map((id) => id ? { id, navn: (kat[id] || vkat[id]).navn } : null), dans: DANSER.map(([n, har, hvordan, pris], i) => [n, har ? 1 : 0, hvordan, pris || 0, PROF.dans.includes(i) ? 1 : 0]),
-        dyr: Object.entries(DYRDEF).map(([id, D]) => ({ id, navn: D.navn, pris: D.pris, eid: PROF.dyrEid[id] ? 1 : 0, valgt: PROF.dyr === id ? 1 : 0 })), melding: profMeld, saldo, figur: fig(FOLK[meg.id], 0, 0, false, 0) }); },
+        dyr: Object.entries(DYRDEF).filter(([id, D]) => !D.unik || PROF.dyrEid[id]).map(([id, D]) => ({ id, navn: D.navn, pris: D.pris || 0, eid: PROF.dyrEid[id] ? 1 : 0, valgt: PROF.dyr === id ? 1 : 0 })), melding: profMeld, saldo, figur: fig(FOLK[meg.id], 0, 0, false, 0) }); },
     kortValg(h) { if (fkort) APP.klikk('fkort', { fk: h }); },
     /* Innredning */
     innred(paa) { settModus(!!paa); return innred ? '1' : ''; },

@@ -12,7 +12,8 @@ const ut = JSON.parse(vm.runInContext(`JSON.stringify({
   plagg: Object.fromEntries(Object.entries(GARD).filter(([, g]) => !g.bryter).flatMap(([slot, g]) => g.ting.map((t) => [slot + ':' + t.id, [t.pris || 0, t.sj || 0]]))),
   // pris for dansetrinn som kan kjøpes, 0 for dem alle har, -1 for dem som må låses opp
   dans: DANSER.map((d, i) => i < 2 ? 0 : d[3] ? d[3] : -1),
-  dyr: Object.fromEntries(Object.entries(DYRDEF).map(([id, d]) => [id, d.pris || 0])),
+  // unike dyr (unik: 1) er ikke med: de kan ikke kjøpes, bare deles ut til kontoen (eid.dyr)
+  dyr: Object.fromEntries(Object.entries(DYRDEF).filter(([, d]) => !d.unik).map(([id, d]) => [id, d.pris || 0])),
   utvid: [200, 100], maks: 10,
   // titlene, merkene og dansetrinnene i kjernens rekkefølge (serveren avgjør hvem som har dem, se src/lib/fremgang.js)
   titler: TITLER.map((t) => t[0]), merker: MERKER.map((m) => m[0]), dansNavn: DANSER.map((d) => d[0]),

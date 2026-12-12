@@ -106,6 +106,12 @@ const ERME = { fotball: 9, trening: 22, allvaer: 22, band: 9, batikk: 9, paljett
 /* Hatter som dekker issen: håret tegnes da bare der det faktisk stikker ut under hatten */
 const TETT = { hijab: 1, turban: 1, russelue: 1, nisselue: 1, viking: 1, caps: 1, lue: 1, botte: 1, cowboy: 1, solhatt: 1, floss: 1 };
 /* retning: 0 = mot deg til høyre, 1 = mot deg til venstre, 2 = fra deg til venstre, 3 = fra deg til høyre. sitt: 0..1 */
+/* Krona glitrer: små stjerner som tennes etter tur rundt taggene (klokka finnes ikke på nettsidens stillbilder – da står de stille) */
+function kroneGlitter() {
+  const k = Math.floor((typeof tid === 'number' ? tid : 0) * 2.5) % 5;
+  const stj = (x, y, s) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0 -3.4L.9 -.9L3.4 0L.9 .9L0 3.4L-.9 .9L-3.4 0L-.9 -.9z" fill="#fff" stroke="${B}" stroke-width=".7" stroke-linejoin="round"/>`;
+  return k === 0 ? stj(-13, -93, 1) : k === 1 ? stj(-13, -93, .6) + stj(12.6, -96, 1) : k === 2 ? stj(12.6, -96, .6) + stj(0, -99, 1.1) : k === 3 ? stj(0, -99, .6) : '';
+}
 function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
   const PH = pose ? pose.h : null, PV = pose ? pose.v : null, UT = (pose && pose.ut) || '', LAG = !!(pose && pose.lag); /* LAG: stua-klassene (arm-ro, oyne, pupiller, munn-s) som CSS-bevegelsene på nettsiden styrer. UT: '' | 'oi' (store øyne, åpen munn) | 'flat' – brukes av portrettene i spillene */
   const bak = retning >= 2, snu = retning === 1 || retning === 2;
@@ -323,7 +329,7 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
       cowboy: p('M-22 -78q5 5.5 22 5.5t22 -5.5q-2.5 -4.5 -7 -2h-30q-4.5 -2.5 -7 2z', '#8A5A33') + p('M-9.5 -79.5v-9q0-4.5 4.7-3q4.8 2.2 9.6 0q4.7-1.5 4.7 3v9z', '#A06A3C') + `<path d="M-9.5 -82.5h19" stroke="${B}" stroke-width="3.4"/><path d="M-9 -82.5h18" stroke="${hfg}" stroke-width="1.8"/>`,
       solhatt: `<ellipse cx="0" cy="-77.5" rx="23" ry="5" fill="#E8CF8E" ${S()}/>` + p('M-10.5 -78v-5q0-8 10.5-8t10.5 8v5z', '#F1DDA4') + `<path d="M-10.5 -80.5h21" stroke="${B}" stroke-width="3.6"/><path d="M-10 -80.5h20" stroke="${hfg}" stroke-width="2"/>`,
       floss: `<rect x="-10.5" y="-102" width="21" height="22" rx="2" fill="${F.sort}" ${S()}/><rect x="-10.5" y="-86" width="21" height="4" fill="${F.gull}"/><rect x="-17" y="-82" width="34" height="5" rx="2.5" fill="${F.sort}" ${S()}/>`,
-      krone: apen(`<path d="M-12 -80v-11l6 5 6-8 6 8 6-5v11z" fill="${F.gull}" ${S()}/><circle cx="0" cy="-83.5" r="1.6" fill="${F.rod}"/><circle cx="-7" cy="-83.5" r="1.2" fill="${F.bla}"/><circle cx="7" cy="-83.5" r="1.2" fill="${F.bla}"/>`),
+      krone: apen(`<path d="M-12 -80v-11l6 5 6-8 6 8 6-5v11z" fill="${F.gull}" ${S()}/><circle cx="0" cy="-83.5" r="1.6" fill="${F.rod}"/><circle cx="-7" cy="-83.5" r="1.2" fill="${F.bla}"/><circle cx="7" cy="-83.5" r="1.2" fill="${F.bla}"/>` + kroneGlitter()),
       pannebaand: r(-13.6, -82.5, 27.2, 4.6, hfg, 2.2) + (bak ? `<path d="M-2 -78l-3 6M2 -78l3 6" ${S(1.6)}/>` : ''),
       hodetlf: `<path d="M-14 -72q0 ${-19 - loft} 14 ${-19 - loft}t14 ${19 + loft}" fill="none" stroke="${B}" stroke-width="5.4"/><path d="M-14 -72q0 ${-19 - loft} 14 ${-19 - loft}t14 ${19 + loft}" fill="none" stroke="${hfg}" stroke-width="2.8"/>` + r(-18, -77, 6, 11, hfg, 2.6) + r(12, -77, 6, 11, hfg, 2.6),
       hijab: bak ? p('M-15.5 -72Q-15.5 -89.5 0 -89.5Q15.5 -89.5 15.5 -72V-56q0 4 -5 4.5h-21q-5 -.5 -5 -4.5z', hfg) + skH(-15, -86, 30, 32, 6) + strek('M-9 -60q9 5 18 0', .35) : `<path fill-rule="evenodd" d="M-15.5 -72Q-15.5 -89.5 0 -89.5Q15.5 -89.5 15.5 -72V-58q0 5 -5 6.5h-21q-5 -1.5 -5 -6.5zM-9.4 -72Q-9.4 -80.6 2.6 -80.6Q13.3 -80.6 13.3 -72Q13.3 -61 2.6 -60.4Q-9.4 -61 -9.4 -72z" fill="${hfg}" ${S()}/>` + tone('M-14.3 -58V-72Q-14.3 -85 -6 -88Q-11 -82 -11 -72Q-11 -62 -7 -59q-3 3 -7.3 1z') + strek('M-8 -57q6 3.4 12 3.6', .4),
@@ -1135,45 +1141,98 @@ function haandTing(t, x, y) {
 
 /* ---------- Kjæledyr ---------- */
 const DYRDEF = {
-  hund: { navn: 'Corgi', f: '#E8A254', f2: HVIT, ore: 'spiss', hale: 'stump', ben: 6, pris: 900 },
-  katt: { navn: 'Katt', f: '#9C9CA8', f2: '#F4F0EA', ore: 'katt', hale: 'lang', ben: 8, striper: 1, pris: 700 },
-  kanin: { navn: 'Kanin', f: '#FBF7F0', f2: '#F6CCD4', ore: 'lang', hale: 'dott', ben: 5, pris: 500 },
-  rev: { navn: 'Rev', f: F.rust, f2: HVIT, ore: 'spiss', hale: 'busk', ben: 8, pris: 1200 },
+  hund: { navn: 'Corgi', f: '#EBA352', f2: HVIT, f3: '#F7CB8F', ore: 'spiss', hale: 'stump', ben: 5, pris: 900 },
+  katt: { navn: 'Katt', f: '#A9A8B6', f2: '#F6F1EA', f3: '#6E6D7B', ore: 'katt', hale: 'lang', ben: 6, striper: 1, pris: 700 },
+  kanin: { navn: 'Kanin', f: '#FBF6EE', f2: '#FFFFFF', f3: '#E7C9A4', ore: 'lang', hale: 'dott', ben: 4, pris: 500 },
+  rev: { navn: 'Rev', f: '#F2752E', f2: HVIT, f3: '#3A2A20', ore: 'rev', hale: 'busk', ben: 6, pris: 1200 },
+  // Unike dyr (unik: 1) kan ikke kjøpes: de deles ut til én konto av gangen, og vises bare i lista til den som har dem
+  axolotl: { navn: 'Axolotl', f: '#F8B4CB', f2: '#FDE6EE', f3: '#E8588C', ore: 'gjeller', hale: 'finne', ben: 4, unik: 1 },
 };
+/* Kjæledyret: stort hode, blanke øyne, røde kinn og småting som hører arten til (bliss, værhår, halsbånd, sokker).
+   Tegnet mot høyre med potene på y = 0. Bare M L H V Q T C A Z i stiene – appen tegner dem selv (SvgListe). */
 function dyrTegn(t, bak, fase, gaar, modus, tt, glad) {
-  const D = DYRDEF[t], f = D.f, f2 = D.f2, mk = mork(f, .78), n = D.ben, s = gaar ? Math.sin(fase) : 0, sov = modus === 'sov', sitt = modus === 'sitt';
-  const S = (w = 1.8) => st(w), hopp = gaar ? -Math.abs(Math.sin(fase)) * (t === 'kanin' ? 6 : 1.6) : glad ? -Math.abs(Math.sin(tt * 12)) * 7 : 0;
-  const ben = (x, far, v, pote = 1) => `<g transform="rotate(${(v * 24).toFixed(1)} ${x + 2.3} ${-n - 1})"><rect x="${x}" y="${-n - 2}" width="4.6" height="${n + 2}" rx="2.1" fill="${far}" ${S()}/>${pote ? `<rect x="${x}" y="-3" width="4.6" height="3" rx="1.5" fill="${t === 'rev' ? '#3A2A20' : f2}" ${S(1.2)}/>` : ''}</g>`;
-  const logr = (glad ? Math.sin(tt * 22) * 26 : Math.sin(tt * 3) * 9).toFixed(1), hy = -n - 6;
-  const hale = { stump: `<circle cx="-15" cy="${hy - 2}" r="3.4" fill="${f}" ${S()}/>`, dott: `<circle cx="-15" cy="${hy - 1}" r="4.4" fill="#fff" ${S()}/><path d="M-17.4 ${hy - 2.4}q1 -1.6 2.8 -1.6" fill="none" stroke="${B}" stroke-width=".8" opacity=".4"/>`,
-    lang: `<g transform="rotate(${logr} -13 ${hy})"><path d="M-13 ${hy}q-9 -1 -8 -11q1 -6 5 -7.4" fill="none" stroke="${B}" stroke-width="7.4" stroke-linecap="round"/><path d="M-13 ${hy}q-9 -1 -8 -11q1 -6 5 -7.4" fill="none" stroke="${f}" stroke-width="4" stroke-linecap="round"/><path d="M-20.4 ${hy - 6}h3M-20 ${hy - 11}l2.6 1.4" stroke="${mk}" stroke-width="1.4"/></g>`,
-    busk: `<g transform="rotate(${logr} -12 ${hy})"><path d="M-11 ${hy + 2}q-15 1 -17 -11q-1 -6 4 -7q9 3 12 9q2 4 1 9z" fill="${f}" ${S()}/><path d="M-28 ${hy - 9}q-1 -6 4 -7q5 1.6 7 4q-7 -.6 -11 3z" fill="#fff" ${S(1.2)}/></g>` }[D.hale];
-  const ore = (x, y, v = 0) => ({ spiss: `<path d="M${x - 4} ${y}l2.4 -10.4 6.2 8.4z" fill="${f}" ${S()} transform="rotate(${v} ${x} ${y})"/><path d="M${x - 2} ${y - 1.6}l1.4 -5.2 3 4.2z" fill="${t === 'rev' ? '#3A2A20' : '#F6CCD4'}" transform="rotate(${v} ${x} ${y})"/>`,
-    katt: `<path d="M${x - 4} ${y}l1.6 -8 6.4 5.6z" fill="${f}" ${S()} transform="rotate(${v} ${x} ${y})"/><path d="M${x - 2} ${y - 1.4}l1 -3.8 3 2.6z" fill="#F6CCD4" transform="rotate(${v} ${x} ${y})"/>`,
-    lang: `<g transform="rotate(${v + (gaar ? s * 8 : Math.sin(tt * 2) * 3)} ${x} ${y})"><rect x="${x - 2.8}" y="${y - 18}" width="5.6" height="20" rx="2.8" fill="${f}" ${S()}/><rect x="${x - 1.2}" y="${y - 15.6}" width="2.4" height="13" rx="1.2" fill="${f2}"/></g>` }[D.ore]);
-  const ht = -n - 30, hx = 0, lukk = sov || glad > .2;
-  let hode = ore(hx + 4, ht + 3, -10) + ore(hx + 17, ht + 3.4, 12) + `<rect x="${hx}" y="${ht}" width="23" height="20" rx="8.6" fill="${f}" ${S()}/>`;
-  if (bak) hode += `<path d="M${hx + 15} ${ht + 2}q6 1 6 7v5q0 4 -4 4.6q2 -8 -2 -16.6z" fill="${B}" opacity=".13"/><path d="M${hx + 7.6} ${ht + 1.2}l2.2 -3.4 2 2.8 2.2 -3.2 1.8 3.8" fill="${f}" ${S(1.4)}/><path d="M${hx + 11.5} ${ht + 4}v9" stroke="${mk}" stroke-width="1.2" stroke-linecap="round" opacity=".6"/><path d="M${hx + 2.6} ${ht + 14.6}q9 5.4 18 0l-2 4.4 -3.2 -1.8 -3.8 2.8 -3.8 -2.8 -3.2 1.8z" fill="${f2}" ${S(1.2)}/>` + (D.striper ? `<path d="M${hx + 8} ${ht + 1.6}v4.4M${hx + 12} ${ht + 1.4}v5M${hx + 16} ${ht + 1.8}v4" stroke="${mk}" stroke-width="1.5" stroke-linecap="round"/>` : '');
-  else {
-    hode += `<path d="M${hx + 1.4} ${ht + 3}q-1 4 -.4 9q1.6 5 5 6q-3 -6 -1.6 -16.6z" fill="${B}" opacity=".13"/>`;
-    if (t === 'hund') hode += `<path d="M${hx + 11.4} ${ht + 1}q-1.4 6 1 9.6h3.4q2.4 -3.6 1 -9.6q-2.7 -1 -5.4 0z" fill="${f2}"/>`;
-    if (t === 'rev') hode += `<path d="M${hx + 1} ${ht + 12}q5 1.6 8 -1l5 4 5 -4q2.6 2 3.4 1v2q0 6.4 -7 6.4h-7.6q-6.8 0 -6.8 -8.4z" fill="${f2}"/>`;
-    if (D.striper) hode += `<path d="M${hx + 9.6} ${ht + 1.4}v4M${hx + 13} ${ht + 1.2}v4.8M${hx + 16.4} ${ht + 1.4}v4" stroke="${mk}" stroke-width="1.5" stroke-linecap="round"/>`;
-    hode += `<ellipse cx="${hx + 14}" cy="${ht + 15}" rx="6.4" ry="4.4" fill="${f2}" ${t === 'kanin' ? '' : S(1)}/>`
-      + (lukk ? `<path d="M${hx + 5} ${ht + 9.6}q2.6 2.4 5.2 0M${hx + 15.6} ${ht + 9.6}q2.4 2.4 4.8 0" fill="none" ${S(1.5)}/>` : `<ellipse cx="${hx + 7.6}" cy="${ht + 9.4}" rx="2.9" ry="3.5" fill="#fff" ${S(1.2)}/><ellipse cx="${hx + 18}" cy="${ht + 9.4}" rx="2.5" ry="3.5" fill="#fff" ${S(1.2)}/><circle cx="${hx + 8.4}" cy="${ht + 9.8}" r="1.9" fill="${B}"/><circle cx="${hx + 18.6}" cy="${ht + 9.8}" r="1.7" fill="${B}"/><circle cx="${hx + 9}" cy="${ht + 9}" r=".7" fill="#fff"/><circle cx="${hx + 19.1}" cy="${ht + 9}" r=".6" fill="#fff"/>`)
-      + `<path d="M${hx + 12.4} ${ht + 12.6}h4.4l-2.2 2.6z" fill="${t === 'kanin' ? '#E58A9C' : B}" stroke="${B}" stroke-width=".8" stroke-linejoin="round"/><path d="M${hx + 14.6} ${ht + 15.2}v1.4q-2 2 -3.6 .2M${hx + 14.6} ${ht + 16.6}q2 2 3.6 .2" fill="none" ${S(1.1)}/>`
-      + (glad > .2 || t === 'hund' && !sov ? `<path d="M${hx + 13.4} ${ht + 17.6}q1.2 3.4 2.6 0z" fill="#E58A9C" ${S(.8)}/>` : '')
-      + `<circle cx="${hx + 4.6}" cy="${ht + 14.4}" r="2" fill="${F.rust}" opacity=".3"/>`
-      + (t === 'katt' || t === 'kanin' ? `<path d="M${hx + 20} ${ht + 14.4}l5 -1.4M${hx + 20} ${ht + 16}l5 .8M${hx + 8} ${ht + 14.8}l-5 -1M${hx + 8} ${ht + 16.2}l-4.6 1.2" stroke="${B}" stroke-width=".7" opacity=".55"/>` : '');
+  const D = DYRDEF[t], f = D.f, f2 = D.f2, f3 = D.f3, n = D.ben, mk = mork(f, .8), sk = mork(f, .88);
+  const s = gaar ? Math.sin(fase) : 0, sov = modus === 'sov', sitt = modus === 'sitt', R = (v) => (+v).toFixed(1);
+  const S = (w = 1.8) => st(w), ROSA = '#F29DB0', NESE = t === 'kanin' || t === 'katt' ? '#E9879B' : B;
+  const hopp = gaar ? -Math.abs(Math.sin(fase)) * (t === 'kanin' ? 6 : 1.6) : glad ? -Math.abs(Math.sin(tt * 12)) * 7 : 0;
+  const kos = glad > .2, lukk = sov || kos, blunk = !lukk && (tt % 3.7) < .14, pust = Math.sin(tt * (sov ? 1.7 : 2.6)) * (sov ? .7 : .35);
+  const axo = t === 'axolotl', sokk = t === 'rev' ? f3 : axo ? f : f2;
+  const ben = (x, far, v, foran) => `<g transform="rotate(${R(v * 22)} ${x + 2.7} ${-n - 2})"><rect x="${x}" y="${-n - 3}" width="5.4" height="${n + 3}" rx="2.6" fill="${far}" ${S()}/><path d="M${x} -3.6h5.4v1q0 2.6 -2.7 2.6t-2.7 -2.6z" fill="${foran ? sokk : mork(sokk, .86)}" ${S(1.2)}/>${foran ? `<path d="M${x + 1.9} -2v1.5M${x + 3.5} -2v1.5" stroke="${B}" stroke-width=".7" stroke-linecap="round" opacity=".45"/>` : ''}</g>`;
+
+  // Kroppen: rund og kort, lys mage, mørkere tone bak, og bryst, tegninger og halsbånd etter arten
+  const ky = -n - 14, hy = ky + 5;
+  let kropp = `<rect x="-15" y="${ky}" width="27" height="15.4" rx="7.6" fill="${f}" ${S()}/>`
+    + `<path d="M-14 ${ky + 8}q-.2 -6.6 6.4 -7q-3.6 5.8 -1.8 13.4q-4.4 -.8 -4.6 -6.4z" fill="${sk}"/>`
+    + `<path d="M-11.4 ${ky + 10.8}q11.4 4.2 20.2 0q-1.2 4 -6 4h-8.4q-4.6 0 -5.8 -4z" fill="${f2}"/>`;
+  if (D.striper) kropp += `<path d="M-8.4 ${ky + .9}v4.6M-3.8 ${ky + .8}v5.4M.8 ${ky + .9}v4.6" stroke="${f3}" stroke-width="1.7" stroke-linecap="round"/>`;
+  if (axo) kropp = `<path d="M-11.6 ${ky + 2}q2.6 -5.4 6 -1.8q2.6 -4.8 6 -1q2.4 -3.6 5 .6z" fill="${f3}" opacity=".75" ${S(1.2)}/>` + kropp + `<circle cx="-9.6" cy="${ky + 4.6}" r="1" fill="${f3}" opacity=".55"/><circle cx="-6.2" cy="${ky + 3}" r=".8" fill="${f3}" opacity=".55"/><circle cx="-5.6" cy="${ky + 6.4}" r=".8" fill="${f3}" opacity=".55"/>`;
+  if (t === 'kanin') kropp += `<path d="M-9 ${ky + .9}q4.6 -1 8.4 0q-.6 5.4 -4.4 5.4t-4 -5.4z" fill="${f3}"/>`;
+  if (!bak) {
+    if (t !== 'kanin') kropp += `<path d="M2.6 ${ky + 4}q5 .4 8.6 3.4v1.6q-.2 5 -5.4 5.4q-3.6 -4.4 -3.2 -10.4z" fill="${f2}"/>`;
+    kropp += t === 'kanin' ? `<path d="M5.4 ${ky + 10.4}l-5 -3.2v6.4zM5.4 ${ky + 10.4}l5 -3.2v6.4z" fill="${F.rosa}" ${S(1.1)}/><circle cx="5.4" cy="${ky + 10.4}" r="1.6" fill="${F.rosa}" ${S(1)}/>`
+      : t === 'rev' ? `<path d="M.4 ${ky + 4.4}q5 3 10.4 .6l-4.8 9.6z" fill="${F.mint}" ${S(1.2)}/><circle cx="4" cy="${ky + 7.4}" r=".7" fill="#fff"/><circle cx="7" cy="${ky + 7.2}" r=".7" fill="#fff"/><circle cx="5.6" cy="${ky + 10}" r=".7" fill="#fff"/>`
+      : `<path d="M4.6 ${ky + 2}v11.4" stroke="${B}" stroke-width="4.6"/><path d="M4.6 ${ky + 2.4}v10.6" stroke="${t === 'katt' ? F.bla : axo ? F.gull : F.rod}" stroke-width="2.6"/><circle cx="6.2" cy="${ky + 14.4}" r="2.3" fill="${F.gull}" ${S(.9)}/>` + (t === 'katt' ? `<path d="M4.4 ${ky + 14.8}h3.6" stroke="${B}" stroke-width=".7"/>` : `<circle cx="5.6" cy="${ky + 13.8}" r=".65" fill="#fff"/>`);
+  } else kropp += `<path d="M4.6 ${ky + 2}v11.4" stroke="${B}" stroke-width="4.6"/><path d="M4.6 ${ky + 2.4}v10.6" stroke="${t === 'katt' ? F.bla : axo ? F.gull : t === 'rev' ? F.mint : t === 'kanin' ? F.rosa : F.rod}" stroke-width="2.6"/>`;
+
+  // Halen logrer rolig, og fort når dyret får kos
+  const logr = R(kos ? Math.sin(tt * 22) * 26 : Math.sin(tt * 3) * 9);
+  const hale = { stump: `<g transform="rotate(${logr} -13 ${hy})"><path d="M-12.4 ${hy + 3.4}q-5.4 1.8 -6.6 -2.2q-.4 -2 1.4 -2.6q-.8 -2.8 2 -3q1.4 -2.4 3.8 -.6z" fill="${f}" ${S()}/><path d="M-17.6 ${hy - 1}q1 -1.6 2.6 -1.2" fill="none" stroke="${B}" stroke-width=".8" opacity=".35"/></g>`,
+    dott: `<g transform="rotate(${R(logr * .4)} -13 ${hy})"><path d="M-12.4 ${hy + 4.4}q-5.6 1.8 -7.2 -2.2q-.6 -2.2 1.4 -3q-.6 -3 2.4 -3.2q1.8 -2.4 4.4 -.4z" fill="#fff" ${S()}/><path d="M-17.8 ${hy - .6}q1 -1.8 2.8 -1.4" fill="none" stroke="${B}" stroke-width=".8" opacity=".3"/></g>`,
+    lang: `<g transform="rotate(${logr} -13 ${hy})"><path d="M-13 ${hy + 1}q-9.4 -.4 -8.8 -10.4q.6 -6.4 5 -7.4" fill="none" stroke="${B}" stroke-width="7.8" stroke-linecap="round"/><path d="M-13 ${hy + 1}q-9.4 -.4 -8.8 -10.4q.6 -6.4 5 -7.4" fill="none" stroke="${f}" stroke-width="4.4" stroke-linecap="round"/><path d="M-19.6 ${hy - 15.6}q1.2 -1 2.8 -1.2" fill="none" stroke="${f2}" stroke-width="4.4" stroke-linecap="round"/><path d="M-21.8 ${hy - 4.6}h3.6M-21.8 ${hy - 9.4}l3.4 .8" stroke="${f3}" stroke-width="1.5" stroke-linecap="round"/></g>`,
+    finne: `<g transform="rotate(${R(logr * .7)} -12 ${hy})"><path d="M-12.4 ${hy - 5.6}q-9 -6.4 -18 2.4q8.4 -3.4 18 -2.4z" fill="${f3}" opacity=".75" ${S(1.2)}/><path d="M-12 ${hy + 4}q-10 2 -17 -3q-3 -2.4 -1 -4.4q8 -3.6 18 -2.6z" fill="${f}" ${S()}/><path d="M-15 ${hy + 2.4}q-6 1 -11 -2.4" fill="none" stroke="${sk}" stroke-width="2" stroke-linecap="round"/></g>`,
+    busk: `<g transform="rotate(${logr} -12 ${hy})"><path d="M-11 ${hy + 3}q-9 3 -15.6 -3.4q-4.4 -5.6 -1 -11.6q2.2 -3 5 -1.6q8.6 3.6 12 10q1.6 3.6 -.4 6.6z" fill="${f}" ${S()}/><path d="M-14 ${hy + 1.6}q-6.6 1.4 -11 -3.4" fill="none" stroke="${sk}" stroke-width="2.2" stroke-linecap="round"/><path d="M-27.6 ${hy - 12}q2.2 -3 5 -1.6q3.4 1.4 5.6 3.4q-1.8 1.6 -3 .4q-.4 2.4 -2.4 1.4q-.8 2.2 -2.8 .8q-2.4 -1.6 -2.4 -4.4z" fill="#fff" ${S(1.2)}/></g>` }[D.hale];
+
+  // Hodet: stort og rundt. hx, hc = midten av hodet
+  const hx = 8, hc = ky - 7.5 + pust;
+  const vipp = gaar ? s * 5 : Math.sin(tt * 2.1) * 2.5;
+  const spiss = (x, y, h, b, l, v, inn, tupp) => `<g transform="rotate(${R(v)} ${x} ${R(y)})"><path d="M${x - b} ${R(y + 1)}Q${x - b + l * .4} ${R(y - h * .62)} ${x + l} ${R(y - h)}Q${x + b + l * .4} ${R(y - h * .5)} ${x + b} ${R(y + 1)}z" fill="${f}" ${S()}/><path d="M${x - b * .5} ${R(y - .6)}Q${x - b * .5 + l * .5} ${R(y - h * .52)} ${x + l * .8} ${R(y - h * .74)}Q${x + b * .5 + l * .4} ${R(y - h * .42)} ${x + b * .5} ${R(y - .6)}z" fill="${inn}"/>${tupp ? `<path d="M${R(x + l - b * .46)} ${R(y - h * .66)}Q${R(x + l * .8)} ${R(y - h * .9)} ${x + l} ${R(y - h)}Q${R(x + l + b * .3)} ${R(y - h * .84)} ${R(x + l + b * .44)} ${R(y - h * .62)}z" fill="${tupp}" ${S(1.1)}/>` : ''}</g>`;
+  const langt = (x, y, v) => `<g transform="rotate(${R(v)} ${x} ${R(y)})"><rect x="${x - 3.3}" y="${R(y - 21)}" width="6.6" height="23" rx="3.3" fill="${f}" ${S()}/>${bak ? '' : `<rect x="${x - 1.5}" y="${R(y - 18.6)}" width="3" height="15" rx="1.5" fill="#F9C9D3"/>`}</g>`;
+  const gjelle = (x, y, v, l) => `<g transform="rotate(${R(v)} ${x} ${R(y)})"><rect x="${x - 2.1}" y="${R(y - l)}" width="4.2" height="${l + 2}" rx="2.1" fill="${f3}" ${S(1.4)}/><path d="M${x} ${R(y - l + 2)}v${l - 4}" stroke="${f}" stroke-width="1" stroke-linecap="round" opacity=".7"/></g>`;
+  const inni = bak ? sk : t === 'rev' ? '#FFE6CF' : '#F9C9D3';   // bakfra ser du baksiden av øret, ikke det rosa
+  const orer = { spiss: spiss(hx - 7.6, hc - 8.6, 15, 5.8, -2.4, -9 + vipp, inni) + spiss(hx + 8, hc - 9, 15.4, 5.6, 2.4, 9 - vipp, inni),
+    katt: spiss(hx - 7.6, hc - 9, 10.6, 5.4, -1.6, -8 + vipp, inni) + spiss(hx + 8, hc - 9.4, 10.8, 5.2, 1.6, 8 - vipp, inni),
+    rev: spiss(hx - 7.6, hc - 8.6, 16.4, 5.6, -2.6, -10 + vipp, inni, f3) + spiss(hx + 8, hc - 9, 16.8, 5.4, 2.6, 10 - vipp, inni, f3),
+    lang: langt(hx - 4.4, hc - 9, -13 + vipp * 1.6) + langt(hx + 5.4, hc - 9.4, 11 - vipp * 1.6),
+    gjeller: gjelle(hx - 10, hc - 6, -38 + vipp, 10) + gjelle(hx - 11.6, hc - 1.4, -72 + vipp * 1.4, 10.6) + gjelle(hx - 11, hc + 3.4, -108 + vipp, 8.6) + gjelle(hx + 10, hc - 6, 38 - vipp, 10) + gjelle(hx + 11.6, hc - 1.4, 72 - vipp * 1.4, 10.6) + gjelle(hx + 11, hc + 3.4, 108 - vipp, 8.6) }[D.ore];
+  const kinn = t === 'katt' || t === 'rev' ? `<path d="M${hx - 12.4} ${R(hc + 2.6)}l-4.4 2.2 3.6 1.4 -2.6 3 5.6 -.8z" fill="${t === 'rev' ? f2 : f}" ${S(1.5)}/><path d="M${hx + 12.4} ${R(hc + 2.6)}l4.4 2.2 -3.6 1.4 2.6 3 -5.6 -.8z" fill="${t === 'rev' ? f2 : f}" ${S(1.5)}/>` : '';
+  const hrekt = (fyll) => `<rect x="${hx - 13.5}" y="${R(hc - 12)}" width="27" height="23.4" rx="11.2" fill="${fyll}" ${S()}/>`;
+  let hode = orer + kinn + hrekt(f);
+  if (bak) {
+    hode += `<path d="M${hx + 6} ${R(hc - 10.6)}q6.4 2 6.4 9.4v3q0 5.4 -5 7.6q3.4 -9 -1.4 -20z" fill="${sk}"/>`
+      + (D.striper ? `<path d="M${hx - 4} ${R(hc - 10.8)}v4.4M${hx} ${R(hc - 11.2)}v5.4M${hx + 4} ${R(hc - 10.8)}v4.4" stroke="${f3}" stroke-width="1.6" stroke-linecap="round"/>` : '')
+      + (t === 'kanin' ? `<path d="M${hx - 5} ${R(hc - 11)}q5 -1.4 9.6 0q-.6 5 -4.8 5t-4.8 -5z" fill="${f3}"/>` : '')
+      + (axo ? `<circle cx="${hx - 3}" cy="${R(hc - 5)}" r="1" fill="${f3}" opacity=".55"/><circle cx="${hx + 1.6}" cy="${R(hc - 7)}" r=".8" fill="${f3}" opacity=".55"/><circle cx="${hx + 2.4}" cy="${R(hc - 3)}" r=".8" fill="${f3}" opacity=".55"/>`
+        : `<path d="M${hx - 3.6} ${R(hc - 11.4)}l2.2 -3.4 2 2.8 2.2 -3.2 1.8 3.8" fill="${f}" ${S(1.4)}/>`
+      + `<path d="M${hx - 9.4} ${R(hc + 6.4)}q9.4 5.6 18.8 0l-2.2 4.4 -3.2 -1.8 -4 2.8 -4 -2.8 -3.2 1.8z" fill="${f2}" ${S(1.2)}/>`);
+  } else {
+    const e1 = axo ? hx - 5.4 : hx - 3.6, e2 = axo ? hx + 10 : hx + 8.4, ey = hc + (axo ? 1 : .4), ry = axo ? 2.5 : 3.8, nx = hx + 3.4, ny = hc + 3.4;
+    hode += `<path d="M${hx - 12.6} ${R(hc - 3)}q-.8 5.4 1 9.6q2.4 4 6.6 4.6q-4.8 -5.4 -3.8 -17.6q-3 1 -3.8 3.4z" fill="${sk}"/>`;
+    if (t === 'hund') hode += `<path d="M${hx + .2} ${R(hc - 11.4)}q-1.8 6.4 .6 11.4h5.2q2.4 -5 .6 -11.4q-3.2 -.8 -6.4 0z" fill="${f2}"/><ellipse cx="${e1 - .4}" cy="${R(ey - 6.4)}" rx="1.7" ry="1.1" fill="${f3}"/><ellipse cx="${e2 + .6}" cy="${R(ey - 6.4)}" rx="1.5" ry="1.1" fill="${f3}"/>`;
+    if (t === 'rev') hode += `<path d="M${hx - 12.5} ${R(hc + 2.8)}q5.4 1.4 8.8 -1.4l6.6 4 5.8 -4q3 2.4 4.8 1.6v.4q-.6 7.4 -9.4 7.4h-7.2q-8.6 0 -9.4 -8z" fill="${f2}"/>`;
+    if (t === 'kanin') hode += `<ellipse cx="${e2 + .2}" cy="${R(ey - .4)}" rx="4.6" ry="5.4" fill="${f3}"/>`;
+    if (D.striper) hode += `<path d="M${hx - .6} ${R(hc - 11.2)}v3.8M${hx + 3} ${R(hc - 11.4)}v4.8M${hx + 6.6} ${R(hc - 11.2)}v3.8" stroke="${f3}" stroke-width="1.6" stroke-linecap="round"/><path d="M${hx - 12.4} ${R(hc + .6)}h2.8M${hx - 12.6} ${R(hc + 3)}h2.4" stroke="${f3}" stroke-width="1.3" stroke-linecap="round"/>`;
+    if (axo) hode += `<path d="M${hx - 11} ${R(hc + 4.6)}q13.6 4 24 0v.6q-1.4 5.4 -9.6 5.4h-5.6q-7.4 0 -8.8 -6z" fill="${f2}"/>`;
+    else hode += `<ellipse cx="${nx}" cy="${R(hc + 6.2)}" rx="6.6" ry="4.5" fill="${f2}"/>`;
+    // Øynene: blanke og store. Lukket i søvne (buer ned) og når dyret får kos (buer opp)
+    const oye = (x, rx) => lukk ? `<path d="M${R(x - rx)} ${R(ey + (kos ? 1.2 : 0))}q${rx} ${kos ? -3.8 : 2.8} ${2 * rx} 0" fill="none" ${S(1.6)}/>`
+      : blunk ? `<path d="M${R(x - rx)} ${R(ey + .6)}h${2 * rx}" ${S(1.6)}/>`
+      : `<ellipse cx="${x}" cy="${R(ey)}" rx="${rx}" ry="${ry}" fill="${B}"/><circle cx="${R(x + rx * .32)}" cy="${R(ey - ry * .4)}" r="${R(rx * .4)}" fill="#fff"/><circle cx="${R(x - rx * .34)}" cy="${R(ey + ry * .42)}" r="${R(rx * .2)}" fill="#fff" opacity=".85"/>`;
+    hode += oye(e1, axo ? 2.2 : 3) + oye(e2, axo ? 2 : 2.6)
+      + `<ellipse cx="${hx - 8}" cy="${R(hc + 5.6)}" rx="2.7" ry="1.7" fill="${ROSA}" opacity=".75"/><ellipse cx="${hx + 11.6}" cy="${R(hc + 5.6)}" rx="1.7" ry="1.6" fill="${ROSA}" opacity=".75"/>`
+      + (axo ? `<path d="M${hx - 5.4} ${R(hc + 5.6)}q.8 -1 1.6 -.2q6.6 4.4 13.4 0q.8 -.8 1.6 .2" fill="none" ${S(1.3)}/>` + (kos ? `<path d="M${hx + 2.4} ${R(hc + 7.9)}h3.2q-.2 3 -1.6 3t-1.6 -3z" fill="#F07F95" ${S(.8)}/>` : '') : '')
+      + (axo ? '' : `<path d="M${R(nx - 2.2)} ${R(ny)}q2.2 -1.3 4.4 0q-.5 2.4 -2.2 2.9q-1.7 -.5 -2.2 -2.9z" fill="${NESE}" stroke="${B}" stroke-width=".8" stroke-linejoin="round"/><circle cx="${R(nx - .6)}" cy="${R(ny + .6)}" r=".5" fill="#fff" opacity=".8"/>`
+      + `<path d="M${nx} ${R(ny + 2.9)}v1.1q-1.9 2.2 -3.6 .3M${nx} ${R(ny + 4)}q1.9 2.2 3.6 .3" fill="none" ${S(1.1)}/>`)
+      + (!axo && kos || t === 'hund' && !sov ? `<path d="M${R(nx - 1.4)} ${R(ny + 5.3)}h2.8q-.2 3.2 -1.4 3.2t-1.4 -3.2z" fill="#F07F95" ${S(.8)}/>` : '')
+      + (t === 'kanin' && !kos ? `<rect x="${R(nx - 1.3)}" y="${R(ny + 4.5)}" width="2.6" height="2.2" rx=".5" fill="#fff" stroke="${B}" stroke-width=".7"/>` : '')
+      + (t === 'katt' || t === 'kanin' ? `<path d="M${nx + 5.6} ${R(ny + 2.4)}l5.6 -1.2M${nx + 5.6} ${R(ny + 3.8)}l5.4 .8M${nx - 5.6} ${R(ny + 2.6)}l-5.4 -1M${nx - 5.6} ${R(ny + 4)}l-5 1" stroke="${B}" stroke-width=".7" stroke-linecap="round" opacity=".5"/>` : '');
   }
-  const ky = -n - 13, kropp = `<rect x="-14" y="${ky}" width="27" height="14" rx="7" fill="${f}" ${S()}/><path d="M-11 ${ky + 10}q11 4.6 22 0q-1.4 4 -6 4h-10q-4.6 0 -6 -4z" fill="${f2}"/><path d="M7 ${ky + 1}q6 .6 6 6v1.6q0 5 -5 5.4q2.6 -6 -1 -13z" fill="${B}" opacity=".13"/>`
-    + (D.striper ? `<path d="M-7 ${ky + .8}v5M-2 ${ky + .6}v5.6M3 ${ky + .8}v5" stroke="${mk}" stroke-width="1.6" stroke-linecap="round"/>` : '') + (t === 'hund' ? `<path d="M-14 ${ky + 6}q0 -6 6 -6h3q-3 6 -2 14h-1q-6 0 -6 -6z" fill="${f2}" opacity=".0"/>` : '')
-    + `<path d="M4.6 ${ky + 1}v12" stroke="${B}" stroke-width="4.4"/><path d="M4.6 ${ky + 1.6}v10.8" stroke="${F.rod}" stroke-width="2.4"/><circle cx="6" cy="${ky + 13.4}" r="2" fill="${F.gull}" ${S(.9)}/>`;
-  let u = `<ellipse cx="0" cy="0" rx="${sov ? 17 : 15}" ry="4" fill="${B}" opacity=".2"/>`;
-  const hodeG = (dx, dy) => `<g transform="translate(${dx} ${(dy + hopp * .5).toFixed(1)})">${hode}</g>`;
-  if (sov) return u + `<g transform="translate(0 ${n - 1})">${hale}${bak ? hodeG(-1, 9) : ''}${kropp}</g>` + (bak ? '' : `<g transform="translate(0 ${n - 1})">${hodeG(-1, 10)}</g>`);
-  if (sitt) return u + `<g transform="translate(0 ${(hopp).toFixed(1)})">${bak ? hodeG(-3, 1) : ''}<g transform="rotate(-24 -12 -2) translate(0 ${n * .45})">${hale}${kropp}</g>${ben(5, mk, 0)}${ben(8.4, f, 0)}<ellipse cx="-9" cy="-2.4" rx="6.6" ry="3.6" fill="${f}" ${S()}/>${bak ? '' : hodeG(-3, 1)}</g>`;
-  return u + `<g transform="translate(0 ${hopp.toFixed(1)})">${ben(-10, mk, s)}${ben(4.4, mk, -s)}${bak ? '' : hale}${bak ? hodeG(1, -3) : ''}${kropp}${ben(-6.6, f, -s)}${ben(7.8, f, s)}${bak ? hale : hodeG(0, 0)}</g>`;
+  // Et lite hjerte når dyret får kos
+  const hjerte = kos && !bak ? `<path transform="translate(${hx + 1} ${R(hc - 27 - (1.6 - glad) * 5)})" d="M0 3C-5.4 -1 -2.8 -5 0 -2.2C2.8 -5 5.4 -1 0 3z" fill="${F.rosa}" ${S(1.1)} opacity="${R(Math.min(1, glad * 1.4))}"/>` : '';
+  let u = `<ellipse cx="0" cy="0" rx="${sov ? 18 : 15.5}" ry="4" fill="${B}" opacity=".2"/>`;
+  const hodeG = (dx, dy) => `<g transform="translate(${dx} ${R(dy + hopp * .5)})">${hode}${hjerte}</g>`;
+  if (sov) return u + `<g transform="translate(0 ${n - 1})">${hale}${bak ? hodeG(-1, 9) : ''}${kropp}</g>` + (bak ? '' : `<g transform="translate(0 ${n - 1})">${hodeG(0, 10)}</g>`);
+  if (sitt) return u + `<g transform="translate(0 ${R(hopp)})">${bak ? hodeG(-3, 1) : ''}<g transform="rotate(-24 -12 -2) translate(0 ${R(n * .45)})">${hale}${kropp}</g>${ben(4.6, mk, 0)}${ben(8.2, f, 0, 1)}<ellipse cx="-9" cy="-2.6" rx="6.8" ry="3.7" fill="${f}" ${S()}/><path d="M-13.6 -1.2q4.6 2.2 9.2 0" fill="none" stroke="${B}" stroke-width=".8" opacity=".35"/>${bak ? '' : hodeG(-3, 1)}</g>`;
+  return u + `<g transform="translate(0 ${R(hopp)})">${ben(-10.4, mk, s)}${ben(4, mk, -s)}${bak ? '' : hale}${bak ? hodeG(1, -3) : ''}${kropp}${ben(-6.8, f, -s, 1)}${ben(7.4, f, s, 1)}${bak ? hale : hodeG(0, 0)}</g>`;
 }
 let dyrene = [];
 const nyttDyr = (t, eier, x, y) => ({ t, eier, x, y, retning: 0, fase: 0, sti: [], vent: 1, modus: 'staa', glad: 0 });
@@ -1888,7 +1947,7 @@ function visProfil() {
 <h3>Farge på kortet</h3><div class="chips">${[F.gull, ...VEGGF.slice(0, 7)].map((f) => `<button class="farge${PROF.farge === f ? ' pa' : ''}" style="background:${f}" data-pf="${f}" aria-label="Kortfarge ${f}"></button>`).join('')}</div>
 <h3>Dansetrinn</h3><p style="margin:0 0 8px;font-size:14px">De som er markert, bruker du på dansegulvet. Trykk på et trinn for å se det på figuren over. Låste trinn låses opp ved å spille.</p><div class="chips">${DANSER.map(([n, har2, hvordan, pris], i) => `<button class="chip${PROF.dans.includes(i) ? ' pa' : ''}" data-pdans="${i}" title="${hvordan}"${har2 || pris ? '' : ' style="opacity:.6"'}>${n}${har2 ? '' : pris ? ` · kjøp for ${pris}` : ' · låst'}</button>`).join('')}</div>${profMeld ? `<p style="margin:8px 0 0;font-size:14px;font-weight:700">${profMeld}</p>` : ''}
 <div class="merkeliste">${DANSER.filter((d) => !d[1]).map((d) => `<div><span><b>${d[0]}</b> <i>${d[2]}</i></span></div>`).join('')}</div>
-<h3>Kjæledyr</h3><p style="margin:0 0 8px;font-size:14px">Dyret følger deg fra rom til rom. Trykk på det i rommet for å kose.</p><div class="chips"><button class="chip${PROF.dyr ? '' : ' pa'}" data-pd="">Ingen</button>${Object.entries(DYRDEF).map(([id, D]) => `<button class="chip${PROF.dyr === id ? ' pa' : ''}" data-pd="${id}" style="display:inline-flex;align-items:center;gap:6px"><svg viewBox="-32 -52 64 56" width="46" height="40">${dyrTegn(id, false, 0, false, 'staa', 0, 0)}</svg>${D.navn}${PROF.dyrEid[id] ? '' : ` · ${D.pris}`}</button>`).join('')}</div>
+<h3>Kjæledyr</h3><p style="margin:0 0 8px;font-size:14px">Dyret følger deg fra rom til rom. Trykk på det i rommet for å kose.</p><div class="chips"><button class="chip${PROF.dyr ? '' : ' pa'}" data-pd="">Ingen</button>${Object.entries(DYRDEF).filter(([id, D]) => !D.unik || PROF.dyrEid[id]).map(([id, D]) => `<button class="chip${PROF.dyr === id ? ' pa' : ''}" data-pd="${id}" style="display:inline-flex;align-items:center;gap:6px"><svg viewBox="-32 -52 64 56" width="46" height="40">${dyrTegn(id, false, 0, false, 'staa', 0, 0)}</svg>${D.navn}${PROF.dyrEid[id] ? '' : ` · ${D.pris}`}</button>`).join('')}</div>
 <h3>Merker og hvordan du får dem</h3><div class="merkeliste">${MERKER.map((m) => `<div>${merkeS(m)}<span><b>${m[0]}</b> <i>${m[3]}${m[2] ? ' · du har det' : ''}</i></span></div>`).join('')}</div>
 <h3>Låste titler</h3><div class="merkeliste">${TITLER.filter((t) => !t[1]).map((t) => `<div><span><b>${t[0]}</b> <i>${t[2]}</i></span></div>`).join('')}</div></div>`;
 }
@@ -1901,7 +1960,7 @@ document.getElementById('profil').addEventListener('click', (e) => {
     else PROF.dans.push(i);
     profDans = { n: i, til: tid + 5 }; meg.dansN = 0; }
   if (d.pd != null) { const id = d.pd; profMeld = '';
-    if (id && !PROF.dyrEid[id]) { const D = DYRDEF[id]; if (saldo < D.pris) { status(`Du har ikke nok vorskroner til ${D.navn.toLowerCase()}.`); return; } saldo -= D.pris; lyd('kjop'); PROF.dyrEid[id] = 1; visSaldo(); }
+    if (id && !PROF.dyrEid[id]) { const D = DYRDEF[id]; if (D.unik) return; if (saldo < D.pris) { status(`Du har ikke nok vorskroner til ${D.navn.toLowerCase()}.`); return; } saldo -= D.pris; lyd('kjop'); PROF.dyrEid[id] = 1; visSaldo(); }
     PROF.dyr = id || null; dyrene = dyrene.filter((x) => x.eier !== meg); if (PROF.dyr) dyrene.push(nyttDyr(PROF.dyr, meg, ...ledigNaer(...rute(meg)))); }
   if (d.pt) PROF.tittel = +d.pt; if (d.pm) PROF.motto = +d.pm; if (d.pf) PROF.farge = d.pf;
   if (d.pv) { const mine = [null, ...[...Object.values(kat), ...Object.values(vkat)].filter((v) => harAnt(v.id) > 0).map((v) => v.id)].filter((id) => id === PROF.hylle[+d.pv] || !PROF.hylle.includes(id) || id === null); PROF.hylle[+d.pv] = mine[(mine.indexOf(PROF.hylle[+d.pv]) + 1) % mine.length]; }
