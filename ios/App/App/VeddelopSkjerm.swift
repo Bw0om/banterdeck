@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import AVFoundation
 import WebKit
 
 /// Veddeløpet som native skjerm: fire ess galopperer på grønn bane, sidekortene snus ett og ett, du vedder på en bane
@@ -207,6 +208,8 @@ final class VlModell: HarFigurer {
     let blokker = KortModell()
     @ObservationIgnored private(set) var avvik: Double = 0
     private let kobling = LekKobling("vl")
+    /// Musikken og kommentatoren (vertens telefon er høyttaleren når ingen TV er koblet til)
+    @ObservationIgnored private let kommentator = VlKommentator()
     /// Det nettsiden sendte sist – reserven til rommet er hentet, og kilden til sluttknappene
     @ObservationIgnored private var sist: [String: Any] = [:]
     /// Innsatsen som står på skjermen (1–10) – følger veddemålet ditt når du har veddet
@@ -251,6 +254,7 @@ final class VlModell: HarFigurer {
     /// Leken er over på denne telefonen
     func slipp() {
         kobling.slipp(); klokke.stopp(); sistSnu = 0
+        kommentator.stopp()
         d = nil; sist = [:]; sats = 2; minne = VlMinne(); klokkeVersjon = -1
     }
 
@@ -266,6 +270,10 @@ final class VlModell: HarFigurer {
             // Har du veddet, er det veddemålet som gjelder
             if t.spill?["fase"]?.tekst == "vedd", let n = t.spill?["mittVeddemaal"]?["slurker"]?.tall { sats = max(1, min(10, Int(n))) }
             dict = VlData.fraRom(t, hoder: kobling.hoder, sist: sist, sats: sats, minne: &minne)
+            if let s = t.spill, s["type"]?.tekst == "veddelopet" {
+                let tv: JSONVerdi = t.raa["skjermPin"] ?? .null
+                kommentator.oppdater(s, aktiv: Lyd.paa && t.jegErVert && tv == .null)
+            }
         }
         if dict == nil, !sist.isEmpty { dict = sist }
         guard let dict else { return }
@@ -526,5 +534,266 @@ struct VeddelopSkjerm: View {
                 .background(RoundedRectangle(cornerRadius: 14).fill(morkBlekk).offset(x: 4, y: 4))
         }
         BlokkListe(m: m.blokker)
+    }
+}
+
+// MARK: Kommentatoren
+
+/// Musikken og kommentatoren i Veddeløpet (public/lyd/veddelop/, laget med ElevenLabs). Samme regler som
+/// lagVlKommentator i rom.js: én replikk om gangen, aldri samme to ganger på rad, det som endrer løpet venter heller et
+/// øyeblikk enn å bli borte, og målgangen spilles i kø (vinner → jubel → seier). Vertens telefon er høyttaleren –
+/// men ikke når en TV er koblet til, for da er det TV-en.
+@MainActor
+final class VlKommentator: NSObject, AVAudioPlayerDelegate {
+    private static let navn: [String: String] = ["♥": "hjerter", "♠": "spar", "♦": "ruter", "♣": "klover"]
+    private static let farger: [String] = ["♥", "♠", "♦", "♣"]
+    private static let antall: [String: Int] = [
+        "start": 4, "fram": 4, "tilbake": 2, "leder": 3, "jevnt": 3, "vinner": 2, "seier": 3, "fyll": 4, "igjen": 3, "ifra": 2, "innspurt": 2,
+        "henter": 1, "side": 1, "heia": 4, "tomaal": 2, "nese": 2, "reiser": 2, "frati": 2, "mister": 1, "stille": 1, "comeback": 1,
+    ]
+    private let volum: Float = 0.9
+    private var musikk: AVAudioPlayer? = nil
+    private var stemme: AVAudioPlayer? = nil
+    private var ko: [String] = []
+    private var brukt: [String] = []
+    private var pause: Date = .distantPast
+    private var viktig: (navn: String, t: Date)? = nil
+    private var vakt: Task<Void, Never>? = nil
+
+    // Det han husker om løpet
+    private var runde = 0, fase = "", leder = "", jevnt = false, sistSagt = false, ifra = "", tomaal = false
+    private var n = -1, snudd = 0, falt = "", forrigeF = "", rad = 0, kortNr = 0
+    private var pos: [String: Int] = [:], innspurt: Set<String> = [], varSist: Set<String> = [], stilleSagt: Set<String> = [], flyttet: [String: Int] = [:]
+
+    private func nytt(_ r: Int) {
+        runde = r; fase = ""; leder = ""; jevnt = false; sistSagt = false; ifra = ""; tomaal = false
+        n = -1; snudd = 0; falt = ""; forrigeF = ""; rad = 0; kortNr = 0
+        pos = [:]; innspurt = []; varSist = []; stilleSagt = []; flyttet = [:]
+    }
+
+    private func varianter(_ navn: String) -> [String] {
+        let forste: String = String(navn.split(separator: "-").first ?? "")
+        guard let ant = VlKommentator.antall[forste] else { return [navn] }
+        let bokstaver: [String] = ["a", "b", "c", "d"]
+        return (0..<ant).map { navn + "-" + bokstaver[$0] }
+    }
+
+    private func velg(_ liste: [String]) -> String {
+        var friske: [String] = liste.filter { !brukt.contains($0) }
+        if friske.isEmpty { friske = liste.filter { $0 != brukt.last } }
+        return friske.randomElement() ?? ""
+    }
+
+    var opptatt: Bool { stemme != nil || !ko.isEmpty || Date() < pause }
+
+    private func spiller(_ navn: String) -> AVAudioPlayer? {
+        try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
+        try? AVAudioSession.sharedInstance().setActive(true)
+        guard let url = Bundle.main.url(forResource: navn, withExtension: "mp3", subdirectory: "public/lyd/veddelop") else {
+            SjekkLogg.skriv("lyd: fant ikke veddelop/\(navn).mp3")
+            return nil
+        }
+        return try? AVAudioPlayer(contentsOf: url)
+    }
+
+    private func spill(_ navn: String) {
+        guard !navn.isEmpty else { return }
+        brukt.append(navn)
+        if brukt.count > 10 { brukt.removeFirst() }
+        guard let a = spiller(navn) else { ferdig(nil); return }
+        a.volume = volum
+        a.delegate = self
+        stemme = a
+        a.play()
+        // En fil som aldri sier fra at den er ferdig, skal ikke stenge kommentatoren for resten av løpet
+        vakt?.cancel()
+        let lengde: Double = a.duration > 0 ? a.duration + 1.5 : 12
+        vakt = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(lengde))
+            if Task.isCancelled { return }
+            self?.ferdig(a)
+        }
+    }
+
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor [weak self] in self?.ferdig(player) }
+    }
+
+    private func ferdig(_ a: AVAudioPlayer?) {
+        if let a, stemme !== a { return }
+        vakt?.cancel()
+        stemme = nil
+        pause = Date().addingTimeInterval(0.25)
+        var neste = ""
+        if !ko.isEmpty { neste = ko.removeFirst() }
+        else if let v = viktig, Date().timeIntervalSince(v.t) < 2.5 { neste = v.navn; viktig = nil }
+        else { viktig = nil }
+        guard !neste.isEmpty else { return }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard let self, self.stemme == nil else { return }
+            self.spill(neste)
+        }
+    }
+
+    @discardableResult private func si(_ navn: String) -> Bool {
+        if navn.isEmpty || opptatt { return false }
+        spill(navn)
+        return true
+    }
+
+    /// Det som endrer løpet: sies nå, eller rett etter replikken som går (den nyeste vinner, og den blir ikke gammel)
+    private func viktigSi(_ navn: String) {
+        guard !navn.isEmpty else { return }
+        if stemme != nil || !ko.isEmpty { viktig = (navn, Date()); return }
+        let vent: Double = max(0, pause.timeIntervalSinceNow)
+        pause = Date().addingTimeInterval(1)
+        Task { @MainActor [weak self] in
+            if vent > 0 { try? await Task.sleep(for: .seconds(vent)) }
+            guard let self, self.stemme == nil else { return }
+            self.spill(navn)
+        }
+    }
+
+    private func musikkPaa(_ paa: Bool) {
+        if paa {
+            if musikk == nil, let m = spiller("musikk") { m.numberOfLoops = -1; musikk = m }
+            guard let m = musikk else { return }
+            if !m.isPlaying { m.volume = volum * 0.45; m.play() }
+            return
+        }
+        guard let m = musikk, m.isPlaying else { return }
+        m.setVolume(0, fadeDuration: 0.5)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(550))
+            guard let self, self.fase != "lop" else { return }
+            m.stop()
+            m.currentTime = 0
+        }
+    }
+
+    /// Alt stille med en gang: leken er avsluttet, lyden skrudd av, eller appen gikk i bakgrunnen
+    func stopp() {
+        ko = []; viktig = nil; pause = .distantPast
+        vakt?.cancel()
+        if let m = musikk { m.stop(); m.currentTime = 0 }
+        if let a = stemme { stemme = nil; a.stop() }
+        fase = ""
+    }
+
+    private func lederAv(_ p: [String: Int]) -> (best: Int, leder: String, delt: Bool) {
+        var best = -1, hvem = "", delt = false
+        for x in VlKommentator.farger {
+            let v: Int = p[x] ?? 0
+            if v > best { best = v; hvem = x; delt = false } else if v == best { delt = true }
+        }
+        return (best, hvem, delt)
+    }
+
+    private func fil(_ type: String, _ farge: String) -> String { type + "-" + (VlKommentator.navn[farge] ?? "") }
+
+    private func kort(_ ny: [String: Int], f: String, bane: [JSONVerdi]) {
+        kortNr += 1
+        let farger: [String] = VlKommentator.farger
+        let forrige: [String: Int] = pos
+        let naa = lederAv(ny), foer = lederAv(forrige)
+        let best: Int = naa.best, delt: Bool = naa.delt
+        let p: Int = f.isEmpty ? 0 : (ny[f] ?? 0)
+        // Sidekortet som ble snudd i dette trekket: den fargen går ett steg tilbake (også om den nettopp gikk fram)
+        let ant: Int = bane.filter { $0 != .null }.count
+        var tilbake = ""
+        if ant > snudd, ant >= 1, ant <= bane.count {
+            let t: String = bane[ant - 1]["f"]?.tekst ?? ""
+            if !t.isEmpty, (ny[t] ?? 0) < (forrige[t] ?? 0) + (t == f ? 1 : 0) { tilbake = t }
+        }
+        snudd = ant
+        for x in farger where (ny[x] ?? 0) > (forrige[x] ?? 0) { flyttet[x] = kortNr }
+        pos = ny
+        let faltFor: String = falt
+        falt = tilbake
+        rad = (!f.isEmpty && f == forrigeF) ? rad + 1 : 1
+        forrigeF = f
+        let andre: [String] = farger.filter { $0 != f }
+        let nest: Int = andre.map { ny[$0] ?? 0 }.max() ?? 0
+        let laSist: Bool = !f.isEmpty && andre.allSatisfy { (forrige[f] ?? 0) < (forrige[$0] ?? 0) }
+        let verst: Int = farger.map { ny[$0] ?? 0 }.min() ?? 0
+        let sisteListe: [String] = farger.filter { (ny[$0] ?? 0) == verst }
+        if best >= 3, sisteListe.count == 1 { varSist.insert(sisteListe[0]) }
+        let sistAlene: Bool = sisteListe.count == 1 && best - verst >= 3
+        let vedMaal: Int = farger.filter { (ny[$0] ?? 0) >= 7 }.count
+
+        // 1) Sidekortet: fram og rett tilbake, lederen faller, eller bare tilbake
+        if !tilbake.isEmpty {
+            if tilbake == f { viktigSi(velg(varianter(fil("frati", f)))); return }
+            if tilbake == foer.leder, !foer.delt, foer.best >= 2 { leder = ""; viktigSi(velg(varianter(fil("mister", tilbake)))); return }
+            viktigSi(velg(varianter(fil("tilbake", tilbake)))); return
+        }
+        // 2) Hesten som falt tilbake i forrige trekk, går rett videre
+        if !f.isEmpty, faltFor == f { viktigSi(velg(varianter(fil("reiser", f)))); return }
+        if vedMaal >= 2, !tomaal { tomaal = true; viktigSi(velg(varianter("tomaal"))); return }
+        if !f.isEmpty, p >= 7, !innspurt.contains(f) { innspurt.insert(f); viktigSi(velg(varianter(fil("innspurt", f)))); return }
+        if best >= 2, !delt, naa.leder != leder { leder = naa.leder; viktigSi(velg(varianter(fil("leder", naa.leder)))); return }
+        if best >= 6, delt, !jevnt { jevnt = true; viktigSi(velg(varianter("jevnt"))); return }
+        if !f.isEmpty, f == naa.leder, !delt, p - nest >= 2, ifra != f { if si(velg(varianter(fil("ifra", f)))) { ifra = f }; return }
+        if sistAlene, !sistSagt { if si(fil("sist", sisteListe[0])) { sistSagt = true }; return }
+        // 3) En hest som ikke har rørt seg på lenge
+        if kortNr >= 8, let stille = farger.first(where: { !stilleSagt.contains($0) && kortNr - (flyttet[$0] ?? 0) >= 7 }) {
+            if si(fil("stille", stille) + "-a") { stilleSagt.insert(stille); return }
+        }
+        guard !f.isEmpty else { return }
+        // 4) Et vanlig steg: henter inn, oppe på siden, igjen – eller han heier
+        var linjer: [String]
+        if laSist, p >= 2 { linjer = varianter(fil("henter", f)) }
+        else if delt, p == best, best >= 2, best < 6 { linjer = varianter(fil("side", f)) }
+        else if rad >= 2 { linjer = varianter(fil("igjen", f)) + (rad >= 3 ? ["fyll-a", "fyll-b", "fyll-c"] : []) }
+        else if best >= 3, Double.random(in: 0..<1) < 0.35 { linjer = varianter(Double.random(in: 0..<1) < 0.6 ? "heia" : "fyll") }
+        else { linjer = varianter(fil("fram", f)) }
+        si(velg(linjer))
+    }
+
+    private func maal(_ vinner: String, _ p: [String: Int]) {
+        ko = []; viktig = nil
+        musikkPaa(false)
+        if let a = stemme { stemme = nil; a.stop() }
+        let nestBest: Int = VlKommentator.farger.filter { $0 != vinner }.map { p[$0] ?? 0 }.max() ?? 0
+        var rekke: [String] = []
+        if !vinner.isEmpty { rekke.append(velg(varianter(fil("vinner", vinner)))) }
+        // Til slutt: comeback (vinneren lå sist), neselengde (to ved mål), ellers seiersropet
+        rekke.append("jubel")
+        if !vinner.isEmpty, varSist.contains(vinner) { rekke.append(fil("comeback", vinner) + "-a") }
+        else if nestBest >= 7 { rekke.append(velg(varianter("nese"))) }
+        else { rekke.append(velg(varianter("seier"))) }
+        ko = Array(rekke.dropFirst())
+        spill(rekke[0])
+    }
+
+    /// Kalles hver gang rommet er tegnet på nytt. `aktiv`: lyden er på, denne telefonen er verten, og ingen TV er koblet til.
+    func oppdater(_ s: JSONVerdi, aktiv: Bool) {
+        guard aktiv else {
+            if !fase.isEmpty || stemme != nil || musikk?.isPlaying == true { stopp() }
+            return
+        }
+        let r = Int(s["runde"]?.tall ?? 1)
+        let f: String = s["fase"]?.tekst ?? ""
+        var ny: [String: Int] = [:]
+        for (k, v) in s["pos"]?.objekt ?? [:] { ny[k] = Int(v.tall ?? 0) }
+        let nNaa = Int(s["n"]?.tall ?? 0)
+        let bane: [JSONVerdi] = s["bane"]?.liste ?? []
+        if r != runde { nytt(r) }
+        if f == "lop" {
+            musikkPaa(true)
+            if fase != "lop" {
+                pos = ny; n = nNaa; snudd = bane.filter { $0 != .null }.count
+                si(velg(varianter("start")))
+            } else if nNaa != n {
+                n = nNaa
+                kort(ny, f: s["sist"]?["f"]?.tekst ?? "", bane: bane)
+            }
+        } else if f == "ferdig", fase == "lop" {
+            maal(s["vinner"]?.tekst ?? "", ny)
+        } else {
+            musikkPaa(false)
+        }
+        fase = f
     }
 }
