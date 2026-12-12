@@ -35,11 +35,21 @@ function bildeFor(g) {
   return navn;
 }
 
+// Lekene uten rom og regelsidene som er med i appen. Alt annet er ute (se plans/leker-arkiv.md).
+const MED = new Set([
+  // Uten rom: telefonen er kortstokken, spørsmålene eller verktøyet
+  'pekeleken', 'ring-of-fire', 'jeg-har-aldri', 'enten-eller', 'nodt-eller-sannhet', 'rygg-mot-rygg', 'kategorier', 'forraeder',
+  'fuck-the-dealer', 'opus', 'veddelopet', 'gjett-aret', 'power-hour', 'snurr-flasken',
+  // Regler: klassikerne
+  'beer-pong', 'flip-cup', 'rage-cage', 'flunkyball', 'chandelier', 'buffalo', 'mynt-i-glasset', 'thunderstruck',
+]);
+
 const ut = {};
 for (const lang of ['no', 'en']) {
   const { rom, app, regler } = D.lekeliste(lang);
-  // Leker som ikke er med i appen (finnes fortsatt på nettsiden)
-  const UTE = new Set(['nasjonal-vorsprove', 'tilbake-til-5-trinn']);
+  // Appen har fokus på rommet (eier, 12. des 2026): romlekene er alltid med, og av resten bare de som står i MED.
+  // Lekene som er tatt ut, finnes fortsatt på nettsiden – hele lista står i plans/leker-arkiv.md.
+  const UTE = new Set([...rom, ...app, ...regler].filter((x) => x.niva !== 'rom' && !MED.has(x.slug)).map((x) => x.slug));
   const uteHref = new Set([...rom, ...app, ...regler].filter((x) => UTE.has(x.slug)).map((x) => x.href));
   const alle = [...rom, ...app, ...regler].filter((x) => !UTE.has(x.slug));
   const medHref = new Map(alle.map((x) => [x.href, x]));
