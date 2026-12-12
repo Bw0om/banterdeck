@@ -382,7 +382,7 @@ export function startRom(LEKNAVN, LANG) {
     var nye = (ny.utdelinger || []).filter(function (u) { return sisteUtNr !== null && u.nr > sisteUtNr; });
     sisteUtNr = (ny.utdelinger || []).reduce(function (m, u) { return Math.max(m, u.nr || 0); }, sisteUtNr || 0);
     var fra = nye.filter(function (u) { return (u.liste || []).some(function (x) { return x.id === ny.meg; }); }).map(function (u) { return navn(u.fra); });
-    if (diff > 0 && diff < 60 && Date.now() - egenSlurkT > 2500) {   // ikke når du fører dine egne slurker
+    if (diff > 0 && diff < 60 && Date.now() - egenSlurkT > 2500 && !(ny.spill && ny.spill.type === 'powerhour')) {   // ikke når du fører dine egne slurker
       var vent = vlUtsettTil - Date.now();
       setTimeout(function () { etterKommentator(function () { drikkAlarm(diff, fra); }); }, Math.max(0, vent));
     }
@@ -1512,7 +1512,7 @@ export function startRom(LEKNAVN, LANG) {
       '<p class="small">' + T('Storskjermen er ingen spiller: den ser aldri hemmelige roller eller hendene på børsen.', 'The big screen isn’t a player: it never sees secret roles or anyone’s hand on the Exchange.') + '</p></div>';
   }
   /** Hvor mange spillere lekene trenger (samme regler som serveren). */
-  var MIN_SPILLERE = { quiz: 2, gjettaret: 2, hvemskrev: 3, bloff: 3, samme: 3, spion: 3, pannekort: 3, forraeder: 3, gris: 3, president: 3, skal: 2, pyramiden: 2, bussruta: 2, tosannheter: 2, mest: 2, dealer: 2 };
+  var MIN_SPILLERE = { quiz: 2, gjettaret: 2, powerhour: 2, hvemskrev: 3, bloff: 3, samme: 3, spion: 3, pannekort: 3, forraeder: 3, gris: 3, president: 3, skal: 2, pyramiden: 2, bussruta: 2, tosannheter: 2, mest: 2, dealer: 2 };
   function forFa(l) { var min = MIN_SPILLERE[l.id] || MIN_SPILLERE[l.type] || 0; return min && tilstand.spillere.length < min ? min : 0; }
   /** Tre leker som er lette å starte med – ut fra hvor mange dere er. */
   function anbefalteLeker() {
@@ -1550,6 +1550,7 @@ export function startRom(LEKNAVN, LANG) {
     president: [['Bli kvitt kortene først: legg like mange som ligger, men høyere. Toer er høyest og feier bordet.', 'Get rid of your cards first: play as many as lie there, but higher. Twos are highest and clear the table.'], ['20 sekunder per tur – ellers passes det for deg.', '20 seconds per turn – otherwise you pass.'], ['Rævkjøreren drikker 3, Viserævkjøreren 2, Presidenten deler ut 3. Neste runde gir Rævkjøreren sitt beste kort til Presidenten.', 'The Scumbag drinks 3, the Vice Scumbag 2, the President hands out 3. Next round the Scumbag gives their best card to the President.']],
     bingo: [['Alle får sitt eget bingobrett med sanger.', 'Everyone gets their own bingo card with songs.'], ['Spill spillelista og kryss av sangene du hører.', 'Play the playlist and mark the songs you hear.'], ['Rekke: del ut to slurker. Fullt brett: BINGO – alle andre drikker opp, og leken er ferdig.', 'A line: hand out two sips. Full card: BINGO – everyone else finishes their drink, and the game is over.']],
     pekeleken: [['Den som leser, leser kortet høyt og starter nedtellingen. Alle telefonene sier PEK! samtidig.', 'The reader reads the card out loud and starts the countdown. Every phone says POINT! at the same time.'], ['Pek på den det passer best på. Trykk inn hvor mange som pekte på deg.', 'Point at who it fits best. Then tap how many pointed at you.'], ['Flest fingre drikker like mange slurker. Av og til kommer en vri.', 'Most fingers drinks that many sips. Now and then there is a twist.']],
+    powerhour: [['Verten velger 20, 40 eller 60 minutter og starter klokka. Sett på musikken først.', 'The host picks 20, 40 or 60 minutes and starts the clock. Put the music on first.'], ['Hvert minutt er det skål: ta én slurk og trykk «Drukket».', 'Every minute is a cheers: take one sip and tap “Done”.'], ['Trykker du ikke før neste skål, ryker rekka di. Du er fortsatt med, og kan starte en ny rekke.', 'If you do not tap before the next cheers, your streak breaks. You are still in, and can start a new one.'], ['Trenger du en pause, trykker du «Jeg står over». Drikk vann innimellom.', 'Need a break? Tap “I am sitting out”. Drink water in between.']],
     gjettaret: [['Verten trykker «Spill sangen». Sangen spilles på TV-en, eller på vertens telefon.', 'The host taps “Play the song”. It plays on the TV, or on the host’s phone.'], ['Alle – verten også – velger et årstall på sin telefon og låser det.', 'Everyone – the host too – picks a year on their phone and locks it in.'], ['Én slurk per år du bommer, høyst fem. Treffer du året, deler du ut tre.', 'One sip per year you are off, five at most. Get the year right and you hand out three.'], ['Fasiten vises når alle har låst. Verten kan vise den før – da drikker den som ikke svarte fem.', 'The answer shows when everyone has locked in. The host can show it earlier – then anyone who did not answer drinks five.']],
     quiz: [['Den som har tur trekker ett av fem kategorikort. Ett av dem er drøyt.', 'Whoever has the turn draws one of five category cards. One of them is spicy.'], ['Alle svarer A–D på sin telefon før klokka går ut. Feil drikker én – drøy kategori: to.', 'Everyone answers A–D on their phone before the clock runs out. Wrong drinks one – spicy category: two.'], ['Før svaret vises kan du satse to slurker på at én annen bommer. Treff: hen drikker 2. Bom: du drikker 2.', 'Before the answer is shown you can bet two sips that someone else misses. Hit: they drink 2. Miss: you drink 2.'], ['Flest riktige i en kategori i kveld gjør deg til kongen av den: bommer noen der, drikker de én ekstra for deg.', 'Most right answers in a category tonight makes you its king: anyone who misses there drinks one extra for you.']],
     nyhetsrunden: [['Spørsmålet dukker opp på alle telefonene – verten leser det høyt.', 'The question appears on every phone – the host reads it out loud.'], ['Svar før klokka går ut. Du kan bytte svar helt til svaret vises.', 'Answer before the clock runs out. You can change your answer until it is shown.'], ['Riktig: del ut én. Feil: drikk én. Tallspørsmål: den nærmest deler ut to, lengst unna drikker.', 'Right: hand out one. Wrong: drink one. Number questions: closest hands out two, furthest off drinks.']],
@@ -1582,7 +1583,7 @@ export function startRom(LEKNAVN, LANG) {
   var GRUPPER = [
     [T('Snakk, stem og avslør', 'Talk, vote and reveal'), ['quiz', 'nyhetsrunden', 'gjettaret', 'hvemskrev', 'samme', 'spion', 'pannekort', 'mest', 'tosannheter', 'regelfabrikken']],
     [T('Kort og terninger', 'Cards and dice'), ['ring-of-fire', 'dealer', 'veddelopet', 'overunder', 'bingo']],
-    [T('Raske runder', 'Quick rounds'), ['skal']],
+    [T('Raske runder', 'Quick rounds'), ['skal', 'powerhour']],
   ];
   // Husk hvilke grupper verten har åpnet, siden lobbyen tegnes på nytt når noen blir med
   var apneGrupper = {};
@@ -4946,6 +4947,84 @@ export function startRom(LEKNAVN, LANG) {
         (mangler > 0 && har.length ? ' · <button type="button" class="linkbtn" data-g="gy-vis">' + T('Vis fasiten nå', 'Show the answer now') + '</button>' : '') +
         ' · <button type="button" class="linkbtn" data-g="gy-hopp">' + T('Hopp over sangen', 'Skip the song') + '</button></p>' : '');
   }
+  /* ---------- Power hour: felles klokke, én skål hvert minutt ---------- */
+  var phTimer = null, phNok = '', phSendt = '';
+  function phNaa() { return Date.now() + klokkeAvvik; }
+  function phSkaal(s) { return !s.start ? 0 : Math.max(0, Math.min(s.lengde, Math.floor(((s.pauset || phNaa()) - s.start) / 60000))); }
+  function phUte(s) { return s.fase === 'ferdig' || (s.fase === 'gaar' && !s.pauset && phNaa() >= s.slutt); }
+  /** Sekunder til neste skål (eller til klokka er ute etter den siste), og hvor langt minuttet har kommet (0–1). */
+  function phTid(s, m) {
+    var naa = s.pauset || phNaa(), siste = m >= s.lengde;
+    var igjen = siste ? s.slutt - naa : s.start + (m + 1) * 60000 - naa;
+    return { sek: Math.max(0, Math.ceil(igjen / 1000)), del: siste ? 1 : Math.max(0, Math.min(1, 1 - igjen / 60000)) };
+  }
+  /** Rekka til én spiller akkurat nå: «13 på rad», «Røk på 9» eller «Står over». */
+  function phStatus(s, id, m) {
+    var sist = (s.sist || {})[id] || 0;
+    if ((s.over || []).indexOf(id) !== -1) return { tekst: T('Står over', 'Sitting out'), kl: 'over' };
+    if (sist > 0 && sist >= m - 1) return { tekst: ((s.rekke || {})[id] || 0) + T(' på rad', ' in a row'), kl: 'rett' };
+    if (m < 2) return { tekst: T('Klar', 'Ready'), kl: '' };
+    return { tekst: T('Røk på ', 'Broke at ') + (sist + 1), kl: 'feil' };
+  }
+  function phTikk() {
+    var s = tilstand && tilstand.spill;
+    if (!s || s.type !== 'powerhour' || s.fase !== 'gaar') { clearInterval(phTimer); phTimer = null; phNok = ''; return; }
+    var m = phSkaal(s), ute = phUte(s), nok = m + ':' + (ute ? 1 : 0) + ':' + (s.pauset ? 1 : 0);
+    if (ute && erVert() && phSendt !== s.runde + ':' + s.start) { phSendt = s.runde + ':' + s.start; gjorAlltid({ handling: 'ph-slutt' }); }
+    if (nok !== phNok) {
+      var forrige = phNok === '' ? -1 : Number(phNok.split(':')[0]);
+      phNok = nok;
+      if (forrige >= 0 && m > forrige && !s.pauset) spillLyd('skaal');
+      return tegn();
+    }
+    var t = phTid(s, m), sek = document.getElementById('phSek'), fyll = document.getElementById('phFyll');
+    if (sek) sek.textContent = t.sek;
+    if (fyll) fyll.style.strokeDashoffset = (326.7 * (1 - t.del)).toFixed(1);
+  }
+  function phRing(stort, lite, del, id) {
+    return '<div class="ph-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="spor" cx="60" cy="60" r="52"/><circle class="fyll"' + (id ? ' id="phFyll"' : '') + ' cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="' + (326.7 * (1 - del)).toFixed(1) + '"/></svg><div><b>' + stort + '</b><span>' + lite + '</span></div></div>';
+  }
+  function powerhourSpill(s) {
+    var vert = erVert(), alle = tilstand.spillere || [], meg = tilstand.meg, tittel = 'Power hour · ' + s.lengde + T(s.lengde === 1 ? ' minutt' : ' minutter', s.lengde === 1 ? ' minute' : ' minutes');
+    if (phUte(s)) {
+      var l = s.tavle || [], full = l.filter(function (x) { return x.fullfort; });
+      return jaTopp(tittel, T('Ferdig', 'Done'), false, false) +
+        '<div class="ja-tavle"><p class="nr-etikett">' + (full.length ? T('Holdt rekka helt inn', 'Kept the streak all the way') : T('Ingen holdt rekka helt inn', 'Nobody kept the streak all the way')) + '</p>' +
+        full.map(function (x) { return '<div class="ja-vinner">' + hodeMerke(x.id) + '<b>' + esc(x.navn) + '</b><em>' + x.antall + '</em></div>'; }).join('') +
+        '<p class="nr-etikett">' + T('Lengste rekke', 'Longest streak') + '</p>' +
+        '<ul class="nr-liste ph-liste">' + l.slice().sort(function (a, b) { return b.best - a.best || b.antall - a.antall; }).map(function (x) {
+          return '<li>' + nrHode(x.id) + '<span class="nr-navn">' + esc(x.navn) + ' · ' + x.antall + T(x.antall === 1 ? ' skål' : ' skåler', ' cheers') + '</span><b>' + x.best + T(' på rad', ' in a row') + '</b></li>'; }).join('') + '</ul></div>' +
+        lekSlutt([['runde', T('Spill igjen', 'Play again'), (s.valgt || s.lengde) + T(' nye minutter', ' new minutes')]]);
+    }
+    if (s.fase === 'klar') {
+      var navnL = { 20: T('Oppvarming', 'Warm-up'), 40: T('Vanlig vors', 'Regular pre-party'), 60: T('Ekte power hour', 'Real power hour') };
+      return jaTopp(tittel, T('Klar?', 'Ready?'), false, false) +
+        phRing(s.lengde, T('slurker', 'sips'), 1, false) +
+        '<p class="ph-hint">' + T('Én slurk hvert minutt. Trykk «Drukket» før neste skål for å holde rekka.', 'One sip every minute. Tap “Done” before the next cheers to keep your streak.') + '</p>' +
+        (vert ? '<div class="nr-lengder ph-lengder">' + [20, 40, 60].map(function (n) { return '<button type="button" data-g="ph-lengde" data-n="' + n + '" aria-pressed="' + (s.lengde === n) + '">' + n + T(' min', ' min') + '<small>' + navnL[n] + '</small></button>'; }).join('') + '</div>' +
+          '<button class="rom-stor-knapp" data-g="ph-start" type="button">' + T('Start klokka', 'Start the clock') + '</button><p class="nr-vent">' + T('Sett på spillelista deres først', 'Put your playlist on first') + '</p>'
+          : '<p class="nr-vent">' + esc(navn(s.vert)) + T(' starter klokka …', ' starts the clock …') + '</p>');
+    }
+    if (!phTimer) phTimer = setInterval(phTikk, 250);
+    var m = phSkaal(s), t = phTid(s, m), over = s.over || [], staarOver = over.indexOf(meg) !== -1, sist = (s.sist || {})[meg] || 0;
+    var med = alle.filter(function (p) { return over.indexOf(p.id) === -1; }), drukket = med.filter(function (p) { return ((s.sist || {})[p.id] || 0) === m; }).length;
+    var skaal = m >= 1 && sist < m && !staarOver && !s.pauset, per = s.lengde / 20, ruter = '';
+    for (var i = 0; i < 20; i++) ruter += '<i class="' + (m >= (i + 1) * per ? 'tatt' : m >= i * per ? 'naa' : '') + '"></i>';
+    var liteTekst = s.pauset ? T('pause', 'paused') : m >= s.lengde ? T('sek igjen', 'sec left') : T('sek til skål', 'sec to cheers');
+    var topp = jaTopp(tittel, s.pauset ? T('Pause', 'Paused') : skaal ? T('Skål!', 'Cheers!') : m >= s.lengde ? T('Siste skål', 'Last cheers') : T('Minutt ', 'Minute ') + (m + 1), skaal, false);
+    var midt = skaal
+      ? '<div class="ph-skaal"><span>' + T('Skål nr ', 'Cheers no. ') + m + T(' av ', ' of ') + s.lengde + '</span><b>' + T('Skål!', 'Cheers!') + '</b>' +
+        '<button type="button" class="ph-drukket" data-g="ph-drukket">' + T('Drukket', 'Done') + '</button>' +
+        '<span>' + drukket + T(' av ', ' of ') + med.length + T(' har drukket · neste om ', ' have had theirs · next in ') + '<i id="phSek">' + t.sek + '</i> s</span></div>'
+      : phRing('<i id="phSek">' + t.sek + '</i>', liteTekst, t.del, true);
+    return topp + midt +
+      '<div class="ph-ruter">' + ruter + '</div><p class="ph-hint">' + (per === 1 ? T('Hver rute er ett minutt', 'Each box is one minute') : per === 2 ? T('Hver rute er to minutter', 'Each box is two minutes') : T('Hver rute er tre minutter', 'Each box is three minutes')) + '</p>' +
+      '<ul class="nr-liste ph-liste">' + alle.map(function (p) { var st = phStatus(s, p.id, m); return '<li class="' + st.kl + '">' + nrHode(p.id) + '<span class="nr-navn">' + esc(p.id === meg ? T('Du', 'You') : p.navn) + '</span><b>' + st.tekst + '</b></li>'; }).join('') + '</ul>' +
+      (s.pauset && vert ? '<button class="rom-stor-knapp" data-g="ph-pause" type="button">' + T('Fortsett', 'Resume') + '</button>' : '') +
+      (s.pauset && !vert ? '<p class="nr-vent">' + esc(navn(s.vert)) + T(' har satt klokka på pause', ' has paused the clock') + '</p>' : '') +
+      '<p class="ja-vis"><button type="button" class="linkbtn" data-g="ph-over">' + (staarOver ? T('Jeg er med igjen', 'I am back in') : T('Jeg står over', 'I am sitting out')) + '</button>' +
+      (vert ? (s.pauset ? '' : ' · <button type="button" class="linkbtn" data-g="ph-pause">' + T('Pause', 'Pause') + '</button>') + ' · <button type="button" class="linkbtn" data-g="ph-avslutt">' + T('Avslutt nå', 'End now') + '</button>' : '') + '</p>';
+  }
   /** Kategorikongen til den native skjermen (QuizSkjerm.swift): samme innhold som nettsiden, med hodene som PNG. */
   function quizData(s) {
     var vert = erVert(), alle = tilstand.spillere || [], meg = tilstand.meg, jobber = [];
@@ -6960,7 +7039,7 @@ export function startRom(LEKNAVN, LANG) {
     else {
       innhold = '<div class="rom-spill"><p class="rom-spillnavn">' + esc(s.navn) + (s.modus && s.modus !== '*' && s.type !== 'bingo' && s.lek !== 'ring-of-fire' ? ' · ' + esc(s.modus) : '') + '</p>' +
         ({ kort: kortSpill, mest: mestSpill, forraeder: function (s) { return forraederSpill(s) + lhBenk(s); }, bingo: bingoSpill, en: enSpill, opus: opusSpill, overunder: overunderSpill,
-           veddelopet: veddelopetSpill, pyramiden: pyramidenSpill, dealer: dealerSpill, gris: grisSpill, president: presidentSpill, regelfabrikken: regelfabrikkenSpill, tosannheter: tosannheterSpill, bussruta: bussrutaSpill, yatzy: yatzySpill, nyhetsrunden: function (s) { return nyhetsrundenSpill(s) + nrBenk(s); }, quiz: quizSpill, gjettaret: gjettaretSpill, hvemskrev: hvemskrevSpill, bloff: bloffSpill, samme: sammeSpill, spion: spionSpill, pannekort: pannekortSpill, skal: skalSpill }[s.type] || function () { return ''; })(s) + slurkelinje() + reglerPanel(s) + '</div>';
+           veddelopet: veddelopetSpill, powerhour: powerhourSpill, pyramiden: pyramidenSpill, dealer: dealerSpill, gris: grisSpill, president: presidentSpill, regelfabrikken: regelfabrikkenSpill, tosannheter: tosannheterSpill, bussruta: bussrutaSpill, yatzy: yatzySpill, nyhetsrunden: function (s) { return nyhetsrundenSpill(s) + nrBenk(s); }, quiz: quizSpill, gjettaret: gjettaretSpill, hvemskrev: hvemskrevSpill, bloff: bloffSpill, samme: sammeSpill, spion: spionSpill, pannekort: pannekortSpill, skal: skalSpill }[s.type] || function () { return ''; })(s) + slurkelinje() + reglerPanel(s) + '</div>';
       // Nyhetsrunden finnes bare på norsk
       if (EN && s.type === 'nyhetsrunden') innhold = innhold.replace('</p>', '</p><p class="small">🇳🇴 ' + T('', 'Questions are in Norwegian') + '</p>');
     }
@@ -7541,6 +7620,10 @@ export function startRom(LEKNAVN, LANG) {
     }
     if (g === 'gy-las') return gjorAlltid({ handling: 'gy-svar', aar: gyAar });
     if (g === 'gy-spill') { gyBom = 0; return gjor({ handling: g }); }
+    if (g === 'ph-lengde') return gjor({ handling: g, antall: Number(b.dataset.n) });
+    if (g === 'ph-drukket' || g === 'ph-over') return gjorAlltid({ handling: g });
+    if (g === 'ph-start' || g === 'ph-pause') return gjor({ handling: g });
+    if (g === 'ph-avslutt') { if (confirm(T('Avslutte Power hour nå?', 'End Power hour now?'))) gjor({ handling: g }); return; }
     if (g === 'gy-vis' || g === 'gy-hopp' || g === 'gy-neste') return gjor({ handling: g });
     if (g === 'qz-sats') return gjor({ handling: 'qz-sats', paa: b.dataset.paa });
     if (g === 'qz-trekk') { spillLyd('kortsnu'); return gjor({ handling: 'qz-trekk', kat: b.dataset.kat || '' }); }

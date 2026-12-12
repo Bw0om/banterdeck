@@ -33,7 +33,7 @@ Appen har fokus på rommet. Lekene som er tatt ut, finnes fortsatt på nettsiden
 | Låtbekjennelsen (`tanken-bak-sangen`) | 2+ | Med musikk | Nei |
 | Nødt eller sannhet (`nodt-eller-sannhet`) | 4+ | Bli kjent og andre | Nei (tatt ut 12. des 2026, foreløpig) |
 | Opus (`opus`) | 4+ | Med musikk | Nei («Uten rom» tatt ut 12. des 2026 – kommer tilbake som romlek) |
-| Power hour (`power-hour`) | 1+ | Med musikk | Nei («Uten rom» tatt ut 12. des 2026 – kommer tilbake som romlek) |
+| Power hour (`power-hour`) | 2+ | Med musikk | Ja – romlek fra 12. des 2026 (felles klokke, skål hvert minutt, 20/40/60 min) |
 | Rygg mot rygg (`rygg-mot-rygg`) | 4+ | Bli kjent og andre | Ja (bare under Regler) |
 | Skjebnehjulet (`drikkehjulet`) | 3+ | Terninger og hjul | Nei |
 | Snurr flasken (`snurr-flasken`) | 4+ | Bli kjent og andre | Nei («Uten rom» tatt ut 12. des 2026 – kommer tilbake som romlek) |

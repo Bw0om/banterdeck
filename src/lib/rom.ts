@@ -326,6 +326,7 @@ export function skjermVisning(data: any, versjon: number, sprak: Lang | string =
     if (s.type === 'nyhetsrunden') spill.nr = nyeVisning(s, null, data);
     if (s.type === 'quiz') spill.qz = quizVisning(s, null, data);
     if (s.type === 'gjettaret') spill.gy = gyVisning(s, null, data);
+    if (s.type === 'powerhour') spill.ph = phVisning(s, null, data);
     if (s.type === 'regelfabrikken') spill.rf = ekstraVisning(s, null, data);
   }
   // Børsen: bare det som er offentlig – tavla, meldte og avgjorte aksjer og sakene. Aldri hendene til folk.
@@ -2208,7 +2209,7 @@ function rfMottakere(data: any, k: any, trekker: string | null): string[] {
 }
 const PY_VINDU = 10000;
 function pyRad(pos: number) { return pos < 5 ? 1 : pos < 9 ? 2 : pos < 12 ? 3 : pos < 14 ? 4 : 5; }
-export const EKSTRA = ['opus', 'overunder', 'veddelopet', 'pyramiden', 'gris', 'president', 'regelfabrikken', 'tosannheter', 'bussruta', 'yatzy', 'nyhetsrunden', 'dealer', 'quiz', 'gjettaret', ...SOS];
+export const EKSTRA = ['opus', 'overunder', 'veddelopet', 'pyramiden', 'gris', 'president', 'regelfabrikken', 'tosannheter', 'bussruta', 'yatzy', 'nyhetsrunden', 'dealer', 'quiz', 'gjettaret', 'powerhour', ...SOS];
 export const REAKSJONER = ['🍻', '😂', '🔥', '😱', '👏', '😍', '🤢', '🥴', '🙈', '🤘', '🫡'];
 /** Noe skjedde i rommet som figurene reagerer på (drikk, bom, pekt, vinner). Siste gjelder; telefonene spiller den av én gang. */
 function stuaHendelse(data: any, type: string, ider: string[]) {
@@ -2236,6 +2237,7 @@ const EKSTRA_INFO: EkstraInfo[] = [
   ['president', 'President', 'President', 'Bli kvitt kortene først. Toere er høyest og rydder bordet.', 'Get rid of your cards first. Twos are highest and clear the table.'],
   ['dealer', 'Fuck the Dealer', 'Fuck the Dealer', 'Bare dealeren har kortstokken. De andre gjetter høyt – treff, og dealeren drikker kortet.', 'Only the dealer holds the deck. The others guess out loud – a hit, and the dealer drinks the card.'],
   ['opus', 'Opus', 'Opus', '', ''],
+  ['powerhour', 'Power hour', 'Power hour', 'Én slurk hvert minutt, med felles klokke på alle telefonene. Trykk «Drukket» før neste skål og hold rekka.', 'One sip every minute, with a shared clock on every phone. Tap “Done” before the next cheers and keep your streak.'],
   ['gjettaret', 'Gjett året', 'Guess the Year', 'Verten trykker, sangen spilles, og alle gjetter utgivelsesåret på sin telefon. Én slurk per år du bommer.', 'The host taps, the song plays, and everyone guesses the release year on their phone. One sip per year you are off.'],
 ];
 const EKSTRA_NAVN: Record<string, L> = Object.fromEntries(EKSTRA_INFO.map((x) => [x[0], L(x[1], x[2])]));
@@ -2256,6 +2258,7 @@ export function ekstraLeker(lang: Lang | string = 'no') {
     info('hvemskrev'), info('bloff'), info('samme'), info('spion', [{ v: 'alle', t: en ? 'All themes' : 'Alle temaer' }].concat((MULDVARP as any).temaer.map((t: any) => ({ v: t.id, t: en ? t.en : t.navn })))), info('pannekort'), info('skal'), info('bussruta'), info('yatzy'), info('tosannheter'),
     info('regelfabrikken', [{ v: '45', t: '45 ' + sek }, { v: '60', t: '60 ' + sek }, { v: '90', t: '90 ' + sek }]),
     info('overunder'), info('veddelopet'), info('pyramiden'), info('gris'), info('president'), info('dealer'),
+    info('powerhour', [{ v: '20', t: en ? '20 minutes' : '20 minutter' }, { v: '40', t: en ? '40 minutes' : '40 minutter' }, { v: '60', t: en ? '60 minutes' : '60 minutter' }]),
     info('gjettaret', [{ v: 'alle', t: en ? 'All decades' : 'Alle tiår' }, { v: 'norsk', t: en ? 'Norwegian songs' : 'Norske låter' }]),
   ];
 }
@@ -2277,6 +2280,7 @@ export function startEkstra(data: any, lek: string, modus = ''): any {
   if (SOS.includes(lek)) return startSos(data, lek, ider, modus);
   if (lek === 'quiz') return startQuiz(data, modus, ider);
   if (lek === 'gjettaret') return startGjettAaret(data, modus, ider);
+  if (lek === 'powerhour') return startPowerHour(data, modus, ider);
   if (lek === 'tosannheter') {
     if (n < 2) return feilL('for-faa', 'Trenger minst to spillere.', 'Needs at least two players.');
     data.spill = { type: 'tosannheter', lek, navn: EKSTRA_NAVN.tosannheter, aktiv: ider[0], fase: 'skriv', pastander: [], logn: -1, stemmer: {}, runde: 1, sittet: [], lurt: {}, forrige: null };
@@ -2383,6 +2387,7 @@ export function ekstraHandling(data: any, meg: any, h: any): any {
   if (SOS.includes(s.type)) return sosHandling(data, meg, h);
   if (s.type === 'quiz') return quizHandling(data, meg, h);
   if (s.type === 'gjettaret') return gyHandling(data, meg, h);
+  if (s.type === 'powerhour') return phHandling(data, meg, h);
   const ider = aktiveIder(data);
   const min = ider.indexOf(meg.id);
   switch (s.type) {
@@ -2834,6 +2839,7 @@ export function ekstraVisning(s: any, meg: any, data: any) {
   if (SOS.includes(s.type)) return sosVisning(s, meg, data);
   if (s.type === 'quiz') return quizVisning(s, meg, data);
   if (s.type === 'gjettaret') return gyVisning(s, meg, data);
+  if (s.type === 'powerhour') return phVisning(s, meg, data);
   const ider = aktiveIder(data);
   if (s.type === 'tosannheter') return { aktiv: s.aktiv, fase: s.fase, pastander: s.pastander, harStemt: Object.keys(s.stemmer),
     minStemme: meg ? (s.stemmer[meg.id] ?? null) : null, logn: meg && meg.id === s.aktiv && s.fase === 'stem' ? s.logn : null,
@@ -3549,6 +3555,104 @@ function gyVisning(s: any, meg: any, data: any) {
     harSvart: Object.keys(s.svar || {}), mittSvar: meg && s.svar[meg.id] != null ? s.svar[meg.id] : null,
     fasit: aapen && sang ? { aar: sang.y, tittel: sang.t, artist: sang.a, info: sang.i, url: sang.url } : null,
     resultat: aapen ? s.resultat : null, tavle: gyTavle(s, data),
+  };
+}
+
+
+/* =====================================================================
+   Power hour: én slurk hvert minutt, med felles klokke på alle telefonene og TV-en.
+   Verten velger 20, 40 eller 60 minutter og starter klokka. Hvert hele minutt er en skål: du trykker «Drukket» før
+   neste skål for å holde rekka di. Bommer du på en, ryker rekka – du er fortsatt med, men ikke blant dem som fullførte.
+   Serveren har ingen klokke som går av seg selv: alt regnes ut fra starttidspunktet (pause skyver det fram).
+   ===================================================================== */
+const PH_LENGDER = [20, 40, 60], PH_MIN = 60000, PH_ETTER = 30000;
+/** Hvilken skål vi er på: 0 før den første, så 1 … lengde. Står klokka på pause, er det pausetidspunktet som gjelder. */
+function phSkaal(s: any, naa = Date.now()) {
+  if (!s.start) return 0;
+  return Math.max(0, Math.min(s.lengde, Math.floor(((s.pauset || naa) - s.start) / PH_MIN)));
+}
+function phOver(s: any) { return s.fase === 'ferdig' || (s.fase === 'gaar' && !s.pauset && Date.now() >= s.start + s.lengde * PH_MIN + PH_ETTER); }
+function phTavle(s: any, data: any) {
+  return data.spillere.map((p: any) => ({ id: p.id, navn: p.navn, antall: s.antall[p.id] || 0, best: s.best[p.id] || 0, fullfort: (s.antall[p.id] || 0) >= s.lengde }))
+    .sort((a: any, b: any) => b.antall - a.antall || b.best - a.best);
+}
+function phAvslutt(data: any) {
+  const s = data.spill; if (s.fase === 'ferdig') return;
+  s.fase = 'ferdig'; s.pauset = null;
+  const full = phTavle(s, data).filter((x: any) => x.fullfort).map((x: any) => x.navn);
+  melde(data, full.length ? `Power hour er over – ${full.join(' og ')} fullførte!` : 'Power hour er over – ingen holdt rekka helt inn',
+    full.length ? `Power hour is over – ${full.join(' and ')} made it!` : 'Power hour is over – nobody kept the streak to the end');
+}
+function startPowerHour(data: any, modus: string, ider: string[]): any {
+  if (ider.length < 2) return feilL('for-faa', 'Power hour trenger minst to spillere.', 'Power hour needs at least two players.');
+  const forrige = data.spill && data.spill.type === 'powerhour' ? data.spill : null;
+  const lengde = PH_LENGDER.includes(Number(modus)) ? Number(modus) : forrige ? forrige.valgt || 40 : 40;
+  data.spill = { type: 'powerhour', lek: 'powerhour', navn: EKSTRA_NAVN.powerhour, modus: L(lengde + ' minutter', lengde + ' minutes'), fase: 'klar', lengde, valgt: lengde,
+    start: 0, pauset: null, sist: {}, rekke: {}, best: {}, antall: {}, over: {}, runde: forrige ? (forrige.runde || 1) + 1 : 1 };
+  melde(data, 'Nytt spill: Power hour', 'New game: Power hour');
+  return { ok: true };
+}
+function phHandling(data: any, meg: any, h: any): any {
+  const s = data.spill, erVert = meg.id === data.vert, naa = Date.now();
+  const bareVert = () => feilL('bare-vert', 'Verten styrer klokka.', 'The host runs the clock.');
+  if (phOver(s)) phAvslutt(data);
+  if (h.handling === 'ph-slutt') return { ok: true };   // klokka er ute: phAvslutt over har gjort jobben
+  if (h.handling === 'nytt' || h.handling === 'runde') {
+    if (!erVert) return feilL('bare-vert', 'Verten bestemmer hva som skjer nå.', 'The host decides what happens next.');
+    if (s.fase !== 'ferdig') return { ok: true };
+    return startPowerHour(data, String(s.valgt), aktiveIder(data, true));
+  }
+  if (h.handling === 'ph-lengde') {
+    if (!erVert) return bareVert();
+    const n = Number(h.antall);
+    if (s.fase === 'klar' && PH_LENGDER.includes(n)) { s.lengde = n; s.valgt = n; s.modus = L(n + ' minutter', n + ' minutes'); }
+    return { ok: true };
+  }
+  if (h.handling === 'ph-start') {
+    if (!erVert) return bareVert();
+    if (s.fase === 'klar') { s.fase = 'gaar'; s.start = naa; s.pauset = null; melde(data, `Klokka går – ${s.lengde} minutter, første skål om ett minutt`, `The clock is running – ${s.lengde} minutes, first cheers in one minute`); }
+    return { ok: true };
+  }
+  if (s.fase !== 'gaar') return h.handling && String(h.handling).startsWith('ph-') ? { ok: true } : null;
+  if (h.handling === 'ph-pause') {
+    if (!erVert) return bareVert();
+    if (s.pauset) { s.start += naa - s.pauset; s.pauset = null; } else s.pauset = naa;
+    return { ok: true };
+  }
+  if (h.handling === 'ph-avslutt') {
+    // Verten stopper før tida: de som har tatt alle skålene så langt, har fullført
+    if (!erVert) return bareVert();
+    s.lengde = Math.max(1, phSkaal(s)); phAvslutt(data);
+    return { ok: true };
+  }
+  if (h.handling === 'ph-over') {
+    if (s.over[meg.id]) delete s.over[meg.id]; else s.over[meg.id] = 1;
+    return { ok: true };
+  }
+  if (h.handling === 'ph-drukket') {
+    if (s.pauset) return feilL('vent', 'Klokka står på pause.', 'The clock is paused.');
+    const m = phSkaal(s);
+    if (m < 1) return feilL('vent', 'Første skål har ikke vært ennå.', 'The first cheers has not happened yet.');
+    const forrige = s.sist[meg.id] || 0;
+    if (forrige === m) return { ok: true };
+    s.rekke[meg.id] = forrige === m - 1 ? (s.rekke[meg.id] || 0) + 1 : 1;
+    s.best[meg.id] = Math.max(s.best[meg.id] || 0, s.rekke[meg.id]);
+    s.sist[meg.id] = m; s.antall[meg.id] = (s.antall[meg.id] || 0) + 1;
+    delete s.over[meg.id];
+    // Du har alt drukket når du trykker: slurken telles i kveldens regnskap, uten «Drikk!»-varsel, immunitet eller makkere
+    const p = data.spillere.find((x: any) => x.id === meg.id);
+    if (p) p.slurker = (p.slurker || 0) + 1;
+    stuaHendelse(data, 'drikk', [meg.id]);
+    return { ok: true };
+  }
+  return null;
+}
+function phVisning(s: any, meg: any, data: any) {
+  const over = phOver(s);
+  return {
+    fase: over ? 'ferdig' : s.fase, lengde: s.lengde, valgt: s.valgt || s.lengde, runde: s.runde || 1, vert: data.vert, naa: Date.now(),
+    start: s.start || 0, pauset: s.pauset || null, slutt: s.start ? s.start + s.lengde * PH_MIN + PH_ETTER : 0,
+    sist: s.sist, rekke: s.rekke, over: Object.keys(s.over || {}), tavle: phTavle(s, data),
   };
 }
 

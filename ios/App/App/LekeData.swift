@@ -53,7 +53,7 @@ enum LekeData {
 
     // MARK: Lekene i rommet (lekvelgeren i festen)
     /// Rommets lek-id → lekesiden den hører til (romlenke.ts). De fleste heter det samme.
-    private static let romSlug: [String: String] = ["skal": "skal-refleksen", "overunder": "over-eller-under", "dealer": "fuck-the-dealer", "quiz": "kategorier", "gjettaret": "gjett-aret"]
+    private static let romSlug: [String: String] = ["skal": "skal-refleksen", "overunder": "over-eller-under", "dealer": "fuck-the-dealer", "quiz": "kategorier", "gjettaret": "gjett-aret", "powerhour": "power-hour"]
     private static func romLek(_ id: String) -> [String: Any]? {
         let slug: String = romSlug[id] ?? id
         let liste = (paa("no")["leker"] as? [[String: Any]]) ?? []
