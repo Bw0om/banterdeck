@@ -473,7 +473,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
             if hva == "start" || hva == "laster", let p = presentedViewController, !(p is UIAlertController) { p.dismiss(animated: true) }
             sisteSpillSkjerm = hva
         }
-        if let r = d["regler"] as? [String], !r.isEmpty, let n = d["lekNokkel"] as? String, n != sisteRegler { sisteRegler = n; visRegler(d, r) }
+        // Reglene spretter ikke lenger opp når en lek starter: leken vises med en gang, og reglene ligger under Mer («Slik spiller dere»)
         // Alt som ikke er denne skjermen, tas bort først – også lobbyen, så den ikke ligger igjen under en lek
         if hva != "lek" { visLek(nil, over: side, nett: nil) }
         if hva != "kort" { visKort(nil, over: side) }

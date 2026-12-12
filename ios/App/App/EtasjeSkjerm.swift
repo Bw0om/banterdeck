@@ -1069,8 +1069,13 @@ final class EtasjeFlate: UIView {
 
     /// Rommet fyller flata så godt det går: skala og hvor øvre venstre hjørne havner
     private func maal(_ vb: CGSize) -> (s: CGFloat, dx: CGFloat, dy: CGFloat) {
-        let s: CGFloat = max(0.01, min(bounds.width / max(1, vb.width), bounds.height / max(1, vb.height)))
-        return (s, (bounds.width - vb.width * s) / 2, (bounds.height - vb.height * s) / 2)
+        // Kjernen legger 40 tomme punkter på hver side av gulvet og 30 under: det meste av det skjæres bort her
+        let kx: CGFloat = min(30, vb.width * 0.06)
+        let kb: CGFloat = min(16, vb.height * 0.04)
+        let w: CGFloat = max(1, vb.width - 2 * kx)
+        let h: CGFloat = max(1, vb.height - kb)
+        let s: CGFloat = max(0.01, min(bounds.width / w, bounds.height / h))
+        return (s, (bounds.width - w * s) / 2 - kx * s, (bounds.height - h * s) / 2)
     }
 
     private func sett(_ l: CALayer, _ bilde: UIImage?, _ rute: CGRect) {

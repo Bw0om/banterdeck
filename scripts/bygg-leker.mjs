@@ -39,7 +39,7 @@ const ut = {};
 for (const lang of ['no', 'en']) {
   const { rom, app, regler } = D.lekeliste(lang);
   // Leker som ikke er med i appen (finnes fortsatt på nettsiden)
-  const UTE = new Set(['nasjonal-vorsprove']);
+  const UTE = new Set(['nasjonal-vorsprove', 'tilbake-til-5-trinn']);
   const uteHref = new Set([...rom, ...app, ...regler].filter((x) => UTE.has(x.slug)).map((x) => x.href));
   const alle = [...rom, ...app, ...regler].filter((x) => !UTE.has(x.slug));
   const medHref = new Map(alle.map((x) => [x.href, x]));

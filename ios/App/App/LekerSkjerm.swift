@@ -33,7 +33,7 @@ struct LekeKort: Identifiable {
 final class LekerModell {
     var leker: [LekeKort] = []
     var sok = ""
-    var niva = ""        // «», rom, app, regler
+    var niva = "rom"     // rom (hovedsiden: lekene som spilles med rommet), app (uten rom), regler
     var pl = 0           // 0, 2, 4, 6
     var bareGratis = false
     var alkfri = false
@@ -95,7 +95,8 @@ final class LekerModell {
     func passer(_ l: LekeKort) -> Bool {
         let q = sok.trimmingCharacters(in: .whitespaces).lowercased()
         if !q.isEmpty && !l.q.contains(q) { return false }
-        if !niva.isEmpty && l.niva != niva { return false }
+        // Søket leter i alle tre sidene; ellers vises bare den som er valgt
+        if q.isEmpty && !niva.isEmpty && l.niva != niva { return false }
         if bareGratis && l.pluss { return false }
         switch pl {
         case 2: if !(l.fra <= 2 && l.til >= 2) { return false }
@@ -146,14 +147,17 @@ struct LekerSkjerm: View {
                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(blekk, lineWidth: 2.5))
                 .padding(.horizontal, 16)
 
+                // De tre sidene: lekene som spilles med rommet (hovedsiden), lekene uten rom, og reglene
+                HStack(spacing: 8) {
+                    side(m.engelsk ? "With the room" : "Med rommet", "rom")
+                    side(m.engelsk ? "No room" : "Uten rom", "app")
+                    side(m.engelsk ? "Rules" : "Regler", "regler")
+                }
+                .padding(.horizontal, 16)
+
                 // Filterrad
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        chip(m.t("alle"), paa: m.niva.isEmpty) { m.niva = "" }
-                        chip(m.t("rom"), paa: m.niva == "rom") { m.niva = "rom" }
-                        chip(m.t("app"), paa: m.niva == "app") { m.niva = "app" }
-                        chip(m.t("regler"), paa: m.niva == "regler") { m.niva = "regler" }
-                        skille
                         chip(m.t("forTo"), paa: m.pl == 2) { m.pl = m.pl == 2 ? 0 : 2 }
                         chip("3–5", paa: m.pl == 4) { m.pl = m.pl == 4 ? 0 : 4 }
                         chip(m.t("seks"), paa: m.pl == 6) { m.pl = m.pl == 6 ? 0 : 6 }
@@ -239,6 +243,19 @@ struct LekerSkjerm: View {
                 .animation(.spring(response: 0.25, dampingFraction: 0.85), value: paa)
         }
         .buttonStyle(TrykkStil3())
+    }
+
+    /// En av de tre sidene øverst (Med rommet, Uten rom, Regler)
+    private func side(_ tekst: String, _ niva: String) -> some View {
+        let paa: Bool = m.niva == niva
+        return Button(action: { Haptikk.valg(); m.niva = niva }) {
+            Text(tekst.uppercased()).font(.archivo(13, vekt: 900)).lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.horizontal, 6).frame(maxWidth: .infinity).frame(height: 46)
+                .foregroundColor(paa ? morkBlekk : blekk)
+                .background(RoundedRectangle(cornerRadius: 12).fill(paa ? gul : kort))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(paa ? morkBlekk : blekk.opacity(0.35), lineWidth: 2.5))
+        }
+        .buttonStyle(TrykkStil3()).accessibilityIdentifier("leker-side-" + niva)
     }
 
     private func seksjon(_ h2: String, _ p: String) -> some View {

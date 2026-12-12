@@ -235,7 +235,7 @@ struct StartSkjerm: View {
             VStack(spacing: 0) {
                 topplinje.padding(.horizontal, 16).padding(.top, 6)
                 if !kortSkjerm { tittel.padding(.horizontal, 18).padding(.top, 10).frame(maxWidth: .infinity, alignment: .leading) }
-                rom.padding(.horizontal, 10).padding(.top, 10)
+                rom.padding(.top, 6)
                 valg(kortSkjerm).padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 12)
             }
             .offset(y: -skyv)
@@ -310,12 +310,9 @@ struct StartSkjerm: View {
     // MARK: Rommet
 
     private var rom: some View {
+        // Ingen ramme: rommet står rett på den oransje siden og får hele bredden
         EtasjeFlateVisning(s: styring)
             .frame(maxWidth: .infinity, minHeight: 160, maxHeight: .infinity)
-            .background(papir)
-            .clipShape(RoundedRectangle(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(blekk, lineWidth: 3))
-            .background(RoundedRectangle(cornerRadius: 18).fill(blekk).offset(x: 4, y: 4))
             .overlay(alignment: .topLeading) {
                 // På besøk hos noen (ut døra): veien hjem
                 if !styring.mitt {

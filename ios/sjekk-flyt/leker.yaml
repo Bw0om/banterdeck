@@ -14,11 +14,11 @@ appId: no.mittvors.app
 - waitForAnimationToEnd
 - takeScreenshot: 20-leker
 - tapOn:
-    text: "I appen"
+    id: "leker-side-app"
 - waitForAnimationToEnd
 - takeScreenshot: 21-leker-i-appen
 - tapOn:
-    text: "Alle"
+    id: "leker-side-rom"
 - waitForAnimationToEnd
 # En lek som spilles i rom og er sluppet (lib/godkjente.ts): Gris – søk den fram
 - tapOn:

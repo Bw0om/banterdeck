@@ -577,8 +577,9 @@ final class RomStyring {
     private func oppdater(_ t: RomTilstand) {
         guard aktiv else { return }
         lobby.sett(t, leker: rom.leker, lang: rom.lang)
-        // Festen foregår i vertens leilighet: figurene følger rommet så lenge ingen lek pågår
-        if t.spill == nil || t.spill == .null { EtasjeStyring.felles.fest(t) } else if lobby.visInviter { lobby.visInviter = false }
+        // Festen foregår i vertens leilighet: figurene følger rommet hele kvelden (under en lek står den i Stua-arket)
+        EtasjeStyring.felles.fest(t)
+        if t.spill != nil && t.spill != .null && lobby.visInviter { lobby.visInviter = false }
         bobler(t)
         lyder(t)
         gjengSjekk(t)
@@ -813,10 +814,13 @@ final class RomStyring {
         let a = UIAlertController(title: T("Rom ", "Room ") + rom.kode, message: nil, preferredStyle: .actionSheet)
         let lydTekst: String = Lyd.paa ? T("Slå av lyden", "Turn sound off") : T("Slå på lyden", "Turn sound on")
         a.addAction(UIAlertAction(title: lydTekst, style: .default) { _ in Lyd.paa.toggle() })
-        a.addAction(UIAlertAction(title: T("Inviter", "Invite"), style: .default) { [weak self] _ in self?.inviter() })
-        let pratTekst: String = T("Praten", "Chat") + (lobby.ulest > 0 ? " (\(lobby.ulest))" : "")
-        a.addAction(UIAlertAction(title: pratTekst, style: .default) { [weak self] _ in self?.trykk("prat-ark") })
         let iLek: Bool = t.spill != nil && t.spill != .null
+        // I festen har Inviter og snakkebobla egne knapper øverst – her trengs de bare under en lek
+        if iLek {
+            a.addAction(UIAlertAction(title: T("Inviter", "Invite"), style: .default) { [weak self] _ in self?.inviter() })
+            let pratTekst: String = T("Praten", "Chat") + (lobby.ulest > 0 ? " (\(lobby.ulest))" : "")
+            a.addAction(UIAlertAction(title: pratTekst, style: .default) { [weak self] _ in self?.trykk("prat-ark") })
+        }
         let regler: [String: Any] = reglerData(t)
         if !regler.isEmpty {
             a.addAction(UIAlertAction(title: T("Slik spiller dere", "How to play"), style: .default) { _ in
@@ -898,10 +902,10 @@ struct RomLobbySkjerm: View {
 
     var body: some View {
         GeometryReader { g in
-            let romH: CGFloat = min(g.size.width * 0.8, g.size.height * 0.46)
+            let romH: CGFloat = min(g.size.width * 0.86, g.size.height * 0.48)
             VStack(spacing: 0) {
                 topp.padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 10)
-                rom.frame(height: romH).padding(.horizontal, 10)
+                rom.frame(height: romH)
                 panel.padding(.top, 14)
             }
         }
@@ -915,10 +919,6 @@ struct RomLobbySkjerm: View {
     private var rom: some View {
         EtasjeFlateVisning(s: EtasjeStyring.felles)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Tema.lys)
-            .clipShape(RoundedRectangle(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(Tema.morkBlekk, lineWidth: 3))
-            .background(RoundedRectangle(cornerRadius: 18).fill(Tema.morkBlekk).offset(x: 4, y: 4))
             .accessibilityIdentifier("fest-rom")
     }
 
@@ -964,13 +964,15 @@ struct RomLobbySkjerm: View {
                 Text(m.folk.count == 1 ? m.T("Bare du så langt", "Just you so far") : "\(m.folk.count)" + m.T(" i leiligheten", " in the apartment"))
                     .font(.archivo(14, vekt: 700))
             }
+            .layoutPriority(-1)
             Spacer(minLength: 4)
             Button(action: { Haptikk.valg(); m.visInviter = true }) {
                 HStack(spacing: 6) {
                     Image(systemName: "square.and.arrow.up").font(.system(size: 15, weight: .bold))
-                    Text(m.T("Inviter", "Invite").uppercased()).font(.archivo(15, vekt: 900))
+                    Text(m.T("Inviter", "Invite").uppercased()).font(.archivo(15, vekt: 900)).lineLimit(1)
                 }
-                .padding(.horizontal, 16).frame(height: 48)
+                .fixedSize()
+                .padding(.horizontal, 13).frame(height: 48)
                 .background(ZStack {
                     RoundedRectangle(cornerRadius: 12).fill(Tema.morkBlekk).offset(x: 3, y: 3)
                     RoundedRectangle(cornerRadius: 12).fill(Tema.gul)
@@ -1148,6 +1150,11 @@ struct RomStuaArk: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 Text(m.T("Stua", "The living room")).font(.archivo(24, vekt: 900)).padding(.top, 22)
+                // Leiligheten med hele gjengen, også mens leken pågår: du kan gå rundt her
+                EtasjeFlateVisning(s: EtasjeStyring.felles)
+                    .frame(maxWidth: .infinity).frame(height: 250)
+                    .padding(.horizontal, -18)
+                    .accessibilityIdentifier("stua-rom")
                 ForEach(m.folk) { p in
                     HStack(spacing: 10) {
                         Figur(p.png, 44)
