@@ -68,6 +68,7 @@
 		A1B2C3D4E5F60718293A4C0D /* LekesideSkjerm.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4C0C /* LekesideSkjerm.swift */; };
 		A1B2C3D4E5F60718293A4BAD /* PannekortSkjerm.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4BAC /* PannekortSkjerm.swift */; };
 		A1B2C3D4E5F60718293A4BAF /* SkalSkjerm.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4BAE /* SkalSkjerm.swift */; };
+		A1B2C3D4E5F60718293A4C71 /* GjettAaretSkjerm.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4C70 /* GjettAaretSkjerm.swift */; };
 		A1B2C3D4E5F60718293A4BB1 /* SofaSkjerm.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4BB0 /* SofaSkjerm.swift */; };
 		A1B2C3D4E5F60718293A4B97 /* BingoSkjerm.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B96 /* BingoSkjerm.swift */; };
 		A1B2C3D4E5F60718293A4B99 /* ReglerArk.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B98 /* ReglerArk.swift */; };
@@ -138,6 +139,7 @@
 		A1B2C3D4E5F60718293A4C0C /* LekesideSkjerm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LekesideSkjerm.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4BAC /* PannekortSkjerm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PannekortSkjerm.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4BAE /* SkalSkjerm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkalSkjerm.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4C70 /* GjettAaretSkjerm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GjettAaretSkjerm.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4BB0 /* SofaSkjerm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SofaSkjerm.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B96 /* BingoSkjerm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BingoSkjerm.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B98 /* ReglerArk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReglerArk.swift; sourceTree = "<group>"; };
@@ -229,6 +231,7 @@
 				A1B2C3D4E5F60718293A4C0C /* LekesideSkjerm.swift */,
 				A1B2C3D4E5F60718293A4BAC /* PannekortSkjerm.swift */,
 				A1B2C3D4E5F60718293A4BAE /* SkalSkjerm.swift */,
+				A1B2C3D4E5F60718293A4C70 /* GjettAaretSkjerm.swift */,
 				A1B2C3D4E5F60718293A4BB0 /* SofaSkjerm.swift */,
 				A1B2C3D4E5F60718293A4B96 /* BingoSkjerm.swift */,
 				A1B2C3D4E5F60718293A4B98 /* ReglerArk.swift */,
@@ -383,6 +386,7 @@
 				A1B2C3D4E5F60718293A4C0D /* LekesideSkjerm.swift in Sources */,
 				A1B2C3D4E5F60718293A4BAD /* PannekortSkjerm.swift in Sources */,
 				A1B2C3D4E5F60718293A4BAF /* SkalSkjerm.swift in Sources */,
+				A1B2C3D4E5F60718293A4C71 /* GjettAaretSkjerm.swift in Sources */,
 				A1B2C3D4E5F60718293A4BB1 /* SofaSkjerm.swift in Sources */,
 				A1B2C3D4E5F60718293A4B97 /* BingoSkjerm.swift in Sources */,
 				A1B2C3D4E5F60718293A4B99 /* ReglerArk.swift in Sources */,

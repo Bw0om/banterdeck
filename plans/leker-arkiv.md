@@ -27,7 +27,7 @@ Appen har fokus på rommet. Lekene som er tatt ut, finnes fortsatt på nettsiden
 | Eurovision (`eurovision`) | 3+ | Foran skjermen | Nei |
 | Fotballkamp (`fotballkamp`) | 2+ | Foran skjermen | Nei |
 | Fuck the Dealer (`fuck-the-dealer`) | 3+ | Med kortstokk | Ja (romlek fra 12. des 2026) |
-| Gjett året (`gjett-aret`) | 2+ | Med musikk | Nei («Uten rom» tatt ut 12. des 2026 – kommer tilbake som romlek) |
+| Gjett året (`gjett-aret`) | 2+ | Med musikk | Ja – romlek fra 12. des 2026 (Apples smakebiter, verten spiller med ett trykk) |
 | Kategorier (`kategorier`) | 3+ | Regler hele kvelden | Nei («Uten rom» tatt ut 12. des 2026 – kommer tilbake som romlek) |
 | Krig (`krig`) | 2 | Med kortstokk | Nei |
 | Låtbekjennelsen (`tanken-bak-sangen`) | 2+ | Med musikk | Nei |

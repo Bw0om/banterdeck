@@ -974,6 +974,41 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
       return '<div class="tv-scene tvnr"><div class="tvou"><div class="tvou-bunke">' + lag + tvOuKort(o.kort, ny && o.n ? 'snu' : '') + '</div><div class="tvou-hoyre"><div class="tvnr-hode"><p class="tv-etikett">' + T('Over eller under', 'Higher or lower') + '</p>' +
         '<span class="tvlh-chip">' + (o.ferdig ? T('Ferdig', 'Done') : esc(navn(o.tur)) + T(' gjetter', ' is guessing')) + '</span></div>' + hoyre + '<div class="tvou-folk">' + folk + '</div></div></div></div>';
     }
+    /* ---------- Gjett året på TV-en: plata som snurrer, hvem som har låst, og tidslinja ved fasiten ---------- */
+    var smLaster = false;
+    function tvGyLyd(g) {
+      var spor = g && startet ? g.spor : 0, nr = g && startet ? g.spilt : 0;
+      if (window.mvSmakebit) return window.mvSmakebit(spor, nr);
+      if (!g || smLaster) return;
+      smLaster = true;
+      var e = document.createElement('script'); e.src = '/smakebit.js'; e.onload = function () { window.mvSmakebit(spor, nr); }; document.head.appendChild(e);
+    }
+    function gyScene(d, s) {
+      var g = s.gy, alle = d.spillere || [], har = g.harSvart || [];
+      var hode = '<div class="tvnr-hode"><p class="tv-etikett">' + T('Gjett året · rom ', 'Guess the Year · room ') + esc(kode || '') + '</p><span class="tvlh-chip">' +
+        (g.fase === 'ferdig' ? T('Ferdig', 'Done') : T('Sang ', 'Song ') + (g.i + 1) + T(' av ', ' of ') + g.lengde) + '</span></div>';
+      if (g.fase === 'ferdig') {
+        var l = g.tavle || [];
+        return '<div class="tv-scene tvnr"><div class="tvgy"><div class="tvgy-hoyre">' + hode + '<h1 class="tv-sporsmal">' + (l[0] ? esc(l[0].navn) + T(' var nærmest i kveld', ' was closest tonight') : '') + '</h1>' +
+          '<p class="tv-stor">' + (l[0] ? l[0].sum + T(' år unna til sammen. ', ' years off in total. ') : '') + esc(navn(d.vert)) + T(' velger: spill igjen eller neste lek.', ' picks: play again or the next game.') + '</p>' +
+          '<div class="tvou-folk">' + l.map(function (x) { return '<div>' + tvHode(d, x.id, '', '') + '<b>' + esc(x.navn) + '</b><span>' + x.sum + T(' år', ' yrs') + '</span></div>'; }).join('') + '</div></div></div></div>';
+      }
+      if (g.fase === 'fasit' && g.fasit) {
+        var f = g.fasit, res = g.resultat || {}, spenn = 5;
+        alle.forEach(function (p) { var r = res[p.id]; if (r && r.bom != null) spenn = Math.max(spenn, Math.min(15, r.bom)); });
+        var pos = function (aar) { return (50 + Math.max(-1, Math.min(1, (aar - f.aar) / spenn)) * 46).toFixed(1); };
+        var naaler = alle.filter(function (p) { return res[p.id] && res[p.id].aar != null; }).map(function (p, i) {
+          return '<div class="tvgy-naal" style="left:' + pos(res[p.id].aar) + '%;--i:' + i + ';--h:' + (i % 3) + '">' + tvHode(d, p.id, '', res[p.id].bom === 0 ? '' : 'flat') + '<b>' + res[p.id].aar + '</b></div>'; }).join('');
+        return '<div class="tv-scene tvnr"><div class="tvgy"><div class="tvgy-hoyre">' + hode +
+          '<div class="tvgy-fasit"><span class="tvgy-stempel">' + f.aar + '</span><div><h1 class="tv-sporsmal">' + esc(f.tittel) + '</h1><p class="tv-stor">' + esc(f.artist) + '</p></div></div>' +
+          '<div class="tvgy-linje"><i style="left:4%">' + (f.aar - spenn) + '</i><i style="left:96%">' + (f.aar + spenn) + '</i><em></em>' + naaler + '</div>' +
+          '<div class="tvou-folk">' + alle.filter(function (p) { return res[p.id]; }).map(function (p) { var r = res[p.id]; return '<div>' + tvHode(d, p.id, '', '') + '<b>' + esc(p.navn) + '</b><span' + (r.bom === 0 ? '' : ' class="feil"') + '>' + (r.bom === 0 ? T('Deler ut 3', 'Hands out 3') : T('Drikker ', 'Drinks ') + r.slurker) + '</span></div>'; }).join('') + '</div></div></div></div>';
+      }
+      return '<div class="tv-scene tvnr"><div class="tvgy"><div class="tvgy-plate' + (g.spilt > 0 ? ' snurrer' : '') + '"></div><div class="tvgy-hoyre">' + hode +
+        '<h1 class="tv-sporsmal">' + (g.spilt > 0 ? T('Når kom sangen ut?', 'When was the song released?') : esc(navn(d.vert)) + T(' starter sangen', ' starts the song')) + '</h1>' +
+        '<p class="tv-stor">' + T('Gjett året på telefonen. Én slurk per år du bommer.', 'Guess the year on your phone. One sip per year you are off.') + '</p>' +
+        '<div class="tvou-folk">' + alle.map(function (p) { var laast = har.indexOf(p.id) !== -1; return '<div class="' + (laast ? '' : 'tvgy-venter') + '">' + tvHode(d, p.id, '', '') + '<b>' + esc(p.navn) + '</b><span>' + (laast ? T('Låst', 'Locked') : '…') + '</span></div>'; }).join('') + '</div></div></div></div>';
+    }
     /* ---------- Veddeløpet: travbanen ---------- */
     var tvVlSett = {}, tvVlPos = {};
     /* Veddeløpet: musikk og kommentator på TV-en (public/lyd/veddelop/). Bare etter at noen har trykket start på TV-en (lyd er lov da). */
@@ -1572,6 +1607,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
     }
     function scene(d) {
       var s = d.spill;
+      tvGyLyd(s && s.type === 'gjettaret' && !d.ferdig ? s.gy : null);
       if (d.ferdig && d.kaaringer) {
         return '<div class="tv-scene tv-slutt"><h1>' + T('Kveldens kåringer', 'Tonight’s awards') + '</h1><div class="tv-kaaringer">' + d.kaaringer.map(function (x, i) {
           return '<div class="tv-pris" style="animation-delay:' + (i * 0.6) + 's"><span>' + x.ikon + '</span><small>' + esc(x.tittel) + '</small><b>' + esc(x.navn) + '</b><em>' + esc(x.tall) + '</em></div>'; }).join('') + '</div><div class="tv-stua-plass tv-pall" id="tvStuaPlass"></div></div>';
@@ -1679,6 +1715,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
       if (s.type === 'yatzy' && s.yz) return yzScene(d, s);
       if (s.type === 'pyramiden' && s.py) return pyScene(d, s);
       if (s.type === 'dealer' && s.ftd) return ftdScene(d, s);
+      if (s.type === 'gjettaret' && s.gy) return gyScene(d, s);
       if (s.type === 'gris' && s.gr) return grScene(d, s);
       if (s.type === 'president' && s.pr) return prScene(d, s);
       if (s.type === 'veddelopet' && s.vl) return vlScene(d, s);
@@ -2557,6 +2594,25 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
     .tvbg-slutt.inn p,.tvbg-slutt.inn small{animation:tvtsInn 460ms cubic-bezier(.23,1,.32,1) 400ms both}
     @media (prefers-reduced-motion:reduce){.tvts-prikker i,.tvts-plass.inn,.tvts-plass.rist,.tvts-kort.ny,.tvts-land.inn,.tvts-stempel.inn,.tvts-drikk.inn,.tvts-neste.inn,.tvts-pallplass,.tvbg-plate,.tvbg-prikker i.inn,.tvbg-prikker path.inn,.tvbg-slutt.inn .tvbg-bingo,.tvbg-slutt.inn p,.tvbg-slutt.inn small{animation:none}.tvbg-rekke{animation:none}.tvbg-prikker i{transition:none}}
     /* Over eller under */
+    .tvgy{display:flex;gap:5vw;align-items:center;min-height:74vh;width:100%}
+    .tvgy-hoyre{flex:1;min-width:0;display:flex;flex-direction:column;gap:2.4vh;min-height:66vh}
+    .tvgy-plate{position:relative;flex:none;width:24vw;height:24vw;border-radius:50%;border:5px solid #16120F;background:radial-gradient(circle,#FFD23F 0 17%,#16120F 18% 21%,#2b2521 22% 46%,#3a322c 47% 48%,#2b2521 49% 70%,#3a322c 71% 72%,#2b2521 73%);box-shadow:0 0 0 6px #FF5B1F}
+    .tvgy-plate::after{content:"";position:absolute;left:calc(50% - .4vw);top:8%;width:.8vw;height:15%;border-radius:.4vw;background:#FFF8EE;opacity:.45}
+    .tvgy-plate.snurrer{animation:tvgySnurr 3.2s linear infinite}
+    @keyframes tvgySnurr{to{transform:rotate(360deg)}}
+    .tvgy-venter{opacity:.4}
+    .tvgy-fasit{display:flex;align-items:center;gap:3vw}
+    .tvgy-stempel{flex:none;padding:0 .25em;font-size:9vw;font-weight:900;letter-spacing:-.04em;line-height:1.05;color:#16120F;background:#FFD23F;border:6px solid #16120F;border-radius:14px;box-shadow:10px 10px 0 #000;transform:rotate(-4deg);font-variant-numeric:tabular-nums}
+    .tvgy-linje{position:relative;height:17vh;margin:1vh 2vw 0}
+    .tvgy-linje::before{content:"";position:absolute;left:0;right:0;bottom:4vh;height:6px;border-radius:3px;background:#FFF8EE}
+    .tvgy-linje>em{position:absolute;left:calc(50% - 4px);bottom:2.4vh;width:8px;height:4.6vh;background:#FF5B1F;border-radius:4px}
+    .tvgy-linje>i{position:absolute;bottom:0;transform:translateX(-50%);font-style:normal;font-size:1.3vw;font-weight:800;opacity:.7}
+    .tvgy-naal{position:absolute;bottom:calc(5.4vh + var(--h) * 1.2vh);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;animation:tvgyNed 420ms cubic-bezier(.2,.9,.3,1.2) both;animation-delay:calc(var(--i) * 90ms)}
+    .tvgy-naal .tvnr-h{width:4.4vw;height:4.4vw}
+    .tvgy-naal .tvnr-h svg{width:100%!important;height:100%!important}
+    .tvgy-naal b{font-size:1.2vw;font-weight:900}
+    @keyframes tvgyNed{from{opacity:0;transform:translate(-50%,-3vh)}}
+    @media (prefers-reduced-motion:reduce){.tvgy-plate.snurrer,.tvgy-naal{animation:none}}
     .tvou{display:flex;gap:5vw;align-items:center;min-height:74vh}
     .tvou-bunke{position:relative;flex:none;width:22vw;height:31vw;perspective:1200px}
     .tvou-lag{position:absolute;inset:0;background:#FFF8EE;border:4px solid #16120F;border-radius:16px;transform:translate(var(--x),var(--y)) rotate(var(--r))}

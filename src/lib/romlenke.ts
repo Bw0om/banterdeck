@@ -9,7 +9,7 @@ export const ROMLEK: Record<string, string> = {
   'enten-eller': 'enten-eller', 'kategorier': 'kategorier', 'nodt-eller-sannhet': 'nodt-eller-sannhet',
   'rygg-mot-rygg': 'rygg-mot-rygg', 'duoleken': 'pekeleken', '50-50': 'pekeleken', 'sannhet-eller-drikk': 'nodt-eller-sannhet',
   'tanken-bak-sangen': 'tanken-bak-sangen', 'hvem-skrev-det': 'hvemskrev', 'bloffquizen': 'bloff', 'samme-svar': 'samme',
-  'spionen': 'spion', 'hvem-er-jeg': 'pannekort', 'skal-refleksen': 'skal',
+  'gjett-aret': 'gjettaret', 'spionen': 'spion', 'hvem-er-jeg': 'pannekort', 'skal-refleksen': 'skal',
 };
 /** Lekesiden har en lek i rom som er sluppet (lib/godkjente.ts) – ellers vises ingen «Spill i rommet»-knapp. */
 export function romLenkeGodkjent(slug: string) { const l = ROMLEK[slug]; return !!l && romLekGodkjent(l); }

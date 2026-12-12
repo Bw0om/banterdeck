@@ -2719,3 +2719,22 @@ button.vl-bane:active{transform:translate(2px,2px)}
 .rom-leil.kompakt{margin:6px 0 12px}
 .rom-leil.kompakt .leil-svg{max-height:30vh}
 .ark-kropp .rom-leil{margin:10px 0 0}
+
+/* Gjett året */
+.gy-plate{position:relative;width:132px;height:132px;border-radius:50%;margin:6px auto 14px;border:var(--strek) solid var(--ink);background:radial-gradient(circle,#FFD23F 0 17%,#16120F 18% 21%,#2b2521 22% 46%,#3a322c 47% 48%,#2b2521 49% 70%,#3a322c 71% 72%,#2b2521 73%)}
+.gy-plate::after{content:"";position:absolute;left:calc(50% - 3px);top:9%;width:6px;height:15%;border-radius:3px;background:#FFF8EE;opacity:.45}
+.gy-plate.snurrer{animation:gySnurr 3.2s linear infinite}
+@keyframes gySnurr{to{transform:rotate(360deg)}}
+.gy-aar{display:flex;align-items:center;gap:10px}
+.gy-aar button{flex:none;width:52px;height:52px;font-size:28px;font-weight:900;line-height:1;color:var(--ink);background:#fff;border:var(--strek) solid var(--ink);border-radius:8px;box-shadow:3px 3px 0 var(--ink)}
+.gy-aar button:active{transform:translate(3px,3px);box-shadow:none}
+.gy-aar b{flex:1;min-width:0;text-align:center;font-size:52px;font-weight:900;letter-spacing:-2px;line-height:1;font-variant-numeric:tabular-nums}
+.gy-tiaar{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin-top:12px}
+.gy-tiaar button{height:38px;padding:0;font-size:13px;font-weight:900;color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:6px}
+.gy-tiaar button[aria-pressed="true"]{background:#FFD23F}
+.gy-sang{text-align:center}
+.gy-sang b{display:block;font-size:24px;font-weight:900;line-height:1.1}
+.gy-sang span{font-size:14px;font-weight:700;opacity:.7}
+.gy-stempel{width:max-content;margin:2px auto 14px;padding:2px 18px;font-size:56px;font-weight:900;letter-spacing:-2px;line-height:1.05;color:#16120F;background:#FFD23F;border:4px solid #16120F;border-radius:10px;box-shadow:4px 4px 0 #16120F;transform:rotate(-4deg)}
+.gy-hint{margin:4px 0 12px;text-align:center;font-size:14px;font-weight:700;opacity:.75}
+@media (prefers-reduced-motion:reduce){.gy-plate.snurrer{animation:none}}

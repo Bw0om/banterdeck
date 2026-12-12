@@ -6,6 +6,7 @@
 import { rpc, supabaseServer } from './spilt';
 import DECKS from '../data/decks.json';
 import BINGO from '../data/bingo.json';
+import SMAKEBITER from '../data/smakebiter.json';
 import PLUSSPAKKER from '../data/pluss.json';
 import MULDVARP from '../data/muldvarp.json';
 import SLURKEORD from '../data/slurkeord.json';
@@ -324,6 +325,7 @@ export function skjermVisning(data: any, versjon: number, sprak: Lang | string =
     if (s.type === 'veddelopet') spill.vl = ekstraVisning(s, null, data);
     if (s.type === 'nyhetsrunden') spill.nr = nyeVisning(s, null, data);
     if (s.type === 'quiz') spill.qz = quizVisning(s, null, data);
+    if (s.type === 'gjettaret') spill.gy = gyVisning(s, null, data);
     if (s.type === 'regelfabrikken') spill.rf = ekstraVisning(s, null, data);
   }
   // Børsen: bare det som er offentlig – tavla, meldte og avgjorte aksjer og sakene. Aldri hendene til folk.
@@ -2206,7 +2208,7 @@ function rfMottakere(data: any, k: any, trekker: string | null): string[] {
 }
 const PY_VINDU = 10000;
 function pyRad(pos: number) { return pos < 5 ? 1 : pos < 9 ? 2 : pos < 12 ? 3 : pos < 14 ? 4 : 5; }
-export const EKSTRA = ['opus', 'overunder', 'veddelopet', 'pyramiden', 'gris', 'president', 'regelfabrikken', 'tosannheter', 'bussruta', 'yatzy', 'nyhetsrunden', 'dealer', 'quiz', ...SOS];
+export const EKSTRA = ['opus', 'overunder', 'veddelopet', 'pyramiden', 'gris', 'president', 'regelfabrikken', 'tosannheter', 'bussruta', 'yatzy', 'nyhetsrunden', 'dealer', 'quiz', 'gjettaret', ...SOS];
 export const REAKSJONER = ['🍻', '😂', '🔥', '😱', '👏', '😍', '🤢', '🥴', '🙈', '🤘', '🫡'];
 /** Noe skjedde i rommet som figurene reagerer på (drikk, bom, pekt, vinner). Siste gjelder; telefonene spiller den av én gang. */
 function stuaHendelse(data: any, type: string, ider: string[]) {
@@ -2234,6 +2236,7 @@ const EKSTRA_INFO: EkstraInfo[] = [
   ['president', 'President', 'President', 'Bli kvitt kortene først. Toere er høyest og rydder bordet.', 'Get rid of your cards first. Twos are highest and clear the table.'],
   ['dealer', 'Fuck the Dealer', 'Fuck the Dealer', 'Bare dealeren har kortstokken. De andre gjetter høyt – treff, og dealeren drikker kortet.', 'Only the dealer holds the deck. The others guess out loud – a hit, and the dealer drinks the card.'],
   ['opus', 'Opus', 'Opus', '', ''],
+  ['gjettaret', 'Gjett året', 'Guess the Year', 'Verten trykker, sangen spilles, og alle gjetter utgivelsesåret på sin telefon. Én slurk per år du bommer.', 'The host taps, the song plays, and everyone guesses the release year on their phone. One sip per year you are off.'],
 ];
 const EKSTRA_NAVN: Record<string, L> = Object.fromEntries(EKSTRA_INFO.map((x) => [x[0], L(x[1], x[2])]));
 EKSTRA_NAVN.nyhetsrunden = L('Nyhetsrunden', 'Nyhetsrunden (Norwegian news quiz)');
@@ -2253,6 +2256,7 @@ export function ekstraLeker(lang: Lang | string = 'no') {
     info('hvemskrev'), info('bloff'), info('samme'), info('spion', [{ v: 'alle', t: en ? 'All themes' : 'Alle temaer' }].concat((MULDVARP as any).temaer.map((t: any) => ({ v: t.id, t: en ? t.en : t.navn })))), info('pannekort'), info('skal'), info('bussruta'), info('yatzy'), info('tosannheter'),
     info('regelfabrikken', [{ v: '45', t: '45 ' + sek }, { v: '60', t: '60 ' + sek }, { v: '90', t: '90 ' + sek }]),
     info('overunder'), info('veddelopet'), info('pyramiden'), info('gris'), info('president'), info('dealer'),
+    info('gjettaret', [{ v: 'alle', t: en ? 'All decades' : 'Alle tiår' }, { v: 'norsk', t: en ? 'Norwegian songs' : 'Norske låter' }]),
   ];
 }
 function ftdVn(v: number) { return v === 1 ? 'A' : v <= 10 ? String(v) : ({ 11: 'Kn', 12: 'D', 13: 'K' } as any)[v]; }
@@ -2272,6 +2276,7 @@ export function startEkstra(data: any, lek: string, modus = ''): any {
   if (lek === 'bussruta' || lek === 'yatzy' || lek === 'nyhetsrunden') return startNye(data, lek, modus, ider);
   if (SOS.includes(lek)) return startSos(data, lek, ider, modus);
   if (lek === 'quiz') return startQuiz(data, modus, ider);
+  if (lek === 'gjettaret') return startGjettAaret(data, modus, ider);
   if (lek === 'tosannheter') {
     if (n < 2) return feilL('for-faa', 'Trenger minst to spillere.', 'Needs at least two players.');
     data.spill = { type: 'tosannheter', lek, navn: EKSTRA_NAVN.tosannheter, aktiv: ider[0], fase: 'skriv', pastander: [], logn: -1, stemmer: {}, runde: 1, sittet: [], lurt: {}, forrige: null };
@@ -2377,6 +2382,7 @@ export function ekstraHandling(data: any, meg: any, h: any): any {
   if (s.type === 'bussruta' || s.type === 'yatzy' || s.type === 'nyhetsrunden') return nyeHandling(data, meg, h);
   if (SOS.includes(s.type)) return sosHandling(data, meg, h);
   if (s.type === 'quiz') return quizHandling(data, meg, h);
+  if (s.type === 'gjettaret') return gyHandling(data, meg, h);
   const ider = aktiveIder(data);
   const min = ider.indexOf(meg.id);
   switch (s.type) {
@@ -2827,6 +2833,7 @@ export function ekstraVisning(s: any, meg: any, data: any) {
   if (s.type === 'bussruta' || s.type === 'yatzy' || s.type === 'nyhetsrunden') return nyeVisning(s, meg, data);
   if (SOS.includes(s.type)) return sosVisning(s, meg, data);
   if (s.type === 'quiz') return quizVisning(s, meg, data);
+  if (s.type === 'gjettaret') return gyVisning(s, meg, data);
   const ider = aktiveIder(data);
   if (s.type === 'tosannheter') return { aktiv: s.aktiv, fase: s.fase, pastander: s.pastander, harStemt: Object.keys(s.stemmer),
     minStemme: meg ? (s.stemmer[meg.id] ?? null) : null, logn: meg && meg.id === s.aktiv && s.fase === 'stem' ? s.logn : null,
@@ -3426,6 +3433,122 @@ function quizVisning(s: any, meg: any, data: any) {
     svarene: aapen ? s.svar : null, resultat: aapen ? s.resultat : null, sats: aapen ? s.sats : null, satsRes: aapen ? s.satsRes : null, nyKonge: aapen ? s.nyKonge || null : null,
     konger, tavle: data.spillere.map((p: any) => ({ id: p.id, navn: p.navn, riktige: s.riktige[p.id] || 0 })).sort((a: any, b: any) => b.riktige - a.riktige),
     kaaringer: s.fase === 'ferdig' ? { sats: topp(st.satsTreff), bom: topp(st.satsBom), droy: topp(st.droyRett) } : null,
+  };
+}
+
+
+/* =====================================================================
+   Gjett året: verten trykker «Spill sangen», og en smakebit på 30 sekunder spilles på TV-en (eller vertens telefon).
+   Alle – verten også – låser et årstall på sin telefon. Én slurk per år du bommer (høyst fem); treffer du året, deler du ut tre.
+   Ingen klokke: fasiten kommer når alle har låst, eller når verten viser den (da taper den som ikke har svart).
+   Låtene er de samme som i Drikke-bingo; smakebitene er Apples (scripts/hent-smakebiter.mjs).
+   ===================================================================== */
+const GY_LENGDE = 10, GY_MAKS = 5, GY_FRA = 1950;
+type GySang = { a: string; t: string; y: number; i: string; id: number; url: string };
+const GY_SANGER: Record<string, GySang[]> = (() => {
+  const ut: Record<string, GySang[]> = { alle: [], norsk: [] };
+  (BINGO as any).eras.forEach((e: any) => e.songs.forEach((x: any[]) => {
+    const sm = (SMAKEBITER as any)[x[0] + '|' + x[1]]; if (!sm) return;
+    const sang = { a: x[0], t: x[1], y: x[2], i: x[3] || '', id: sm.id, url: sm.url };
+    ut.alle.push(sang); if (String(e.id) === 'norsk') ut.norsk.push(sang);
+  }));
+  return ut;
+})();
+/** En sang rommet ikke har hatt i kveld; er alle brukt, begynner lista på nytt. */
+function gyNySang(data: any) {
+  const s = data.spill, alle = GY_SANGER[s.sett] || GY_SANGER.alle;
+  const brukt: number[] = data.gyBrukt || (data.gyBrukt = []);
+  let ledige = alle.filter((x) => !brukt.includes(x.id));
+  if (!ledige.length) { brukt.length = 0; ledige = alle; }
+  const sang = ledige[tilfeldig(ledige.length)];
+  brukt.push(sang.id);
+  s.sang = sang; s.svar = {}; s.resultat = {}; s.spilt = 0; s.fase = 'lytt'; s.nr = (s.nr || 0) + 1;
+}
+function gyAvslor(data: any) {
+  const s = data.spill, y = s.sang.y, traff: string[] = [];
+  s.fase = 'fasit'; s.resultat = {};
+  data.spillere.forEach((p: any) => {
+    const g = s.svar[p.id], bom = g == null ? null : Math.abs(g - y);
+    // Ikke svart taper: fulle fem slurker
+    const slurker = bom == null ? GY_MAKS : Math.min(GY_MAKS, bom);
+    s.resultat[p.id] = { aar: g == null ? null : g, bom, slurker };
+    s.sum[p.id] = (s.sum[p.id] || 0) + (bom == null ? 10 : bom);
+    if (bom === 0) { traff.push(p.navn); s.treff[p.id] = (s.treff[p.id] || 0) + 1; giUtdeling(data, p.id, 3); }
+    else giSlurker(data, p.id, slurker);
+  });
+  melde(data, `${s.sang.t} kom i ${y}` + (traff.length ? ` – ${traff.join(' og ')} traff året!` : ''), `${s.sang.t} came out in ${y}` + (traff.length ? ` – ${traff.join(' and ')} got the year!` : ''));
+}
+function startGjettAaret(data: any, modus: string, ider: string[]): any {
+  if (ider.length < 2) return feilL('for-faa', 'Gjett året trenger minst to spillere.', 'Guess the Year needs at least two players.');
+  const sett = modus === 'norsk' ? 'norsk' : 'alle';
+  if (!GY_SANGER[sett].length) return feilL('tom', 'Ingen sanger er lagt inn ennå.', 'No songs have been added yet.');
+  const forrige = data.spill && data.spill.type === 'gjettaret' ? data.spill : null;
+  data.spill = { type: 'gjettaret', lek: 'gjettaret', navn: EKSTRA_NAVN.gjettaret, modus: sett === 'norsk' ? L('Norske låter', 'Norwegian songs') : L('Alle tiår', 'All decades'),
+    sett, lengde: GY_LENGDE, i: 0, sang: null, svar: {}, resultat: {}, sum: {}, treff: {}, spilt: 0, fase: 'lytt', runde: forrige ? (forrige.runde || 1) + 1 : 1 };
+  gyNySang(data);
+  melde(data, 'Nytt spill: Gjett året', 'New game: Guess the Year');
+  return { ok: true };
+}
+function gyHandling(data: any, meg: any, h: any): any {
+  const s = data.spill, erVert = meg.id === data.vert;
+  const bareVert = () => feilL('bare-vert', 'Verten styrer musikken.', 'The host runs the music.');
+  if (h.handling === 'gy-spill') {
+    // Hvert trykk spiller smakebiten fra start – også etter fasiten, om dere vil høre den igjen
+    if (!erVert) return bareVert();
+    if (s.fase === 'lytt' || s.fase === 'fasit') s.spilt = (s.spilt || 0) + 1;
+    return { ok: true };
+  }
+  if (h.handling === 'gy-svar') {
+    if (s.fase !== 'lytt') return feilL('for-sent', 'Fasiten er allerede vist.', 'The answer has already been shown.');
+    if (!s.spilt) return feilL('vent', 'Sangen er ikke spilt ennå.', 'The song has not been played yet.');
+    if (s.svar[meg.id] != null) return { ok: true };
+    const aar = Math.round(Number(h.aar));
+    if (!(aar >= GY_FRA && aar <= new Date().getFullYear())) return { feil: 'ukjent' };
+    s.svar[meg.id] = aar;
+    if (data.spillere.every((p: any) => s.svar[p.id] != null)) gyAvslor(data);
+    return { ok: true };
+  }
+  if (h.handling === 'gy-vis') {
+    if (!erVert) return bareVert();
+    if (s.fase === 'lytt') gyAvslor(data);
+    return { ok: true };
+  }
+  if (h.handling === 'gy-hopp') {
+    // Sangen ville ikke spille, eller alle kan den for godt: en ny, og denne teller ikke
+    if (!erVert) return bareVert();
+    if (s.fase === 'lytt') gyNySang(data);
+    return { ok: true };
+  }
+  if (h.handling === 'gy-neste') {
+    if (!erVert) return bareVert();
+    if (s.fase !== 'fasit') return { ok: true };
+    s.i++;
+    if (s.i >= s.lengde) {
+      s.fase = 'ferdig';
+      const best = gyTavle(s, data)[0];
+      if (best) melde(data, `${best.navn} var nærmest i kveld – ${best.sum} år unna til sammen`, `${best.navn} was closest tonight – ${best.sum} years off in total`);
+      return { ok: true };
+    }
+    gyNySang(data); return { ok: true };
+  }
+  if (h.handling === 'nytt' || h.handling === 'runde') {
+    if (!erVert) return feilL('bare-vert', 'Verten bestemmer hva som skjer nå.', 'The host decides what happens next.');
+    return startGjettAaret(data, s.sett, aktiveIder(data, true));
+  }
+  return null;
+}
+function gyTavle(s: any, data: any) {
+  return data.spillere.map((p: any) => ({ id: p.id, navn: p.navn, sum: s.sum[p.id] || 0, treff: s.treff[p.id] || 0 })).sort((a: any, b: any) => a.sum - b.sum || b.treff - a.treff);
+}
+function gyVisning(s: any, meg: any, data: any) {
+  const aapen = s.fase === 'fasit' || s.fase === 'ferdig', sang = s.sang;
+  return {
+    fase: s.fase, i: s.i, lengde: s.lengde, runde: s.runde || 1, vert: data.vert, nr: s.nr || 1, spilt: s.spilt || 0, fra: GY_FRA, til: new Date().getFullYear(),
+    // Sporet går bare til den som spiller lyden: TV-en, eller verten når ingen TV er koblet til
+    spor: sang && (!meg || meg.id === data.vert) ? sang.id : null,
+    harSvart: Object.keys(s.svar || {}), mittSvar: meg && s.svar[meg.id] != null ? s.svar[meg.id] : null,
+    fasit: aapen && sang ? { aar: sang.y, tittel: sang.t, artist: sang.a, info: sang.i, url: sang.url } : null,
+    resultat: aapen ? s.resultat : null, tavle: gyTavle(s, data),
   };
 }
 

@@ -1512,7 +1512,7 @@ export function startRom(LEKNAVN, LANG) {
       '<p class="small">' + T('Storskjermen er ingen spiller: den ser aldri hemmelige roller eller hendene på børsen.', 'The big screen isn’t a player: it never sees secret roles or anyone’s hand on the Exchange.') + '</p></div>';
   }
   /** Hvor mange spillere lekene trenger (samme regler som serveren). */
-  var MIN_SPILLERE = { quiz: 2, hvemskrev: 3, bloff: 3, samme: 3, spion: 3, pannekort: 3, forraeder: 3, gris: 3, president: 3, skal: 2, pyramiden: 2, bussruta: 2, tosannheter: 2, mest: 2, dealer: 2 };
+  var MIN_SPILLERE = { quiz: 2, gjettaret: 2, hvemskrev: 3, bloff: 3, samme: 3, spion: 3, pannekort: 3, forraeder: 3, gris: 3, president: 3, skal: 2, pyramiden: 2, bussruta: 2, tosannheter: 2, mest: 2, dealer: 2 };
   function forFa(l) { var min = MIN_SPILLERE[l.id] || MIN_SPILLERE[l.type] || 0; return min && tilstand.spillere.length < min ? min : 0; }
   /** Tre leker som er lette å starte med – ut fra hvor mange dere er. */
   function anbefalteLeker() {
@@ -1550,6 +1550,7 @@ export function startRom(LEKNAVN, LANG) {
     president: [['Bli kvitt kortene først: legg like mange som ligger, men høyere. Toer er høyest og feier bordet.', 'Get rid of your cards first: play as many as lie there, but higher. Twos are highest and clear the table.'], ['20 sekunder per tur – ellers passes det for deg.', '20 seconds per turn – otherwise you pass.'], ['Rævkjøreren drikker 3, Viserævkjøreren 2, Presidenten deler ut 3. Neste runde gir Rævkjøreren sitt beste kort til Presidenten.', 'The Scumbag drinks 3, the Vice Scumbag 2, the President hands out 3. Next round the Scumbag gives their best card to the President.']],
     bingo: [['Alle får sitt eget bingobrett med sanger.', 'Everyone gets their own bingo card with songs.'], ['Spill spillelista og kryss av sangene du hører.', 'Play the playlist and mark the songs you hear.'], ['Rekke: del ut to slurker. Fullt brett: BINGO – alle andre drikker opp, og leken er ferdig.', 'A line: hand out two sips. Full card: BINGO – everyone else finishes their drink, and the game is over.']],
     pekeleken: [['Den som leser, leser kortet høyt og starter nedtellingen. Alle telefonene sier PEK! samtidig.', 'The reader reads the card out loud and starts the countdown. Every phone says POINT! at the same time.'], ['Pek på den det passer best på. Trykk inn hvor mange som pekte på deg.', 'Point at who it fits best. Then tap how many pointed at you.'], ['Flest fingre drikker like mange slurker. Av og til kommer en vri.', 'Most fingers drinks that many sips. Now and then there is a twist.']],
+    gjettaret: [['Verten trykker «Spill sangen». Sangen spilles på TV-en, eller på vertens telefon.', 'The host taps “Play the song”. It plays on the TV, or on the host’s phone.'], ['Alle – verten også – velger et årstall på sin telefon og låser det.', 'Everyone – the host too – picks a year on their phone and locks it in.'], ['Én slurk per år du bommer, høyst fem. Treffer du året, deler du ut tre.', 'One sip per year you are off, five at most. Get the year right and you hand out three.'], ['Fasiten vises når alle har låst. Verten kan vise den før – da drikker den som ikke svarte fem.', 'The answer shows when everyone has locked in. The host can show it earlier – then anyone who did not answer drinks five.']],
     quiz: [['Den som har tur trekker ett av fem kategorikort. Ett av dem er drøyt.', 'Whoever has the turn draws one of five category cards. One of them is spicy.'], ['Alle svarer A–D på sin telefon før klokka går ut. Feil drikker én – drøy kategori: to.', 'Everyone answers A–D on their phone before the clock runs out. Wrong drinks one – spicy category: two.'], ['Før svaret vises kan du satse to slurker på at én annen bommer. Treff: hen drikker 2. Bom: du drikker 2.', 'Before the answer is shown you can bet two sips that someone else misses. Hit: they drink 2. Miss: you drink 2.'], ['Flest riktige i en kategori i kveld gjør deg til kongen av den: bommer noen der, drikker de én ekstra for deg.', 'Most right answers in a category tonight makes you its king: anyone who misses there drinks one extra for you.']],
     nyhetsrunden: [['Spørsmålet dukker opp på alle telefonene – verten leser det høyt.', 'The question appears on every phone – the host reads it out loud.'], ['Svar før klokka går ut. Du kan bytte svar helt til svaret vises.', 'Answer before the clock runs out. You can change your answer until it is shown.'], ['Riktig: del ut én. Feil: drikk én. Tallspørsmål: den nærmest deler ut to, lengst unna drikker.', 'Right: hand out one. Wrong: drink one. Number questions: closest hands out two, furthest off drinks.']],
     ring: [['Telefonene er kortstokken – alle ser samme kort.', 'The phones are the deck – everyone sees the same card.'], ['Den som har tur, trekker og gjør det kortet sier.', 'Whoever’s turn it is draws and does what the card says.'], ['Den som trekker fjerde konge, drikker opp!', 'Whoever draws the fourth king finishes their drink!']],
@@ -1579,7 +1580,7 @@ export function startRom(LEKNAVN, LANG) {
   root.addEventListener('toggle', function (e) { var d = e.target; if (d && d.dataset && d.dataset.regler) apneRegler[d.dataset.regler] = d.open; }, true);
   /** Lekene i lobbyen sortert i grupper som kan åpnes og lukkes, så lista ikke blir uendelig lang. */
   var GRUPPER = [
-    [T('Snakk, stem og avslør', 'Talk, vote and reveal'), ['quiz', 'nyhetsrunden', 'hvemskrev', 'samme', 'spion', 'pannekort', 'mest', 'tosannheter', 'regelfabrikken']],
+    [T('Snakk, stem og avslør', 'Talk, vote and reveal'), ['quiz', 'nyhetsrunden', 'gjettaret', 'hvemskrev', 'samme', 'spion', 'pannekort', 'mest', 'tosannheter', 'regelfabrikken']],
     [T('Kort og terninger', 'Cards and dice'), ['ring-of-fire', 'dealer', 'veddelopet', 'overunder', 'bingo']],
     [T('Raske runder', 'Quick rounds'), ['skal']],
   ];
@@ -4883,6 +4884,68 @@ export function startRom(LEKNAVN, LANG) {
     qzVist = nokkel;
     return ut;
   }
+  /* ---------- Gjett året ----------
+     Verten trykker «Spill sangen»: smakebiten spilles på TV-en, eller på vertens telefon når ingen TV er koblet til.
+     Alle – verten også – låser et årstall. Fasiten kommer når alle har låst, eller når verten viser den. */
+  var gyAar = 1995, gySang = '', gyBom = 0, smLaster = false;
+  function smakebit(spor, nr, feil) {
+    if (window.mvSmakebit) return window.mvSmakebit(spor, nr, feil);
+    if (smLaster) return;
+    smLaster = true;
+    var e = document.createElement('script'); e.src = '/smakebit.js'; e.onload = function () { window.mvSmakebit(spor, nr, feil); }; document.head.appendChild(e);
+  }
+  function gyTopp(s, chip, gul) {
+    return jaTopp('Gjett året · ' + (s.fase === 'ferdig' ? s.lengde + T(' sanger', ' songs') : T('sang ', 'song ') + (s.i + 1) + T(' av ', ' of ') + s.lengde), chip, gul, false);
+  }
+  function gyLyd(s) {
+    var spiller = !!s && erVert() && !tilstand.skjermPin && !harSkall();
+    if (!s && !window.mvSmakebit) return;
+    smakebit(spiller ? s.spor : 0, spiller ? s.spilt : 0, function (hva) {
+      // Sangen lot seg ikke hente: prøv en annen (høyst tre på rad, så det ikke går i ring uten nett)
+      if (hva === 'mangler' && gyBom++ < 3) gjor({ handling: 'gy-hopp' }); else if (hva === 'sperret') toast(T('Trykk «Spill sangen» en gang til', 'Tap “Play the song” once more'));
+    });
+  }
+  function gyUtfall(r, du) {
+    if (!r) return '';
+    return r.bom === 0 ? (du ? T('Du deler ut 3', 'You hand out 3') : T('Deler ut 3', 'Hands out 3')) : (du ? T('Du drikker ', 'You drink ') : T('Drikker ', 'Drinks ')) + r.slurker;
+  }
+  function gyAvstand(r) { return !r || r.bom == null ? T('Ikke svart', 'No answer') : r.bom === 0 ? T('Traff året', 'Got the year') : r.aar + ' · ' + r.bom + T(' år unna', r.bom === 1 ? ' year off' : ' years off'); }
+  function gjettaretSpill(s) {
+    var vert = erVert(), alle = tilstand.spillere || [], meg = tilstand.meg, har = s.harSvart || [];
+    var sk = s.runde + ':' + s.nr; if (gySang !== sk) { gySang = sk; gyAar = 1995; }
+    if (s.fase === 'ferdig') {
+      var l = s.tavle || [];
+      return gyTopp(s, T('Ferdig', 'Done'), false) +
+        '<div class="ja-tavle"><p class="nr-etikett">' + T('Nærmest i kveld', 'Closest tonight') + '</p>' +
+        (l[0] ? '<div class="ja-vinner">' + hodeMerke(l[0].id) + '<b>' + esc(l[0].navn) + '</b><em>' + l[0].sum + '</em></div><p class="gy-hint">' + l[0].sum + T(' år unna til sammen', ' years off in total') + (l[0].treff ? ' · ' + l[0].treff + T(' treff', l[0].treff === 1 ? ' hit' : ' hits') : '') + '</p>' : '') +
+        '<ul class="nr-liste">' + l.slice(1).map(function (x) { return '<li>' + nrHode(x.id) + '<span class="nr-navn">' + esc(x.navn) + '</span><b>' + x.sum + T(' år', ' years') + '</b></li>'; }).join('') + '</ul></div>' +
+        lekSlutt([['runde', T('Spill igjen', 'Play again'), T('Ti nye sanger', 'Ten new songs')]]);
+    }
+    if (s.fase === 'fasit' && s.fasit) {
+      var f = s.fasit, res = s.resultat || {}, r = res[meg];
+      return gyTopp(s, T('Fasiten', 'The answer'), false) +
+        '<div class="nr-kort gy-sang"><b>' + esc(f.tittel) + '</b><span>' + esc(f.artist) + '</span></div><div class="gy-stempel">' + f.aar + '</div>' +
+        (f.info ? '<p class="qz-info">' + esc(f.info) + '</p>' : '') +
+        (r ? '<div class="rr-dom ' + (r.bom === 0 ? 'enige' : 'feig') + ' inn"><span>' + gyAvstand(r) + '</span><b>' + gyUtfall(r, true) + '</b></div>' : '') +
+        '<ul class="nr-liste">' + alle.filter(function (p) { return p.id !== meg && res[p.id]; }).map(function (p) { var x = res[p.id]; return '<li class="' + (x.bom === 0 ? 'rett' : 'feil') + '">' + nrHode(p.id) + '<span class="nr-navn">' + esc(p.navn) + ' · ' + gyAvstand(x) + '</span><b>' + gyUtfall(x, false) + '</b></li>'; }).join('') + '</ul>' +
+        (f.url ? '<p class="gy-hint"><a href="' + esc(f.url) + '" target="_blank" rel="noopener">' + T('Hør hele sangen på Apple Music', 'Hear the whole song on Apple Music') + '</a></p>' : '') +
+        (vert ? '<button class="rom-stor-knapp" data-g="gy-neste" type="button">' + (s.i + 1 < s.lengde ? T('Neste sang', 'Next song') : T('Se hvem som var nærmest', 'See who was closest')) + '</button><p class="ja-vis"><button type="button" class="linkbtn" data-g="gy-spill">' + T('Spill sangen igjen', 'Play the song again') + '</button></p>'
+          : '<p class="nr-vent">' + esc(navn(s.vert)) + T(' trykker «Neste sang»', ' taps “Next song”') + '</p>');
+    }
+    var mitt = s.mittSvar, spilt = s.spilt > 0, mangler = alle.length - har.length, tiaar = '';
+    for (var a = Math.floor(s.fra / 10) * 10; a <= s.til; a += 10) tiaar += '<button type="button" data-g="gy-ti" data-a="' + a + '" aria-pressed="' + (gyAar >= a && gyAar < a + 10) + '">' + String(a).slice(2) + '</button>';
+    var midt = mitt != null ? '<div class="nr-kort gy-sang"><span>' + T('Du låste', 'You locked in') + '</span><b>' + mitt + '</b></div>'
+      : !spilt ? (vert ? '' : '<p class="nr-vent">' + esc(navn(s.vert)) + T(' starter sangen …', ' starts the song …') + '</p>')
+      : '<div class="nr-kort"><div class="gy-aar"><button type="button" data-g="gy-pm" data-d="-1" aria-label="' + T('Ett år ned', 'One year down') + '">−</button><b>' + gyAar + '</b><button type="button" data-g="gy-pm" data-d="1" aria-label="' + T('Ett år opp', 'One year up') + '">+</button></div><div class="gy-tiaar">' + tiaar + '</div></div>' +
+        '<button class="rom-stor-knapp" data-g="gy-las" type="button">' + T('Lås ', 'Lock ') + gyAar + '</button>';
+    return gyTopp(s, mitt != null ? T('Låst', 'Locked') : spilt ? T('Når kom den ut?', 'When was it released?') : T('Klar?', 'Ready?'), mitt == null && spilt) +
+      '<div class="gy-plate' + (spilt ? ' snurrer' : '') + '"></div>' +
+      (vert && !spilt ? '<button class="rom-stor-knapp" data-g="gy-spill" type="button">' + T('Spill sangen', 'Play the song') + '</button>' : '') + midt +
+      hodeBenk(alle, { oppe: har, status: har.length + T(' av ', ' of ') + alle.length + T(' har låst', ' locked in') }) +
+      (vert && spilt ? '<p class="ja-vis"><button type="button" class="linkbtn" data-g="gy-spill">' + T('Spill sangen igjen', 'Play the song again') + '</button>' +
+        (mangler > 0 && har.length ? ' · <button type="button" class="linkbtn" data-g="gy-vis">' + T('Vis fasiten nå', 'Show the answer now') + '</button>' : '') +
+        ' · <button type="button" class="linkbtn" data-g="gy-hopp">' + T('Hopp over sangen', 'Skip the song') + '</button></p>' : '');
+  }
   /** Kategorikongen til den native skjermen (QuizSkjerm.swift): samme innhold som nettsiden, med hodene som PNG. */
   function quizData(s) {
     var vert = erVert(), alle = tilstand.spillere || [], meg = tilstand.meg, jobber = [];
@@ -6879,6 +6942,7 @@ export function startRom(LEKNAVN, LANG) {
 
   function tegn() {
     tvKoblSjekk(); tvSjekk();
+    gyLyd(tilstand && tilstand.spill && tilstand.spill.type === 'gjettaret' ? tilstand.spill : null);
     if (tavle && tilstand) tavle.innerHTML = tavleHtml();
     if (!tilstand) return;
     if (rofDrar) { rofVentTegn = true; return; }   // ikke tegn ringen på nytt midt i et drag
@@ -6896,7 +6960,7 @@ export function startRom(LEKNAVN, LANG) {
     else {
       innhold = '<div class="rom-spill"><p class="rom-spillnavn">' + esc(s.navn) + (s.modus && s.modus !== '*' && s.type !== 'bingo' && s.lek !== 'ring-of-fire' ? ' · ' + esc(s.modus) : '') + '</p>' +
         ({ kort: kortSpill, mest: mestSpill, forraeder: function (s) { return forraederSpill(s) + lhBenk(s); }, bingo: bingoSpill, en: enSpill, opus: opusSpill, overunder: overunderSpill,
-           veddelopet: veddelopetSpill, pyramiden: pyramidenSpill, dealer: dealerSpill, gris: grisSpill, president: presidentSpill, regelfabrikken: regelfabrikkenSpill, tosannheter: tosannheterSpill, bussruta: bussrutaSpill, yatzy: yatzySpill, nyhetsrunden: function (s) { return nyhetsrundenSpill(s) + nrBenk(s); }, quiz: quizSpill, hvemskrev: hvemskrevSpill, bloff: bloffSpill, samme: sammeSpill, spion: spionSpill, pannekort: pannekortSpill, skal: skalSpill }[s.type] || function () { return ''; })(s) + slurkelinje() + reglerPanel(s) + '</div>';
+           veddelopet: veddelopetSpill, pyramiden: pyramidenSpill, dealer: dealerSpill, gris: grisSpill, president: presidentSpill, regelfabrikken: regelfabrikkenSpill, tosannheter: tosannheterSpill, bussruta: bussrutaSpill, yatzy: yatzySpill, nyhetsrunden: function (s) { return nyhetsrundenSpill(s) + nrBenk(s); }, quiz: quizSpill, gjettaret: gjettaretSpill, hvemskrev: hvemskrevSpill, bloff: bloffSpill, samme: sammeSpill, spion: spionSpill, pannekort: pannekortSpill, skal: skalSpill }[s.type] || function () { return ''; })(s) + slurkelinje() + reglerPanel(s) + '</div>';
       // Nyhetsrunden finnes bare på norsk
       if (EN && s.type === 'nyhetsrunden') innhold = innhold.replace('</p>', '</p><p class="small">🇳🇴 ' + T('', 'Questions are in Norwegian') + '</p>');
     }
@@ -7470,6 +7534,14 @@ export function startRom(LEKNAVN, LANG) {
       return setTimeout(function () { gjor({ handling: 'py-legg', i: pyI }); }, 420);
     }
     if (g === 'qz-svar') return gjorAlltid({ handling: 'qz-svar', v: b.dataset.v });
+    if (g === 'gy-pm' || g === 'gy-ti') {
+      var gyS = tilstand.spill || {};
+      gyAar = Math.max(gyS.fra || 1950, Math.min(gyS.til || 2026, g === 'gy-pm' ? gyAar + Number(b.dataset.d) : Number(b.dataset.a) + 5));
+      return tegn();
+    }
+    if (g === 'gy-las') return gjorAlltid({ handling: 'gy-svar', aar: gyAar });
+    if (g === 'gy-spill') { gyBom = 0; return gjor({ handling: g }); }
+    if (g === 'gy-vis' || g === 'gy-hopp' || g === 'gy-neste') return gjor({ handling: g });
     if (g === 'qz-sats') return gjor({ handling: 'qz-sats', paa: b.dataset.paa });
     if (g === 'qz-trekk') { spillLyd('kortsnu'); return gjor({ handling: 'qz-trekk', kat: b.dataset.kat || '' }); }
     if (g === 'qz-lengde') return gjor({ handling: 'qz-lengde', antall: Number(b.dataset.n) });
