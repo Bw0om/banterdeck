@@ -51,6 +51,20 @@ enum LekeData {
         return s
     }
 
+    // MARK: Lekene i rommet (lekvelgeren i festen)
+    /// Rommets lek-id → lekesiden den hører til (romlenke.ts). De fleste heter det samme.
+    private static let romSlug: [String: String] = ["skal": "skal-refleksen", "overunder": "over-eller-under", "dealer": "fuck-the-dealer", "quiz": "kategorier"]
+    private static func romLek(_ id: String) -> [String: Any]? {
+        let slug: String = romSlug[id] ?? id
+        let liste = (paa("no")["leker"] as? [[String: Any]]) ?? []
+        return liste.first { ($0["slug"] as? String) == slug }
+    }
+    /// Bildet til en lek i rommet (det samme som i Leker-fanen)
+    static func romBilde(_ id: String) -> UIImage? { bilde("lek-" + (romSlug[id] ?? id)) }
+    /// «3+» – hvor mange leken trenger
+    static func romSpillere(_ id: String) -> String { (romLek(id)?["pl"] as? String) ?? (id == "quiz" ? "3+" : "2+") }
+    static func romMin(_ id: String) -> Int { (romLek(id)?["min"] as? Int) ?? (id == "quiz" ? 3 : 2) }
+
     // MARK: Bildene
     private static let buffer: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 120; return c }()
     static func bilde(_ navn: String?) -> UIImage? {

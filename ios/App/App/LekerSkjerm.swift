@@ -147,33 +147,27 @@ struct LekerSkjerm: View {
                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(blekk, lineWidth: 2.5))
                 .padding(.horizontal, 16)
 
-                // De tre sidene: lekene som spilles med rommet (hovedsiden), lekene uten rom, og reglene
+                // De to sidene: lekene som spilles med rommet (hovedsiden) og reglene
                 HStack(spacing: 8) {
                     side(m.engelsk ? "With the room" : "Med rommet", "rom")
                     side(m.engelsk ? "Rules" : "Regler", "regler")
                 }
                 .padding(.horizontal, 16)
 
-                // Filterrad
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        chip(m.t("forTo"), paa: m.pl == 2) { m.pl = m.pl == 2 ? 0 : 2 }
-                        chip("3–5", paa: m.pl == 4) { m.pl = m.pl == 4 ? 0 : 4 }
-                        chip(m.t("seks"), paa: m.pl == 6) { m.pl = m.pl == 6 ? 0 : 6 }
-                        chip(m.t("bareGratis"), paa: m.bareGratis) { m.bareGratis.toggle() }
-                        skille
-                        chip(m.t("alkfri"), paa: m.alkfri) { m.alkfri.toggle(); m.settAlkfri(m.alkfri) }
-                    }
-                    .padding(.horizontal, 16)
-                }
-
-                let rom = m.liste("rom"), app = m.liste("app"), regler = m.liste("regler")
-                if rom.isEmpty && app.isEmpty && regler.isEmpty {
+                let alleRom = m.liste("rom"), app = m.liste("app"), regler = m.liste("regler")
+                // Den første romleken står som et stort kort (ikke mens du søker)
+                let helt: LekeKort? = m.sok.isEmpty ? alleRom.first : nil
+                let rom: [LekeKort] = helt == nil ? alleRom : Array(alleRom.dropFirst())
+                if alleRom.isEmpty && app.isEmpty && regler.isEmpty {
                     Text(m.t("ingen")).font(.archivo(16, vekt: 600)).opacity(0.7).padding(.horizontal, 16)
                 }
 
+                if let h = helt {
+                    Button(action: { m.aapne(h) }) { heltKort(h) }.buttonStyle(TrykkStil3()).accessibilityIdentifier("lek-" + h.slug)
+                        .padding(.horizontal, 16)
+                }
                 if !rom.isEmpty {
-                    seksjon(m.t("romH2"), m.t("romP"))
+                    if helt == nil { seksjon(m.t("romH2"), m.t("romP")) }
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                         ForEach(Array(rom.enumerated()), id: \.element.id) { i, l in
                             Button(action: { m.aapne(l) }) { stortKort(l) }.buttonStyle(TrykkStil3()).accessibilityIdentifier("lek-" + l.slug)
@@ -223,28 +217,14 @@ struct LekerSkjerm: View {
         .foregroundColor(blekk)
         .scrollDismissesKeyboard(.interactively)
         // Filtrene: kortene som forsvinner og kommer, glir med fjær – ikke hopper
-        .animation(fjaer, value: m.niva).animation(fjaer, value: m.pl).animation(fjaer, value: m.bareGratis).animation(fjaer, value: m.sok)
+        .animation(fjaer, value: m.niva).animation(fjaer, value: m.sok)
         .alert(m.t("alderTittel"), isPresented: Binding(get: { !m.alderOk }, set: { _ in })) {
             Button(m.t("alderJa"), action: m.alderJa)
             Button(m.t("alderNei"), role: .cancel) { m.handling?("tilbake") }
         } message: { Text(m.t("alderTekst")) }
     }
 
-    private var skille: some View { Rectangle().fill(blekk.opacity(0.2)).frame(width: 1.5, height: 22) }
-
-    private func chip(_ tekst: String, paa: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: { Haptikk.valg(); action() }) {
-            Text(tekst).font(.archivo(14, vekt: 800))
-                .padding(.horizontal, 12).frame(height: 36)
-                .foregroundColor(paa ? morkBlekk : blekk)
-                .background(Capsule().fill(paa ? gul : kort))
-                .overlay(Capsule().stroke(paa ? morkBlekk : blekk.opacity(0.35), lineWidth: 2))
-                .animation(.spring(response: 0.25, dampingFraction: 0.85), value: paa)
-        }
-        .buttonStyle(TrykkStil3())
-    }
-
-    /// En av de tre sidene øverst (Med rommet, Uten rom, Regler)
+    /// En av de to sidene øverst (Med rommet, Regler)
     private func side(_ tekst: String, _ niva: String) -> some View {
         let paa: Bool = m.niva == niva
         return Button(action: { Haptikk.valg(); m.niva = niva }) {
@@ -263,6 +243,37 @@ struct LekerSkjerm: View {
             if !p.isEmpty { Text(p).font(.archivo(14, vekt: 600)).opacity(0.7) }
         }
         .padding(.horizontal, 16).padding(.top, 4)
+    }
+
+    /// Det store kortet øverst på «Med rommet»: bildet, navnet og knappen inn til leken
+    private func heltKort(_ l: LekeKort) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ZStack {
+                mint.opacity(0.35)
+                if let b = l.bilde { Image(uiImage: b).resizable().scaledToFill() }
+            }
+            .frame(height: 150).clipped()
+            Rectangle().fill(morkBlekk).frame(height: 3)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(l.navn.uppercased()).font(.archivo(22, vekt: 900)).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
+                    Spacer(minLength: 4)
+                    HStack(spacing: 3) { Image(systemName: "person.2").font(.system(size: 11, weight: .bold)); Text(l.pl).font(.archivo(12, vekt: 700)) }.opacity(0.7)
+                    if l.pluss { merke(true) }
+                }
+                Text(m.t("romP")).font(.archivo(14, vekt: 500)).opacity(0.8).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Text((m.engelsk ? "See the game" : "Se leken").uppercased()).font(.archivo(15, vekt: 900))
+                    .frame(maxWidth: .infinity).frame(height: 48).foregroundColor(morkBlekk)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(gul))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(morkBlekk, lineWidth: 3))
+            }
+            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .foregroundColor(blekk)
+        .background(RoundedRectangle(cornerRadius: 16).fill(kort))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(blekk, lineWidth: 3))
+        .background(RoundedRectangle(cornerRadius: 16).fill(blekk).offset(x: 4, y: 4))
     }
 
     /// Kortene i «Spill fra hver sin telefon»: bildet, navnet, antall og Pluss/Gratis.

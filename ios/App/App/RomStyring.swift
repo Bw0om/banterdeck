@@ -125,6 +125,15 @@ final class RomLobbyModell {
     var vertNavn = ""
     var folk: [RomFolk] = []
     var leker: [RomLek] = []
+    /// Leken som står øverst i lekvelgeren: den første i denne rekkefølgen som passer antallet i rommet (og Pluss-lekene bare når rommet har Pluss)
+    var anbefalt: RomLek? {
+        let rekke: [String] = ["nyhetsrunden", "quiz", "skal", "overunder", "ring-of-fire", "dealer", "veddelopet", "gris", "forraeder"]
+        let n: Int = max(1, folk.count)
+        for id in rekke {
+            if let l = leker.first(where: { $0.id == id }), LekeData.romMin(id) <= n, !l.pluss || pluss { return l }
+        }
+        return leker.first
+    }
     /// Kvelden er avsluttet (verten kan starte en ny lek)
     var ferdig = false
     /// Gjengkveld: du venter på å bli sluppet inn
@@ -1083,29 +1092,103 @@ struct RomLobbySkjerm: View {
             .frame(maxWidth: .infinity).padding(.vertical, 14)
     }
 
+    /// Lekvelgeren: den leken som passer best til antallet i rommet står øverst som et stort kort, resten som bildekort
+    /// i to kolonner. Ett trykk starter (med flere varianter velger verten i en meny først).
     private var leker: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(m.T("Velg lek", "Pick a game").uppercased()).font(.archivo(12, vekt: 900)).opacity(0.6)
-            ForEach(m.leker) { l in lekKort(l) }
+        let helt: RomLek? = m.anbefalt
+        let resten: [RomLek] = m.leker.filter { $0.id != helt?.id }
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text(m.T("Velg lek", "Pick a game").uppercased()).font(.archivo(12, vekt: 900)).opacity(0.6)
+                Spacer(minLength: 8)
+                Text("\(m.folk.count) " + m.T(m.folk.count == 1 ? "spiller" : "spillere", m.folk.count == 1 ? "player" : "players") + " · \(m.leker.count) " + m.T("leker", "games"))
+                    .font(.archivo(11, vekt: 900)).lineLimit(1).padding(.horizontal, 8).padding(.vertical, 3)
+                    .overlay(Capsule().stroke(Tema.blekk, lineWidth: 1.5))
+            }
+            if let h = helt { heltKort(h) }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                ForEach(resten) { l in litenStart(l) }
+            }
         }
     }
 
-    private func lekKort(_ l: RomLek) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Text(l.navn).font(.archivo(19, vekt: 900)).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 4)
-                if l.pluss { merke("PLUSS") }
-                if l.test { merke("TEST") }
+    private func lekBilde(_ l: RomLek, hoyde: CGFloat) -> some View {
+        ZStack {
+            Tema.mint
+            if let b = LekeData.romBilde(l.id) {
+                Image(uiImage: b).resizable().scaledToFill()
+            } else {
+                Text(String(l.navn.prefix(1))).font(.archivo(44, vekt: 900)).foregroundColor(Tema.morkBlekk)
             }
-            if !l.om.isEmpty {
-                Text(l.om).font(.archivo(14, vekt: 500)).opacity(0.8).fixedSize(horizontal: false, vertical: true)
-            }
-            startKnapp(l)
         }
-        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Tema.kort))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.blekk, lineWidth: 2.5))
+        .frame(maxWidth: .infinity).frame(height: hoyde).clipped()
+    }
+
+    private func heltKort(_ l: RomLek) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            lekBilde(l, hoyde: 140)
+            Rectangle().fill(Tema.morkBlekk).frame(height: 3)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(l.navn.uppercased()).font(.archivo(21, vekt: 900)).lineLimit(2).minimumScaleFactor(0.7)
+                    Spacer(minLength: 4)
+                    if l.pluss { merke("PLUSS") }
+                    if l.test { merke("TEST") }
+                    Text(LekeData.romSpillere(l.id)).font(.archivo(12, vekt: 700)).opacity(0.7)
+                }
+                if !l.om.isEmpty {
+                    Text(l.om).font(.archivo(14, vekt: 500)).opacity(0.85).fixedSize(horizontal: false, vertical: true)
+                }
+                startKnapp(l)
+            }
+            .padding(12)
+        }
+        .background(Tema.kort)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Tema.morkBlekk, lineWidth: 3))
+        .background(RoundedRectangle(cornerRadius: 16).fill(Tema.morkBlekk).offset(x: 4, y: 4))
+        .padding(.trailing, 4)
+    }
+
+    /// Et lite bildekort: hele kortet er startknappen
+    @ViewBuilder private func litenStart(_ l: RomLek) -> some View {
+        if l.moduser.count > 1 {
+            Menu {
+                ForEach(l.moduser) { modus in
+                    Button(modus.t) { m.start(l, modus: modus.v) }
+                }
+            } label: { litenKort(l) }
+            .accessibilityIdentifier("start-" + l.id)
+        } else {
+            Button(action: { m.start(l, modus: l.moduser.first?.v ?? "*") }) { litenKort(l) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("start-" + l.id)
+        }
+    }
+
+    private func litenKort(_ l: RomLek) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            lekBilde(l, hoyde: 84)
+            Rectangle().fill(Tema.morkBlekk).frame(height: 2.5)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(l.navn.uppercased()).font(.archivo(14, vekt: 900)).lineLimit(2).minimumScaleFactor(0.75)
+                    .multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 32, alignment: .topLeading)
+                HStack(spacing: 6) {
+                    if m.travel == l.id { ProgressView().controlSize(.small).tint(Tema.blekk) }
+                    Text(LekeData.romSpillere(l.id)).font(.archivo(12, vekt: 700)).opacity(0.7)
+                    if l.pluss { merke("PLUSS") }
+                    if l.test { merke("TEST") }
+                }
+            }
+            .padding(.horizontal, 10).padding(.vertical, 9)
+        }
+        .foregroundColor(Tema.blekk)
+        .background(Tema.kort)
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.morkBlekk, lineWidth: 2.5))
+        .background(RoundedRectangle(cornerRadius: 14).fill(Tema.morkBlekk).offset(x: 3, y: 3))
+        .opacity(m.travel.isEmpty || m.travel == l.id ? 1 : 0.5)
+        .contentShape(RoundedRectangle(cornerRadius: 14))
     }
 
     private func merke(_ t: String) -> some View {

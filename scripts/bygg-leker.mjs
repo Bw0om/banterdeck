@@ -56,6 +56,8 @@ for (const lang of ['no', 'en']) {
   const uteHref = new Set([...rom, ...app, ...regler].filter((x) => UTE.has(x.slug)).map((x) => x.href));
   const alle = [...rom, ...app, ...regler].filter((x) => !UTE.has(x.slug));
   const medHref = new Map(alle.map((x) => [x.href, x]));
+  // Kategorikongen (romleken «quiz») har ingen lekeside: lekvelgeren i festen låner bildet til Kategorier
+  const kat = [...rom, ...app, ...regler].find((x) => x.slug === 'kategorier'); if (kat) bildeFor(kat.g);
   // Leker med egen side på nettet (ikke den vanlige regelsiden) åpnes fortsatt der
   const vanlig = (x) => x.href === P.path(lang, `/drinking-games/${x.slug}`);
   const sider = {};
