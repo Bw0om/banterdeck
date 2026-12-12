@@ -31,10 +31,10 @@ Appen har fokus på rommet. Lekene som er tatt ut, finnes fortsatt på nettsiden
 | Kategorier (`kategorier`) | 3+ | Regler hele kvelden | Ja |
 | Krig (`krig`) | 2 | Med kortstokk | Nei |
 | Låtbekjennelsen (`tanken-bak-sangen`) | 2+ | Med musikk | Nei |
-| Nødt eller sannhet (`nodt-eller-sannhet`) | 4+ | Bli kjent og andre | Ja |
+| Nødt eller sannhet (`nodt-eller-sannhet`) | 4+ | Bli kjent og andre | Nei (tatt ut 12. des 2026, foreløpig) |
 | Opus (`opus`) | 4+ | Med musikk | Ja |
 | Power hour (`power-hour`) | 1+ | Med musikk | Ja |
-| Rygg mot rygg (`rygg-mot-rygg`) | 4+ | Bli kjent og andre | Ja |
+| Rygg mot rygg (`rygg-mot-rygg`) | 4+ | Bli kjent og andre | Ja (bare under Regler) |
 | Skjebnehjulet (`drikkehjulet`) | 3+ | Terninger og hjul | Nei |
 | Snurr flasken (`snurr-flasken`) | 4+ | Bli kjent og andre | Ja |
 | Terningtyrannen (`terningen-bestemmer`) | 3+ | Terninger og hjul | Nei |

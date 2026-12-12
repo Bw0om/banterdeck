@@ -38,11 +38,14 @@ function bildeFor(g) {
 // Lekene uten rom og regelsidene som er med i appen. Alt annet er ute (se plans/leker-arkiv.md).
 const MED = new Set([
   // Uten rom: telefonen er kortstokken, spørsmålene eller verktøyet
-  'pekeleken', 'ring-of-fire', 'jeg-har-aldri', 'enten-eller', 'nodt-eller-sannhet', 'rygg-mot-rygg', 'kategorier', 'forraeder',
+  'pekeleken', 'ring-of-fire', 'jeg-har-aldri', 'enten-eller', 'rygg-mot-rygg', 'kategorier', 'forraeder',
   'fuck-the-dealer', 'opus', 'veddelopet', 'gjett-aret', 'power-hour', 'snurr-flasken',
   // Regler: klassikerne
   'beer-pong', 'flip-cup', 'rage-cage', 'flunkyball', 'chandelier', 'buffalo', 'mynt-i-glasset', 'thunderstruck',
 ]);
+
+// Står under Regler i appen (som inspirasjon), selv om nettsiden har dem som telefonlek
+const BARE_REGLER = new Set(['rygg-mot-rygg']);
 
 const ut = {};
 for (const lang of ['no', 'en']) {
@@ -64,7 +67,7 @@ for (const lang of ['no', 'en']) {
   }
   ut[lang] = {
     tekst: D.lekerTekst(lang),
-    leker: alle.map((x) => ({ slug: x.slug, href: x.href, side: vanlig(x), navn: x.navn, niva: x.niva, min: x.min, maks: x.maks, pl: x.pl,
+    leker: alle.map((x) => ({ slug: x.slug, href: x.href, side: vanlig(x), navn: x.navn, niva: BARE_REGLER.has(x.slug) ? 'regler' : x.niva, min: x.min, maks: x.maks, pl: x.pl,
       gruppe: x.gruppeNavn, utstyr: x.utstyr, q: x.q, pluss: x.pluss, bilde: bildeFor(x.g) })),
     sider,
   };
