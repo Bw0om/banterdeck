@@ -33,7 +33,7 @@ struct LekeKort: Identifiable {
 final class LekerModell {
     var leker: [LekeKort] = []
     var sok = ""
-    var niva = "rom"     // rom (hovedsiden: lekene som spilles med rommet), app (uten rom), regler
+    var niva = "rom"     // rom (hovedsiden: lekene som spilles med rommet) eller regler. «Uten rom» er tatt ut (eier, 12. des 2026)
     var pl = 0           // 0, 2, 4, 6
     var bareGratis = false
     var alkfri = false
@@ -150,7 +150,6 @@ struct LekerSkjerm: View {
                 // De tre sidene: lekene som spilles med rommet (hovedsiden), lekene uten rom, og reglene
                 HStack(spacing: 8) {
                     side(m.engelsk ? "With the room" : "Med rommet", "rom")
-                    side(m.engelsk ? "No room" : "Uten rom", "app")
                     side(m.engelsk ? "Rules" : "Regler", "regler")
                 }
                 .padding(.horizontal, 16)

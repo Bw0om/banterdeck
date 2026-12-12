@@ -14,9 +14,9 @@ appId: no.mittvors.app
 - waitForAnimationToEnd
 - takeScreenshot: 20-leker
 - tapOn:
-    id: "leker-side-app"
+    id: "leker-side-regler"
 - waitForAnimationToEnd
-- takeScreenshot: 21-leker-i-appen
+- takeScreenshot: 21-leker-regler
 - tapOn:
     id: "leker-side-rom"
 - waitForAnimationToEnd

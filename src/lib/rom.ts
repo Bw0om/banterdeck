@@ -2282,7 +2282,7 @@ export function startEkstra(data: any, lek: string, modus = ''): any {
   } else if (lek === 'veddelopet') {
     const st = kortstokk52().filter((k: any) => k.v !== 14);
     data.spill = { type: 'veddelopet', lek, navn: EKSTRA_NAVN.veddelopet, fase: 'vedd', veddemaal: {}, stokk: st, bane: st.splice(0, 7), snudd: [], pos: { '♥': 0, '♠': 0, '♦': 0, '♣': 0 }, sist: null, vinner: null, n: 0, sistSnu: 0, runde: (data.spill && data.spill.type === 'veddelopet' ? (data.spill.runde || 1) + 1 : 1) };
-    settFrist(data.spill, FRIST.veddelopet);
+    // Ingen klokke på veddingen: løpet starter når alle har veddet (2 sekunder pust), eller når verten trykker «Start løpet nå»
   } else if (lek === 'pyramiden') {
     if (n < 2) return feilL('for-faa', 'Pyramiden trenger minst to spillere.', 'Pyramid needs at least two players.');
     const st = kortstokk52();
@@ -2573,6 +2573,7 @@ export function ekstraHandling(data: any, meg: any, h: any): any {
         s.fase = 'lop'; s.frist = null; s.sistSnu = Date.now(); melde(data, 'Løpet er i gang!', "And they're off!"); return { ok: true };
       }
       if ((h.handling === 'lop' || h.handling === 'tid-ute') && s.fase === 'vedd') {
+        if (!s.frist) return { ok: true };
         const mangler = data.spillere.length - Object.keys(s.veddemaal).length;
         if (mangler > 0 && !fristUte(s)) return h.handling === 'tid-ute' ? { ok: true } : venter(s, mangler);
         if (!fristUte(s)) return { ok: true };

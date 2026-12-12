@@ -35,11 +35,11 @@ function bildeFor(g) {
   return navn;
 }
 
-// Lekene uten rom og regelsidene som er med i appen. Alt annet er ute (se plans/leker-arkiv.md).
+// Regelsidene som er med i appen (romlekene er alltid med). Alt annet er ute (se plans/leker-arkiv.md).
 const MED = new Set([
-  // Uten rom: telefonen er kortstokken, spørsmålene eller verktøyet
-  'pekeleken', 'ring-of-fire', 'jeg-har-aldri', 'enten-eller', 'rygg-mot-rygg', 'kategorier', 'forraeder',
-  'fuck-the-dealer', 'opus', 'veddelopet', 'gjett-aret', 'power-hour', 'snurr-flasken',
+  // «Uten rom» er tatt ut av appen (eier, 12. des 2026): lekene kommer tilbake én og én som romleker.
+  // Rygg mot rygg står under Regler som inspirasjon.
+  'rygg-mot-rygg',
   // Regler: klassikerne
   'beer-pong', 'flip-cup', 'rage-cage', 'flunkyball', 'chandelier', 'buffalo', 'mynt-i-glasset', 'thunderstruck',
 ]);
