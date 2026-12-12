@@ -196,6 +196,81 @@ struct AdminKnapp: View {
     }
 }
 
+/// Unikt kjæledyr: de som har Pluss før fristen, skriver ett ønske. Eieren tegner dyret og legger det på kontoen.
+struct DyrOnske: View {
+    @State private var kan = false
+    @State private var gitt = false
+    @State private var lagret = ""
+    @State private var tekst = ""
+    @State private var melding = ""
+    @State private var sender = false
+
+    var body: some View {
+        let konto = Konto.delt
+        Group {
+            if kan || !lagret.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Unikt kjæledyr").font(.archivo(17, vekt: 900))
+                    if gitt {
+                        Text("Dyret ditt er klart. Du finner det under Kjæledyr.").font(.archivo(13, vekt: 600)).opacity(0.7)
+                    } else if !kan {
+                        Text("Ønsket ditt: " + lagret).font(.archivo(13, vekt: 600)).opacity(0.7).fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text("Du har Pluss fra starten, så du får et dyr ingen kan kjøpe. Skriv hvilket dyr du ønsker deg innen 12. februar.")
+                            .font(.archivo(13, vekt: 600)).opacity(0.7).fixedSize(horizontal: false, vertical: true)
+                        TextField("For eksempel en rød panda", text: $tekst)
+                            .font(.archivo(16, vekt: 700)).submitLabel(.send).onSubmit(send)
+                            .padding(.horizontal, 12).frame(minHeight: 46)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(Tema.papir))
+                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Tema.morkBlekk, lineWidth: 2))
+                            .accessibilityIdentifier("dyronske-tekst")
+                        Button(action: send) {
+                            Text(sender ? "Sender …" : lagret.isEmpty ? "Send ønsket" : "Endre ønsket").font(.archivo(15, vekt: 900))
+                                .frame(maxWidth: .infinity).frame(minHeight: 46)
+                                .background(RoundedRectangle(cornerRadius: 10).fill(Tema.gul))
+                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Tema.morkBlekk, lineWidth: 2))
+                        }
+                        .buttonStyle(.plain).disabled(sender).accessibilityIdentifier("dyronske-send")
+                        if !melding.isEmpty { Text(melding).font(.archivo(13, vekt: 800)).fixedSize(horizontal: false, vertical: true) }
+                    }
+                }
+                .padding(16)
+                .background(RoundedRectangle(cornerRadius: 14).fill(Tema.lys))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.morkBlekk, lineWidth: 3))
+                .foregroundColor(Tema.morkBlekk)
+            }
+        }
+        .task(id: konto.token) { await hent() }
+    }
+
+    private func hent() async {
+        guard Konto.delt.innlogget else { kan = false; lagret = ""; return }
+        let d = await Konto.delt.api("api/konto/dyronske")
+        guard (d["feil"] as? String ?? "").isEmpty else { return }
+        kan = d["kan"] as? Bool ?? false
+        gitt = d["gitt"] as? Bool ?? false
+        lagret = d["tekst"] as? String ?? ""
+        if tekst.isEmpty { tekst = lagret }
+    }
+
+    private func send() {
+        let t = tekst.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !sender, !t.isEmpty else { return }
+        sender = true; melding = ""
+        Task {
+            let d = await Konto.delt.api("api/konto/dyronske", post: ["tekst": t])
+            sender = false
+            if (d["feil"] as? String ?? "").isEmpty {
+                lagret = d["tekst"] as? String ?? t
+                melding = "Ønsket er sendt. Du kan endre det fram til fristen."
+                Haptikk.melding(.success)
+            } else {
+                melding = d["melding"] as? String ?? "Det gikk ikke. Prøv igjen."
+            }
+        }
+    }
+}
+
 /// Kundenummeret ditt, til å kopiere når du skriver til oss. Vises i grupper på fire: ABCD-EFGH-JKLM
 struct Kundenummer: View {
     @State private var kopiert = false

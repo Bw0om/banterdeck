@@ -87,6 +87,8 @@ function nyKode(n: number) {
 }
 const rensKode = (k: any) => String(k || '').trim().toUpperCase();
 
+/** Fristen for å ønske seg et unikt kjæledyr: to måneder fra 12. des 2026 (eier) */
+const DYR_ONSKE_FRIST = '2027-02-12T23:00:00.000Z';
 async function plussStatus(db: Db, u: string) {
   const r = await db.prepare('SELECT til, gratis_brukt, kveldspass FROM pluss WHERE user_id = ?').bind(u).first<any>();
   return { til: r ? r.til : null, gratisBrukt: !!(r && r.gratis_brukt), aktiv: !!(r && r.til && r.til > naa()), kveldspass: r ? r.kveldspass : 0 };
@@ -682,6 +684,35 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
   },
   async gavekoder_liste(db) { return (await db.prepare('SELECT * FROM gavekoder ORDER BY laget DESC LIMIT 50').all<any>()).results; },
   async gavekode_slett(db, a) { await db.prepare('DELETE FROM gavekoder WHERE kode = ?').bind(rensKode(a.p_kode)).run(); return null; },
+  /** Unikt kjæledyr: ønsket til kontoen, og om den kan sende eller endre det (Pluss nå, og før fristen) */
+  async dyr_onske_hent(db, a) {
+    const s = await plussStatus(db, a.p_user);
+    const r = await db.prepare('SELECT tekst, gitt FROM dyr_onske WHERE user_id = ?').bind(a.p_user).first<any>();
+    return { kan: s.aktiv && naa() < DYR_ONSKE_FRIST && !(r && r.gitt), frist: DYR_ONSKE_FRIST, tekst: r ? r.tekst : '', gitt: !!(r && r.gitt) };
+  },
+  async dyr_onske_sett(db, a) {
+    const tekst = String(a.p_tekst || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (tekst.length < 3) return { feil: 'kort' };
+    const s = await plussStatus(db, a.p_user);
+    if (!s.aktiv) return { feil: 'pluss' };
+    if (naa() >= DYR_ONSKE_FRIST) return { feil: 'frist' };
+    const r = await db.prepare('SELECT gitt FROM dyr_onske WHERE user_id = ?').bind(a.p_user).first<any>();
+    if (r && r.gitt) return { feil: 'gitt' };
+    const t = naa();
+    await db.prepare('INSERT INTO dyr_onske (user_id, tekst, laget, oppdatert) VALUES (?1, ?2, ?3, ?3) ON CONFLICT (user_id) DO UPDATE SET tekst = ?2, oppdatert = ?3').bind(a.p_user, tekst, t).run();
+    return { ok: true, tekst };
+  },
+  /** Admin: alle ønskene, de som venter først */
+  async dyr_onske_liste(db) {
+    return (await db.prepare(`SELECT o.user_id, o.tekst, o.laget, o.gitt, p.brukernavn, l.pid FROM dyr_onske o
+      LEFT JOIN profiler p ON p.user_id = o.user_id LEFT JOIN leilighet l ON l.user_id = o.user_id
+      ORDER BY o.gitt IS NOT NULL, o.laget LIMIT 500`).all<any>()).results;
+  },
+  /** Admin: dyret er tegnet og lagt på kontoen */
+  async dyr_onske_gitt(db, a) {
+    await db.prepare('UPDATE dyr_onske SET gitt = ? WHERE user_id = ?').bind(a.p_gitt === false ? null : naa(), a.p_user).run();
+    return null;
+  },
   /** Alle som har Pluss nå, lengst igjen først */
   async pluss_liste(db) {
     return (await db.prepare(`SELECT pl.user_id, pl.til, pl.kveldspass, p.brukernavn, b.epost FROM pluss pl

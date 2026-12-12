@@ -14,6 +14,7 @@ export const GET: APIRoute = async ({ request }) => {
   try {
     if (q.get('liste')) return json({ liste: await rpc('pluss_liste', {}) });
     if (q.get('koder')) return json({ koder: await rpc('gavekoder_liste', {}) });
+    if (q.get('onsker')) return json({ onsker: await rpc('dyr_onske_liste', {}) });
     // Uten søk: de nyeste kontoene. Kunder finnes med brukernavn eller kundenummer – e-posten fra Apple er ofte skjult.
     if (q.get('nye')) return json({ treff: await rpc('admin_finn_bruker', { p_sok: '' }) });
     const sok = String(q.get('sok') || '').trim().slice(0, 80);
@@ -43,6 +44,11 @@ export const POST: APIRoute = async ({ request }) => {
       const notat = String(d.notat || '').slice(0, 80) || null;
       try { return json({ ok: true, kode: await rpc('gavekode_lag', { p_kode: kode, p_dager: dager, p_maks: maks, p_utloper: utloper, p_notat: notat }) }); }
       catch (e) { if (/duplicate|unique|23505/.test((e as Error).message)) return json({ feil: 'finnes', melding: 'Den koden finnes allerede.' }, 409); throw e; }
+    }
+    if (d.handling === 'onske-gitt') {
+      if (!/^[0-9a-f-]{36}$/i.test(String(d.user_id || ''))) return json({ feil: 'ugyldig' }, 400);
+      await rpc('dyr_onske_gitt', { p_user: d.user_id, p_gitt: d.gitt !== false });
+      return json({ ok: true });
     }
     if (d.handling === 'kode-slett') { await rpc('gavekode_slett', { p_kode: String(d.kode || '') }); return json({ ok: true }); }
     return json({ feil: 'ugyldig' }, 400);

@@ -29,6 +29,7 @@ import * as gjeng from '../../src/pages/api/gjeng/index';
 import * as gjengVis from '../../src/pages/api/gjeng/vis';
 import * as pynt from '../../src/pages/api/konto/pynt';
 import * as brukernavn from '../../src/pages/api/konto/brukernavn';
+import * as dyronske from '../../src/pages/api/konto/dyronske';
 import * as plussStatus from '../../src/pages/api/pluss/status';
 import * as plussGratis from '../../src/pages/api/pluss/gratis';
 import * as plussKode from '../../src/pages/api/pluss/kode';
@@ -56,7 +57,7 @@ const DOGN = 24 * 60 * 60 * 1000;
 const MAKS_BODY = 512 * 1024;
 /** Nettsidens API-filer, på samme adresser som der */
 const RUTER: Record<string, any> = {
-  rom: romNytt, tv, gjeng, 'gjeng/vis': gjengVis, 'konto/pynt': pynt, 'konto/brukernavn': brukernavn, 'konto/stokker': stokker, 'konto/data': kontodata, 'konto/samlet': kontoSamlet, 'konto/leilighet': kontoLeilighet, leilighet, venner, hjem,
+  rom: romNytt, tv, gjeng, 'gjeng/vis': gjengVis, 'konto/pynt': pynt, 'konto/brukernavn': brukernavn, 'konto/dyronske': dyronske, 'konto/stokker': stokker, 'konto/data': kontodata, 'konto/samlet': kontoSamlet, 'konto/leilighet': kontoLeilighet, leilighet, venner, hjem,
   verv, 'verv/fullfor': vervFullfor, statistikk, 'admin/pluss': adminPluss,
   'pluss/status': plussStatus, 'pluss/gratis': plussGratis, 'pluss/kode': plussKode, 'pluss/apple': plussApple,
 };

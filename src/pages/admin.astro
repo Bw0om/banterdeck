@@ -78,6 +78,11 @@ const SITS = allSituations.map((x: any) => ({ id: x.id, label: `${x.emoji} ${x.t
         <div id="plussNye"></div>
       </section>
       <section class="konto-boks">
+        <h2>Ønsker om unikt kjæledyr</h2>
+        <p class="small">Fra dem som har Pluss de to første månedene (frist 12. februar 2027). Dyret tegnes for hånd og legges på kontoen – kryss av når det er gjort.</p>
+        <div id="dyrOnsker"></div>
+      </section>
+      <section class="konto-boks">
         <h2>Gavekoder</h2>
         <p class="small">Lag en kode du kan sende til hvem som helst. Mottakeren skriver den inn på Pluss-siden – eller trykker på lenken.</p>
         <div class="pickrow">
@@ -543,6 +548,19 @@ const SITS = allSituations.map((x: any) => ({ id: x.id, label: `${x.emoji} ${x.t
         $('plussNye').innerHTML = d.treff.length ? d.treff.map(kort).join('') : '<p class="small">Ingen kontoer ennå.</p>';
       }).catch(function (e) { $('plussNye').innerHTML = '<p class="small">' + esc(e.message) + '</p>'; });
     }
+    function hentOnsker() {
+      api('/api/admin/pluss?onsker=1').then(function (d) {
+        $('dyrOnsker').innerHTML = d.onsker.length ? d.onsker.map(function (o) {
+          return '<div class="small" style="padding:8px 0;border-bottom:1px solid rgba(0,0,0,.12)"><b>' + esc(o.brukernavn || 'uten brukernavn') + '</b> · kundenr. ' + esc(o.pid || '–') + ' · ' + esc(String(o.laget || '').slice(0, 10))
+            + '<br>' + esc(o.tekst) + '<br><button class="btn" type="button" data-onske="' + esc(o.user_id) + '" data-gitt="' + (o.gitt ? '0' : '1') + '">' + (o.gitt ? 'Gitt ' + esc(String(o.gitt).slice(0, 10)) + ' – angre' : 'Merk som gitt') + '</button></div>';
+        }).join('') : '<p class="small">Ingen ønsker ennå.</p>';
+      }).catch(function (e) { $('dyrOnsker').innerHTML = '<p class="small">' + esc(e.message) + '</p>'; });
+    }
+    $('dyrOnsker').addEventListener('click', function (e) {
+      var k = e.target.closest('[data-onske]'); if (!k) return;
+      k.disabled = true;
+      api('/api/admin/pluss', { method: 'POST', body: JSON.stringify({ handling: 'onske-gitt', user_id: k.dataset.onske, gitt: k.dataset.gitt === '1' }) }).then(hentOnsker).catch(function (f) { k.disabled = false; k.textContent = f.message; });
+    });
     $('plussSokBtn').addEventListener('click', sok);
     $('plussSok').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); sok(); } });
     function gi(e) {
@@ -582,7 +600,7 @@ const SITS = allSituations.map((x: any) => ({ id: x.id, label: `${x.emoji} ${x.t
       if (k) { var l = lenke(k.dataset.kopier); if (navigator.share) navigator.share({ title: 'mittvors pluss', text: 'Her er mittvors pluss til deg 🎁', url: l }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(l).then(function () { k.textContent = 'Kopiert ✓'; }); }
       if (sl) { if (!confirm('Slette koden ' + sl.dataset.slett + '? Den slutter å virke.')) return; api('/api/admin/pluss', { method: 'POST', body: JSON.stringify({ handling: 'kode-slett', kode: sl.dataset.slett }) }).then(hentKoder); }
     });
-    document.querySelector('.tab[data-tab=pluss]').addEventListener('click', function () { if (!fane.dataset.hentet) { fane.dataset.hentet = '1'; hentKoder(); hentNye(); } });
+    document.querySelector('.tab[data-tab=pluss]').addEventListener('click', function () { if (!fane.dataset.hentet) { fane.dataset.hentet = '1'; hentKoder(); hentNye(); hentOnsker(); } });
   })();
   </script>
 </Base>

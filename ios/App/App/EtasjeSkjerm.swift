@@ -1667,6 +1667,7 @@ struct EtasjeProfilArk: View {
                 if p.niva > 0 { nivaa }
                 tall
                 liste
+                DyrOnske()
                 merker
                 vennerKnapp
                 AdminKnapp()
