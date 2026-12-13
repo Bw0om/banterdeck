@@ -1,20 +1,22 @@
-** BUILD SUCCEEDED **
+/Users/runner/work/banterdeck/banterdeck/ios/App/App/RingSkjerm.swift:50:23: error: cannot call value of non-function type 'Bool'
+/Users/runner/work/banterdeck/banterdeck/ios/App/App/RingSkjerm.swift:50:23: error: instance member 'min' cannot be used on type 'RofData'
+** BUILD FAILED **
 ----- siste linjer -----
+SwiftCompile normal arm64 /Users/runner/work/banterdeck/banterdeck/ios/App/App/EtasjeSkjerm.swift (in target 'App' from project 'App')
+    
 
-AppIntentsSSUTraining (in target 'App' from project 'App')
-2026-12-13 10:10:47.498 appintentsnltrainingprocessor[13022:40101] Parsing options for appintentsnltrainingprocessor
-2026-12-13 10:10:47.499 appintentsnltrainingprocessor[13022:40101] Starting AppIntents SSU YAML Generation
-2026-12-13 10:10:47.507 appintentsnltrainingprocessor[13022:40101] No AppShortcuts found - Skipping.
+SwiftDriverJobDiscovery normal arm64 Emitting module for App (in target 'App' from project 'App')
 
-RegisterExecutionPolicyException /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
+SwiftDriver\ Compilation\ Requirements App normal arm64 com.apple.xcode.tools.swift.compiler (in target 'App' from project 'App')
 
-Validate /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
+** BUILD FAILED **
 
-Touch /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
-    /usr/bin/touch -c /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app
 
-** BUILD SUCCEEDED **
-
+The following build commands failed:
+	SwiftCompile normal arm64 Compiling\ AppDelegate.swift,\ SceneDelegate.swift,\ TvSkjerm.swift,\ Skall.swift,\ StartSkjerm.swift,\ VelgerArk.swift,\ RomArk.swift,\ Pluss.swift,\ PlussArk.swift,\ LoggInnArk.swift,\ PekelekenSkjerm.swift,\ KortSkjerm.swift,\ RingSkjerm.swift,\ LobbySkjerm.swift,\ InviterArk.swift,\ PratArk.swift,\ VennerArk.swift,\ VeddelopSkjerm.swift,\ YatzySkjerm.swift,\ PyramidenSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/AppDelegate.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/SceneDelegate.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/TvSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/Skall.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/StartSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/VelgerArk.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/RomArk.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/Pluss.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/PlussArk.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/LoggInnArk.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/PekelekenSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/KortSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/RingSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/LobbySkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/InviterArk.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/PratArk.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/VennerArk.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/VeddelopSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/YatzySkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/PyramidenSkjerm.swift (in target 'App' from project 'App')
+	SwiftCompile normal arm64 /Users/runner/work/banterdeck/banterdeck/ios/App/App/RingSkjerm.swift (in target 'App' from project 'App')
+	Building project App with scheme App and configuration Debug
+(3 failures)
 ----- skjemaer -----
     Targets:
         App
