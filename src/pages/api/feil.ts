@@ -1,13 +1,13 @@
 // Feil på siden. To veier inn:
-// 1) «Noe galt?»: lager et GitHub-issue med merket «feil», så du får beskjed på e-post fra GitHub.
-//    Bruker samme GITHUB_TOKEN og GITHUB_REPO som forslagene. Ingen navn eller e-post samles inn.
+// 1) «Noe galt?»: lagres i vår egen database (tabellen innsendt), bare synlig for eieren.
+//    Ingen navn, e-post, romkode eller IP-adresse lagres.
 // 2) Automatisk feilfangst (auto: 1, fra components/FeilFangst.astro): tekniske feil fra nettleseren lagres
 //    anonymt i feilloggen (feillogg-supabase.sql) – se dem på /no/feillogg. Lagres: melding, fil og linje,
 //    side uten ?-delen, grov nettlesertype og byggversjon. Aldri IP-adresse, hele nettleserstrengen,
 //    navn, romkode eller innhold.
 import type { APIRoute } from 'astro';
 import { createHash } from 'node:crypto';
-import { GITHUB_REPO } from '../../config';
+import { lagreInnsendt } from '../../lib/forslag';
 import { json } from '../../lib/konto';
 import { rpc } from '../../lib/spilt';
 import { etterpaa } from '../../lib/etterpaa';
@@ -33,23 +33,9 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   if (naa - (siste.get(ip) || 0) < 30000) return json({ ok: false, error: 'Vent litt før du sender en ny.' }, 429);
   siste.set(ip, naa);
   const k = d.kontekst || {};
-  const linjer = [
-    tekst, '', '---',
-    `**Side:** ${rens(k.side, 200)}`,
-    k.rom ? `**Rom:** ${rens(k.rom, 10)} · **lek:** ${rens(k.lek, 40)} · **fase:** ${rens(k.fase, 40)} · **versjon:** ${rens(k.versjon, 12)}` : '',
-    k.vert !== undefined ? `**Er vert:** ${k.vert ? 'ja' : 'nei'} · **spillere:** ${rens(k.spillere, 4)}` : '',
-    `**Nettleser:** ${rens(request.headers.get('user-agent'), 200)}`,
-    `**Tid:** ${new Date().toISOString()}`,
-  ].filter((x, i) => x !== '' || i < 2);
-  const env: any = (typeof process !== 'undefined' && process.env) || {};
-  const token = env.GITHUB_TOKEN, repo = env.GITHUB_REPO || GITHUB_REPO;
-  if (!token || !repo) return json({ ok: false, error: 'Feilrapporter er ikke satt opp ennå.' }, 500);
-  const r = await fetch(`https://api.github.com/repos/${repo}/issues`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title: `Feil: ${tekst.slice(0, 60)}`, body: linjer.join('\n'), labels: ['feil'] }),
-  });
-  if (!r.ok) return json({ ok: false, error: `Fikk ikke sendt (${r.status}).` }, 502);
+  // Lagres hos oss, bare synlig for eieren. Romkoden og hele nettleserstrengen tas ikke med.
+  const kontekst = { side: rens(k.side, 200).split('?')[0], lek: rens(k.lek, 40), fase: rens(k.fase, 40), versjon: rens(k.versjon, 12), vert: k.vert === undefined ? null : !!k.vert, spillere: rens(k.spillere, 4), nettleser: nettleserNavn(request.headers.get('user-agent')) };
+  try { await lagreInnsendt('feil', { tekst, kontekst }); } catch { return json({ ok: false, error: 'Fikk ikke sendt. Prøv igjen om litt.' }, 502); }
   return json({ ok: true });
 };
 

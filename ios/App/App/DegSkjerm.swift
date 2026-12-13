@@ -1486,6 +1486,8 @@ private struct AdminForslagRad: Identifiable {
     let pl: String
     let utstyr: String
     let regler: String
+    /// «Noe galt?»-meldinger: hvor i appen det ble meldt (lek, fase, nettleser, versjon)
+    let hvor: [String]
     var id: Int { nr }
 
     init?(_ d: [String: Any]) {
@@ -1502,16 +1504,24 @@ private struct AdminForslagRad: Identifiable {
         pl = AdminRegn.tekst(d["pl"])
         utstyr = AdminRegn.tekst(d["utstyr"])
         regler = AdminRegn.tekst(d["regler"])
+        let k: [String: Any] = d["kontekst"] as? [String: Any] ?? [:]
+        var biter: [String] = []
+        for n in ["lek", "fase", "nettleser", "versjon"] {
+            let v: String = AdminRegn.tekst(k[n])
+            if !v.isEmpty { biter.append(v) }
+        }
+        hvor = biter
     }
 
     /// Filtrene på siden: nye, nye kort, nye leker, tatt med og avvist
     func passer(_ filter: String) -> Bool {
         switch filter {
-        case "ny": return status == "ny"
+        case "ny": return status == "ny" && type != "feil"
+        case "feil": return status == "ny" && type == "feil"
         case "kort": return status == "ny" && type == "kort"
         case "lek": return status == "ny" && type == "lek"
-        case "tatt": return status == "tatt"
-        default: return status == "avvist"
+        case "tatt": return status == "tatt" && type != "feil"
+        default: return status == "avvist" && type != "feil"
         }
     }
 }
@@ -1531,6 +1541,7 @@ private struct AdminForslag: View {
 
     private var filtre: [(id: String, navn: String)] {
         [(id: "ny", navn: T("Nye", "New")), (id: "kort", navn: T("Kort til leker", "Cards for games")), (id: "lek", navn: T("Nye leker", "New games")),
+         (id: "feil", navn: T("Noe galt?", "Something wrong?")),
          (id: "tatt", navn: T("Tatt med", "Accepted")), (id: "avvist", navn: T("Avvist", "Rejected"))]
     }
 
@@ -1559,7 +1570,7 @@ private struct AdminForslag: View {
         // Forslagene ligger foreløpig bare på nettsidens server (ikke hos romverten)
         let d: [String: Any] = await Konto.delt.api("api/admin/forslag", lang: engelsk ? "en" : "no", base: RomKlient.base)
         if let f = AdminRegn.feil(d, engelsk: engelsk) { alle = nil; feil = f; return }
-        alle = AdminRegn.liste(d["forslag"]).compactMap { AdminForslagRad($0) }
+        alle = (AdminRegn.liste(d["forslag"]) + AdminRegn.liste(d["meldt"])).compactMap { AdminForslagRad($0) }
     }
 
     private func antall(_ l: [AdminForslagRad], _ id: String) -> Int {
@@ -1607,7 +1618,7 @@ private struct AdminForslag: View {
 
     @ViewBuilder private func listen(_ vis: [AdminForslagRad]) -> some View {
         if vis.isEmpty {
-            AdminSmaa(filter == "ny" ? T("Ingen nye forslag akkurat nå.", "No new suggestions right now.") : T("Ingenting her ennå.", "Nothing here yet."))
+            AdminSmaa(filter == "ny" ? T("Ingen nye forslag akkurat nå.", "No new suggestions right now.") : filter == "feil" ? T("Ingen har meldt om noe galt.", "Nobody has reported anything wrong.") : T("Ingenting her ennå.", "Nothing here yet."))
         } else {
             ForEach(vis) { f in kort(f) }
         }
@@ -1620,6 +1631,8 @@ private struct AdminForslag: View {
             if f.type == "lek" {
                 AdminTittel(f.navn)
                 Text(f.regler).font(.archivo(15, vekt: 600)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+            } else if f.type == "feil" {
+                Text(f.tekst).font(.archivo(16, vekt: 700)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(f.tekst).font(.archivo(19, vekt: 800)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                     .padding(16)
@@ -1643,6 +1656,9 @@ private struct AdminForslag: View {
                 AdminMerke(tekst: T("Ny lek", "New game"), farge: Tema.rosa)
                 if !f.pl.isEmpty { AdminMerke(tekst: f.pl + T(" spillere", " players")) }
                 if !f.utstyr.isEmpty { AdminMerke(tekst: T("Trenger: ", "Needs: ") + f.utstyr) }
+            } else if f.type == "feil" {
+                AdminMerke(tekst: T("Noe galt?", "Something wrong?"), farge: Tema.gul)
+                ForEach(f.hvor, id: \.self) { h in AdminMerke(tekst: h) }
             } else {
                 AdminMerke(tekst: T("Kort til lek", "Card for a game"), farge: Tema.blaa)
                 if !f.lek.isEmpty { AdminMerke(tekst: f.lek) }
@@ -1661,7 +1677,10 @@ private struct AdminForslag: View {
 
     private func knapper(_ f: AdminForslagRad) -> some View {
         FlytLayout(spacing: 8) {
-            if f.status != "ny" {
+            if f.type == "feil" {
+                Button { send("ta-med", f.nr) } label: { AdminKnappTekst(tekst: T("Ordnet", "Sorted"), farge: Tema.mint, skygge: true) }
+                    .buttonStyle(.plain).accessibilityIdentifier("admin-ordnet-\(f.nr)")
+            } else if f.status != "ny" {
                 Button { send("angre", f.nr) } label: { AdminKnappTekst(tekst: T("Flytt tilbake til nye", "Move back to new")) }
                     .buttonStyle(.plain).accessibilityIdentifier("admin-angre-\(f.nr)")
             } else {
