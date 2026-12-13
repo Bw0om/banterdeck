@@ -1,10 +1,15 @@
 ---
 import Game from '../../../components/pages/Game.astro';
-import { gamesFor, egenSide } from '../../../lib/content';
+import Redirect from '../../../components/Redirect.astro';
+import { gamesFor, skjulteLeker, egenSide } from '../../../lib/content';
 export function getStaticPaths() {
-  // Leker med egen side (href) trenger ingen regelside – i appen likevel når siden lages på serveren (lib/content.ts)
-  return gamesFor('no').filter((g) => !egenSide(g, 'no')).map((game) => ({ params: { slug: game.slug }, props: { game } }));
+  // Leker med egen side (href) trenger ingen regelside – i appen likevel når siden lages på serveren (lib/content.ts).
+  // Leker som ikke er sluppet, sender videre til lekeoversikten, så gamle lenker ikke dør.
+  return [
+    ...gamesFor('no').filter((g) => !egenSide(g, 'no')).map((game) => ({ params: { slug: game.slug }, props: { game } })),
+    ...skjulteLeker('no').map((game) => ({ params: { slug: game.slug }, props: { game: null } })),
+  ];
 }
 const { game } = Astro.props;
 ---
-<Game game={game} lang="no" />
+{game ? <Game game={game} lang="no" /> : <Redirect to="/no/drinking-games" />}

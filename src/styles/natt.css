@@ -754,6 +754,8 @@ input,textarea{caret-color:var(--gold)}
 
 /* Ikoner i knapper, filterbrikker og merker står på linje med teksten */
 .lk-chips button{display:inline-flex;align-items:center;gap:7px}
+/* En seksjon uten leker (og filteret til den) vises ikke */
+.lk-seksjon[data-tom],.lk-chips button[data-tom]{display:none!important}
 .lk-chips button .icon,.btn .icon{flex:none}
 .lk-pl{display:inline-flex;align-items:center;gap:4px}
 .lk-meta i{display:inline-flex;align-items:center;gap:4px}

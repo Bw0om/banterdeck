@@ -1,5 +1,7 @@
 import raw from '../data/content.json';
 import type { Lang } from './i18n';
+import { REGLER_MED } from './godkjente';
+import { romLenkeGodkjent } from './romlenke';
 
 export const sections: any[] = raw as any[];
 
@@ -52,9 +54,15 @@ export const games: any[] = spill.groups.flatMap((g: any) =>
   // slug i dataene vinner: da kan en lek få nytt navn uten at adressen (og lenkene til den) endres
   g.items.map((it: any) => ({ ...it, slug: it.slug || slugify(t(it.name)), group: g }))
 );
+/** Er leken med? Romlekene som er sluppet, og regelsidene i REGLER_MED (lib/godkjente.ts). */
+export function lekMed(slug: string): boolean { return romLenkeGodkjent(slug) || REGLER_MED.includes(slug); }
 /** Lekene som vises på dette språket (noen finnes bare på norsk). */
 export function gamesFor(lang: Lang = 'no'): any[] {
-  return games.filter((x) => visible(x, lang) && visible(x.group, lang));
+  return games.filter((x) => lekMed(x.slug) && visible(x, lang) && visible(x.group, lang));
+}
+/** Lekene som finnes i dataene, men ikke vises ennå: adressene deres sendes til lekeoversikten. */
+export function skjulteLeker(lang: Lang = 'no'): any[] {
+  return games.filter((x) => !lekMed(x.slug) && visible(x, lang) && visible(x.group, lang));
 }
 /** Egen side for en lek på dette språket, hvis den har det. href kan være felles eller per språk. */
 export function hrefFor(x: any, lang: Lang = 'no'): string {
@@ -93,3 +101,5 @@ import situationsRaw from '../data/situations.json';
 export const situationThemes: any[] = situationsRaw as any[];
 export const allSituations: any[] = situationThemes.flatMap((th: any) => th.items.map((x: any) => ({ ...x, theme: th })));
 
+/** Veiledningene («leker til vors» osv.) vises bare når minst tre av lekene i dem er med. */
+export function guideMed(g: any): boolean { return (g.valg || []).filter((v: any) => lekMed(v[0])).length >= 3; }

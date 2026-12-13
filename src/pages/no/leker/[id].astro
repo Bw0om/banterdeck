@@ -1,18 +1,20 @@
 ---
 import Base from '../../../layouts/Base.astro';
 import GUIDER from '../../../data/guider.json';
-import { gamesFor, gameHref, t } from '../../../lib/content';
+import { gamesFor, gameHref, guideMed, t } from '../../../lib/content';
+import Redirect from '../../../components/Redirect.astro';
 import { path } from '../../../lib/i18n';
 export function getStaticPaths() {
-  return Object.entries(GUIDER as any).map(([id, g]) => ({ params: { id }, props: { g } }));
+  return Object.entries(GUIDER as any).map(([id, g]) => ({ params: { id }, props: { g, med: guideMed(g) } }));
 }
-const { g } = Astro.props as { g: any };
+const { g, med } = Astro.props as { g: any; med: boolean };
 const alle = gamesFor('no');
-const valg = g.valg.map(([slug, hvorfor]: [string, string]) => {
+const valg = g.valg.filter(([slug]: [string, string]) => alle.some((x: any) => x.slug === slug)).map(([slug, hvorfor]: [string, string]) => {
   const spill = alle.find((x: any) => x.slug === slug);
   return { spill, hvorfor, href: gameHref(spill, (p) => path('no', p), 'no') };
 });
 ---
+{!med ? <Redirect to="/no/drinking-games" /> :
 <Base title={g.tittel} description={g.lead} lang="no" gate={true}>
   <p class="crumb"><a href="/no/">Forside</a> › <a href="/no/drinking-games">Drikkeleker</a> › {g.tittel}</p>
   <h1>{g.tittel}</h1>
@@ -33,6 +35,6 @@ const valg = g.valg.map(([slug, hvorfor]: [string, string]) => {
 
   <p class="small">Drikking er alltid valgfritt – lekene funker like godt med brus.</p>
   <p class="gactions">
-    <a class="btn gold" href="/no/drinking-games">Alle 51 lekene</a>
+    <a class="btn gold" href="/no/drinking-games">Alle {alle.length} lekene</a>
   </p>
-</Base>
+</Base>}

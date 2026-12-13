@@ -1,7 +1,7 @@
 // llms.txt: en ryddig oversikt over nettsiden for AI-søk og språkmodeller (se llmstxt.org).
 // Lages fra de samme dataene som sidene, så den er alltid oppdatert når leker kommer til eller forsvinner.
 import type { APIRoute } from 'astro';
-import { sections, gamesFor, gameHref, t, trules } from '../lib/content';
+import { sections, gamesFor, gameHref, guideMed, t, trules } from '../lib/content';
 import { path } from '../lib/i18n';
 import GUIDER from '../data/guider.json';
 
@@ -30,7 +30,7 @@ export const GET: APIRoute = () => {
   ut.push('');
   ut.push('## Guider');
   ut.push('');
-  for (const [id, g] of Object.entries(GUIDER as any)) ut.push(`- [${(g as any).tittel}](${url('/no/leker/' + id)}): ${(g as any).lead}`);
+  for (const [id, g] of Object.entries(GUIDER as any).filter(([, g]) => guideMed(g))) ut.push(`- [${(g as any).tittel}](${url('/no/leker/' + id)}): ${(g as any).lead}`);
   ut.push('');
   for (const gruppe of (spill?.groups || [])) {
     const iGruppe = leker.filter((x: any) => x.group === gruppe);

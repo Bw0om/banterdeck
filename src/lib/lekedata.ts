@@ -4,6 +4,7 @@ import DECKS from '../data/decks.json';
 import { PLUSS_SLUGS } from './plussleker';
 import { romLenke, romLenkeGodkjent, ROMLEK } from './romlenke';
 import { niva, provIAppen, HOOK, spillere } from './niva';
+import { BARE_REGLER } from './godkjente';
 import { spill, gamesFor, gameHref, langGroups, t, trules } from './content';
 import { ui, path, type Lang } from './i18n';
 
@@ -90,7 +91,7 @@ export function lekeliste(lang: Lang) {
   const leker = synlige.map((g: any) => {
     const [min, maks] = spillere(g.pl);
     const utstyr = t(g.gear, lang), gn = gruppeNavn[g.group.id] || '';
-    return { g, slug: g.slug as string, navn: t(g.name, lang), niva: niva(g.slug), href: gameHref(g, (p) => path(lang, p), lang),
+    return { g, slug: g.slug as string, navn: t(g.name, lang), niva: BARE_REGLER.includes(g.slug) ? 'regler' as const : niva(g.slug), href: gameHref(g, (p) => path(lang, p), lang),
       om: HOOK[g.slug] ? HOOK[g.slug][no ? 0 : 1] : kort(g), utstyr, pl: g.pl as string, min, maks, gruppe: g.group.id as string,
       gruppeNavn: gn, pluss: PL.has(g.slug), q: `${t(g.name, 'no')} ${t(g.name, 'en')} ${utstyr} ${gn}`.toLowerCase() };
   });
