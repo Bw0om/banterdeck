@@ -16,7 +16,7 @@ export const GET: APIRoute = () => {
   const ut: string[] = [];
   ut.push('# mittvors');
   ut.push('');
-  ut.push(`> Norsk nettside med regler for ${leker.length} drikkeleker og festleker, leker dere spiller sammen fra hver sin telefon (med visning på TV-en), en ukentlig nyhetsquiz og en ordbok med slengord og uttrykk. Alle drikkelekene har en alkoholfri modus.`);
+  ut.push(`> Norsk nettside med regler for ${leker.length} drikkeleker og festleker, leker dere spiller sammen fra hver sin telefon (med visning på TV-en) og en ukentlig nyhetsquiz. Alle drikkelekene har en alkoholfri modus.`);
   ut.push('');
   ut.push('mittvors er på norsk (/no/…) og engelsk (uten /no). Lekene er for voksne (18+). Drikk med vett.');
   ut.push('');

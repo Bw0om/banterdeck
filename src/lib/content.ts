@@ -22,12 +22,6 @@ export function itemsOf(g: any, lang: Lang = 'no'): any[] {
   return (g.items || []).filter((it: any) => visible(it, lang));
 }
 
-/** Ordboka – egen toppnivå-seksjon. */
-export const dictSection = sections.find((s) => s.id === 'ordbok');
-export function dictItemsFor(lang: Lang = 'no'): any[] {
-  return langGroups(dictSection, lang).flatMap((g: any) => itemsOf(g, lang));
-}
-export const dictItems: any[] = dictSection.groups.flatMap((g: any) => g.items);
 export const spill = sections.find((s) => s.id === 'spill');
 
 /** Tekst fra {no,sv,en}-objekter eller rene strenger, med norsk som reserve. */
@@ -89,7 +83,6 @@ export function countSection(s: any, lang: Lang = 'no'): number {
 
 export function totalsFor(lang: Lang = 'no') {
   return {
-    words: countSection(dictSection, lang),
     games: gamesFor(lang).length,
   };
 }
@@ -100,24 +93,3 @@ import situationsRaw from '../data/situations.json';
 export const situationThemes: any[] = situationsRaw as any[];
 export const allSituations: any[] = situationThemes.flatMap((th: any) => th.items.map((x: any) => ({ ...x, theme: th })));
 
-/** Stabil anker-id for en ordbokoppføring. */
-export function dictAnchor(word: string): string {
-  return 'd-' + slugify(word);
-}
-/* ---------------- Ordboka delt i to: Ord og Uttrykk ---------------- */
-export const DICT_VIEWS: Record<string, { grupper: string[]; sti: string }> = {
-  ord: { grupper: ['ord', 'gamle'], sti: '/ord' },
-  uttrykk: { grupper: ['uttrykk', 'ordtak'], sti: '/uttrykk' },
-};
-/** Gruppene som hører til én av de to visningene. */
-export function dictGroups(view: string, lang: Lang = 'no'): any[] {
-  const v = DICT_VIEWS[view];
-  return langGroups(dictSection, lang).filter((g: any) => v.grupper.includes(g.id));
-}
-export function dictCount(view: string, lang: Lang = 'no'): number {
-  return dictGroups(view, lang).reduce((n, g) => n + itemsOf(g, lang).length, 0);
-}
-/** Hvilken av sidene en oppføring hører hjemme på. */
-export function dictViewOf(groupId: string): string {
-  return DICT_VIEWS.uttrykk.grupper.includes(groupId) ? 'uttrykk' : 'ord';
-}

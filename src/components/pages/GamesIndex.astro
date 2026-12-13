@@ -4,7 +4,6 @@
 import Base from '../../layouts/Base.astro';
 import AdSlot from '../AdSlot.astro';
 import Icon from '../Icon.astro';
-import PopulaertNaa from '../PopulaertNaa.astro';
 import { ui, path, type Lang } from '../../lib/i18n';
 import { lekebilde } from '../../lib/illustrasjon';
 import { lekeliste, lekerTekst } from '../../lib/lekedata';
@@ -62,7 +61,6 @@ const romSti = no ? '/no/rom' : '/room';
     </div>
   </section>
 
-  <PopulaertNaa lang={lang} />
   <AdSlot />
 
   <section class="lk-seksjon" data-seksjon="app">

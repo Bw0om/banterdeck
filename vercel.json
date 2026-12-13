@@ -1036,6 +1036,46 @@
       ],
       "destination": "https://mittvors.no/:sti+",
       "permanent": true
+    },
+    {
+      "source": "/no/ord",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/ord/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/uttrykk",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/uttrykk/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/dictionary",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/dictionary/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/dictionary",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/dictionary/",
+      "destination": "/en",
+      "permanent": true
     }
   ],
   "headers": [
