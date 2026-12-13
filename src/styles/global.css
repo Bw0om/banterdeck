@@ -1967,7 +1967,6 @@ button,a,[role=button]{touch-action:manipulation}
 .rom-skjerm-pin{font-size:1.25em;letter-spacing:.12em;color:var(--gold)}
 /* Makkere i Ring of Fire */
 .rof-makker-valg{margin:12px 0}
-.rof-makkere{text-align:center;font-weight:700;margin:10px 0}
 /* ---------- Forsiden: gjeng i heroen, meny-liste og Pluss-billetten ---------- */
 .h2-gjeng{display:flex;flex-direction:column;gap:8px;padding-top:14px;margin-top:2px;border-top:1.5px solid rgb(26 14 40 / .18)}
 .h2-gjeng-lenke{color:var(--ink2);font-weight:700;font-size:14.5px;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1.5px}
