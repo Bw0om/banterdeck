@@ -1,7 +1,7 @@
 // Ett rom: hente tilstanden (GET) eller gjøre noe i det (POST).
 // Telefonen identifiserer seg med spiller-id og pollett i egne felt, aldri i adressen.
 import type { APIRoute } from 'astro';
-import { kobleTv, hentRom, endreRom, visning, skjermVisning, skjermPinOk, handling, blimed, startSaldoFor, venteInn, finnVenter, finnSpiller, gyldigKode, rensNavn, lekelisteFor, varsle, loggRom, erPlussLek, rensLang, maalFor, maalEtter, loggTellinger, type Telling } from '../../../lib/rom';
+import { kobleTv, hentRom, endreRom, visning, skjermVisning, skjermPinOk, handling, blimed, startSaldoFor, venteInn, finnVenter, finnSpiller, gyldigKode, rensNavn, lekelisteFor, varsle, loggRom, erPlussLek, rensLang, maalFor, maalEtter, klientFra, loggTellinger, type Telling } from '../../../lib/rom';
 import { rpc } from '../../../lib/spilt';
 import { melding } from '../../../lib/rommelding';
 import { etterpaa } from '../../../lib/etterpaa';
@@ -167,7 +167,7 @@ export const POST: APIRoute = async ({ params, request }) => {
         if (!r.feil && d._bruker) { r.spiller.bruker = d._bruker; r.spiller.kvelder = d._kvelder || 0; r.spiller.laast = d._laast || []; }
         if (r.feil) return r;
         meg = r.spiller; ny = r.spiller;
-        tell = maalEtter(data, d, null);
+        tell = maalEtter(data, d, null, klientFra(request));
         return { ok: true };
       }
       meg = finnSpiller(data, String(d.id || ''), String(d.pollett || ''));

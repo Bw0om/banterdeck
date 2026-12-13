@@ -1,6 +1,6 @@
 // Lager et nytt rom. Svarer med koden og en hemmelig pollett som bare denne telefonen får.
 import type { APIRoute } from 'astro';
-import { lagRom, endreRom, rensNavn, lekelisteFor, loggRom, rensLang } from '../../../lib/rom';
+import { lagRom, endreRom, rensNavn, lekelisteFor, loggRom, rensLang, klientFra } from '../../../lib/rom';
 import { rpc } from '../../../lib/spilt';
 import { innloggetBruker, laastFor, erTester } from '../../../lib/konto';
 import { rensPynt } from '../../../lib/pynt.js';
@@ -39,6 +39,7 @@ export const POST: APIRoute = async ({ request }) => {
       } catch { /* rommet virker uten */ }
     }
     await loggRom('lag', 'rom');
+    await loggRom('klient', klientFra(request));   // verten telles også som app eller nettside
     return json({ kode, id: spiller.id, pollett: spiller.pollett, lang, leker: lekelisteFor(lang, tester) });
   } catch (e) {
     console.warn('Rom kunne ikke lages:', (e as Error).message);
