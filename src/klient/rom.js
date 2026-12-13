@@ -5285,42 +5285,46 @@ export function startRom(LEKNAVN, LANG) {
       if (p.id !== fra && p.navn && p.navn.length >= 3 && t.indexOf(p.navn.toLowerCase()) !== -1) setTimeout(function () { st.reaksjon(p.id, '✨', 'vink'); }, 600);
     });
   }
-  /** Praten: meldingene i rommet og ett felt å skrive i. Hver melding står også som boble over figuren, hos alle. */
+  /** Si noe: det du skriver står som boble over figuren din, hos alle */
   function siArk() {
     if (harSkall()) {
       window.__mvStua = { si: function (t) { t = String(t || '').trim(); if (t) gjorAlltid({ handling: 'si', tekst: t.slice(0, 140) }); } };
       try { document.dispatchEvent(new CustomEvent('mv-si', { detail: { tittel: T('Si noe', 'Say something'), tekst: T('Står over figuren din i stua i 20 sekunder – hos alle. Prøv «skål» eller navnet på noen.', 'Stays above your figure for 20 seconds – for everyone. Try “cheers” or someone’s name.'), plass: T('Maks 40 tegn …', 'Max 40 characters …'), send: T('Send', 'Send'), avbryt: T('Avbryt', 'Cancel') } })); } catch (x) {}
       return;
     }
-    lukkArk();
-    var m = lagArk('si-ark', T('Praten', 'Chat')), kropp = m.querySelector('.ark-kropp'), vist = '';
-    kropp.innerHTML = '<div class="prat-liste" id="pratListe" aria-live="polite"></div>' +
-      '<form class="si-skjema" id="siSkjema"><input id="siInput" maxlength="140" autocomplete="off" enterkeyhint="send" placeholder="' + T('Skriv til de andre …', 'Write to the others …') + '">' +
-      '<button class="btn gold" type="submit">' + T('Send', 'Send') + '</button></form>' +
-      '<p class="small">' + T('Alle i festen ser det du skriver, og det står over figuren din en liten stund. Hatefulle ord vises ikke – og koster en slurk.', 'Everyone at the party sees what you write, and it shows above your figure for a moment. Hateful words are hidden – and cost a sip.') + '</p>';
-    function fyll() {
-      var l = tilstand.prat || [], nokkel = l.length ? l[l.length - 1].nr + ':' + l.length : '';
-      if (l.length) pratLest = l[l.length - 1].nr;
-      if (nokkel === vist) return; vist = nokkel;
-      var el = kropp.querySelector('#pratListe');
-      el.innerHTML = l.length ? l.map(function (p) {
-        return '<p class="prat-m' + (p.fra === tilstand.meg ? ' meg' : '') + '"><b>' + esc(p.navn) + '</b>' + esc(p.t) + '</p>';
-      }).join('') : '<p class="small prat-tom">' + T('Ingen har skrevet noe ennå.', 'Nobody has written anything yet.') + '</p>';
-      el.scrollTop = el.scrollHeight;
-    }
-    kropp.querySelector('#siSkjema').addEventListener('submit', function (e) {
-      e.preventDefault(); var i = kropp.querySelector('#siInput'), t = i.value.trim(); if (!t) return;
-      i.value = ''; gjorAlltid({ handling: 'si', tekst: t });
-    });
-    aapentArk = { el: m, oppdater: fyll };
-    fyll();
-    setTimeout(function () { var i = kropp.querySelector('#siInput'); if (i) i.focus(); }, 50);
+    // Nettsiden: du skriver i rommet. Står ikke leiligheten på skjermen (under en lek på mobil), åpnes den først.
+    if (!leilVises()) stuaArk();
+    skrivIRommet();
   }
-  /* Praten: meldinger du ikke har lest (de som kom etter at du kom inn), som et tall på 💬-knappen */
+  /** Skriv i rommet: et felt under leiligheten, og det du skriver står i bobla over figuren din mens du skriver */
+  function skrivIRommet() {
+    if (!leilEl || !leil || !meg) return;
+    var f = leilEl.querySelector('.leil-skriv');
+    if (f) { f.querySelector('input').focus(); return; }
+    var tips = leilEl.querySelector('.rom-stua-tips'), ferdig = false;
+    f = document.createElement('form'); f.className = 'si-skjema leil-skriv';
+    f.innerHTML = '<input maxlength="80" autocomplete="off" enterkeyhint="send" aria-label="' + T('Skriv i bobla di', 'Write in your bubble') + '" placeholder="' + T('Skriv i bobla di …', 'Write in your bubble …') + '">' +
+      '<button class="btn gold" type="submit">' + T('Send', 'Send') + '</button>';
+    leilEl.insertBefore(f, tips); tips.hidden = true;
+    var i = f.querySelector('input');
+    function slutt() { if (ferdig) return; ferdig = true; leil.skriv(null); f.remove(); tips.hidden = false; }
+    leil.skriv('');
+    i.addEventListener('input', function () { leil.skriv(i.value); });
+    i.addEventListener('keydown', function (e) { if (e.key === 'Escape') slutt(); });
+    // Feltet er forlatt (tastaturet lagt bort, eller du trykket et annet sted): da er du ferdig med å skrive
+    i.addEventListener('blur', function () { setTimeout(function () { if (!f.contains(document.activeElement)) slutt(); }, 200); });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); var t = i.value.trim(); slutt(); if (!t) return;
+      // Bobla di står der med en gang; de andre får den fra rommet
+      leil.si(meg.id, t, true); gjorAlltid({ handling: 'si', tekst: t });
+    });
+    i.focus();
+  }
+  /* Det som er sagt mens du ikke så leiligheten (under en lek på mobil), som et tall på 💬-knappen */
   var pratLest = -1;
   function pratUlest() {
     var l = tilstand.prat || [];
-    if (pratLest < 0) { pratLest = l.length ? l[l.length - 1].nr : 0; return ''; }
+    if (pratLest < 0 || leilVises()) { pratLest = l.length ? l[l.length - 1].nr : 0; return ''; }
     var n = l.filter(function (p) { return p.nr > pratLest && p.fra !== tilstand.meg; }).length;
     return n ? '<i class="prat-ulest" aria-label="' + n + T(' nye meldinger', ' new messages') + '">' + n + '</i>' : '';
   }
@@ -5338,7 +5342,7 @@ export function startRom(LEKNAVN, LANG) {
       document.body.appendChild(el);
       setTimeout(function () { el.remove(); }, 2600);
       // Figuren i stua gjør det samme – hos alle
-      if (r.t) { leilSi(r.fra, r.t); if (stua) stuaSnakk(stua, r.fra, r.t); el.remove(); return; }
+      if (r.t) { if (r.fra !== tilstand.meg || harSkall()) leilSi(r.fra, r.t); if (stua) stuaSnakk(stua, r.fra, r.t); el.remove(); return; }
       if (r.slurk) { if (stua) stua.straff(r.fra, T('Ikke sånt her 🍺', 'Not here 🍺')); if (r.fra === tilstand.meg) { spillLyd('womp'); toast(T('Sånt sier vi ikke her. Det kostet en slurk 🍺', 'We don’t say that here. That cost you a sip 🍺')); } return; }
       if (!r.til) leilSi(r.fra, r.e);
       if (stua && !r.til) stua.reaksjon(r.fra, r.e, r.b || null);
@@ -5357,7 +5361,7 @@ export function startRom(LEKNAVN, LANG) {
     }).join('') + '<span class="reak-ekstra">' + ['😍', '🤢', '🥴', '🙈', '🤘'].map(function (e) {
       return '<button type="button" data-g="reager" data-e="' + e + '" aria-label="Send ' + e + '">' + e + '</button>';
     }).join('') + '</span><button type="button" class="reak-mer" data-g="reak-mer" aria-expanded="' + reakMer + '" aria-label="' + T('Flere reaksjoner', 'More reactions') + '">' + (reakMer ? '↩' : '+') + '</button>' +
-      '<button type="button" class="prat-knapp" data-g="si-aapne" aria-label="' + T('Praten', 'Chat') + '">💬' + pratUlest() + '</button>' +
+      '<button type="button" class="prat-knapp" data-g="si-aapne" aria-label="' + T('Si noe', 'Say something') + '">💬' + pratUlest() + '</button>' +
       '<button type="button" data-g="lyd" aria-label="' + (lyd.paa ? T('Skru av lyd', 'Turn sound off') : T('Skru på lyd', 'Turn sound on')) + '" aria-pressed="' + lyd.paa + '">' + (lyd.paa ? '🔊' : '🔇') + '</button>' +
       (megS.gi ? '' : '<!-- ingen slurker å dele ut -->') + '<button type="button" class="reak-send" data-g="del-ut"' + (megS.gi ? '' : ' hidden') + ' aria-label="' + T('Del ut ', 'Hand out ') + (megS.gi || 0) + '">' + T('Del ut', 'Hand out') + ' <b>' + (megS.gi || 0) + '</b></button></div>';
   }
@@ -7381,7 +7385,7 @@ export function startRom(LEKNAVN, LANG) {
     }
     // Prat-knappen tegnes bare på nytt når tallet på uleste endrer seg (leiligheten selv står i ro)
     var pk = leilEl.querySelector('.prat-knapp'), ulest = pratUlest();
-    if (pk && (pk.dataset.u !== ulest || !pk.firstChild)) { pk.dataset.u = ulest; pk.innerHTML = '💬 ' + T('Praten', 'Chat') + ulest; }
+    if (pk && (pk.dataset.u !== ulest || !pk.firstChild)) { pk.dataset.u = ulest; pk.innerHTML = '💬 ' + T('Si noe', 'Say something') + ulest; }
     if (leilEl.parentNode !== plass) plass.appendChild(leilEl);
     leilEl.classList.toggle('kompakt', !!kompakt);
     var alle = (tilstand.spillere || []).map(function (p) { return pyntLokal && p.id === meg.id ? Object.assign({}, p, { pynt: pyntLokal }) : p; });

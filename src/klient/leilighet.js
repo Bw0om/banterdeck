@@ -81,6 +81,8 @@ export function lagLeilighet(vert, valg) {
     festSlutt: function () { if (!iFest) return; iFest = false; clearInterval(maalKlokke); kall('festSlutt', []); },
     /** Snakkeboble over en figur i festen */
     si: function (id, tekst, erMeg) { kall('festSi', [id, tekst, !!erMeg]); },
+    /** Det du holder på å skrive, står i bobla over figuren din (bare hos deg). null = ferdig eller avbrutt. */
+    skriv: function (tekst) { if (tekst == null) kall('skrivSlutt', []); else kall('skriv', [String(tekst)]); },
     /** Det som skjer i leken, vist på figurene (se APP.festHend) */
     hend: function (type, ider, tekst) { kall('festHend', [type, JSON.stringify(ider || []), tekst || '']); },
     /** Gjestens figur i startleiligheten (forsiden) */
