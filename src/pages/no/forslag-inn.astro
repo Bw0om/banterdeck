@@ -1,0 +1,103 @@
+---
+// Eierens innboks for forslag. Siden er tom til en innlogget admin-konto henter forslagene fra /api/admin/forslag.
+import Base from '../../layouts/Base.astro';
+import '../../styles/eier.css';
+---
+<Base title="Forslag" description="Det gjestene har sendt inn." lang="no" noindex={true}>
+  <div class="so" id="fi">
+    <div class="so-topp">
+      <div>
+        <h1>Forslag</h1>
+        <nav class="so-faner" aria-label="Eiersider">
+          <a href="/no/statistikk">Oversikt</a>
+          <a href="/no/salg">Salg og Vipps</a>
+          <a href="/no/forslag-inn" aria-current="page">Forslag</a>
+          <a href="/no/aksjer">Vorsbørsen</a>
+          <a href="/no/feillogg">Feillogg</a>
+        </nav>
+      </div>
+      <div class="so-teller" id="fiTeller"></div>
+    </div>
+    <div class="so-filter" id="fiFilter" hidden></div>
+    <div id="fiListe"><p class="small">Henter …</p></div>
+    <p id="fiMelding" class="small" role="status" aria-live="polite" style="margin:0"></p>
+    <p class="small" style="margin:0">«Ta med» flytter forslaget til lista over det som skal inn i lekene. Kortene kommer i leken ved neste oppdatering av nettsiden og appen.</p>
+  </div>
+
+  <script is:inline data-astro-rerun>
+  (function () {
+    var rot = document.getElementById('fi');
+    if (!rot || rot.dataset.bound) return; rot.dataset.bound = '1';
+    var K = window.BDKonto, alle = [], filter = 'ny', retter = 0;
+    function g(id) { return document.getElementById(id); }
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function si(t) { g('fiMelding').textContent = t || ''; }
+    function nar(s) {
+      var d = new Date(s); if (isNaN(d)) return '';
+      var dogn = Math.floor((Date.now() - d.getTime()) / 86400000);
+      return dogn < 1 ? 'i dag' : dogn === 1 ? 'i går' : dogn < 14 ? 'for ' + dogn + ' dager siden' : d.toLocaleDateString('nb-NO');
+    }
+    var FILTRE = [
+      ['ny', 'Nye', function (f) { return f.status === 'ny'; }],
+      ['kort', 'Kort til leker', function (f) { return f.status === 'ny' && f.type === 'kort'; }],
+      ['lek', 'Nye leker', function (f) { return f.status === 'ny' && f.type === 'lek'; }],
+      ['tatt', 'Tatt med', function (f) { return f.status === 'tatt'; }],
+      ['avvist', 'Avvist', function (f) { return f.status === 'avvist'; }]
+    ];
+    function antall(id) { var x = FILTRE.filter(function (f) { return f[0] === id; })[0]; return alle.filter(x[2]).length; }
+    function knapper(f) {
+      if (f.status !== 'ny') return '<button type="button" class="so-kn" data-h="angre" data-nr="' + f.nr + '">Flytt tilbake til nye</button>';
+      if (retter === f.nr) return '<button type="button" class="so-kn" data-h="avbryt" data-nr="' + f.nr + '">Avbryt</button><button type="button" class="so-kn gul" data-h="lagre" data-nr="' + f.nr + '">Lagre teksten</button>';
+      return '<button type="button" class="so-kn" data-h="avvis" data-nr="' + f.nr + '">Avvis</button>' +
+        (f.type === 'kort' ? '<button type="button" class="so-kn" data-h="rett" data-nr="' + f.nr + '">Rett på teksten</button>' : '') +
+        '<button type="button" class="so-kn mint" data-h="ta-med" data-nr="' + f.nr + '">Ta med</button>';
+    }
+    function kort(f) {
+      var bunn = '<div class="so-bunn"><span style="font-size:15px">' + (f.fra ? 'Fra <b>' + esc(f.fra) + '</b>' : 'Uten navn') + '</span><div>' + knapper(f) + '</div></div>';
+      if (f.type === 'lek') return '<article class="so-k"><div class="so-hode"><div class="so-merker"><span class="so-merke" style="background:#FF9CC2">Ny lek</span>' +
+        (f.pl ? '<span class="so-merke">' + esc(f.pl) + ' spillere</span>' : '') + (f.utstyr ? '<span class="so-merke">Trenger: ' + esc(f.utstyr) + '</span>' : '') + '</div><span style="font-size:14px">' + esc(nar(f.nar)) + '</span></div>' +
+        '<h2>' + esc(f.navn) + '</h2><p class="so-regler">' + esc(f.regler) + '</p>' + bunn + '</article>';
+      return '<article class="so-k"><div class="so-hode"><div class="so-merker"><span class="so-merke" style="background:#7CC6FE">Kort til lek</span>' +
+        (f.lek ? '<span class="so-merke">' + esc(f.lek) + '</span>' : '') + '</div><span style="font-size:14px">' + esc(nar(f.nar)) + '</span></div>' +
+        '<div class="so-kort">' + (retter === f.nr ? '<textarea id="fiTekst" maxlength="300" aria-label="Teksten på kortet">' + esc(f.tekst) + '</textarea>' : esc(f.tekst)) + '</div>' + bunn + '</article>';
+    }
+    function tegn() {
+      g('fiTeller').innerHTML = '<div style="background:#FFD23F"><b>' + antall('ny') + '</b><span>nye</span></div><div style="background:#63E2A8"><b>' + antall('tatt') + '</b><span>tatt med</span></div><div><b>' + antall('avvist') + '</b><span>avvist</span></div>';
+      g('fiFilter').hidden = false;
+      g('fiFilter').innerHTML = FILTRE.map(function (f) { return '<button type="button" data-f="' + f[0] + '" aria-pressed="' + (f[0] === filter) + '">' + f[1] + ' · ' + antall(f[0]) + '</button>'; }).join('');
+      var vis = alle.filter(FILTRE.filter(function (f) { return f[0] === filter; })[0][2]);
+      g('fiListe').innerHTML = vis.length ? '<div class="so-forslag">' + vis.map(kort).join('') + '</div>' : '<p class="small">' + (filter === 'ny' ? 'Ingen nye forslag akkurat nå.' : 'Ingenting her ennå.') + '</p>';
+      var ta = g('fiTekst'); if (ta) ta.focus();
+    }
+    function hent() {
+      K.api('/api/admin/forslag').then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          if (!r.ok) { g('fiListe').innerHTML = r.status === 401 || r.status === 403 ? '<p>Logg inn på <a href="/no/account">Profil</a> med admin-kontoen for å se forslagene.</p>' : '<p class="rom-feil">' + esc(d.melding || 'Fikk ikke hentet forslagene.') + '</p>'; return; }
+          alle = d.forslag || []; tegn();
+        });
+      }).catch(function () { g('fiListe').innerHTML = '<p class="rom-feil">Fikk ikke kontakt. Prøv igjen.</p>'; });
+    }
+    function send(kropp, knapp) {
+      knapp.disabled = true; si('');
+      K.api('/api/admin/forslag', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(kropp) }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          if (!r.ok || !d.forslag) { knapp.disabled = false; return si(d.melding || 'Det gikk ikke. Prøv igjen.'); }
+          alle = alle.map(function (f) { return f.nr === d.forslag.nr ? d.forslag : f; });
+          retter = 0; tegn();
+        });
+      }).catch(function () { knapp.disabled = false; si('Fikk ikke kontakt. Prøv igjen.'); });
+    }
+    rot.addEventListener('click', function (e) {
+      var f = e.target.closest('[data-f]'), h = e.target.closest('[data-h]');
+      if (f) { filter = f.dataset.f; retter = 0; return tegn(); }
+      if (!h) return;
+      var nr = Number(h.dataset.nr), hva = h.dataset.h;
+      if (hva === 'rett') { retter = nr; return tegn(); }
+      if (hva === 'avbryt') { retter = 0; return tegn(); }
+      if (hva === 'lagre') return send({ handling: 'rett', nr: nr, tekst: g('fiTekst').value }, h);
+      send({ handling: hva, nr: nr }, h);
+    });
+    if (!K || !K.les()) g('fiListe').innerHTML = '<p>Logg inn på <a href="/no/account">Profil</a> med admin-kontoen for å se forslagene.</p>'; else hent();
+  })();
+  </script>
+</Base>

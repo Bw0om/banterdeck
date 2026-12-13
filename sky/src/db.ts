@@ -759,7 +759,7 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
         FROM spilt WHERE dag > ? GROUP BY type, ref) WHERE nr <= ? ORDER BY type, antall DESC`).bind(fra, tak).all<any>()).results;
   },
   async statistikk(db, a) {
-    const dager = Number(a.p_dager) || 30, fra = om(-dager * DOGN).slice(0, 10), fraTid = om(-dager * DOGN), t = naa();
+    const dager = Number(a.p_dager) || 30, fra = om(-dager * DOGN).slice(0, 10), fraTid = om(-dager * DOGN), forFra = om(-2 * dager * DOGN).slice(0, 10), t = naa();
     const alle = async (sql: string, ...b: any[]) => (await db.prepare(sql).bind(...b).all<any>()).results;
     const tall = async (sql: string, ...b: any[]) => Number(((await db.prepare(sql).bind(...b).first<any>()) || {}).n || 0);
     return {
@@ -776,6 +776,12 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
       plussGratis: await tall('SELECT count(*) AS n FROM pluss WHERE gratis_brukt = 1'),
       salg: await tall("SELECT count(*) AS n FROM betalinger WHERE status = 'fullfort' AND fullfort > ?", fraTid),
       salgKr: (await tall("SELECT coalesce(sum(belop_ore), 0) AS n FROM betalinger WHERE status = 'fullfort' AND fullfort > ?", fraTid)) / 100,
+      // Perioden rett før, så siden kan vise om det går opp eller ned
+      forrige: {
+        rom: await tall("SELECT coalesce(sum(antall), 0) AS n FROM rom_logg WHERE hva = 'lag' AND dag > ? AND dag <= ?", forFra, fra),
+        apnet: await tall('SELECT coalesce(sum(antall), 0) AS n FROM spilt WHERE dag > ? AND dag <= ?', forFra, fra),
+      },
+      nyeKontoer: await tall('SELECT count(*) AS n FROM brukere WHERE laget > ?', fraTid),
     };
   },
 
