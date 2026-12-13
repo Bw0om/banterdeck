@@ -1,23 +1,18 @@
-// Innholdet som JSON – brukes av søk og terning i nettleseren.
-// Hver replikk får situasjonsnavnene på begge språk (_s), så søket treffer
-// «drar tidlig» selv om selve replikken ikke inneholder de ordene.
+// Søkeindeksen til søket i menyen (src/components/Tools.astro): lekene og ordboka, per språk.
 import type { APIRoute } from 'astro';
-import { sections, situationById } from '../lib/content';
+import { gamesFor, gameHref, dictSection, visible, langGroups, itemsOf, tdef, t } from '../lib/content';
+import { path, LANGS, type Lang } from '../lib/i18n';
 
-export const GET: APIRoute = () => {
-  const out = sections.map((s: any) => ({
-    ...s,
-    groups: s.groups.map((g: any) => ({
-      ...g,
-      items: g.items.map((it: any) => {
-        if (!it.sit) return it;
-        const names = it.sit.map(situationById).filter(Boolean)
-          .map((x: any) => `${x.title.no} ${x.title.en}`).join(' ');
-        return { ...it, _s: names };
-      }),
-    })),
+function indeks(lang: Lang) {
+  const leker = gamesFor(lang).map((x: any) => ({
+    kind: 'game', name: t(x.name, lang), cat: t(x.group.title, lang), href: gameHref(x, (p) => path(lang, p), lang),
   }));
-  return new Response(JSON.stringify(out), {
+  const ord = !visible(dictSection, lang) ? [] : langGroups(dictSection, lang).flatMap((g: any) =>
+    itemsOf(g, lang).map((it: any) => ({ kind: 'dict', word: it.word, def: tdef(it, lang), cat: t(g.title, lang) })));
+  return [...leker, ...ord];
+}
+
+export const GET: APIRoute = () =>
+  new Response(JSON.stringify(Object.fromEntries(LANGS.map((l) => [l, indeks(l)]))), {
     headers: { 'Content-Type': 'application/json; charset=utf-8' },
   });
-};

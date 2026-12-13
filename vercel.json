@@ -89,6 +89,856 @@
       "permanent": true
     },
     {
+      "source": "/no/finn-lek/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/find-a-game/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/favourites/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/favourites/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/kveld/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/plan/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/someone-arrives",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/someone-arrives/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/someone-arrives",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/someone-arrives/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/someone-is-late",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/someone-is-late/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/someone-is-late",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/someone-is-late/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/someone-leaves-early",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/someone-leaves-early/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/someone-leaves-early",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/someone-leaves-early/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/you-leave",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/you-leave/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/you-leave",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/you-leave/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/long-time-no-see",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/long-time-no-see/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/long-time-no-see",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/long-time-no-see/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/toasts",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/toasts/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/toasts",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/toasts/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/about-drinking",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/about-drinking/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/about-drinking",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/about-drinking/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/pickup-lines",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/pickup-lines/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/pickup-lines",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/pickup-lines/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/loo-and-bar",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/loo-and-bar/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/loo-and-bar",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/loo-and-bar/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/winding-up",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/winding-up/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/winding-up",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/winding-up/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/commenting",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/commenting/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/commenting",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/commenting/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/rage-bait",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/rage-bait/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/rage-bait",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/rage-bait/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/insulted",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/insulted/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/insulted",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/insulted/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/joke-flops",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/joke-flops/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/joke-flops",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/joke-flops/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/questions",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/questions/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/questions",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/questions/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/losing-an-argument",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/losing-an-argument/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/losing-an-argument",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/losing-an-argument/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/favours",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/favours/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/favours",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/favours/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/someone-complains",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/someone-complains/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/someone-complains",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/someone-complains/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/tall-tales",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/tall-tales/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/tall-tales",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/tall-tales/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/stating-the-obvious",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/stating-the-obvious/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/stating-the-obvious",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/stating-the-obvious/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/office",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/office/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/office",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/office/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/everyday-deadpan",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/everyday-deadpan/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/everyday-deadpan",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/everyday-deadpan/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/something-goes-wrong",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/something-goes-wrong/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/something-goes-wrong",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/something-goes-wrong/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/meetings",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/meetings/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/meetings",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/meetings/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/tired-or-ill",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/tired-or-ill/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/tired-or-ill",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/tired-or-ill/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/heading-home",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/heading-home/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/heading-home",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/heading-home/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/someone-brags",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/someone-brags/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/someone-brags",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/someone-brags/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/offers",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/offers/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/offers",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/offers/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/wont-come-out",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/situations/wont-come-out/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/situations/wont-come-out",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/situations/wont-come-out/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/categories/fest",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/categories/fest/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/categories/fest",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/categories/fest/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/kategori/fest",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/kategori/fest/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/categories/jobb",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/categories/jobb/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/categories/jobb",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/categories/jobb/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/kategori/jobb",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/kategori/jobb/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/categories/gjeng",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/categories/gjeng/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/categories/gjeng",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/categories/gjeng/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/kategori/gjeng",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/kategori/gjeng/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/categories/overalt",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/categories/overalt/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/categories/overalt",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/categories/overalt/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/kategori/overalt",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/kategori/overalt/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/categories/fornemt",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/categories/fornemt/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/categories/fornemt",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/categories/fornemt/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/kategori/fornemt",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/kategori/fornemt/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/categories/sitater",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/categories/sitater/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/categories/sitater",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/categories/sitater/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/kategori/sitater",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/kategori/sitater/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/categories/fleksnes",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/no/categories/fleksnes/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/categories/fleksnes",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/categories/fleksnes/",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/kategori/fleksnes",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/kategori/fleksnes/",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/kategori/ordbok",
+      "destination": "/no/ord",
+      "permanent": true
+    },
+    {
+      "source": "/kategori/ordbok/",
+      "destination": "/no/ord",
+      "permanent": true
+    },
+    {
       "source": "/",
       "has": [
         {

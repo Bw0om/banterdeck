@@ -198,9 +198,9 @@ protocol KortLek {
 
 enum KortLeker {
     /// Lekene som leser rommet selv. Resten av kortlekene tegnes fortsatt av blokkene nettsiden sender.
-    static let alle: [KortLek.Type] = [KortFerdig.self, JegHarAldri.self, EntenEller.self, RyggMotRygg.self, NodtEllerSannhet.self, Kategorier.self, Latbekjennelsen.self, RingOfFire.self, VanligKort.self, UkjentAvsender.self, Skrona.self, Saueflokken.self, Muldvarpen.self, Lognhalsen.self, MestSannsynlig.self]
+    static let alle: [KortLek.Type] = [KortFerdig.self, JegHarAldri.self, EntenEller.self, RyggMotRygg.self, NodtEllerSannhet.self, Kategorier.self, Latbekjennelsen.self, RingOfFire.self, VanligKort.self, UkjentAvsender.self, Skrona.self, Saueflokken.self, Muldvarpen.self, Lognhalsen.self]
     /// Romtypene fellesskjermen tegner (`type` i rom.ts)
-    static let typer: [String] = ["kort", "hvemskrev", "bloff", "samme", "spion", "forraeder", "mest"]
+    static let typer: [String] = ["kort", "hvemskrev", "bloff", "samme", "spion", "forraeder"]
 
     static func finn(_ k: LekKontekst) -> (lek: KortLek.Type, blokker: [[String: Any]])? {
         for lek in alle { if let b = lek.blokker(k) { return (lek, b) } }

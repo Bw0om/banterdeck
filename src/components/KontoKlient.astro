@@ -191,35 +191,6 @@ const KEY = supabaseAnonKey();
     }
   };
 
-  /* ---------- kontodata: én rad i «decks» med replikkene ---------- */
-  var data = {
-    hent: function () {
-      if (erSky()) return api('/api/konto/data').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
-      return sb('/rest/v1/decks?select=data').then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (rows) { return rows ? ((rows[0] && rows[0].data) || {}) : null; }).catch(function () { return null; });
-    },
-    /** Slår sammen endringene med det som ligger der fra før, så feltene ikke overskriver hverandre. */
-    lagre: function (endring) {
-      // Én lagring av gangen, ellers kan to samtidige lagringer overskrive hverandre
-      var jobb = koe.then(function () { return lagreNaa(endring); });
-      koe = jobb.catch(function () {});
-      return jobb;
-    }
-  };
-  var koe = Promise.resolve();
-  function lagreNaa(endring) {
-      return bruker().then(function (u) {
-        if (!u) return false;
-        if (erSky()) return api('/api/konto/data', { method: 'POST', body: JSON.stringify(endring) }).then(function (r) { return r.ok; });
-        return data.hent().then(function (naa) {
-          if (naa === null) return false;
-          var ny = Object.assign({}, naa, endring);
-          return sb('/rest/v1/decks', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ user_id: u.id, data: ny }) })
-            .then(function (r) { return r.ok; });
-        });
-      }).catch(function () { return false; });
-  }
-
   window.BDKonto = {
     klar: Boolean(URL_ && KEY),
     cfg: { url: URL_, anon: KEY }, sky: SKY,
@@ -232,7 +203,7 @@ const KEY = supabaseAnonKey();
       brukerLagret = null; lagre(null); lagreBruker(null);
       try { localStorage.removeItem('mv_deg_husk'); } catch (e) {}
     },
-    sb: sb, api: api, bruker: bruker, stokker: stokker, data: data,
+    sb: sb, api: api, bruker: bruker, stokker: stokker,
     naarEndret: function (f) { lyttere.push(f); }
   };
 })();

@@ -2,7 +2,7 @@
 import Base from '../../layouts/Base.astro';
 import Icon from '../Icon.astro';
 import AdSlot from '../AdSlot.astro';
-import { dictGroups, itemsOf, tdef, t, dictAnchor, situationById } from '../../lib/content';
+import { dictGroups, itemsOf, tdef, t, dictAnchor } from '../../lib/content';
 import { ui, path, type Lang } from '../../lib/i18n';
 const { lang = 'en', view = 'ord' } = Astro.props as { lang?: Lang; view?: string };
 const L = ui(lang);
@@ -38,14 +38,6 @@ const groups = dictGroups(view, lang).map((g: any) => ({
             <p class="word">{it.word}</p>
             <p class="def">{tdef(it, lang)}</p>
             {it.note && <p class="note">{it.note}</p>}
-            {(it.sit || []).length > 0 && (
-              <p class="sittags">
-                <span class="fits">{L.fitsIn}</span>
-                {(it.sit || []).map(situationById).filter(Boolean).map((x: any) => (
-                  <a href={path(lang, `/situations/${x.id}`)}>{t(x.title, lang)}</a>
-                ))}
-              </p>
-            )}
           </article>
         ))}
       </div>

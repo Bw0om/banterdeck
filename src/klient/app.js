@@ -17,7 +17,7 @@ if (Capacitor.isNativePlatform() && !window.__mvApp) {
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('button, .btn, [role="button"]');
     if (!b || b.disabled) return;
-    const stor = b.matches('.btn.gold, .rom-stor-knapp, .reaksjon, .tool.dice');
+    const stor = b.matches('.btn.gold, .rom-stor-knapp, .reaksjon');
     Haptics.impact({ style: stor ? ImpactStyle.Medium : ImpactStyle.Light }).catch(() => {});
   }, true);
 

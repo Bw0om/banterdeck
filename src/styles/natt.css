@@ -68,7 +68,7 @@ p.lead{font-size:17.5px;color:var(--muted);font-style:normal}
 
 /* ---------- felt ---------- */
 input,select,textarea{font-family:var(--sans)}
-.field input,.field select,.field textarea,.searchhead input,.dictfilter input,.sitfilter input{border-width:2px;border-radius:14px;min-height:50px;font-size:17px}
+.field input,.field select,.field textarea,.searchhead input,.dictfilter input{border-width:2px;border-radius:14px;min-height:50px;font-size:17px}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold)!important;box-shadow:0 0 0 4px rgb(var(--volt-rgb) / .18)}
 
 /* ---------- klistremerker: små ting som skal synes ---------- */
@@ -145,7 +145,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold)!im
 .h2-uke b{font-size:21px;font-stretch:110%}
 .h2-meny b{font-stretch:106%;font-size:17.5px}
 .h2-ikon{background:var(--card2);border-radius:14px}
-.h2-today .today{font-size:clamp(23px,4.6vw,32px)}
+
 .h2-today-top{color:var(--gold-t);font-weight:700}
 
 /* Pluss-billetten: papir på nattlilla, perforert stubb */
@@ -247,7 +247,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold)!im
    nederst, og den store knappen står like over – der tommelen er.
    ===================================================================== */
 @media (max-width:899px){
-  html.i-spill .mobilebar,html.i-spill .mobilenav,html.i-spill .tabbar,html.i-spill .foot,html.i-spill .tool.dice,html.i-spill .installer{display:none!important}
+  html.i-spill .mobilebar,html.i-spill .mobilenav,html.i-spill .tabbar,html.i-spill .foot,html.i-spill .installer{display:none!important}
   html.i-spill .topbars{min-height:0}
   html.i-spill body{padding-bottom:calc(env(safe-area-inset-bottom) + 96px)}
   html.i-spill .main{padding-top:max(env(safe-area-inset-top),12px)}
@@ -361,7 +361,7 @@ html.hemmelig .hemmelig-merke{display:flex;align-items:center;justify-content:ce
 /* =====================================================================
    Andre gule flater fra før: nå papir eller nattlilla
    ===================================================================== */
-.sw-front{background:var(--paper);color:var(--ink2)}
+
 .boss-kort{background:var(--paper);color:var(--ink2);box-shadow:8px 8px 0 var(--accent)}
 .pk-kort{background:var(--card2);color:var(--ink);border:1px solid var(--border2)}
 .delt-smak li{background:var(--card2);color:var(--ink);border:1px solid var(--border2)}
@@ -745,7 +745,6 @@ html:not([data-theme="light"]) .gt-card{background:#F7EFE3}
 .h2-pluss-navn{font-family:var(--display);font-stretch:112%;font-weight:850;font-size:15px;color:var(--glo-dyp);letter-spacing:-.01em}
 @media (max-width:759px){.h2-pluss-navn{flex-basis:100%;margin-bottom:-6px}.h2-pluss-stubb{flex-wrap:wrap}}
 
-
 /* ---------- Pussing (okt 2026) ---------- */
 /* Nettleserflatene: rullefelt og skrivemerke i paletten, ikke grå standard */
 html{scrollbar-color:rgb(var(--ink-rgb) / .22) transparent}
@@ -782,8 +781,6 @@ h2.withicon{gap:10px}
 p:has(> .btn:only-child) + p.small{margin-top:12px}
 
 /* Sidemenyen: underpunktene (Fornemt sagt, Sitater …) står innrykket under teksten til punktet over, ikke løst i margen */
-.sidenav a.sub{padding-left:40px;font-size:14px;color:var(--faint);min-height:0;padding-top:7px;padding-bottom:7px}
-.sidenav a.sub[aria-current=page]{color:var(--ink)}@media (hover:hover) and (pointer:fine){.sidenav a.sub:hover{color:var(--ink)}}
 
 /* Knapperader som brytes på smal skjerm fyller hele linjen, i stedet for hakkete bredder */
 @media (max-width:640px){
@@ -809,7 +806,7 @@ html{-webkit-tap-highlight-color:transparent}
 
 /* Kontroller er ikke tekst: et langt trykk skal ikke markere knappeteksten eller åpne lenkemenyen.
    Innhold (replikker, regler, kvitteringer) forblir markerbart. */
-:is(button,.btn,[role=button],.tabbar a,.mobilenav a,.sidenav a,.lk-chips button,.alkfri-bryter,.pluss-pille,.tool,.langlink){
+:is(button,.btn,[role=button],.tabbar a,.mobilenav a,.sidenav a,.lk-chips button,.alkfri-bryter,.pluss-pille,.langlink){
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 
 /* Felt uten egen skriftstørrelse arver nettleserens 13px – under 16px zoomer iPhone inn på siden */
@@ -824,7 +821,7 @@ html{-webkit-tap-highlight-color:transparent}
 }
 
 /* Rulling i paneler og vinduer skal ikke dra med seg siden bak (eller utløse «dra for å oppdatere») */
-.overlay.search,.overlay.search .cards,.mb-panel,.rof-full,.rom-tavle-innhold,.del-ark-innhold,.kv-stokk ul,.side,.sw,
+.overlay.search,.overlay.search .cards,.mb-panel,.rof-full,.rom-tavle-innhold,.del-ark-innhold,.kv-stokk ul,.side,
 html[data-laast] .utvikling{overscroll-behavior:contain}
 /* Sidelengs rullerader: et sveip til enden skal ikke bli «tilbake» i nettleseren */
 .mobilenav,.lk-chips,.bs-faner,.gj-tabell-wrap,.salg-tabell-ramme{overscroll-behavior-x:contain}
@@ -856,10 +853,6 @@ html[data-laast] .utvikling{overscroll-behavior:contain}
 .pluss-status.pluss-feiring{animation:plussFeir 420ms var(--ease-out),plussKant 900ms ease-out}
 @keyframes plussFeir{from{transform:scale(.97)}}
 @keyframes plussKant{from{border-color:var(--gold);background:rgb(var(--volt-rgb) / .14)}}
-
-/* 4. Sveip replikker åpner seg i stedet for å dukke opp */
-.sw{transition:opacity 200ms var(--ease-out),transform 200ms var(--ease-out)}
-@starting-style{.sw{opacity:0;transform:scale(.98)}}
 
 /* 5. «Hopp til»-panelet faller ned fra knappen */
 @media (max-width:899px){

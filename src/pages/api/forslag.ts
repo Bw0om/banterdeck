@@ -29,7 +29,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   const ctx = String(d.ctx || '').trim().slice(0, 120);
   const kategori = String(d.kategori || '').trim().slice(0, 80);
   const navn = String(d.navn || '').trim().slice(0, 60);
-  if (line.length < 3 || line.length > 300) return json({ ok: false, error: 'Replikken må være 3–300 tegn' }, 400);
+  if (line.length < 3 || line.length > 300) return json({ ok: false, error: 'Kortet må være 3–300 tegn' }, 400);
 
   // process.env leses ved kjøring på Vercel; import.meta.env er reserve for lokal kjøring.
   const env: any = (typeof process !== 'undefined' && process.env) || {};
@@ -42,7 +42,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   const body = [
     `**Kategori:** ${kategori || 'ikke valgt'}`,
     ctx ? `**Kontekst:** ${ctx}` : '',
-    `**Replikk:** ${line}`,
+    `**Kort:** ${line}`,
     navn ? `**Fra:** ${navn}` : '',
     '',
     `<!-- ${meta} -->`,

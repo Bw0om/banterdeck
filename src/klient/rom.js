@@ -451,7 +451,6 @@ export function startRom(LEKNAVN, LANG) {
     var s = d && d.spill, m = d && d.meg; if (!s || !m) return '';
     if (s.ring && s.turId === m) return T('Din tur – trekk et kort!', 'Your turn – draw a card!');
     if (erMinTur(d)) return T('Din tur!', 'Your turn!');
-    if (s.type === 'mest' && s.fase === 'stem' && !s.minStemme) return T('Stem nå!', 'Vote now!');
     if (s.type === 'forraeder' && s.fase === 'stem' && s.aktiv !== m && !s.minStemme) return T('Stem nå!', 'Vote now!');
     return '';
   }
@@ -498,7 +497,7 @@ export function startRom(LEKNAVN, LANG) {
     if (varVenter && d.meg) { toast(T('Du er sluppet inn! 🎉', 'You’re in! 🎉')); spillLyd('tur'); }
     var naaTur = erMinTur(d); if (naaTur && !varMinTur && tilstand) spillLyd('tur'); varMinTur = naaTur;
     var fase = d.spill ? d.spill.type + ':' + (d.spill.fase || '') + ':' + (d.spill.i || 0) : '';
-    if (tilstand && d.spill && /nyhetsrunden:svar|quiz:svar|mest:resultat|forraeder:avslort|tosannheter:avslort/.test(fase) && fase !== sisteFase) spillLyd(d.spill.type === 'quiz' && d.spill.nyKonge ? 'fanfare' : 'svar');
+    if (tilstand && d.spill && /nyhetsrunden:svar|quiz:svar|forraeder:avslort|tosannheter:avslort/.test(fase) && fase !== sisteFase) spillLyd(d.spill.type === 'quiz' && d.spill.nyKonge ? 'fanfare' : 'svar');
     sisteFase = fase;
     if (d.versjon) versjon = d.versjon;
     // Lekelista sendes bare når telefonen ikke har den (første gang, eller nytt språk)
@@ -1512,7 +1511,7 @@ export function startRom(LEKNAVN, LANG) {
       '<p class="small">' + T('Storskjermen er ingen spiller: den ser aldri hemmelige roller eller hendene på børsen.', 'The big screen isn’t a player: it never sees secret roles or anyone’s hand on the Exchange.') + '</p></div>';
   }
   /** Hvor mange spillere lekene trenger (samme regler som serveren). */
-  var MIN_SPILLERE = { quiz: 2, gjettaret: 2, powerhour: 2, tjueen: 2, hvemskrev: 3, bloff: 3, samme: 3, spion: 3, pannekort: 3, forraeder: 3, gris: 3, president: 3, skal: 2, pyramiden: 2, bussruta: 2, tosannheter: 2, mest: 2, dealer: 2 };
+  var MIN_SPILLERE = { quiz: 2, gjettaret: 2, powerhour: 2, tjueen: 2, hvemskrev: 3, bloff: 3, samme: 3, spion: 3, pannekort: 3, forraeder: 3, gris: 3, president: 3, skal: 2, pyramiden: 2, bussruta: 2, tosannheter: 2, dealer: 2 };
   function forFa(l) { var min = MIN_SPILLERE[l.id] || MIN_SPILLERE[l.type] || 0; return min && tilstand.spillere.length < min ? min : 0; }
   /** Tre leker som er lette å starte med – ut fra hvor mange dere er. */
   function anbefalteLeker() {
@@ -1535,7 +1534,6 @@ export function startRom(LEKNAVN, LANG) {
     spionGammel: [['Hold kortet for å se stedet. Én av dere er muldvarpen og vet det ikke.', 'Hold your card to see the location. One of you is the mole and doesn’t know it.'], ['Den som har tur, spør noen og trykker på hodet deres – så har den personen tur.', 'Whoever’s turn it is asks someone and taps their head – then it’s their turn.'], ['Tror du at du vet hvem det er? Si det høyt – verten snur kortet. Feil: de som pekte drikker 2. Tatt: muldvarpen drikker 3.', 'Think you know? Say it out loud – the host flips the card. Wrong: those who called it drink 2. Caught: the mole drinks 3.']],
     pannekort: [['Skriv en person, figur eller ting på lappen til den du har fått.', 'Write a person, character or thing on the note for the person you got.'], ['Alle ser lappene til de andre – bare ikke sin egen. Still ja/nei-spørsmål på omgang.', 'Everyone sees the other notes – just not their own. Take turns asking yes/no questions.'], ['Trykk «Gjettet!» når noen klarer det. Først ut deler ut 2, sistemann drikker 3.', 'Tap “Got it!” when someone gets it. First out hands out 2, the last one drinks 3.']],
     skal: [['Glasset bobler – vent til det står SKÅL! Trykk hvor som helst så fort du kan.', 'The glass fizzes – wait until it says CHEERS! Tap anywhere as fast as you can.'], ['Treigest drikker 1. Trykker du for tidlig, drikker du 2.', 'Slowest drinks 1. Tap too early and you drink 2.'], ['Fem skåler i en sprint – neste kommer av seg selv. Raskest samlet vinner.', 'Five cheers in a sprint – the next comes by itself. Fastest total wins.']],
-    mest: [['Ett «Hvem er mest sannsynlig …»-kort om gangen.', 'One “Who’s most likely …” card at a time.'], ['Trykk på hodet til den det passer best på. Ingen ser hva du stemte.', 'Tap the head of whoever it fits best. Nobody sees your vote.'], ['Hver stemme er én slurk.', 'Every vote is one sip.']],
     forraeder: [['Den som har tur, holder på kortet for å se om hen skal lyve eller si sannheten – og fullfører setningen høyt.', 'Whoever’s turn it is holds the card to see whether to lie or tell the truth – and finishes the sentence out loud.'], ['Grill hen med oppfølgingsspørsmål. Så stemmer resten: sant eller løgn?', 'Grill them with follow-up questions. Then everyone else votes: true or lie?'], ['Feil: drikk to (helt sikker: fire). Den som forteller deler ut én per person som ble lurt.', 'Wrong: drink two (absolutely sure: four). The teller hands out one per person fooled.']],
     tosannheter: [['Én sitter i stolen og skriver tre ting om seg selv – to sanne og én løgn.', 'One player sits in the chair and writes three things about themselves – two true, one lie.'], ['De andre trykker på kortet de tror er løgnen. Når alle har stemt, snus kortene.', 'Everyone else taps the card they think is the lie. When everyone has voted, the cards flip.'], ['Bommet eller ikke stemt: drikk 1. Stolen drikker 1 per person som så løgnen. Alle sitter i stolen én gang.', 'Missed or didn’t vote: drink 1. The chair drinks 1 per person who saw the lie. Everyone takes the chair once.']],
     regelfabrikken: [['Alle skriver så mange drikkekort de rekker før tiden går ut.', 'Everyone writes as many drinking cards as they can before time runs out.'], ['Kortene stokkes og trekkes ett og ett.', 'The cards are shuffled and drawn one by one.'], ['Gjør det kortet sier!', 'Do what the card says!']],
@@ -1582,7 +1580,7 @@ export function startRom(LEKNAVN, LANG) {
   root.addEventListener('toggle', function (e) { var d = e.target; if (d && d.dataset && d.dataset.regler) apneRegler[d.dataset.regler] = d.open; }, true);
   /** Lekene i lobbyen sortert i grupper som kan åpnes og lukkes, så lista ikke blir uendelig lang. */
   var GRUPPER = [
-    [T('Snakk, stem og avslør', 'Talk, vote and reveal'), ['quiz', 'nyhetsrunden', 'gjettaret', 'hvemskrev', 'samme', 'spion', 'pannekort', 'mest', 'tosannheter', 'regelfabrikken']],
+    [T('Snakk, stem og avslør', 'Talk, vote and reveal'), ['quiz', 'nyhetsrunden', 'gjettaret', 'hvemskrev', 'samme', 'spion', 'pannekort', 'tosannheter', 'regelfabrikken']],
     [T('Kort og terninger', 'Cards and dice'), ['ring-of-fire', 'dealer', 'veddelopet', 'overunder', 'tjueen', 'bingo']],
     [T('Raske runder', 'Quick rounds'), ['skal', 'powerhour']],
   ];
@@ -2289,7 +2287,7 @@ export function startRom(LEKNAVN, LANG) {
   // Pluss-kortstokkene (pakke-…) og Tanken bak sangen er vanlige kortstokker og går samme vei (se `nativ` i tegn)
   var NATIVE_LEKER = ['jeg-har-aldri', 'nodt-eller-sannhet', 'enten-eller', 'rygg-mot-rygg', 'kategorier'];
   // Skrivelekene: skriving går via iPhonens dialog (skjema-blokk), hodene er knapper, «hold for å se» og hold-for-sikker er egne blokker
-  var NATIVE_TYPER = ['hvemskrev', 'bloff', 'samme', 'spion', 'forraeder', 'mest'];
+  var NATIVE_TYPER = ['hvemskrev', 'bloff', 'samme', 'spion', 'forraeder'];
   var hodePng = {};
   function skjermBlokker(html) {
     var tmp = document.createElement('div'); tmp.innerHTML = html; var ut = [], jobber = [];
@@ -2721,8 +2719,7 @@ export function startRom(LEKNAVN, LANG) {
         var oppe = o.oppe === true || (o.oppe || []).indexOf(p.id) !== -1 || p.id === o.stol, erOi = oi.indexOf(p.id) !== -1;
         var uttrykk = erOi ? 'oi' : o.uttrykk && o.uttrykk[p.id] ? o.uttrykk[p.id] : o.flat && oi.length ? 'flat' : 'vanlig';
         var parKl = o.par ? (p.id === o.par.a ? ' par-a' : p.id === o.par.b ? ' par-b' : '') : p.id === o.stol ? ' stol' : o.bombe && p.id === o.bombe.id ? ' holder' : o.duo ? (p.id === o.duo[0] ? ' duo-a' : p.id === o.duo[1] ? ' duo-b' : '') : o.gul === p.id ? ' holder' : '';
-        var tall = o.tall && o.tall[p.id] ? '<b class="ee-tall' + (o.tallInn ? ' inn' : '') + '">' + o.tall[p.id] + '</b>' : '';
-        return '<div class="ee-hode' + (erOi ? ' alene' : '') + parKl + '" data-id="' + p.id + '" style="--x:' + (plass[p.id] / 100).toFixed(3) + ';--i:' + i + '"><div class="ee-hev' + (oppe ? ' oppe' : '') + '">' + tall +
+        return '<div class="ee-hode' + (erOi ? ' alene' : '') + parKl + '" data-id="' + p.id + '" style="--x:' + (plass[p.id] / 100).toFixed(3) + ';--i:' + i + '"><div class="ee-hev' + (oppe ? ' oppe' : '') + '">' +
           '<span class="ee-navn' + (oppe ? ' har' : '') + ((o.merk || []).indexOf(p.id) !== -1 ? ' sikker' : '') + '">' + esc(p.id === tilstand.meg ? T('Du', 'You') : p.navn) + '</span>' + lhHodeEkstra(eeHode(p, uttrykk), p, o) + '</div></div>'; }).join('') + '</div>';
   }
   /** Rygg mot rygg: paret i midten, de andre fordelt på hver side. Snudd: paret rykker litt nærmere. */
@@ -3155,42 +3152,6 @@ export function startRom(LEKNAVN, LANG) {
       lekSlutt([['aldri-igjen', T('Nye kort', 'New cards'), T('Kort dere ikke har hatt', 'Cards you haven’t had')]]);
   }
 
-  /* ---------- Pekeleken på mobilen: trykk på hodet til den det passer best på ----------
-     Hodene reiser seg på benken når folk har stemt. Resultatet: stemmetall spretter opp over hodene,
-     den med flest får «OI» og alle stirrer. Hver stemme er én slurk. */
-  var msVist = '';
-  function mestSpill(s) {
-    var t = tilstand, alle = t.spillere || [], jeg = t.meg, nokkel = (s.runde || 0) + ':' + s.fase, inn = msVist !== nokkel; msVist = nokkel;
-    var tekst = String(s.tekst || ''), m = tekst.match(PK_PRE), rest = m ? tekst.slice(m[0].length) : tekst;
-    var kort = '<div class="pk-kort ms-kort">' + (m ? '<span class="pk-pre">' + esc(m[1]) + ' …</span>' : '') + '<p>' + esc(rest) + '</p></div>';
-    var nv = function (id) { return id === jeg ? T('Du', 'You') : esc(navn(id)); };
-    if (s.fase === 'ferdig') {
-      var tot = s.tot || {}, rang = alle.slice().sort(function (a, b) { return (tot[b.id] || 0) - (tot[a.id] || 0); });
-      var vinner = rang[0] && tot[rang[0].id] ? rang[0] : null;
-      return jaTopp(T('Pekeleken · på mobilen', 'Most likely to'), T('Kåringen', 'The verdict'), true, false) +
-        '<div class="rr-dom uenige inn"><span>' + T('Flest stemmer i kveld', 'Most votes tonight') + '</span><b>' + (vinner ? nv(vinner.id) : T('Ingen', 'Nobody')) + '</b><small>' +
-          rang.map(function (p) { return nv(p.id) + ' ' + (tot[p.id] || 0); }).join(' · ') + '</small></div>' +
-        hodeBenk(alle, { oppe: true, oi: vinner ? [vinner.id] : [], stirr: vinner ? vinner.id : '', flat: true, tall: tot, tallInn: true }) +
-        lekSlutt([['runde', T('Spill igjen', 'Play again'), T('Nye spørsmål – teller i kvelden', 'New questions – counts tonight')]]);
-    }
-    if (s.fase === 'resultat') {
-      var res = s.resultat || [], maks = res.length ? res[0].stemmer : 0, topp = res.filter(function (r) { return r.stemmer === maks; }).map(function (r) { return r.id; });
-      var tall = {}; res.forEach(function (r) { tall[r.id] = r.stemmer; });
-      var resten = res.filter(function (r) { return topp.indexOf(r.id) === -1; });
-      var chip = topp.length ? topp.map(nv).join(' & ') : T('Ingen stemmer', 'No votes');
-      return jaTopp(T('Pekeleken · på mobilen', 'Most likely to'), chip, true, false) + kort +
-        (topp.length ? '<div class="rr-dom uenige' + (inn ? ' inn' : '') + '"><span>' + T('Flest stemmer · ', 'Most votes · ') + maks + '</span><b>' + topp.map(nv).join(T(' og ', ' and ')) + (topp.length === 1 && topp[0] === jeg ? T(' drikker ', ' drink ') : T(' drikker ', ' drinks ')) + maks + '</b>' +
-          (resten.length ? '<small>' + resten.map(function (r) { return nv(r.id) + ' ' + r.stemmer; }).join(' · ') + '</small>' : '') + '</div>' : '') +
-        '<button class="rom-stor-knapp" data-g="runde" type="button">' + ((s.runde || 1) >= (s.antall || alle.length) ? T('Se kåringen', 'See the verdict') : T('Neste spørsmål', 'Next question')) + '</button>' +
-        hodeBenk(alle, { oppe: true, oi: topp, stirr: topp.length === 1 ? topp[0] : '', flat: true, tall: tall, tallInn: inn });
-    }
-    var har = s.harStemt || [];
-    return jaTopp(T('Pekeleken · på mobilen · runde ', 'Most likely to · round ') + (s.runde || 1), s.minStemme ? T('Stemt', 'Voted') : T('Trykk på én', 'Tap someone'), !s.minStemme, true) + kort +
-      '<div class="ms-valg' + (inn ? ' inn' : '') + '" style="--kol:' + (alle.length <= 4 ? 2 : 3) + '">' + alle.map(function (p, i) {
-        return '<button type="button" class="ms-hode" style="--i:' + i + '" data-g="stem" data-paa="' + p.id + '" aria-pressed="' + (s.minStemme === p.id) + '">' + eeHode(p, 'vanlig') + '<span>' + (p.id === jeg ? T('Meg', 'Me') : esc(p.navn)) + '</span></button>';
-      }).join('') + '</div>' +
-      hodeBenk(alle, { oppe: har, status: har.length + T(' av ', ' of ') + alle.length + T(' har stemt', ' voted') });
-  }
   /* ---------- Løgnhalsen: hold for å se rollen, grill og stem, avsløring med stempel ----------
      Rollen ligger under et nøytralt kort og vises bare mens du holder fingeren på det; lyv og sannhet
      ser like ut, så ingen kan lese rollen på fargen fra sofaen. Den som forteller kan få en idé og
@@ -7287,7 +7248,7 @@ export function startRom(LEKNAVN, LANG) {
     else if (!s) innhold = lobby();
     else {
       innhold = '<div class="rom-spill"><p class="rom-spillnavn">' + esc(s.navn) + (s.modus && s.modus !== '*' && s.type !== 'bingo' && s.lek !== 'ring-of-fire' ? ' · ' + esc(s.modus) : '') + '</p>' +
-        ({ kort: kortSpill, mest: mestSpill, forraeder: function (s) { return forraederSpill(s) + lhBenk(s); }, bingo: bingoSpill, en: enSpill, opus: opusSpill, overunder: overunderSpill,
+        ({ kort: kortSpill, forraeder: function (s) { return forraederSpill(s) + lhBenk(s); }, bingo: bingoSpill, en: enSpill, opus: opusSpill, overunder: overunderSpill,
            veddelopet: veddelopetSpill, powerhour: powerhourSpill, tjueen: tjueenSpill, pyramiden: pyramidenSpill, dealer: dealerSpill, gris: grisSpill, president: presidentSpill, regelfabrikken: regelfabrikkenSpill, tosannheter: tosannheterSpill, bussruta: bussrutaSpill, yatzy: yatzySpill, nyhetsrunden: function (s) { return nyhetsrundenSpill(s) + nrBenk(s); }, quiz: quizSpill, gjettaret: gjettaretSpill, hvemskrev: hvemskrevSpill, bloff: bloffSpill, samme: sammeSpill, spion: spionSpill, pannekort: pannekortSpill, skal: skalSpill }[s.type] || function () { return ''; })(s) + slurkelinje() + reglerPanel(s) + '</div>';
       // Nyhetsrunden finnes bare på norsk
       if (EN && s.type === 'nyhetsrunden') innhold = innhold.replace('</p>', '</p><p class="small">🇳🇴 ' + T('', 'Questions are in Norwegian') + '</p>');

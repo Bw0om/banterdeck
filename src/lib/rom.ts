@@ -89,7 +89,7 @@ const OM_L: Record<string, [string, string]> = {
 const NAVN_L: Record<string, [string, string]> = {
   'pekeleken': ['Pekeleken', 'Most likely to'], 'jeg-har-aldri': ['Jeg har aldri', 'Never have I ever'], 'enten-eller': ['Enten eller', 'Would you rather'], 'kategorier': ['Kategorier', 'Categories'],
   'nodt-eller-sannhet': ['Nødt eller sannhet', 'Truth or dare'], 'sannhet-eller-drikk': ['Sannhet eller drikk', 'Truth or drink'], 'tanken-bak-sangen': ['Låtbekjennelsen', 'Song confessions'], 'rygg-mot-rygg': ['Rygg mot rygg', 'Back to back'], 'duoleken': ['Duoleken', 'The couples game'], '50-50': ['50/50', '50/50'],
-  'ring-of-fire': ['Ring of Fire', 'Ring of Fire'], 'forraeder': ['Løgnhalsen', 'The liar'], 'mest': ['Pekeleken · på mobilen', 'Most likely to · on phones'], 'bingo': ['Drikke-bingo', 'Drinking bingo'],
+  'ring-of-fire': ['Ring of Fire', 'Ring of Fire'], 'forraeder': ['Løgnhalsen', 'The liar'], 'bingo': ['Drikke-bingo', 'Drinking bingo'],
 };
 /** Lekene som kan spilles i rom, med navn, beskrivelse og moduser på valgt språk (standard norsk). */
 export function lekeliste(lang: Lang | string = 'no') {
@@ -119,7 +119,6 @@ function lekelisteRa(lang: Lang) {
   const nv = (id: string) => (NAVN_L[id] ? NAVN_L[id][en ? 1 : 0] : id);
   const kort = KORTLEKER.filter((s) => D[s]).map((s) => ({ id: s, navn: nv(s), type: 'kort', moduser: moduserFor(s, lang) }));
   return [
-    { id: 'mest', skjult: true, navn: nv('mest'), type: 'mest', moduser: moduserFor('pekeleken', lang), om: en ? 'Everyone votes for who it fits best. Every vote is one sip.' : 'Alle stemmer på hvem det passer best på. Hver stemme er én slurk.' },
     { id: 'forraeder', navn: nv('forraeder'), type: 'forraeder', moduser: moduserFor('forraeder', lang), om: en ? 'One player is secretly told to lie or tell the truth. Everyone else votes.' : 'Én får i hemmelighet beskjed om å lyve eller si sannheten. Resten stemmer.' },
     { id: 'bingo', navn: nv('bingo'), type: 'bingo', moduser: B.eras.map((e: any) => ({ v: e.id, t: eraTittel(e.id, lang) })), om: en ? 'Everyone gets their own board. The page calls it out when someone gets a line or bingo.' : 'Hver får sitt eget brett. Siden roper når noen får rekke eller bingo.' },
     { id: 'ring-of-fire', navn: nv('ring-of-fire'), type: 'kort', moduser: [{ v: 'ring', t: en ? '🔥 The ring – pull the cards out' : '🔥 Ringen – dra ut kortene' }, { v: 'enkel', t: en ? 'Simple – tap for the next card' : 'Enkel – trykk for neste kort' }],
@@ -305,7 +304,6 @@ export function skjermVisning(data: any, versjon: number, sprak: Lang | string =
       rof: rofVisning(s), aldri: aldriVisning(s, null), ee: eeVisning(s, null), rr: rrVisning(s, null), ns: nsVisning(s, null), kb: kbVisning(s), lb: lbVisning(s, null), fase: s.ferdig ? 'kort-ferdig' : s.aldri ? 'aldri-' + s.aldri.fase : s.ee ? 'ee-' + s.ee.fase : s.rr ? 'rr-' + s.rr.fase : s.ns ? 'ns-' + s.ns.fase : s.kb ? 'kb-' + s.kb.fase : s.lb ? 'lb-' + s.lb.fase + (s.lb.fase === 'gjett' || s.lb.fase === 'avslort' ? s.lb.nr : '') : undefined, ferdig: !!s.ferdig, jaTavle: s.ferdig && s.lek === 'jeg-har-aldri' ? aldriTavle(s, data) : null, pekSlutt: s.ferdig && s.lek === 'pekeleken' ? pektTavle(data) : null,
       turId: s.tur !== null && s.tur !== undefined ? (data.spillere[s.tur % Math.max(1, data.spillere.length)] || {}).id || null : null },
       s.ring ? { ring: true, tatt: s.tatt, nr: s.nr, brudd: s.brudd, ringBrutt: !!s.ringBrutt, bruddPlass: s.bruddPlass == null ? null : s.bruddPlass, igjen: s.rekke.length - s.tatt.length, holder: s.holder || null } : {});
-    if (s.type === 'mest') Object.assign(spill, { tot: s.tot || {}, tekst: s.tekst, fase: s.fase, stemt: Object.keys(s.stemmer || {}).length, harStemt: Object.keys(s.stemmer || {}), resultat: s.fase === 'resultat' ? s.resultat : null });
     if (s.type === 'forraeder') Object.assign(spill, { tekst: s.tekst, fase: s.fase, aktiv: s.aktiv, stemt: Object.keys(s.stemmer || {}).length, harStemt: Object.keys(s.stemmer || {}),
       runde: s.runde || 1, lurtTavle: lurtTavle(data),
       resultat: s.fase === 'avslort' ? { svar: s.hemmelig, stemmer: s.stemmer, sikker: s.sikker || {}, drikker: s.drikker, utdeling: s.utdeling || [], lurte: s.lurte || 0 } : null });
@@ -387,12 +385,6 @@ export function visning(data: any, versjon: number, meg: any, sprak: Lang | stri
     if (s.type === 'kort') Object.assign(spill, { videre: kortVidere(s, data), kort: s.kort, pos: s.pos, antall: s.rekke.length, tur: s.tur, konger: s.konger, makkere: s.makkere || [], velgMakker: s.velgMakker || null,
       rof: rofVisning(s), aldri: aldriVisning(s, meg), ee: eeVisning(s, meg), rr: rrVisning(s, meg), ns: nsVisning(s, meg), kb: kbVisning(s), lb: lbVisning(s, meg), svarPaa: !!s.svarPaa, kanSvar: SVAR_LEKER.includes(s.lek), ferdig: !!s.ferdig, jaTavle: s.ferdig && s.lek === 'jeg-har-aldri' ? aldriTavle(s, data) : null, pekSlutt: s.ferdig && s.lek === 'pekeleken' ? pektTavle(data) : null },
       s.ring ? { ring: true, tatt: s.tatt, nr: s.nr, brudd: s.brudd, ringBrutt: !!s.ringBrutt, bruddPlass: s.bruddPlass == null ? null : s.bruddPlass, sist: s.sist, turId: (data.spillere[s.tur % Math.max(1, data.spillere.length)] || {}).id || null, igjen: s.rekke.length - s.tatt.length, holder: s.holder || null } : {});
-    if (s.type === 'mest') Object.assign(spill, {
-      tekst: s.tekst, fase: s.fase,
-      harStemt: Object.keys(s.stemmer),
-      minStemme: meg ? s.stemmer[meg.id] || null : null,
-      resultat: s.fase === 'resultat' ? s.resultat : null, runde: s.runde || 1, antall: s.antall || data.spillere.length, tot: s.tot || {},
-    });
     if (s.type === 'forraeder') Object.assign(spill, {
       tekst: s.tekst, fase: s.fase, aktiv: s.aktiv,
       harStemt: Object.keys(s.stemmer),
@@ -437,7 +429,7 @@ export function visning(data: any, versjon: number, meg: any, sprak: Lang | stri
 /* ---------- svarfrister: runden går ikke videre før alle har svart eller tiden er ute ---------- */
 /** Stua: så mange ganger kan du flytte på de andre i løpet av et minutt før du må ta en slurk. */
 const STUA_PLAG = 6;
-const FRIST = { mest: 30, forraeder: 30, tosannheter: 45, veddelopet: 45, nrKort: 40, nrLang: 60, aldri: 30, quiz: 20, quizDroy: 25, quizTrekk: 25 };
+const FRIST = { forraeder: 30, tosannheter: 45, veddelopet: 45, nrKort: 40, nrLang: 60, aldri: 30, quiz: 20, quizDroy: 25, quizTrekk: 25 };
 
 /* ---------- alle svarer: kortleker der hver telefon svarer i hemmelighet, og svarene vises samtidig ----------
    Først Jeg har aldri: «Jeg har» eller «Aldri». Når alle har svart (eller tiden er ute) vises hvem som har,
@@ -1090,11 +1082,6 @@ function lagHendelse(data: any, s: any): HendelseKort | null {
   return null;
 }
 
-function nyMestRunde(s: any) {
-  if (!s.kø.length) s.kø = stokk(s.alle.slice());
-  s.tekst = s.kø.pop(); s.fase = 'stem'; s.stemmer = {}; s.resultat = null; s.runde = (s.runde || 0) + 1;
-  settFrist(s, FRIST.mest);
-}
 function nyForraederRunde(s: any, data: any) {
   if (!s.kø.length) s.kø = stokk(s.alle.slice());
   const ider = data.spillere.map((p: any) => p.id);
@@ -1157,11 +1144,6 @@ export function startSpill(data: any, lek: string, modus: string, sett?: Set<str
       if (lek === 'tanken-bak-sangen') nyLbRunde(data.spill, data);
       if (lek === 'pekeleken') { data.spill.pekTekst = data.spill.kort && data.spill.kort.t; nyPekRunde(data.spill, data); }
     }
-  }
-  if (valgt.type === 'mest') {
-    const alle = teksterL('pekeleken');
-    data.spill = { type: 'mest', lek, navn, modus, alle, kø: [], antall: Math.max(2, data.spillere.length), tot: {} };
-    nyMestRunde(data.spill);
   }
   if (valgt.type === 'forraeder') {
     if (data.spillere.length < 3) return feilL('for-faa', 'Løgnhalsen trenger minst tre spillere.', 'The liar needs at least three players.');
@@ -2038,13 +2020,6 @@ function handlingInne(data: any, meg: any, h: any) {
     }
     case 'stem': {
       if (!s) return { feil: 'feil-spill' };
-      if (s.type === 'mest') {
-        if (s.fase !== 'stem') return { ok: true };
-        if (!data.spillere.some((p: any) => p.id === h.paa)) return { feil: 'ukjent' };
-        s.stemmer[meg.id] = h.paa;
-        if (Object.keys(s.stemmer).length >= data.spillere.length) { const kort = Date.now() + 2000 + 1500; if (!s.frist || s.frist > kort) s.frist = kort; }
-        return { ok: true };
-      }
       if (s.type === 'forraeder') {
         if (s.fase !== 'stem' || meg.id === s.aktiv) return { ok: true };
         if (h.paa !== 'sannhet' && h.paa !== 'lyv') return { feil: 'ukjent' };
@@ -2071,11 +2046,6 @@ function handlingInne(data: any, meg: any, h: any) {
     }
     case 'avslor': {
       if (!s) return { ok: true };
-      if (s.type === 'mest' && s.fase === 'stem') {
-        const mangler = data.spillere.length - Object.keys(s.stemmer).length;
-        if (mangler > 0 && !fristUte(s)) return venter(s, mangler);
-        avgjorMest(data);
-      }
       if (s.type === 'forraeder' && s.fase === 'stem') {
         const mangler = data.spillere.length - 1 - Object.keys(s.stemmer).length;
         if (mangler > 0 && !erVert) return feilL('vent', `Venter på ${mangler} svar. Verten kan avsløre nå.`, `Waiting for ${mangler} ${mangler === 1 ? 'answer' : 'answers'}. The host can reveal now.`);
@@ -2114,20 +2084,18 @@ function handlingInne(data: any, meg: any, h: any) {
       if (s.type === 'kort' && s.ns && s.ns.fase === 'dom') avgjorNs(data);
       if (s.type === 'kort' && s.lb && ['skriv', 'gjett', 'stem'].includes(s.lb.fase)) lbVidere(s, data);
       if (s.type === 'kort' && s.ns && s.ns.fase === 'velg') nsVelg(s, data, tilfeldig(2) ? 'nodt' : 'sannhet', true);   // ingen valgte: appen velger
-      if (s.type === 'mest' && s.fase === 'stem') avgjorMest(data);
       if (s.type === 'forraeder' && s.fase === 'stem' && s.frist) avgjorForraeder(data);
       return { ok: true };
     }
     case 'runde': {
       if (!s) return { ok: true };
       // Én runde per spiller, så er leken ferdig – verten velger spill igjen eller neste lek
-      if ((s.type === 'mest' || s.type === 'forraeder') && s.fase === 'ferdig') {
+      if (s.type === 'forraeder' && s.fase === 'ferdig') {
         if (!erVert) return feilL('bare-vert', 'Verten bestemmer hva som skjer nå.', 'The host decides what happens next.');
         s.runde = 0; s.antall = Math.max(2, data.spillere.length);
-        if (s.type === 'mest') { s.tot = {}; nyMestRunde(s); } else nyForraederRunde(s, data);
+        nyForraederRunde(s, data);
         return { ok: true };
       }
-      if (s.type === 'mest' && s.fase === 'resultat') { if ((s.runde || 0) >= (s.antall || data.spillere.length)) { s.fase = 'ferdig'; s.frist = null; } else nyMestRunde(s); }
       if (s.type === 'forraeder' && s.fase === 'avslort') { if ((s.runde || 0) >= (s.antall || data.spillere.length)) { s.fase = 'ferdig'; s.frist = null; } else nyForraederRunde(s, data); }
       if (s.type === 'en' && s.ferdig) {
         if (!erVert) return feilL('bare-vert', 'Verten bestemmer hva som skjer nå.', 'The host decides what happens next.');
@@ -2166,16 +2134,6 @@ function handlingInne(data: any, meg: any, h: any) {
   return { feil: 'ukjent-handling' };
 }
 
-function avgjorMest(data: any) {
-  const s = data.spill;
-  const telling: Record<string, number> = {};
-  Object.values(s.stemmer).forEach((id: any) => { telling[id] = (telling[id] || 0) + 1; });
-  const liste = Object.entries(telling).map(([id, n]) => ({ id, navn: navnPaa(data, id), stemmer: n })).sort((a, b) => b.stemmer - a.stemmer);
-  liste.forEach((x) => giSlurker(data, x.id, x.stemmer));
-  s.tot = s.tot || {}; liste.forEach((x) => { s.tot[x.id] = (s.tot[x.id] || 0) + x.stemmer; });
-  s.resultat = liste; s.fase = 'resultat';
-  if (liste[0]) melde(data, `${liste[0].navn} fikk flest stemmer (${liste[0].stemmer})`, `${liste[0].navn} got the most votes (${liste[0].stemmer})`);
-}
 function avgjorForraeder(data: any) {
   const s = data.spill;
   const feil = Object.entries(s.stemmer).filter(([, v]) => v !== s.hemmelig).map(([id]) => id);

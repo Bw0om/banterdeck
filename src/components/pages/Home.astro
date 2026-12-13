@@ -1,15 +1,14 @@
 ---
 // Forsiden i stua-designet. Øverst: stua der gjestene går inn når koden skrives, og «Lag et rom».
-// Så lekene med «Hvor mange er dere?», en kortbunke man kan dra fra, ukas faste ritualer, Pluss og humoren.
+// Så lekene med «Hvor mange er dere?», en kortbunke man kan dra fra, ukas faste ritualer, gjengen og Pluss.
 // All bevegelse er fjær (window.mvFjaer fra Stua.astro), og skjer bare når noen klikker, drar eller skriver.
 import Base from '../../layouts/Base.astro';
 import AdSlot from '../AdSlot.astro';
 import PopulaertNaa from '../PopulaertNaa.astro';
-import Sveip from '../Sveip.astro';
 import Stua from '../Stua.astro';
 import { rundeKort } from '../../lib/nyhetsrunden';
 import { UKENS_LEKER, ukensLek } from '../../lib/ukenslek';
-import { games as alleLeker, gamesFor, gameHref, situationSectionsFor, dictSection, visible, langGroups, itemsOf, t, tf, isCrude, totalsFor, situationById } from '../../lib/content';
+import { games as alleLeker, gamesFor, gameHref, t } from '../../lib/content';
 import { niva, HOOK } from '../../lib/niva';
 import { PLUSS_SLUGS } from '../../lib/plussleker';
 import { klistremerke } from '../../lib/klistremerker';
@@ -63,16 +62,6 @@ const trekk = [
   { id: 'jeg-har-aldri', navn: N('Jeg har aldri', 'Never have I ever'), merke: 'aldri' },
   { id: 'enten-eller', navn: N('Enten eller', 'Would you rather'), merke: 'enten' },
 ].map((s) => ({ navn: s.navn, merke: klistremerke(s.merke), kort: KS[s.id].items.filter((x: any) => x.m !== 'droy').slice(0, 24).map((x: any) => x.t) }));
-// Humor
-const totals = totalsFor(lang);
-const hasDict = visible(dictSection, lang);
-const pool = situationSectionsFor(lang).flatMap((s) => langGroups(s, lang).flatMap((g: any) =>
-  itemsOf(g, lang).filter((it: any) => it.line && !isCrude(it)).map((it: any) => {
-    const sit = it.sit && situationById(it.sit[0]);
-    return { l: tf(it, 'line', lang), k: sit ? t(sit.title, lang) : t(s.title, lang) };
-  })));
-const first = pool[0];
-const sveipItems = pool.map((p) => ({ l: p.l, k: p.k }));
 const pil = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h14M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="square"/></svg>';
 ---
 <Base lang={lang}>
@@ -207,23 +196,6 @@ const pil = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h14M12 5l
     </div>
   </section>
 
-  <!-- Humor ved siden: dagens replikk stort -->
-  <section class="st-felt st-humorfelt" aria-labelledby="stHumorTittel">
-    <div class="st-indre st-humor-grid">
-      <svg class="st-snakker" id="stSnakker" viewBox="-40 -100 80 104" aria-hidden="true"></svg>
-      <div>
-        <h2 id="stHumorTittel" class="st-kat"><span id="todayCat">{first.k}</span><span class="st-kat-del"> · {N('dagens replikk', 'line of the day')}</span></h2>
-        <p class="st-replikk today" id="todayLine" data-copy={first.l} tabindex="0">«{first.l}»</p>
-        <div class="st-humor-valg">
-          <button type="button" class="st-knapp st-gul" data-sveip><Fragment set:html={klistremerke('sveip', 'st-merke st-merke-liten')} />{N(`Sveip ${totals.lines} replikker`, `Swipe ${totals.lines} lines`)}</button>
-          <a class="st-lenke" href={path(lang, '/situations')}>{L.linesTitle}</a>
-          {no && hasDict && <a class="st-lenke" href={path(lang, '/ord')}>{L.ordTitle}</a>}
-          {no && hasDict && <a class="st-lenke" href={path(lang, '/uttrykk')}>{L.uttrykkTitle}</a>}
-        </div>
-      </div>
-    </div>
-  </section>
-
   <div class="st-indre"><AdSlot /></div>
 
   <section class="st-indre st-hjem">
@@ -238,24 +210,12 @@ const pil = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h14M12 5l
   </section>
   </div>
 
-  <Sveip items={sveipItems} title={N('Alle replikker', 'All lines')} lang={lang} shuffle={true} />
-
   <div class="installer" id="installer" hidden>
     <span>{N('Legg mittvors på hjemskjermen – åpner som en app og virker uten nett.', 'Add mittvors to your home screen – opens like an app and works offline.')}</span>
     <button type="button" class="btn gold small" id="installerKnapp">{N('Legg til', 'Add')}</button>
     <button type="button" class="linkbtn" id="installerNei" aria-label={N('Ikke nå', 'Not now')}>✕</button>
     <p class="small" id="installerIos" hidden>{N('Trykk Del-knappen i Safari, og velg «Legg til på Hjem-skjerm».', 'Tap the Share button in Safari and choose “Add to Home Screen”.')}</p>
   </div>
-
-  <script is:inline data-astro-rerun define:vars={{ pool: sveipItems }}>
-    var d = new Date(), dag = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
-    var p = pool[dag % pool.length], line = document.getElementById('todayLine');
-    line.textContent = '«' + p.l + '»'; line.setAttribute('data-copy', p.l);
-    document.getElementById('todayCat').textContent = p.k;
-    var sn = document.getElementById('stSnakker');
-    function snakker() { if (sn && window.mvFigur) sn.innerHTML = '<g transform="scale(1.3) translate(0,-2)">' + window.mvFigur(window.mvUtseende('forside-snakker', { ftopp: '#63E2A8', fhud: '#C98D63' })) + '</g>'; }
-    if (window.mvFigur) snakker(); else document.addEventListener('mv-stua-klar', snakker, { once: true });
-  </script>
 
   <script is:inline data-astro-rerun>
   (function () {
@@ -745,19 +705,6 @@ const pil = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h14M12 5l
   .st-stubb{border-left:var(--strek) dashed var(--blekk);padding:16px 20px;display:grid;place-items:center}
   .st-stubb :global(svg){width:48px;height:48px}
   @media (max-width:900px){.st-pluss-grid{grid-template-columns:1fr;gap:36px}}
-
-  /* 6. Humor */
-  .st-humorfelt{background:var(--bg)}
-  .st-humor-grid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px 48px;align-items:end}
-  .st-snakker{width:clamp(110px,16vw,190px);height:auto;overflow:visible}
-  .st-kat{font-family:var(--display);font-stretch:85%;font-weight:850;text-transform:uppercase;letter-spacing:.05em;font-size:15px!important;line-height:1.3;color:var(--accent-t)}
-  .st-kat-del{color:var(--ink)}
-  .st-replikk{margin:16px 0 0;font-family:var(--display);font-stretch:62%;font-weight:900;font-size:clamp(40px,6.4vw,88px);line-height:.95;text-transform:uppercase;max-width:16ch;text-wrap:balance;cursor:copy}
-  .st-humor-valg{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;margin-top:36px}
-  .st-humor-valg :global(.st-merke-liten){width:30px;height:30px;margin-left:-8px}
-  .st-lenke{font-family:var(--display);font-stretch:80%;font-weight:900;text-transform:uppercase;color:var(--ink);text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:.2em}
-  .st-smaa{margin-top:14px;font-size:14px;color:var(--muted)}
-  @media (max-width:640px){.st-humor-grid{grid-template-columns:1fr}.st-snakker{width:96px}}
 
   .st-hjem{padding-block:56px 24px}
   .st-hjem h2{font-size:clamp(32px,4.6vw,52px)}

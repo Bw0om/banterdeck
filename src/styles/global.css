@@ -93,7 +93,7 @@ ul.plain{list-style:none}
 
 /* ---------- hero ---------- */
 .hero{margin-bottom:34px}
-.hero .today{margin:22px 0 10px;font-size:clamp(24px,3.6vw,38px);font-style:italic;font-weight:500;line-height:1.28;max-width:24ch}
+
 .hero .today-ctx{color:var(--accent-t);font-family:var(--display);font-size:15px;font-weight:600}
 .hero .today-cat{color:var(--faint);font-family:var(--display);font-size:14px;margin-top:8px}
 .hero .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
@@ -241,13 +241,9 @@ body.gated{overflow:hidden}
   padding:6px 10px;background:var(--card2);color:var(--ink)}
 .mini.danger{color:var(--accent-t);border-color:rgb(var(--glo-rgb) / .4)}
 
-/* ---------- verktøy: søk og terning ---------- */
-.tool{position:fixed;z-index:80;width:56px;height:56px;border-radius:50%;border:1px solid rgb(var(--volt-rgb) / .4);
-  background:linear-gradient(135deg,var(--card2),#241a0d);color:var(--ink);font-size:25px;display:grid;place-items:center;
-  box-shadow:0 8px 26px rgba(0,0,0,.5)}
-.tool{transition:transform 160ms var(--ease-out)}
-.tool:active{transform:scale(.94)}
-.tool.dice{right:18px;bottom:calc(env(safe-area-inset-bottom) + 18px)}
+/* ---------- søk ---------- */
+
+
 .searchbtn{display:inline-flex;align-items:center;gap:8px;font-family:var(--display);font-weight:600;font-size:14px;
   color:var(--muted);background:var(--card);border:1px solid var(--border-2,rgb(var(--ink-rgb) / .18));border-radius:11px;
   padding:10px 13px;width:100%;text-align:left}
@@ -286,7 +282,7 @@ body.noscroll{overflow:hidden}
 .card.hide{display:none}
 .navsplit{font-family:var(--display);font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
   color:var(--faint);padding:14px 12px 6px}
-.sidenav a.sub{font-size:14px;padding-left:18px}
+
 
 /* ---------- fanelinje nederst (mobil) ---------- */
 .tabbar{display:none}
@@ -301,7 +297,7 @@ body.noscroll{overflow:hidden}
   .tabbar .ti{font-size:19px;line-height:1}
   .tabbar .tl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
   body{padding-bottom:calc(env(safe-area-inset-bottom) + 74px)}
-  .tool.dice{bottom:calc(env(safe-area-inset-bottom) + 84px);width:50px;height:50px;font-size:22px}
+
   .langbanner{bottom:calc(env(safe-area-inset-bottom) + 84px)}
 }
 /* Sideoverganger: mykt, ikke flashy */
@@ -322,40 +318,17 @@ body.noscroll{overflow:hidden}
 .dictfilter.sticky input{max-width:420px}
 @media (max-width:899px){.dictfilter.sticky{top:var(--topp,96px)}}
 
-/* ---------- situasjoner ---------- */
-.sitfilter.sticky{position:sticky;top:0;z-index:15;background:linear-gradient(180deg,var(--bg) 78%,transparent);padding:12px 0 14px;margin-top:14px}
-.sitfilter input{width:100%;max-width:460px;font-family:var(--serif);font-size:16.5px;color:var(--ink);background:var(--card);
-  border:1px solid var(--border2);border-radius:12px;padding:12px 14px;outline:none}
-.sitfilter input:focus{border-color:var(--accent)}
-@media (max-width:899px){.sitfilter.sticky{top:var(--topp,96px)}}
-.sittheme{margin:6px 0 22px}
-.sittheme h3{margin-bottom:12px}
-.sittheme[hidden]{display:none}
-.sitchips{display:flex;flex-wrap:wrap;gap:9px}
-.sitchip{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:14px;
-  padding:11px 14px;color:var(--ink);font-family:var(--display);font-weight:600;font-size:14.5px}
-@media (hover:hover) and (pointer:fine){.sitchip:hover{text-decoration:none;background:var(--card2);border-color:var(--border2)}}
-.sitchip[hidden]{display:none}
-.sitchip .se{font-size:17px;line-height:1}
-.sitchip b{color:var(--gold-t);font-size:12px;font-weight:700;margin-left:2px}
-.sittags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.sittags a{font-family:var(--display);font-size:12px;font-weight:600;color:var(--muted);background:rgb(var(--ink-rgb) / .05);
-  border:1px solid var(--border);border-radius:999px;padding:4px 10px}
-@media (hover:hover) and (pointer:fine){.sittags a:hover{color:var(--ink);border-color:var(--border2);text-decoration:none}}
 
-/* ---------- rene kort på situasjonssider ---------- */
-.card.clean{padding:18px 20px 16px;padding-right:96px}
-.card.clean .line{font-size:20px;line-height:1.38}
-.card.clean .ctx{font-size:12px;letter-spacing:.06em;color:var(--faint);margin-bottom:7px}
-.card.clean::after{display:none}
-.cardacts{position:absolute;top:10px;right:10px;display:flex;gap:6px}
-.sharebtn{width:30px;height:30px;border-radius:50%;border:none;cursor:pointer;font-size:14px;line-height:1;
-  display:grid;place-items:center;background:rgb(var(--ink-rgb) / .07);color:var(--faint);font-weight:700}
-@media (hover:hover) and (pointer:fine){.sharebtn:hover{color:var(--ink)}}
+
+
+
+
+
+
+
 .card::after{right:84px}
-@media (max-width:899px){.card.clean .line{font-size:18.5px}}
-/* Grove replikker: diskret markering i stedet for en hel advarselslinje */
-.card.clean.crude .line::after{content:" 🌶️";font-style:normal;font-size:.8em;opacity:.8}
+
+
 
 /* ---------- ordbok ---------- */
 .dictchips{margin:12px 0 0}
@@ -367,18 +340,11 @@ body.noscroll{overflow:hidden}
 .card.dict .note{margin-top:7px}
 .card .word{text-transform:none}
 
-/* ---------- «Uttrykk som passer» på situasjonssider ---------- */
-.exprbox{margin:34px 0 10px;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:20px 20px 16px;max-width:720px}
-.exprbox h2{margin:0 0 4px;font-size:20px}
-.exprlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:14px}
-.expr{display:flex;flex-direction:column;gap:3px;background:var(--bg2);border:1px solid var(--border);border-radius:12px;
-  padding:11px 13px;color:var(--ink)}
-@media (hover:hover) and (pointer:fine){.expr:hover{text-decoration:none;border-color:var(--border2);background:var(--card2)}}
-.expr .ew{font-family:var(--display);font-weight:700;font-size:15px;color:var(--gold-t)}
-.expr .ed{font-size:13.5px;color:var(--muted);line-height:1.4}
-.expr .eg{font-family:var(--display);font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--faint);margin-top:2px}
-.sittags .fits{font-family:var(--display);font-size:11.5px;font-weight:600;color:var(--faint);align-self:center;margin-right:2px}
-/* Ordbokoppføring man hopper til fra en situasjon: kort markering */
+
+
+
+
+/* Ordbokoppføring man hopper til med anker: kort markering */
 .card.dict:target{border-color:var(--gold);box-shadow:0 0 0 3px rgb(var(--volt-rgb) / .18)}
 
 /* ---------- logo: merket + navnet ---------- */
@@ -396,27 +362,22 @@ button.langlink{background:transparent;color:var(--muted);cursor:pointer;font-fa
 .sidenav a{display:flex;align-items:center;gap:10px}
 .sidenav a .icon{color:var(--faint)}
 .sidenav a[aria-current=page] .icon{color:var(--gold-t)}@media (hover:hover) and (pointer:fine){.sidenav a:hover .icon{color:var(--gold-t)}}
-.sidenav a.sub{gap:0}
+
 .searchbtn,.appbtn{display:inline-flex;align-items:center;justify-content:center;gap:9px}
 .searchbtn{justify-content:flex-start}
 .langlink.compact{display:inline-flex;align-items:center;justify-content:center;min-width:38px;min-height:38px}
 .tabbar .ti{display:grid;place-items:center;height:24px}
-.tool.dice{color:var(--gold-t)}
-.sharebtn .icon{width:16px;height:16px}
+
 .mode .em{color:var(--gold-t);line-height:0}
 .withicon{display:flex;align-items:center;gap:12px}
 .withicon .icon{color:var(--gold-t)}
-/* grove replikker: flammen fra ikonsettet i stedet for emoji */
-.card.clean.crude .line::after{content:"";display:inline-block;width:.78em;height:.78em;margin-left:.35em;vertical-align:-.05em;
-  background:var(--accent);opacity:.85;
-  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.2c.9 3.6 4.9 5.4 4.9 10.3 0 3.6-2.2 6.5-4.9 6.5s-4.9-2.3-4.9-5.3c0-2.4 1.3-3.9 2.3-4.9.1 1.7.9 2.8 2 3 .1-3.7.6-6.4.6-9.6Z'/%3E%3C/svg%3E") center/contain no-repeat;
-          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.2c.9 3.6 4.9 5.4 4.9 10.3 0 3.6-2.2 6.5-4.9 6.5s-4.9-2.3-4.9-5.3c0-2.4 1.3-3.9 2.3-4.9.1 1.7.9 2.8 2 3 .1-3.7.6-6.4.6-9.6Z'/%3E%3C/svg%3E") center/contain no-repeat}
+
 .game[hidden]{display:none}
 .game .gp{font-family:var(--display);font-size:12.5px;color:var(--faint);font-weight:600;margin-top:auto}
 .game .gm{font-weight:500}
 
 /* ---------- klebrige filtre: bakgrunn kun når de faktisk er festet ---------- */
-.sitfilter.sticky,.dictfilter.sticky,.chips.sticky{background:transparent;transition:background .18s ease,box-shadow .18s ease}
+.dictfilter.sticky,.chips.sticky{background:transparent;transition:background .18s ease,box-shadow .18s ease}
 .sticky.is-stuck{background:rgb(var(--bg-rgb) / .94);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
   box-shadow:0 10px 18px -14px rgba(0,0,0,.7)}
 
@@ -473,7 +434,7 @@ button.langlink{background:transparent;color:var(--muted);cursor:pointer;font-fa
 .featured .fd{color:var(--muted);font-size:15.5px}
 .featured .fc{font-family:var(--display);font-weight:700;font-size:14px;color:var(--gold-t);margin-top:4px}
 /* terningen har ingen funksjon under prøven, og er lett å treffe ved et uhell */
-body:has(#vp) .tool.dice,body:has(#hs) .tool.dice{display:none}
+
 .gameacts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .meta span+span::before{content:"·";margin-right:16px;color:var(--faint)}
 
@@ -503,7 +464,7 @@ body:has(#vp) .tool.dice,body:has(#hs) .tool.dice{display:none}
 .q-toggle .small{flex-basis:100%;margin-left:30px}
 
 /* ---------- verktøy på leksidene ---------- */
-body:has(.gt) .tool.dice{display:none}
+
 .gt{margin:34px 0 10px;max-width:680px;background:var(--card);border:1px solid var(--border2);border-radius:22px;padding:22px 20px}
 .gt h2{margin:0 0 6px;font-size:22px}
 .gt-modes{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 14px}
@@ -566,7 +527,7 @@ body:has(.gt) .tool.dice{display:none}
 /* ---------- mobil: filteret ruller vekk, en smal linje med «Søk» og «Hopp til» tar over ---------- */
 .minibar{display:none}
 @media (max-width:899px){
-  .dictfilter.sticky,.sitfilter.sticky,.chips.sticky{position:static;background:none;box-shadow:none}
+  .dictfilter.sticky,.chips.sticky{position:static;background:none;box-shadow:none}
   .minibar{display:block;position:fixed;left:0;right:0;top:var(--barh,116px);z-index:18;padding:8px 14px;
     background:rgb(var(--bg-rgb) / .95);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);
     opacity:0;visibility:hidden;transform:translateY(-8px);transition:opacity .18s ease,transform .18s ease,top .26s ease,visibility 0s linear .18s}
@@ -582,7 +543,7 @@ body:has(.gt) .tool.dice{display:none}
 }
 
 /* ---------- Nyhetsrunden ---------- */
-body:has(.nr) .tool.dice{display:none}
+
 .nr-uke{font-family:var(--display);font-weight:700;font-size:14px;letter-spacing:.04em;color:var(--gold-t);margin-bottom:4px}
 .nr{margin-top:20px}
 .nr-regler{list-style:none;margin:0 0 6px}
@@ -647,17 +608,17 @@ body:has(.nr) .tool.dice{display:none}
 
 /* =====================================================================
    Runde 2 – app-utseendet. Figtree i alt som er grensesnitt,
-   Fraunces bare der replikkene står. Større, rundere flater.
+   Fraunces bare i ordboka. Større, rundere flater.
    ===================================================================== */
 :root{--sans:'Archivo Variable','Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;--r:20px;--ink2:#12081C}
 body{font-family:var(--sans);font-size:16px}
 p.lead{font-style:normal;font-size:16px}
-.card .line,.hero .today,.today,.dealcard .line,.sw-line,.gt-text{font-family:var(--serif)}
+.card .line,.gt-text{font-family:var(--serif)}
 .tile .tg,.field .help,.card .note{font-style:normal}
-.field input,.field select,.field textarea,.searchhead input,.dictfilter input,.sitfilter input{font-family:var(--sans)}
+.field input,.field select,.field textarea,.searchhead input,.dictfilter input{font-family:var(--sans)}
 .btn{border-radius:999px;padding:12px 20px}
-.card,.tile,.game,.mode,.sitchip{border-radius:20px}
-.chips a,.sitchip{font-family:var(--sans)}
+.card,.tile,.game,.mode{border-radius:20px}
+.chips a{font-family:var(--sans)}
 .crumb{font-family:var(--sans)}
 
 /* ---------- forside ---------- */
@@ -678,42 +639,22 @@ p.lead{font-style:normal;font-size:16px}
 .h2-today{margin-top:26px;background:var(--card);border:1px solid var(--border);border-radius:24px;padding:18px 18px 16px}
 .h2-today-top{display:flex;justify-content:space-between;gap:10px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-t)}
 .h2-today-top span:last-child{color:var(--muted);letter-spacing:0;text-transform:none;font-weight:600}
-.h2-today .today{margin:10px 0 6px;font-style:italic;font-weight:500;font-size:clamp(22px,4vw,30px);line-height:1.25;cursor:copy}
-.h2-today .today.copied{color:var(--gold-t)}
+
+
 .h2-today-hint{margin:0;font-size:13px;color:var(--muted)}
 @media (max-width:899px){
   .h2-hero{margin:-26px -18px 0;border-radius:0 0 32px 32px;padding:26px 20px 24px}
 }
 
-/* ---------- sveipemodus ---------- */
-.sw{position:fixed;inset:0;z-index:150;background:var(--bg);display:flex;flex-direction:column;
-  padding:calc(env(safe-area-inset-top) + 8px) 0 calc(env(safe-area-inset-bottom) + 24px)}
-.sw[hidden]{display:none}
-.sw-top{display:flex;align-items:center;justify-content:space-between;padding:0 8px}
-.sw-x{width:44px;height:44px;border:0;background:none;color:var(--ink);display:grid;place-items:center;border-radius:22px}
-@media (hover:hover) and (pointer:fine){button.sw-x:hover{background:var(--card)}}
-.sw-title{display:flex;flex-direction:column;align-items:center;min-width:0}
-.sw-title b{font-family:var(--display);font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw}
-.sw-count{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.sw-bar{height:4px;margin:10px 20px 0;border-radius:2px;background:var(--card2);overflow:hidden}
-.sw-bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .25s}
-.sw-stack{position:relative;flex:1;margin:28px 24px 24px;min-height:300px;max-height:520px}
-.sw-card{position:absolute;inset:0;border-radius:30px}
-.sw-b2{background:var(--card2);transform:rotate(-5deg) translateY(10px)}
-.sw-b1{background:var(--accent);transform:rotate(3deg) translateY(4px)}
-.sw-front{background:var(--gold);color:var(--ink2);padding:26px 24px;box-sizing:border-box;display:flex;flex-direction:column;
-  justify-content:space-between;box-shadow:0 20px 50px rgba(0,0,0,.5);touch-action:pan-y;user-select:none;cursor:grab}
-.sw-front:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
+
+
+
+
 .sw-tag{align-self:flex-start;min-height:28px;padding:0 12px;border-radius:14px;background:var(--ink2);color:var(--gold);font-size:12px;
   font-weight:700;letter-spacing:.06em;text-transform:uppercase;display:inline-flex;align-items:center}
 .sw-tag[hidden]{display:none}
-.sw-line{margin:0;font-style:italic;font-weight:600;font-size:clamp(26px,7.5vw,36px);line-height:1.15}
-.sw-hint{font-size:13px;font-weight:600;text-align:right}
-.sw-acts{display:flex;justify-content:center;align-items:center;gap:18px}
-.sw-round{width:60px;height:60px;border-radius:30px;border:0;background:var(--card);color:var(--ink);display:grid;place-items:center;position:static}
-.sw-copy{height:72px;padding:0 34px;border-radius:36px;border:0;background:var(--paper);color:var(--ink2);font-weight:800;font-size:18px}
-.sw-copy.copied{background:var(--gold)}
-.sw-open-row{margin:14px 0 4px}
+
+
 
 /* ---------- lek-sider ---------- */
 .meta2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 16px;max-width:680px}
@@ -764,7 +705,7 @@ span.rof-x{background:none}
 .rof-spillere span.on{background:var(--gold);color:var(--ink2)}
 .rof-trekk{margin-top:auto;align-self:stretch;min-height:64px;border:0;border-radius:32px;background:var(--accent);color:var(--ink2);
   font-weight:800;font-size:19px;margin-top:24px}
-body:has(.rof-full:not([hidden])) .tool.dice{display:none}
+
 
 /* ---------- flytende meny nederst (mobil) ---------- */
 @media (max-width:899px){
@@ -776,16 +717,16 @@ body:has(.rof-full:not([hidden])) .tool.dice{display:none}
   .tabbar .tl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .tabbar a[aria-current=page] .tl{position:static;width:auto;height:auto;clip:auto;overflow:hidden;text-overflow:ellipsis}
   body{padding-bottom:calc(env(safe-area-inset-bottom) + 96px)}
-  .tool.dice{bottom:calc(env(safe-area-inset-bottom) + 92px)}
+
   .langbanner{bottom:calc(env(safe-area-inset-bottom) + 92px)}
   .meta2{grid-template-columns:repeat(2,minmax(0,1fr))}
   .meta2 div:last-child{grid-column:1/-1}
 }
-@media (prefers-reduced-motion:reduce){.rof-kort.flipp{animation:none}.sw-bar i{transition:none}}
+@media (prefers-reduced-motion:reduce){.rof-kort.flipp{animation:none}}
 
 /* Forsiden har egne situasjonsknapper, så snarveiene øverst blir dobbelt opp */
 @media (max-width:899px){body:has(.h2-hero) .mobilenav{display:none}}
-.sw:focus{outline:none}
+
 
 /* ---------- rom: spill sammen fra flere telefoner ---------- */
 .rom{max-width:640px}
@@ -861,9 +802,9 @@ body:has(.rof-full:not([hidden])) .tool.dice{display:none}
 .h2-rom b{font-family:var(--display);font-size:18px}
 .h2-rom small{display:block;font-size:13px;color:var(--muted)}
 .h2-rom .kode{font-family:var(--display);font-weight:800;letter-spacing:.16em;color:var(--gold-t);font-size:15px}
-body:has(.rom-spill) .tool.dice,body:has(.rom-start) .tool.dice{display:none}
+
 @media (max-width:899px){body:has(#rom) .mobilenav{display:none}}
-body:has(#rom) .tool.dice{display:none}
+
 .romlenke{display:inline-flex;align-items:center;gap:8px;margin:0 0 18px 8px}
 
 /* ---------- digitale kort og terninger ---------- */
@@ -980,7 +921,7 @@ body:has(#rom) .tool.dice{display:none}
 .op-tekst{font-family:var(--display);font-weight:800;font-size:clamp(22px,6vw,34px);text-align:center;max-width:18ch}
 .op-flate.sekser{background:var(--gold);color:var(--ink2)}
 .op-lukk{position:absolute;z-index:2;top:calc(env(safe-area-inset-top) + 12px);right:12px;width:48px;height:48px;border-radius:24px;border:0;background:rgb(var(--ink-rgb) / .12);color:var(--ink);font-size:28px;line-height:1}
-body:has(.op-full:not([hidden])) .tool.dice{display:none}
+
 /* ---------- Regelfabrikken ---------- */
 .rf-tid{font-family:var(--display);font-weight:800;font-size:72px;line-height:1;color:var(--gold-t);font-variant-numeric:tabular-nums}
 .rf-tid.snart{color:var(--accent-t)}
@@ -1409,7 +1350,7 @@ label.rom-gjeng select{background:var(--card);color:var(--ink);border:1px solid 
 :root[data-theme="light"] .tema-maane{display:inline}
 .temaknapp{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
 button.langlink{cursor:pointer}
-:root[data-theme="light"] .tool{background:var(--card);border-color:var(--border2);box-shadow:0 8px 20px rgb(26 14 40 / .18)}
+
 
 /* ---------- Illustrasjoner for lekene ---------- */
 
@@ -1433,7 +1374,7 @@ button.langlink{cursor:pointer}
 .kv-selger{margin-top:18px;padding-top:14px;border-top:1px solid rgb(26 14 40 / .15);font-size:13.5px;line-height:1.5}
 .kv-knapper{margin-top:16px}
 @media print{
-  .side,.topbars,.tabbar,.tool,.foot,.kv-knapper,#toast,.feilknapp,.langbanner,.installer{display:none!important}
+  .side,.topbars,.tabbar,.foot,.kv-knapper,#toast,.feilknapp,.langbanner,.installer{display:none!important}
   body,body::before{background:#fff!important}
   .main{padding:0!important;margin:0!important}
   .kv-ark{box-shadow:none;max-width:none;padding:0}
@@ -1478,7 +1419,7 @@ body:has(#rom) .toast{top:calc(env(safe-area-inset-top) + 70px);bottom:auto}
 :root[data-theme="light"] .h2-badge{background:var(--ink);color:#fffdf8}
 :root[data-theme="light"] .h2-hero .h2-badge,:root[data-theme="light"] .h2-uke .h2-badge{background:var(--ink2);color:#fffdf8}
 .h2-rom.fortsett{border-color:var(--gold-t);box-shadow:0 0 0 2px rgb(var(--volt-rgb) / .25) inset}
-body:not(.humor) .tool.dice{display:none}
+
 
 /* ---------- salg (admin) ---------- */
 .salg .stat-boks{margin-top:14px}
@@ -2015,7 +1956,7 @@ img,svg,a{-webkit-user-drag:none}
    Samme sider som nettsiden, men uten sidemeny, topplinje, bunntekst og nettsidens meny. Tre faner nederst (.app-tabbar).
    Ingen kjøp (Apple krever kjøp gjennom App Store) og ingen «legg til på hjemskjermen» inne i appen. */
 .app-tabbar{display:none}
-html.is-app .side,html.is-app .topbars,html.is-app .foot,html.is-app .tabbar,html.is-app .langbanner,html.is-app .tool.dice,
+html.is-app .side,html.is-app .topbars,html.is-app .foot,html.is-app .tabbar,html.is-app .langbanner,
 html.is-app .installer,html.is-app [data-kjop],html.is-app .bare-nett{display:none!important}
 html.is-app .bare-app{display:block}
 .bare-app{display:none}
@@ -2038,7 +1979,7 @@ html.is-app .app-tabbar .tl{white-space:nowrap}
 html.is-app.har-skall .app-tabbar,html.is-app.har-skall .app-hud,html.is-app.har-skall .app-vifte{display:none!important}
 html.is-app.har-skall:not(.i-spill):not(.bli-med) body{padding-bottom:calc(env(safe-area-inset-bottom) + 16px)!important}
 /* Logoknappen: usynlig til du blar nedover */
-.app-hud{display:none}
+.app-hud,.app-vifte{display:none}
 html.is-app .app-hud{display:block;position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom) + 14px);width:58px;height:58px;padding:0;border:0;background:transparent;z-index:72;
   border-radius:18px;filter:drop-shadow(4px 4px 0 #16120F);opacity:0;transform:scale(.9) translateX(-8px);pointer-events:none;
   transition:transform .2s var(--ease-out),opacity .2s var(--ease-out);-webkit-tap-highlight-color:transparent}

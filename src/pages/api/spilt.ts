@@ -1,4 +1,4 @@
-// Serverfunksjon: teller at en lek eller situasjon ble åpnet. Anonymt – bare hva, aldri hvem.
+// Serverfunksjon: teller at en lek ble åpnet. Anonymt – bare hva, aldri hvem.
 import type { APIRoute } from 'astro';
 import { GYLDIGE, rpc } from '../../lib/spilt';
 export const prerender = false;

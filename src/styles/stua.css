@@ -1090,8 +1090,7 @@ button.lh-grill b{font-family:var(--display);font-size:20px;font-weight:900;font
 @keyframes lbTakt{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
 @media (prefers-reduced-motion:reduce){.lb-spinn,.lb-plate.inn,.ee-benk.takt .ee-hode .mv-hode{animation:none}}
 
-/* ---------- Pekeleken: «stem på mobilen» ---------- */
-.rom-spill:has(.ms-kort){align-items:stretch;text-align:left;gap:0}
+/* ---------- Velg et hode (Låtbekjennelsen) ---------- */
 .ms-valg{display:grid;grid-template-columns:repeat(var(--kol,3),minmax(0,1fr));gap:10px;margin:0 0 12px}
 .ms-hode{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px 8px;font:inherit;color:var(--ink);background:var(--card);border:var(--strek) solid var(--ink);border-radius:10px;box-shadow:4px 4px 0 var(--hard);cursor:pointer;transition:transform var(--fjaer-tid) var(--fjaer),box-shadow var(--fjaer-tid) var(--fjaer),opacity .2s}
 .ms-hode .mv-hode{width:58px;height:auto;margin-bottom:-6px}
@@ -1099,12 +1098,7 @@ button.lh-grill b{font-family:var(--display);font-size:20px;font-weight:900;font
 .ms-hode:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--hard);transition-duration:90ms}
 .ms-hode[aria-pressed=true]{background:var(--gul);color:var(--blekk);border-color:var(--blekk);transform:translate(2px,2px) rotate(-2deg);box-shadow:2px 2px 0 var(--hard)}
 .ms-valg:has([aria-pressed=true]) .ms-hode[aria-pressed=false]{opacity:.6}
-.ms-valg.inn .ms-hode{animation:nrInn 420ms var(--fjaer) both;animation-delay:calc(var(--i) * 45ms)}
-.ee-tall{display:grid;place-items:center;min-width:30px;height:30px;padding:0 6px;font-family:var(--display);font-size:20px;font-weight:900;color:var(--blekk);background:var(--gul);border:2.5px solid var(--blekk);border-radius:999px;box-shadow:2px 2px 0 var(--blekk)}
-.ee-hode.alene .ee-tall{background:var(--oransje)}
-.ee-tall.inn{animation:eeTall 520ms var(--fjaer) both;animation-delay:calc(260ms + var(--i) * 70ms)}
-@keyframes eeTall{from{transform:translateY(10px) scale(.7);opacity:0}to{transform:none;opacity:1}}
-@media (prefers-reduced-motion:reduce){.ms-valg.inn .ms-hode,.ee-tall.inn{animation:jaToning 240ms ease both}.ms-hode{transition:none}}
+@media (prefers-reduced-motion:reduce){.ms-hode{transition:none}}
 
 /* ---------- Pekeleken: duo-kort (sjeldne, tilfeldige) ---------- */
 .pk-kort.duo .pk-vri{background:var(--rosa)}

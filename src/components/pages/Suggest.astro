@@ -1,124 +1,81 @@
 ---
+// Foreslå en ny lek, eller et kort til en lek som finnes. Begge sendes til /api/forslag (GitHub-sak med merkelappen «forslag»).
 import Base from '../../layouts/Base.astro';
-import { catSections, t } from '../../lib/content';
 import { ui, type Lang } from '../../lib/i18n';
 const { lang = 'en' } = Astro.props as { lang?: Lang };
 const L = ui(lang);
-const grouped = catSections.filter((s) => s.id !== 'ordbok').map((s) => ({
-  label: `${s.emoji} ${t(s.title, lang)}`,
-  options: s.groups.map((g: any) => ({ id: `${s.id}.${g.id}`, label: t(g.title, lang) || t(s.title, lang) })),
-}));
+const N = (nb: string, en: string) => (lang === 'no' ? nb : en);
 ---
 <Base title={L.suggestTitle} description={L.suggestLead} lang={lang}>
   <h1>{L.suggestTitle}</h1>
   <p class="lead">{L.suggestLead}</p>
 
-  {lang === 'no' && (
-    <div class="konto-faner" role="tablist" id="forslagFaner">
-      <button type="button" role="tab" aria-selected="true" data-type="replikk">Replikk</button>
-      <button type="button" role="tab" aria-selected="false" data-type="lek">Drikkelek</button>
-    </div>
-  )}
+  <div class="konto-faner" role="tablist" id="forslagFaner">
+    <button type="button" role="tab" aria-selected="true" data-type="lek">{N('Ny lek', 'New game')}</button>
+    <button type="button" role="tab" aria-selected="false" data-type="kort">{N('Kort til en lek', 'Card for a game')}</button>
+  </div>
 
-  {lang === 'no' && (
-    <form id="fLek" class="form" novalidate hidden>
-      <p class="small">Har dere en lek som ikke står her? Send den inn – blir den godkjent, publiseres den med navnet ditt.</p>
-      <div class="field"><label class="lab" for="lekNavn">Navn på leken</label><input id="lekNavn" name="lekNavn" maxlength="60" required /></div>
-      <div class="field"><label class="lab" for="lekPl">Antall spillere<span class="opt">valgfritt</span></label><input id="lekPl" name="pl" maxlength="12" placeholder="F.eks. 4+" /></div>
-      <div class="field"><label class="lab" for="lekUtstyr">Utstyr<span class="opt">valgfritt</span></label><input id="lekUtstyr" name="utstyr" maxlength="120" placeholder="F.eks. kortstokk og kopper" /></div>
-      <div class="field"><label class="lab" for="lekRegler">Regler</label><textarea id="lekRegler" name="regler" rows="8" maxlength="3000" required placeholder="Forklar leken som du ville gjort for en ny i gjengen. Én linje per regel går fint."></textarea></div>
-      <div class="field"><label class="lab" for="lekFra">Navnet ditt<span class="opt">vises på leken hvis den publiseres</span></label><input id="lekFra" name="navn" maxlength="60" /></div>
-      <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
-      <input type="hidden" name="type" value="lek" />
-      <button class="btn gold" type="submit">Send inn leken</button>
-      <p id="msgLek" class="formmsg" role="status" aria-live="polite"></p>
-    </form>
-  )}
-
-  <form id="f" class="form" novalidate>
-    <div class="field">
-      <label class="lab" for="kategori">{L.fSituation}</label>
-      <select id="kategori" name="kategori">
-        <option value="">{L.fPick}</option>
-        {grouped.map((grp) => (
-          <optgroup label={grp.label}>
-            {grp.options.map((o) => <option value={o.id}>{o.label}</option>)}
-          </optgroup>
-        ))}
-      </select>
-    </div>
-
-    <div class="field">
-      <label class="lab" for="ctx">{L.fWhen}<span class="opt">{L.optional}</span></label>
-      <input id="ctx" name="ctx" maxlength="120" placeholder={L.fWhenPh} />
-      <p class="help">{L.fWhenHelp}</p>
-    </div>
-
-    <div class="field">
-      <label class="lab" for="line">{L.fLine}</label>
-      <textarea id="line" name="line" rows="3" maxlength="300" required placeholder={L.fLinePh}></textarea>
-      <p class="count"><span id="count">0</span>/300</p>
-    </div>
-
-    <div class="field">
-      <label class="lab" for="navn">{L.fName}<span class="opt">{L.optional}</span></label>
-      <input id="navn" name="navn" maxlength="60" placeholder={L.fNamePh} />
-    </div>
-
+  <form id="fLek" class="form" novalidate>
+    <div class="field"><label class="lab" for="lekNavn">{N('Navn på leken', 'Name of the game')}</label><input id="lekNavn" name="lekNavn" maxlength="60" required /></div>
+    <div class="field"><label class="lab" for="lekPl">{N('Antall spillere', 'Number of players')}<span class="opt">{L.optional}</span></label><input id="lekPl" name="pl" maxlength="12" placeholder={N('F.eks. 4+', 'E.g. 4+')} /></div>
+    <div class="field"><label class="lab" for="lekUtstyr">{N('Utstyr', 'Equipment')}<span class="opt">{L.optional}</span></label><input id="lekUtstyr" name="utstyr" maxlength="120" placeholder={N('F.eks. kortstokk og kopper', 'E.g. a deck of cards and cups')} /></div>
+    <div class="field"><label class="lab" for="lekRegler">{N('Regler', 'Rules')}</label><textarea id="lekRegler" name="regler" rows="8" maxlength="3000" required placeholder={N('Forklar leken som du ville gjort for en ny i gjengen. Én linje per regel går fint.', 'Explain the game the way you would to someone new. One line per rule is fine.')}></textarea></div>
+    <div class="field"><label class="lab" for="lekFra">{L.fName}<span class="opt">{L.optional}</span></label><input id="lekFra" name="navn" maxlength="60" placeholder={L.fNamePh} /></div>
     <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
+    <input type="hidden" name="type" value="lek" />
+    <button class="btn gold" type="submit">{L.send}</button>
+    <p class="formmsg" role="status" aria-live="polite"></p>
+  </form>
 
-    <button class="btn gold" type="submit" id="send">{L.send}</button>
-    <p id="msg" class="formmsg" role="status" aria-live="polite"></p>
+  <form id="fKort" class="form" novalidate hidden>
+    <div class="field"><label class="lab" for="kortLek">{N('Hvilken lek?', 'Which game?')}</label><input id="kortLek" name="kategori" maxlength="60" required placeholder={N('F.eks. Jeg har aldri', 'E.g. Never have I ever')} /></div>
+    <div class="field">
+      <label class="lab" for="kortTekst">{N('Kortet', 'The card')}</label>
+      <textarea id="kortTekst" name="line" rows="3" maxlength="300" required placeholder={N('Skriv kortet slik det skal stå', 'Write the card as it should read')}></textarea>
+    </div>
+    <div class="field"><label class="lab" for="kortFra">{L.fName}<span class="opt">{L.optional}</span></label><input id="kortFra" name="navn" maxlength="60" placeholder={L.fNamePh} /></div>
+    <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
+    <button class="btn gold" type="submit">{L.send}</button>
+    <p class="formmsg" role="status" aria-live="polite"></p>
   </form>
 
   <div class="notice"><p>{L.suggestNotice}</p></div>
 
-  <script is:inline data-astro-rerun define:vars={{ T: { sending: L.sending, ok: L.sentOk, short: L.errShort, generic: L.errGeneric, network: L.errNetwork } }}>
+  <script is:inline data-astro-rerun define:vars={{ T: {
+    sending: L.sending, ok: L.sentOk, generic: L.errGeneric, network: L.errNetwork,
+    navn: N('Gi leken et navn.', 'Give the game a name.'), regler: N('Skriv reglene litt mer utfyllende.', 'Describe the rules in a bit more detail.'),
+    lek: N('Skriv hvilken lek kortet hører til.', 'Say which game the card is for.'), kort: N('Skriv kortet først.', 'Write the card first.') } }}>
     (function () {
-      var f = document.getElementById('f'), msg = document.getElementById('msg'),
-          btn = document.getElementById('send'), line = document.getElementById('line'),
-          count = document.getElementById('count');
-      line.addEventListener('input', function () { count.textContent = line.value.length; });
-      function say(text, kind) { msg.textContent = text; msg.className = 'formmsg' + (kind ? ' ' + kind : ''); }
-      f.addEventListener('submit', async function (e) {
-        e.preventDefault();
-        var d = Object.fromEntries(new FormData(f).entries());
-        if (!d.line || d.line.trim().length < 3) { say(T.short, 'err'); line.focus(); return; }
-        btn.disabled = true; say(T.sending);
-        try {
-          var r = await fetch('/api/forslag', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
-          var j = await r.json();
-          if (j.ok) { f.reset(); count.textContent = '0'; say(T.ok, 'ok'); }
-          else say(j.error || T.generic, 'err');
-        } catch (err) { say(T.network, 'err'); }
-        btn.disabled = false;
+      var faner = document.getElementById('forslagFaner'), skjema = { lek: document.getElementById('fLek'), kort: document.getElementById('fKort') };
+      if (!faner || faner.dataset.bound) return; faner.dataset.bound = '1';
+      faner.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-type]'); if (!b) return;
+        faner.querySelectorAll('[data-type]').forEach(function (x) { x.setAttribute('aria-selected', x === b); });
+        skjema.lek.hidden = b.dataset.type !== 'lek'; skjema.kort.hidden = b.dataset.type !== 'kort';
       });
-
-      // Drikkelek-skjemaet (bare på norsk)
-      var faner = document.getElementById('forslagFaner'), fl = document.getElementById('fLek');
-      if (faner && fl) {
-        faner.addEventListener('click', function (e) {
-          var b = e.target.closest('[data-type]'); if (!b) return;
-          faner.querySelectorAll('[data-type]').forEach(function (x) { x.setAttribute('aria-selected', x === b); });
-          fl.hidden = b.dataset.type !== 'lek'; f.hidden = b.dataset.type === 'lek';
-        });
-        if (location.hash === '#lek') faner.querySelector('[data-type=lek]').click();
-        var ml = document.getElementById('msgLek');
-        fl.addEventListener('submit', async function (e) {
+      if (location.hash === '#kort') faner.querySelector('[data-type=kort]').click();
+      // Det som må være fylt ut før vi sender. Serveren (src/pages/api/forslag.ts) sjekker det samme.
+      function mangler(type, d) {
+        if (type === 'lek') return !d.lekNavn || d.lekNavn.trim().length < 2 ? T.navn : !d.regler || d.regler.trim().length < 30 ? T.regler : '';
+        return !d.kategori || d.kategori.trim().length < 2 ? T.lek : !d.line || d.line.trim().length < 3 ? T.kort : '';
+      }
+      Object.keys(skjema).forEach(function (type) {
+        var f = skjema[type], msg = f.querySelector('.formmsg'), knapp = f.querySelector('button[type=submit]');
+        function si(tekst, slag) { msg.textContent = tekst; msg.className = 'formmsg' + (slag ? ' ' + slag : ''); }
+        f.addEventListener('submit', async function (e) {
           e.preventDefault();
-          var d = Object.fromEntries(new FormData(fl).entries()), knapp = fl.querySelector('button[type=submit]');
-          if (!d.lekNavn || d.lekNavn.trim().length < 2) { ml.textContent = 'Gi leken et navn.'; ml.className = 'formmsg err'; return; }
-          if (!d.regler || d.regler.trim().length < 30) { ml.textContent = 'Skriv reglene litt mer utfyllende.'; ml.className = 'formmsg err'; return; }
-          knapp.disabled = true; ml.textContent = T.sending; ml.className = 'formmsg';
+          var d = Object.fromEntries(new FormData(f).entries()), feil = mangler(type, d);
+          if (feil) return si(feil, 'err');
+          if (type === 'kort') d.kategori = 'Kort til lek: ' + d.kategori.trim();
+          knapp.disabled = true; si(T.sending);
           try {
             var r = await fetch('/api/forslag', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
             var j = await r.json();
-            if (j.ok) { fl.reset(); ml.textContent = 'Takk! Leken er sendt inn og blir sett på snart.'; ml.className = 'formmsg ok'; }
-            else { ml.textContent = j.error || T.generic; ml.className = 'formmsg err'; }
-          } catch (err) { ml.textContent = T.network; ml.className = 'formmsg err'; }
+            if (j.ok) { f.reset(); si(T.ok, 'ok'); } else si(j.error || T.generic, 'err');
+          } catch (err) { si(T.network, 'err'); }
           knapp.disabled = false;
         });
-      }
+      });
     })();
   </script>
 </Base>

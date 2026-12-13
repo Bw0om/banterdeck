@@ -1,4 +1,4 @@
-/* Profilens undersider: kortstokkene, den nye stokk-skjermen, replikkene og innstillingene.
+/* Profilens undersider: kortstokkene, den nye stokk-skjermen og innstillingene.
    Samme strek og harde skygger som resten av appen. Knapper, ikke forklaringer. */
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
@@ -66,19 +66,6 @@
 .se-limknapp{appearance:none;height:56px;padding:0 16px;border:2.5px solid var(--ink);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:900;cursor:pointer}
 .se-lagret{margin:0;min-height:1em;text-align:center;font-size:12px;font-weight:800;color:var(--muted)}
 
-/* ---------- Replikkene: snakkebobler ---------- */
-.rep-liste{display:flex;flex-direction:column;gap:14px;margin-bottom:22px}
-.rep-boble{position:relative;padding:14px 48px 14px 16px;background:var(--f,#FFF);color:var(--blekk);border:var(--strek,2.5px) solid var(--blekk);border-radius:16px 16px 16px 4px;box-shadow:3px 3px 0 var(--blekk);cursor:pointer;animation:sg-inn .3s var(--fjaer) both}
-.rep-boble small{display:block;margin-bottom:4px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;opacity:.75}
-.rep-boble p{margin:0;font-size:17px;font-weight:800;line-height:1.3}
-.rep-fjern{appearance:none;position:absolute;top:4px;right:4px;width:40px;height:40px;border:0;background:none;font:inherit;font-size:20px;font-weight:900;color:var(--blekk);opacity:.55;cursor:pointer}
-.rep-ny{display:flex;flex-direction:column;gap:10px;padding:12px 16px 18px;background:var(--card);border:var(--strek,2.5px) solid var(--ink);border-radius:22px;box-shadow:4px 4px 0 var(--hard,var(--blekk))}
-.rep-ny-hank{width:44px;height:5px;border-radius:3px;background:var(--ink);margin:0 auto 2px}
-.rep-ny-tittel{font-family:var(--display);font-stretch:66%;font-weight:900;text-transform:uppercase;font-size:20px}
-.rep-ny textarea,.rep-ny input{box-sizing:border-box;width:100%;border:2.5px solid var(--ink);border-radius:12px;background:var(--bg);color:var(--ink);padding:12px 14px;font:inherit;font-size:16px;font-weight:700}
-.rep-ny-knapp{appearance:none;height:56px;border:2.5px solid var(--blekk);border-radius:14px;background:var(--gul);color:var(--blekk);box-shadow:4px 4px 0 var(--blekk);font:inherit;font-size:17px;font-weight:900;text-transform:uppercase;cursor:pointer}
-.rep-ny-knapp:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--blekk)}
-
 /* ---------- Innstillinger: rader ---------- */
 .inn-liste{display:flex;flex-direction:column;background:var(--card);border:var(--strek,2.5px) solid var(--ink);border-radius:16px;box-shadow:4px 4px 0 var(--hard,var(--blekk));overflow:hidden;margin-bottom:18px}
 .inn-rad{appearance:none;display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;min-height:58px;padding:0 16px;margin:0;border:0;border-top:2px solid var(--border);background:none;font:inherit;font-size:16px;font-weight:800;color:var(--ink);text-align:left;text-decoration:none;cursor:pointer}
@@ -104,7 +91,7 @@
 #vervKort{background:var(--oransje);color:var(--blekk);border:var(--strek,2.5px) solid var(--blekk);border-radius:16px;box-shadow:4px 4px 0 var(--blekk)}
 #vervKort small{color:var(--blekk)}
 
-@media (prefers-reduced-motion:reduce){.sg-stokk,.sg-ny,.se-liste li,.rep-boble,[data-visning="innstillinger"] .konto-boks{animation:none}.se-kort{transition:none}}
+@media (prefers-reduced-motion:reduce){.sg-stokk,.sg-ny,.se-liste li,[data-visning="innstillinger"] .konto-boks{animation:none}.se-kort{transition:none}}
 
 /* ---------- Gjengene: fargekort med «Start kveld» ---------- */
 .gj-h1{font-family:var(--display);font-stretch:66%;font-weight:900;text-transform:uppercase;font-size:clamp(34px,9vw,48px);line-height:1;margin:6px 0 18px}

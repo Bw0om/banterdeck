@@ -28,7 +28,7 @@ const T = no ? {
   draft: 'kort fra Skriv og drikk er ikke lagret ennå.', saveDraft: 'Lagre dem', delConfirm: 'Trykk igjen for å slette',
   next: 'Neste kort', close: 'Lukk', of: 'av', saved: 'Lagret ✓', stats: 'Statistikk',
   settings: 'Konto', share: 'Del', unshare: 'Slutt å dele', shared: 'delt', linkCopied: 'Lenken er kopiert – send den til hvem du vil.', unshared: 'Lenken virker ikke lenger.', changeUser: 'Endre brukernavn', changeUserLead: 'Du logger inn med det nye navnet fra nå av. Det gamle blir ledig for andre.', changePw: 'Endre passord', deleteAcc: 'Slett konto',
-  deleteLead: 'Sletter kontoen, brukernavnet, kortstokkene og replikkene dine for godt. Det kan ikke angres.', deleteType: 'Skriv SLETT for å bekrefte', deleteBtn: 'Slett kontoen min', deleted: 'Kontoen er slettet.',
+  deleteLead: 'Sletter kontoen, brukernavnet, figuren og kortstokkene dine for godt. Det kan ikke angres.', deleteType: 'Skriv SLETT for å bekrefte', deleteBtn: 'Slett kontoen min', deleted: 'Kontoen er slettet.',
 } : {
   tabLogin: 'Sign in', tabNew: 'New account', tabLink: 'Email link',
   userOrEmail: 'Username or email', password: 'Password', login: 'Sign in', forgot: 'Forgot your password?',
@@ -46,7 +46,7 @@ const T = no ? {
   draft: 'cards from Write & Drink are not saved yet.', saveDraft: 'Save them', delConfirm: 'Tap again to delete',
   next: 'Next card', close: 'Close', of: 'of', saved: 'Saved ✓', stats: 'Statistics',
   settings: 'Account', share: 'Share', unshare: 'Stop sharing', shared: 'shared', linkCopied: 'Link copied.', unshared: 'The link no longer works.', changeUser: 'Change username', changeUserLead: 'You sign in with the new name from now on. The old one becomes available to others.', changePw: 'Change password', deleteAcc: 'Delete account',
-  deleteLead: 'Deletes your account, username, decks and lines for good. This cannot be undone.', deleteType: 'Type DELETE to confirm', deleteBtn: 'Delete my account', deleted: 'Your account has been deleted.',
+  deleteLead: 'Deletes your account, username, figure and decks for good. This cannot be undone.', deleteType: 'Type DELETE to confirm', deleteBtn: 'Delete my account', deleted: 'Your account has been deleted.',
 };
 ---
 <Base title={L.accountTitle} description={L.accountLead} lang={lang} noindex={true}>
@@ -179,7 +179,6 @@ const T = no ? {
             <div class="profil-ark-topp"><span class="profil-h">{no ? 'Mer' : 'More'}</span><button type="button" class="profil-ikon" data-lukk-ark aria-label={no ? 'Lukk' : 'Close'}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
             <a class="profil-rad" href={no ? '/no/gjeng' : '/crew'}><span class="profil-rad-ik" style="background:var(--mint)"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M15 20a5 5 0 0 1 6-4"/></svg></span><b>{no ? 'Gjengene' : 'Crews'}</b><em id="gjengTall"></em></a>
             <button type="button" class="profil-rad" data-vis="stokker"><span class="profil-rad-ik" style="background:var(--rosa)"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="11.5" height="15.5" rx="2"/><path d="M14 7.3l-9.6 2.4a2 2 0 0 0-1.4 2.4l2.4 9.6"/></svg></span><b>{no ? 'Kortstokkene' : 'Decks'}</b><em id="stokkTall"></em></button>
-            <button type="button" class="profil-rad" data-vis="replikker"><span class="profil-rad-ik" style="background:var(--gul)"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v10H9l-5 4z"/></svg></span><b>{no ? 'Replikkene' : 'Lines'}</b><em id="replikkTall"></em></button>
             <button type="button" class="profil-rad" data-vis="verv"><span class="profil-rad-ik" style="background:var(--oransje)"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8h17v4h-17zM5 12h14v8H5zM12 8v12M12 8c-3-1-5-3-3.5-4.5S12 5 12 8c0-3 2-5.5 3.5-4.5S15 7 12 8"/></svg></span><b>{no ? 'Verv en venn' : 'Refer a friend'}</b></button>
             <button type="button" class="profil-rad svak" data-vis="innstillinger"><span class="profil-rad-ik"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></span><b>{no ? 'Innstillinger' : 'Settings'}</b><em>{no ? 'Brukernavn · passord · logg ut' : 'Username · password · sign out'}</em></button>
           </div>
@@ -305,18 +304,6 @@ const T = no ? {
         </div>
         </section>
 
-        <section data-visning="replikker" hidden>
-        <div class="profil-tilbake"><button type="button" class="profil-ikon" data-vis="profil" aria-label={no ? 'Tilbake' : 'Back'}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span class="profil-h">{no ? 'Replikkene' : 'Lines'}</span></div>
-        <div id="mine" class="rep-liste"></div>
-        <form class="rep-ny" id="addForm" novalidate>
-          <span class="rep-ny-hank" aria-hidden="true"></span>
-          <label class="rep-ny-tittel" for="aLine">{no ? 'Ny replikk' : 'New line'}</label>
-          <textarea id="aLine" rows="2" maxlength="300" placeholder={no ? 'Skriv replikken' : 'Write the line'}></textarea>
-          <label class="sr-only" for="aCtx">{L.fWhen}</label>
-          <input id="aCtx" maxlength="120" autocomplete="off" placeholder={no ? 'Når sier man den? (valgfritt)' : 'When do you say it? (optional)'} />
-          <button class="rep-ny-knapp" type="submit">{no ? 'Legg til' : 'Add'}</button>
-        </form>
-        </section>
       </section>
 
       <div id="stokkSpill" class="stokk-spill" hidden role="dialog" aria-modal="true" aria-labelledby="ssNavn">
@@ -335,14 +322,13 @@ const T = no ? {
         document.dispatchEvent(new CustomEvent('mv-figur-klar'));
       </script>
       <script is:inline data-astro-rerun define:vars={{ LANG: lang, T: {
-        linkSent: L.linkSent, syncing: L.syncing, synced: L.synced, none: L.noLines,
-        del: L.delete, generic: L.errGeneric, copyHint: L.copyHint, linkBad: L.linkBad, ...T } }}>
+        linkSent: L.linkSent, del: L.delete, generic: L.errGeneric, linkBad: L.linkBad, ...T } }}>
       (function () {
         var degHentet = {};   // hvilke tall på Deg-fanen serveren har svart på i denne visningen
         var root = document.getElementById('signin');
         if (!root || root.dataset.bound || !window.BDKonto) return; root.dataset.bound = '1';
-        var K = window.BDKonto, LOCAL = 'bd_mine', UTKAST = 'bd_stokk_utkast';
-        var mine = [], bruker = null, stokker = [], redigerer = null, erGjenoppretting = false;
+        var K = window.BDKonto, UTKAST = 'bd_stokk_utkast';
+        var bruker = null, stokker = [], redigerer = null, erGjenoppretting = false;
         var $ = function (id) { return document.getElementById(id); };
         function say(el, text, kind) { el.textContent = text; el.className = 'formmsg' + (kind ? ' ' + kind : ''); }
         function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -642,38 +628,6 @@ const T = no ? {
         $('ssLukk').addEventListener('click', lukkSpill);
         $('stokkSpill').addEventListener('keydown', function (e) { if (e.key === 'Escape') lukkSpill(); });
 
-        /* ---------- egne replikker (som før) ---------- */
-        function loadLocal() { return lesLS(LOCAL, []); }
-        function saveLocal() { skrivLS(LOCAL, mine); }
-        function pull() { return K.data.hent(); }
-        function push() {
-          if (!bruker) return;
-          say($('syncMsg'), T.syncing);
-          K.data.lagre({ lines: mine }).then(function (ok) { say($('syncMsg'), ok ? T.synced : T.generic, ok ? 'ok' : 'err'); });
-        }
-        function render() {
-          var rt = $('replikkTall'); if (rt) rt.textContent = mine.length ? String(mine.length) : ''; degHentet.replikker = true;
-          if (!mine.length) { $('mine').innerHTML = ''; return; }
-          var F = ['#FFD23F', '#FFF', '#63E2A8', '#FF9CC2', '#FFF', '#5A8DEE'];
-          $('mine').innerHTML = mine.map(function (it, i) {
-            return '<article class="rep-boble item" style="--f:' + F[i % F.length] + '" data-copy="' + esc(it.line) + '" tabindex="0" title="' + esc(T.copyHint) + '">' +
-              (it.ctx ? '<small>' + esc(it.ctx) + '</small>' : '') +
-              '<p>«' + esc(it.line) + '»</p>' +
-              '<button type="button" class="rep-fjern" data-del="' + i + '" aria-label="' + esc(T.del) + '">×</button></article>';
-          }).reverse().join('');
-        }
-        $('mine').addEventListener('click', function (e) {
-          var d = e.target.closest('[data-del]'); if (!d) return;
-          e.stopPropagation(); mine.splice(+d.dataset.del, 1); saveLocal(); render(); push();
-        });
-        $('addForm').addEventListener('submit', function (e) {
-          e.preventDefault();
-          var line = $('aLine').value.trim(); if (!line) return;
-          var entry = { line: line }, ctx = $('aCtx').value.trim(); if (ctx) entry.ctx = ctx;
-          mine.push(entry); $('aLine').value = ''; $('aCtx').value = '';
-          saveLocal(); render(); push();
-        });
-
         $('dash').addEventListener('click', function (e) {
           var l = e.target.closest('[data-lukk]'); if (l) { $(l.dataset.lukk).hidden = true; return; }
         });
@@ -693,7 +647,7 @@ const T = no ? {
           if (ord !== 'SLETT' && ord !== 'DELETE') return say($('syncMsg'), T.deleteType, 'err');
           K.api('/api/konto/slett', { method: 'POST', body: JSON.stringify({ bekreft: true }) }).then(function (r) {
             if (!r.ok) return feilFra(r).then(function (m) { say($('syncMsg'), m, 'err'); });
-            try { localStorage.removeItem(LOCAL); localStorage.removeItem(UTKAST); localStorage.removeItem('bd_stokk_rom'); } catch (x) {}
+            try { localStorage.removeItem('bd_mine'); localStorage.removeItem(UTKAST); localStorage.removeItem('bd_stokk_rom'); } catch (x) {}
             K.lagre(null);
             $('dash').hidden = true; $('signin').hidden = false; say(msg, T.deleted, 'ok');
           });
@@ -793,7 +747,7 @@ const T = no ? {
         function visHvem() { $('who').textContent = bruker.email || ''; $('innBrukernavn').textContent = bruker.brukernavn || ''; }
 
         /* ---------- Profilen er figuren. Alt annet ligger bak Mer-knappen, som egne sider med pil tilbake ---------- */
-        var VISNINGER = ['profil', 'stokker', 'replikker', 'verv', 'innstillinger'];
+        var VISNINGER = ['profil', 'stokker', 'verv', 'innstillinger'];
         function visning(navn) {
           if (VISNINGER.indexOf(navn) === -1) navn = 'profil';
           document.querySelectorAll('[data-visning]').forEach(function (el) { el.hidden = el.dataset.visning !== navn || (el.id === 'figurBoks' && !figurKlar); });
@@ -810,10 +764,9 @@ const T = no ? {
         window.addEventListener('hashchange', function () { visning(location.hash.replace('#', '')); });
 
         function start() {
-          mine = loadLocal();
           K.bruker(true).then(function (u) {
             bruker = u;
-            if (!u) { samletSvar = null; render(); meldDeg(); return; }
+            if (!u) { samletSvar = null; meldDeg(); return; }
             $('signin').hidden = true; $('dash').hidden = false; var kh = $('kontoHode'); if (kh) kh.hidden = true; visning(location.hash.replace('#', ''));
             var af = $('appFigur'); if (af) af.hidden = true; var ai = document.querySelector('.app-innstillinger'); if (ai) $('dash').after(ai);   // appen: figuren først, innstillingene under
             visHvem(); meldDeg();
@@ -846,15 +799,6 @@ const T = no ? {
               if (tilbake && (EN ? /^\/(?!no\/|\/)[a-z0-9/?=&%-]*$/i : /^\/no\/[a-z0-9/?=&%-]*$/i).test(tilbake)) { location.href = tilbake; return; }
               visVerv(); visGjenger(); visFigur();
             }
-            pull().then(function (remote) {
-              if (remote && remote.lines) {
-                var seen = {};
-                mine.concat(remote.lines).forEach(function (it) { seen[JSON.stringify(it)] = it; });
-                mine = Object.keys(seen).map(function (k) { return seen[k]; });
-                saveLocal();
-              }
-              render(); push();
-            });
           });
         }
         /* ---------- Appen med Swift-skall: Deg-fanen er native (ios/App/App/DegSkjerm.swift). Siden sier fra hva den vet
@@ -894,12 +838,12 @@ const T = no ? {
             var b = bruker || (K.brukerKjent && K.brukerKjent()) || null;
             var send = function () {
               var d = { skjerm: 'deg', visning: bruker ? visningNaa() : 'profil', innlogget: !!b, navn: mittNavn(), brukernavn: b && b.brukernavn || '', epost: b && b.email || '',
-                gjeng: ($('gjengTall') || {}).textContent || '', stokker: ($('stokkTall') || {}).textContent || '', replikker: ($('replikkTall') || {}).textContent || '',
+                gjeng: ($('gjengTall') || {}).textContent || '', stokker: ($('stokkTall') || {}).textContent || '',
                 stat: !!$('statLenke') && !$('statLenke').hidden, moerk: document.documentElement.dataset.theme === 'dark', png: degPng };
               if (degPluss) d.pluss = degPluss;
               if (b && b.id) {
                 var h = degHusket(b.id) || { id: b.id };
-                ['gjeng', 'stokker', 'replikker'].forEach(function (k) { if (degHentet[k]) h[k] = d[k]; else if (!d[k] && h[k]) d[k] = h[k]; });
+                ['gjeng', 'stokker'].forEach(function (k) { if (degHentet[k]) h[k] = d[k]; else if (!d[k] && h[k]) d[k] = h[k]; });
                 if (degPluss) h.pluss = degPluss; else if (h.pluss) d.pluss = h.pluss;
                 if (bruker) { try { localStorage.setItem(DEG_HUSK, JSON.stringify(h)); } catch (e) {} }
               }
@@ -914,7 +858,7 @@ const T = no ? {
         function degStart() {
           if (degStartet || !harSkall()) return;
           degStartet = true;
-          // Tallene (gjenger, kortstokker, replikker) og statistikk-lenka kommer etter hvert: meld på nytt når de endrer seg
+          // Tallene (gjenger, kortstokker) og statistikk-lenka kommer etter hvert: meld på nytt når de endrer seg
           try { new MutationObserver(meldDeg).observe($('dash'), { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); } catch (e) {}
           // «Noe galt? Si fra» åpner et nettark (FeilRapport.astro) under den native skjermen: den trekker seg til side så lenge arket er oppe
           try {
