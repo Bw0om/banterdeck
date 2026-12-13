@@ -135,6 +135,8 @@ struct DelUtKnapp: View {
     @ObservedObject private var ut = Utdeling.delt
     let trykk: () -> Void
     var body: some View {
+        // Snakkebobla står i samme rekke i alle lekene (PratArk.swift)
+        PratKnapp()
         if ut.n > 0 {
             Button(action: trykk) {
                 Text("\(ut.tekst) \(ut.n)").font(.archivo(13, vekt: 900)).lineLimit(1).fixedSize()
