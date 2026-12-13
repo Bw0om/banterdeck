@@ -1,11 +1,10 @@
 ---
 // Statistikk for eieren. Siden er tom til en innlogget admin-konto henter tallene fra /api/statistikk.
 import Base from '../../layouts/Base.astro';
-import { games, allSituations, t } from '../../lib/content';
+import { games, t } from '../../lib/content';
 import { lekeliste } from '../../lib/rom';
 const NAVN: Record<string, string> = {};
 games.forEach((g: any) => { NAVN['lek:' + g.slug] = t(g.name, 'no'); });
-allSituations.forEach((s: any) => { NAVN['situasjon:' + s.id] = (s.emoji ? s.emoji + ' ' : '') + t(s.title, 'no'); });
 lekeliste().forEach((l: any) => { NAVN['rom:' + l.id] = l.navn; });
 NAVN['rom:egen-kortstokk'] = 'Egen kortstokk';
 ---
@@ -92,10 +91,9 @@ NAVN['rom:egen-kortstokk'] = 'Egen kortstokk';
     }
     function tegn(d) {
       var leker = (d.spilt || []).filter(function (x) { return x.type === 'lek'; });
-      var sit = (d.spilt || []).filter(function (x) { return x.type === 'situasjon'; });
       root.innerHTML =
         '<div class="stat-tall">' +
-          '<div><b>' + tall(sum(d.perDag)) + '</b><span>åpnet lek eller situasjon</span></div>' +
+          '<div><b>' + tall(sum(d.perDag)) + '</b><span>åpnet lek</span></div>' +
           '<div><b>' + tall(sum(d.romPerDag)) + '</b><span>rom laget</span></div>' +
           '<div><b>' + tall(d.aktiveRom) + '</b><span>rom aktive siste time</span></div>' +
           '<div><b>' + tall(d.kontoer) + '</b><span>kontoer</span></div>' +
@@ -111,7 +109,6 @@ NAVN['rom:egen-kortstokk'] = 'Egen kortstokk';
           perDag(d.romPerDag, 'Rom per dag') +
           topp(leker, 'Mest åpnede leker', function (x) { return NAVN['lek:' + x.ref] || x.ref; }) +
           topp(d.romLeker, 'Mest spilt i rom', function (x) { return NAVN['rom:' + x.ref] || x.ref; }) +
-          topp(sit, 'Mest åpnede situasjoner', function (x) { return NAVN['situasjon:' + x.ref] || x.ref; }, 8) +
         '</div>' +
         '<p class="small">Tallene er anonyme: bare hva som ble brukt, aldri hvem. Rom og spill telles fra ' + (dager) + ' dager tilbake.</p>';
     }

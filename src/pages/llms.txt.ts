@@ -16,7 +16,7 @@ export const GET: APIRoute = () => {
   const ut: string[] = [];
   ut.push('# mittvors');
   ut.push('');
-  ut.push(`> Norsk nettside med regler for ${leker.length} drikkeleker og festleker, leker dere spiller sammen fra hver sin telefon (med visning på TV-en), en ukentlig nyhetsquiz og replikker, ord og uttrykk. Alle drikkelekene har en alkoholfri modus.`);
+  ut.push(`> Norsk nettside med regler for ${leker.length} drikkeleker og festleker, leker dere spiller sammen fra hver sin telefon (med visning på TV-en), en ukentlig nyhetsquiz og en ordbok med slengord og uttrykk. Alle drikkelekene har en alkoholfri modus.`);
   ut.push('');
   ut.push('mittvors er på norsk (/no/…) og engelsk (uten /no). Lekene er for voksne (18+). Drikk med vett.');
   ut.push('');
@@ -25,8 +25,6 @@ export const GET: APIRoute = () => {
   ut.push(`- [Drikkeleker](${url('/no/drinking-games')}): alle lekene med regler, antall spillere og utstyr.`);
   ut.push(`- [Spill sammen](${url('/no/rom')}): lag et rom, alle blir med fra sin egen telefon, og TV-en viser spørsmål og resultater. Lekene i rommet: Pekeleken, Jeg har aldri, Enten eller, Kategorier, Nødt eller sannhet, Rygg mot rygg, Låtbekjennelsen, Ring of Fire, Løgnhalsen, Skriv og drikk, Nyhetsrunden og flere.`);
   ut.push(`- [Nyhetsrunden](${url('/no/nyhetsrunden')}): ny quiz om ukas nyheter hver fredag kl. 12, med arkiv over tidligere uker.`);
-  ut.push(`- [Finn lek](${url('/no/finn-lek')}): velg antall, utstyr og stemning, og få forslag til leker.`);
-  ut.push(`- [Kveldsplan](${url('/no/kveld')}): en plan for hele kvelden, fra vors til nach.`);
   ut.push(`- [mittvors pluss](${url('/no/pluss')}): flere kortpakker og flere plasser i rommet.`);
   ut.push(`- [English version](${url('/drinking-games')}): the drinking games in English.`);
   ut.push('');

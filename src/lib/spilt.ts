@@ -1,8 +1,7 @@
 // Felles for tellingen av hva som blir spilt. Bare disse referansene godtas av serveren.
-import { games, allSituations } from './content';
+import { games } from './content';
 export const GYLDIGE: Record<string, Set<string>> = {
   lek: new Set(games.map((g: any) => g.slug)),
-  situasjon: new Set(allSituations.map((s: any) => s.id)),
 };
 /** Supabase-adresse og servernøkkel, lest ved kjøring på Vercel. */
 export function supabaseServer() {

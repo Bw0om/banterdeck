@@ -19,12 +19,11 @@ Vercel bygger automatisk. Ferdig etter ca. ett minutt.
 
 ## Sjekk at det gikk bra
 
-Åpne byggeloggen i Vercel og se etter disse tre linjene:
+Åpne byggeloggen i Vercel og se etter disse to linjene:
 
 ```
 ▶ src/pages/situations.astro
 ▶ src/pages/dictionary.astro
-▶ src/pages/favourites.astro
 ```
 
 Er de der, kjører den nye koden. Test så `mittvors.no/situations`.

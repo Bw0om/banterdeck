@@ -1,6 +1,6 @@
 // Innstillinger du redigerer selv.
 export const SITE_NAME = 'mittvors';
-export const TAGLINE = 'Frekke replikker, slengordbok og drikkeleker – klare til bruk.';
+export const TAGLINE = 'Drikkeleker og vorsmoro – alle spiller fra sin egen telefon.';
 
 // Google AdSense: lim inn client-ID (f.eks. 'ca-pub-1234567890123456') og slot-ID når du er godkjent.
 // Tomme strenger = ingen annonser vises.

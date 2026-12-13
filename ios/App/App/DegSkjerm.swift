@@ -14,7 +14,6 @@ final class DegModell {
     var epost = ""
     var gjeng = ""         // «2 gjenger: Hytta, Kollektivet» – tom til siden har hentet
     var stokker = ""
-    var replikker = ""
     var stat = false
     var moerk = false
     var plussAktiv = false
@@ -54,7 +53,6 @@ final class DegModell {
         epost = d["epost"] as? String ?? ""
         gjeng = d["gjeng"] as? String ?? ""
         stokker = d["stokker"] as? String ?? ""
-        replikker = d["replikker"] as? String ?? ""
         stat = d["stat"] as? Bool ?? false
         moerk = d["moerk"] as? Bool ?? false
         if let p = d["pluss"] as? [String: Any] {
@@ -148,8 +146,6 @@ struct DegSkjerm: View {
                         rad(m.T("Gjengene", "Crews"), under: m.gjeng, action: { m.gaa(m.engelsk ? "/crew" : "/no/gjeng") })
                         strek
                         rad(m.T("Kortstokkene", "Decks"), verdi: m.stokker, action: { m.visning("stokker") })
-                        strek
-                        rad(m.T("Replikkene", "Lines"), verdi: m.replikker, action: { m.visning("replikker") })
                         strek
                         rad(m.T("Verv en venn", "Refer a friend"), action: { m.visning("verv") })
                         strek

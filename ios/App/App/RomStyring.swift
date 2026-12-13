@@ -548,7 +548,7 @@ final class RomStyring {
             fase = (s["type"]?.tekst ?? "") + ":" + (s["fase"]?.tekst ?? "") + ":\(Int(s["i"]?.tall ?? 0))"
             konge = s["type"]?.tekst == "quiz" && s["nyKonge"] != nil && s["nyKonge"] != .null && s["nyKonge"] != .bool(false)
         }
-        let avslort: [String] = ["nyhetsrunden:svar", "quiz:svar", "mest:resultat", "forraeder:avslort", "tosannheter:avslort", "gjettaret:fasit"]
+        let avslort: [String] = ["nyhetsrunden:svar", "quiz:svar", "forraeder:avslort", "tosannheter:avslort", "gjettaret:fasit"]
         if !forste, fase != sisteFase, avslort.contains(where: { fase.hasPrefix($0) }) { Lyd.spill(konge ? "fanfare" : "svar") }
         sisteFase = fase
         let slurker: Int = t.spiller(t.meg)?.slurker ?? 0

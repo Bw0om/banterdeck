@@ -24,10 +24,6 @@ const romSti = no ? '/no/rom' : '/room';
 
   <div class="lk-snarveier">
     <a class="btn gold" href={romSti}><Icon name="telefon" />{no ? 'Lag et rom' : 'Create a room'}</a>
-    <span class="lk-lenker">
-      <a href={no ? '/no/finn-lek' : '/find-a-game'}>{no ? 'Finn lek på 3 spørsmål' : 'Find a game in 3 questions'} <span aria-hidden="true">→</span></a>
-      <a href={no ? '/no/kveld' : '/plan'}>{no ? 'Planlegg kvelden' : 'Plan the night'} <span aria-hidden="true">→</span></a>
-    </span>
   </div>
 
   <!-- Søket står fast i toppen av lista; bare filterraden følger med når man blar -->
@@ -108,7 +104,7 @@ const romSti = no ? '/no/rom' : '/room';
       <a href="/no/leker/bursdag">Bursdag</a>
       <a href="/no/leker/to-personer">For to</a>
       <a href="/no/leker/store-grupper">Store grupper</a>
-      <a href="/no/suggest#lek">Send inn en lek</a>
+      <a href="/no/suggest">Foreslå en lek</a>
     </p>
   )}
 
