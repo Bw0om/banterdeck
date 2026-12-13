@@ -99,7 +99,7 @@ Denne tokenen ligger kun på serveren og er aldri synlig i nettleseren. Du får 
 Nettleseren sier fra om tekniske feil av seg selv (`src/components/FeilFangst.astro` → `/api/feil`). Det lagres bare feilmeldingen, fil og linje, siden uten `?`-delen, grov nettlesertype, lek og fase og byggversjonen – aldri navn, romkoder, IP-adresser eller innhold. Maks fem feil per side, og serveren bremser.
 
 - Kjør `feillogg-supabase.sql` én gang i Supabase.
-- Se feilene på **/no/feillogg** (innlogget med en adresse i `ADMIN_EPOSTER`). Trykk **Fikset ✓** når en feil er rettet – skjer den igjen, kommer den tilbake.
+- Se feilene i appen under **Admin → Feillogg** (innlogget med en adresse i `ADMIN_EPOSTER`). Trykk **Fikset ✓** når en feil er rettet – skjer den igjen, kommer den tilbake.
 - Byggversjonen er git-commiten på Vercel, så du ser om en feil kommer fra en gammel versjon.
 
 ## Språk: engelsk i bunn, norsk på /no

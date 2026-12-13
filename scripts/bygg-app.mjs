@@ -9,7 +9,7 @@ import { join } from 'node:path';
 const UT = 'app-www';
 const KILDE = join('dist', 'client');
 // Nettside-ting appen ikke trenger (sparer plass i app-pakken)
-const UTELAT = ['og', 'admin', 'sw.js', 'sitemap-index.xml', 'sitemap-0.xml', 'robots.txt', 'llms.txt', 'content.json', '.well-known', 'no/feillogg', 'no/salg', 'no/aksjer', 'no/statistikk'];
+const UTELAT = ['og', 'admin', 'sw.js', 'sitemap-index.xml', 'sitemap-0.xml', 'robots.txt', 'llms.txt', 'content.json', '.well-known', 'no/statistikk'];
 
 const r = spawnSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['astro', 'build'], { stdio: 'inherit', env: { ...process.env, MV_APP: '1' }, shell: process.platform === 'win32' });
 if (r.status !== 0) process.exit(r.status || 1);
