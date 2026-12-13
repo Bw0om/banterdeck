@@ -152,7 +152,7 @@ struct DegSkjerm: View {
                         rad(m.T("Brukernavn, passord og e-post", "Username, password and email"), under: m.epost, action: { m.visning("innstillinger") })
                     }
 
-                    AdminKnapp()
+                    AdminKnapp(engelsk: m.engelsk)
                     Kundenummer()
 
                     Button(action: { spoerLoggUt = true }) {
@@ -268,5 +268,1450 @@ private struct TrykkStil2: ButtonStyle {
         configuration.label
             .offset(x: configuration.isPressed ? 2 : 0, y: configuration.isPressed ? 2 : 0)
             .animation(.spring(response: 0.18, dampingFraction: 0.9), value: configuration.isPressed)
+    }
+}
+
+// MARK: - Admin (bare eierens konto)
+
+/// Eierens sider inne i appen: Statistikk og Forslag. Åpnes fra AdminKnapp (Konto.swift), som bare vises når serveren
+/// sier at kontoen er admin – og serveren svarer uansett 403 til alle andre. Innholdet, tekstene og regnereglene er de
+/// samme som på nettsidene (src/pages/no/statistikk.astro og forslag-inn.astro, utseendet i src/styles/eier.css):
+/// krem, blekk og harde skygger, likt i lys og mørk modus.
+struct AdminSkjerm: View {
+    let engelsk: Bool
+    let lukk: () -> Void
+    @State private var fane = 0
+    /// Forslagene hentes først når fanen åpnes, og blir stående når du bytter fram og tilbake
+    @State private var forslagApnet = false
+
+    private func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            topp
+            ZStack {
+                AdminStatistikk(engelsk: engelsk)
+                    .opacity(fane == 0 ? 1 : 0).allowsHitTesting(fane == 0).accessibilityHidden(fane != 0)
+                if forslagApnet {
+                    AdminForslag(engelsk: engelsk)
+                        .opacity(fane == 1 ? 1 : 0).allowsHitTesting(fane == 1).accessibilityHidden(fane != 1)
+                }
+            }
+        }
+        .background(Tema.lys.ignoresSafeArea())
+        .foregroundColor(Tema.morkBlekk)
+        .tint(Tema.morkBlekk)
+        .environment(\.colorScheme, .light)
+    }
+
+    private var topp: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 8) {
+                Text("ADMIN").font(.archivo(34, vekt: 900)).lineLimit(1)
+                Spacer(minLength: 8)
+                Button(action: lukk) {
+                    Image(systemName: "xmark").font(.system(size: 15, weight: .heavy))
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(Color.white))
+                        .overlay(Circle().stroke(Tema.morkBlekk, lineWidth: 2.5))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(T("Lukk", "Close"))
+                .accessibilityIdentifier("admin-lukk")
+            }
+            HStack(spacing: 8) {
+                faneKnapp(T("Statistikk", "Statistics"), 0)
+                faneKnapp(T("Forslag", "Suggestions"), 1)
+            }
+        }
+        .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 12)
+    }
+
+    private func faneKnapp(_ tekst: String, _ nr: Int) -> some View {
+        Button {
+            Haptikk.valg()
+            if nr == 1 { forslagApnet = true }
+            fane = nr
+        } label: {
+            AdminPille(tekst: tekst, valgt: fane == nr)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("admin-fane-\(nr)")
+    }
+}
+
+// MARK: Admin – regnereglene (de samme som i statistikk.astro)
+
+/// Én dag i perioden. `uke` er 0 = søndag … 6 = lørdag, som getDay() i nettleseren.
+private struct AdminDag {
+    let dato: String
+    let uke: Int
+    let n: Int
+    var helg: Bool { uke == 5 || uke == 6 }
+}
+
+private struct AdminTopprad: Identifiable {
+    let id: Int
+    let navn: String
+    let antall: Int
+}
+
+private struct AdminSteg: Identifiable {
+    let id: Int
+    let navn: String
+    let n: Int
+    /// Søylens bredde, 0–1
+    let andel: Double
+    /// «−40 %» – tom for første steg og når steget over er null
+    let fall: String
+    let stort: Bool
+}
+
+private struct AdminLekRad: Identifiable {
+    let id: String
+    let navn: String
+    let n: Int
+    let snitt: Int
+    let tidlig: Int
+    let ut: Int
+}
+
+private struct AdminHoppRad: Identifiable {
+    let id: Int
+    let lek: String
+    let tekst: String
+    let prosent: Int
+    let hoppet: Int
+    let vist: Int
+}
+
+/// Sporet bak liggende søyler (#F1E7D6), skillelinjer (#E5D9C5) og feiltekst (#A3220A) – som i eier.css
+private enum AdminFarge {
+    static let spor = Color(hex: "#F1E7D6")
+    static let linje = Color(hex: "#E5D9C5")
+    static let feil = Color(hex: "#A3220A")
+}
+
+private enum AdminRegn {
+    static let uke: [String] = ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"]
+    static let ukeEn: [String] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+    static let mnd: [String] = ["jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "des"]
+    static let mndEn: [String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+    /// Tall fra serveren: tall, eller tall som tekst. Alt annet er 0.
+    static func tall(_ v: Any?) -> Int {
+        if let n = v as? NSNumber { return n.intValue }
+        if let s = v as? String, let x = Double(s), x.isFinite { return Int(x) }
+        return 0
+    }
+
+    /// Som `tall`, men nil når feltet mangler (da skriver nettsiden noe annet enn 0)
+    static func valgfritt(_ v: Any?) -> Int? {
+        guard let x = v, !(x is NSNull) else { return nil }
+        return tall(x)
+    }
+
+    static func liste(_ v: Any?) -> [[String: Any]] { (v as? [[String: Any]]) ?? [] }
+
+    static func tekst(_ v: Any?) -> String {
+        if let s = v as? String { return s }
+        if let n = v as? NSNumber { return n.stringValue }
+        return ""
+    }
+
+    /// Summen av «antall» i en liste
+    static func sum(_ v: Any?) -> Int {
+        var s: Int = 0
+        for x in liste(v) { s += tall(x["antall"]) }
+        return s
+    }
+
+    /// Math.round: halve rundes opp
+    static func rund(_ x: Double) -> Int {
+        guard x.isFinite else { return 0 }
+        return Int((x + 0.5).rounded(.down))
+    }
+
+    /// Det største tallet, men aldri under 1 (det søylene deles på)
+    static func storst(_ l: [Int]) -> Int {
+        var m: Int = 1
+        for x in l where x > m { m = x }
+        return m
+    }
+
+    private static let tallFormat: NumberFormatter = {
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.locale = Locale(identifier: "nb_NO")
+        f.maximumFractionDigits = 0
+        return f
+    }()
+    /// 12 345 – som toLocaleString('nb-NO')
+    static func vis(_ n: Int) -> String { tallFormat.string(from: NSNumber(value: n)) ?? "\(n)" }
+
+    /// Lekens navn fra id-en – id-en selv når appen ikke kjenner navnet
+    static func navn(_ ref: String, _ engelsk: Bool) -> String { LekeData.romNavn(ref, lang: engelsk ? "en" : "no") }
+
+    /// Én rad per dag i perioden, også dager uten aktivitet
+    static func dagListe(_ v: Any?, dager: Int, engelsk: Bool) -> [AdminDag] {
+        var kart: [String: Int] = [:]
+        for x in liste(v) { kart[String(tekst(x["dag"]).prefix(10))] = tall(x["antall"]) }
+        let kal: Calendar = Calendar(identifier: .gregorian)
+        let iDag: Date = kal.startOfDay(for: Date())
+        let maaneder: [String] = engelsk ? mndEn : mnd
+        var ut: [AdminDag] = []
+        var i: Int = dager - 1
+        while i >= 0 {
+            if let d = kal.date(byAdding: .day, value: -i, to: iDag) {
+                let k: DateComponents = kal.dateComponents([.year, .month, .day, .weekday], from: d)
+                let aar: Int = k.year ?? 0
+                let m: Int = Swift.min(12, Swift.max(1, k.month ?? 1))
+                let dag: Int = k.day ?? 1
+                let nokkel: String = String(format: "%04d-%02d-%02d", aar, m, dag)
+                let datoTekst: String = engelsk ? "\(dag) \(maaneder[m - 1])" : "\(dag). \(maaneder[m - 1])"
+                let ukedag: Int = Swift.min(6, Swift.max(0, (k.weekday ?? 1) - 1))
+                ut.append(AdminDag(dato: datoTekst, uke: ukedag, n: kart[nokkel] ?? 0))
+            }
+            i -= 1
+        }
+        return ut
+    }
+
+    /// «▲ 18 % mot forrige 30 dager». Uten tall å sammenligne med står det bare hva perioden er.
+    static func mot(_ naa: Int, _ forrige: Int?, dager: Int, engelsk: Bool) -> String {
+        guard let f = forrige else { return engelsk ? "last \(dager) days" : "siste \(dager) dager" }
+        if f == 0 {
+            if naa != 0 { return engelsk ? "none in the period before" : "ingen i perioden før" }
+            return engelsk ? "none yet" : "ingen ennå"
+        }
+        let p: Int = rund(Double(naa - f) / Double(f) * 100)
+        let pil: String = p > 0 ? "▲ \(p)" : (p < 0 ? "▼ \(-p)" : "● 0")
+        return pil + (engelsk ? " % vs the previous \(dager) days" : " % mot forrige \(dager) dager")
+    }
+
+    /// Dagen med flest rom (den første ved likt)
+    static func beste(_ l: [AdminDag]) -> AdminDag? {
+        guard var b = l.first else { return nil }
+        for x in l where x.n > b.n { b = x }
+        return b
+    }
+
+    /// Rom per ukedag lagt sammen over perioden – plass 0 er søndag
+    static func ukesum(_ l: [AdminDag]) -> [Int] {
+        var s: [Int] = [0, 0, 0, 0, 0, 0, 0]
+        for x in l { s[x.uke] += x.n }
+        return s
+    }
+
+    /// De ti mest brukte, med navn
+    static func topp(_ rader: [[String: Any]], engelsk: Bool) -> [AdminTopprad] {
+        var ut: [AdminTopprad] = []
+        for x in rader.prefix(10) {
+            let ref: String = tekst(x["ref"])
+            ut.append(AdminTopprad(id: ut.count, navn: navn(ref, engelsk), antall: tall(x["antall"])))
+        }
+        return ut
+    }
+
+    /// Hvor rommene stopper opp: hvert steg med hvor mange som kom dit, og hvor mange som falt av siden forrige steg
+    static func trakt(_ d: [String: Any], engelsk: Bool) -> [AdminSteg] {
+        var k: [String: Int] = [:]
+        for x in liste(d["trakt"]) { k[tekst(x["ref"])] = tall(x["antall"]) }
+        let navnene: [String] = engelsk
+            ? ["Rooms created", "Got at least one more in", "Started a game", "Started game number two", "Started game number three"]
+            : ["Rom laget", "Fikk med minst én til", "Startet en lek", "Startet lek nummer to", "Startet lek nummer tre"]
+        let antall: [Int] = [sum(d["romPerDag"]), k["med2"] ?? 0, k["lek1"] ?? 0, k["lek2"] ?? 0, k["lek3"] ?? 0]
+        let hoyest: Int = Swift.max(antall[0], 1)
+        var ut: [AdminSteg] = []
+        for i in 0..<antall.count {
+            let n: Int = antall[i]
+            let forrige: Int = i > 0 ? antall[i - 1] : 0
+            let harFall: Bool = i > 0 && forrige != 0
+            let falt: Int = harFall ? Swift.max(0, rund(Double(forrige - n) / Double(forrige) * 100)) : 0
+            let bredde: Int = Swift.max(1, Swift.min(100, rund(Double(n) / Double(hoyest) * 100)))
+            let fallTekst: String = harFall ? "−\(falt) %" : ""
+            ut.append(AdminSteg(id: i, navn: navnene[i], n: n, andel: Double(bredde) / 100, fall: fallTekst, stort: falt >= 40))
+        }
+        return ut
+    }
+
+    /// Hvordan det går med hver lek etter at den er startet
+    static func lekGang(_ d: [String: Any], engelsk: Bool) -> [AdminLekRad] {
+        var k: [String: [String: Int]] = [:]
+        var rekke: [String] = []
+        for x in liste(d["lekSlutt"]) {
+            let ref: String = tekst(x["ref"])
+            var forRef: [String: Int] = k[ref] ?? [:]
+            if k[ref] == nil { rekke.append(ref) }
+            forRef[tekst(x["hva"])] = tall(x["antall"])
+            k[ref] = forRef
+        }
+        var ut: [AdminLekRad] = []
+        for ref in rekke {
+            let x: [String: Int] = k[ref] ?? [:]
+            let ferdig: Int = x["ferdig"] ?? 0
+            let n: Int = ferdig + (x["stoppet"] ?? 0)
+            if n <= 0 { continue }
+            let snitt: Int = rund(Double(x["min"] ?? 0) / Double(n))
+            let tidlig: Int = rund(Double(x["tidlig"] ?? 0) / Double(n) * 100)
+            let heltUt: Int = rund(Double(ferdig) / Double(n) * 100)
+            ut.append(AdminLekRad(id: ref, navn: navn(ref, engelsk), n: n, snitt: snitt, tidlig: tidlig, ut: heltUt))
+        }
+        return ut.sorted { $0.n > $1.n }
+    }
+
+    /// Kortene verten oftest går forbi
+    static func kortHoppet(_ d: [String: Any], engelsk: Bool) -> [AdminHoppRad] {
+        var ut: [AdminHoppRad] = []
+        for x in liste(d["kortHoppet"]) {
+            let vist: Int = tall(x["vist"])
+            let hoppet: Int = tall(x["hoppet"])
+            let prosent: Int = vist > 0 ? rund(Double(hoppet) / Double(vist) * 100) : 0
+            let lek: String = navn(tekst(x["lek"]), engelsk)
+            ut.append(AdminHoppRad(id: ut.count, lek: lek, tekst: tekst(x["tekst"]), prosent: prosent, hoppet: hoppet, vist: vist))
+        }
+        return ut
+    }
+
+    /// Tidspunkt fra serveren (ISO, med eller uten brøkdeler av sekunder, eller databasens «2027-01-01 12:00:00»)
+    static func dato(_ s: String) -> Date? {
+        if s.isEmpty { return nil }
+        let medBrok = ISO8601DateFormatter()
+        medBrok.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = medBrok.date(from: s) { return d }
+        let uten = ISO8601DateFormatter()
+        if let d = uten.date(from: s) { return d }
+        let renset: String = s.replacingOccurrences(of: "\\.\\d+", with: "", options: .regularExpression).replacingOccurrences(of: " ", with: "T")
+        if let d = uten.date(from: renset) { return d }
+        if let d = uten.date(from: renset + "Z") { return d }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.date(from: String(s.prefix(10)))
+    }
+
+    static func kortDato(_ d: Date, engelsk: Bool) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: engelsk ? "en_GB" : "nb_NO")
+        f.dateStyle = .short
+        f.timeStyle = .none
+        return f.string(from: d)
+    }
+
+    /// «til 12.03.2027», eller «for alltid» når Pluss aldri går ut. Tom når datoen ikke lar seg lese.
+    static func plussTil(_ s: String, engelsk: Bool) -> String {
+        guard let d = dato(s) else { return "" }
+        let aar: Int = Calendar(identifier: .gregorian).component(.year, from: d)
+        if aar > 2090 { return engelsk ? "forever" : "for alltid" }
+        return (engelsk ? "until " : "til ") + kortDato(d, engelsk: engelsk)
+    }
+
+    /// «i dag», «i går», «for 5 dager siden» – og datoen når det er to uker eller mer
+    static func siden(_ s: String, engelsk: Bool) -> String {
+        guard let d = dato(s) else { return "" }
+        let dogn: Int = Int((Date().timeIntervalSince(d) / 86400).rounded(.down))
+        if dogn < 1 { return engelsk ? "today" : "i dag" }
+        if dogn == 1 { return engelsk ? "yesterday" : "i går" }
+        if dogn < 14 { return engelsk ? "\(dogn) days ago" : "for \(dogn) dager siden" }
+        return kortDato(d, engelsk: engelsk)
+    }
+
+    /// Meldingen når et kall ikke gikk (Konto.api legger «feil» og «melding» på alt som ikke er 2xx) – nil når det gikk bra
+    static func feil(_ d: [String: Any], engelsk: Bool) -> String? {
+        if (d["feil"] as? String ?? "").isEmpty { return nil }
+        let m: String = d["melding"] as? String ?? ""
+        return m.isEmpty ? (engelsk ? "That didn't work. Try again." : "Det gikk ikke. Prøv igjen.") : m
+    }
+}
+
+// MARK: Admin – felles deler
+
+private struct AdminKort: ViewModifier {
+    var farge: Color = .white
+    var polstring: CGFloat = 18
+    func body(content: Content) -> some View {
+        content
+            .padding(polstring)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 16).fill(farge))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Tema.morkBlekk, lineWidth: 2.5))
+            .background(RoundedRectangle(cornerRadius: 16).fill(Tema.morkBlekk).offset(x: 5, y: 5))
+    }
+}
+
+private extension View {
+    /// Kortet fra eiersidene: hvitt (eller en farge), tykk blekkant og hard skygge
+    func adminKort(_ farge: Color = .white, polstring: CGFloat = 18) -> some View {
+        modifier(AdminKort(farge: farge, polstring: polstring))
+    }
+    /// Skrivefeltene på eiersidene
+    func adminFelt() -> some View {
+        self.font(.archivo(16, vekt: 700))
+            .foregroundColor(Tema.morkBlekk)
+            .padding(.horizontal, 12).frame(minHeight: 44)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Tema.lys))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Tema.morkBlekk, lineWidth: 2.5))
+    }
+}
+
+/// Overskriften i et kort
+private struct AdminTittel: View {
+    let tekst: String
+    let storrelse: CGFloat
+    init(_ tekst: String, storrelse: CGFloat = 22) { self.tekst = tekst; self.storrelse = storrelse }
+    var body: some View {
+        Text(tekst.uppercased()).font(.archivo(storrelse, vekt: 900)).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Den lille merkelappen i versaler over tall og skjemaer
+private struct AdminEtikett: View {
+    let tekst: String
+    init(_ tekst: String) { self.tekst = tekst }
+    var body: some View {
+        Text(tekst.uppercased()).font(.archivo(12, vekt: 800)).kerning(0.8).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Liten forklarende tekst
+private struct AdminSmaa: View {
+    let tekst: String
+    init(_ tekst: String) { self.tekst = tekst }
+    var body: some View {
+        Text(tekst).font(.archivo(13, vekt: 600)).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Pilleknappene (fanene og filtrene): blekk når den er valgt
+private struct AdminPille: View {
+    let tekst: String
+    let valgt: Bool
+    var body: some View {
+        Text(tekst).font(.archivo(14, vekt: 800)).lineLimit(1)
+            .padding(.horizontal, 14).frame(minHeight: 44)
+            .foregroundColor(valgt ? Tema.lys : Tema.morkBlekk)
+            .background(Capsule().fill(valgt ? Tema.morkBlekk : Color.white))
+            .overlay(Capsule().stroke(Tema.morkBlekk, lineWidth: 2))
+            .contentShape(Capsule())
+    }
+}
+
+/// Merkelappene på forslagene og kortene («Kort til lek», lekens navn). Lange lapper kuttes heller enn å gå ut av kortet.
+private struct AdminMerke: View {
+    let tekst: String
+    var farge: Color = Tema.lys
+    var body: some View {
+        Text(tekst.uppercased()).font(.archivo(11, vekt: 800)).kerning(0.6).lineLimit(1)
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(Capsule().fill(farge))
+            .overlay(Capsule().stroke(Tema.morkBlekk, lineWidth: 2))
+            .frame(maxWidth: 232, alignment: .leading)
+    }
+}
+
+/// Knappene på eiersidene: versaler med blekkant, gule og mintgrønne har hard skygge. `liten` er de små i listene.
+private struct AdminKnappTekst: View {
+    let tekst: String
+    var farge: Color = .white
+    var skygge = false
+    var liten = false
+    var body: some View {
+        let r: CGFloat = liten ? 8 : 10
+        Text(liten ? tekst : tekst.uppercased())
+            .font(.archivo(liten ? 13 : 14, vekt: liten ? 800 : 900)).lineLimit(1)
+            .padding(.horizontal, liten ? 10 : 14).frame(minHeight: liten ? 36 : 44)
+            .foregroundColor(Tema.morkBlekk)
+            .background(RoundedRectangle(cornerRadius: r).fill(farge))
+            .overlay(RoundedRectangle(cornerRadius: r).stroke(Tema.morkBlekk, lineWidth: liten ? 2 : 2.5))
+            .background(RoundedRectangle(cornerRadius: r).fill(Tema.morkBlekk).offset(x: 3, y: 3).opacity(skygge ? 1 : 0))
+            .contentShape(Rectangle())
+    }
+}
+
+/// Valget mellom noen få ting i én ramme (7/30/90 dager): det valgte er gult
+private struct AdminValg: View {
+    let valg: [(tekst: String, verdi: Int)]
+    @Binding var valgt: Int
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(valg.indices, id: \.self) { i in
+                Button {
+                    Haptikk.valg()
+                    if valgt != valg[i].verdi { valgt = valg[i].verdi }
+                } label: {
+                    Text(valg[i].tekst).font(.archivo(14, vekt: 800)).lineLimit(1).minimumScaleFactor(0.7)
+                        .padding(.horizontal, 4)
+                        .frame(maxWidth: .infinity).frame(minHeight: 44)
+                        .foregroundColor(Tema.morkBlekk)
+                        .background(valgt == valg[i].verdi ? Tema.gul : Color.white)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .overlay(alignment: .leading) { Rectangle().fill(Tema.morkBlekk).frame(width: i > 0 ? 2.5 : 0) }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 2.5))
+    }
+}
+
+/// En liggende søyle på et lyst spor
+private struct AdminBar: View {
+    let andel: Double
+    let farge: Color
+    var hoyde: CGFloat = 16
+    var body: some View {
+        GeometryReader { g in
+            let bredde: CGFloat = g.size.width * CGFloat(Swift.min(1, Swift.max(0, andel)))
+            ZStack(alignment: .leading) {
+                AdminFarge.spor
+                Rectangle().fill(farge).frame(width: bredde)
+                    .overlay(alignment: .trailing) { Rectangle().fill(Tema.morkBlekk).frame(width: 2.5) }
+            }
+        }
+        .frame(height: hoyde)
+        .clipShape(RoundedRectangle(cornerRadius: hoyde > 20 ? 8 : 6))
+    }
+}
+
+private struct AdminHenter: View {
+    let tekst: String
+    var body: some View {
+        HStack(spacing: 10) {
+            ProgressView().tint(Tema.morkBlekk)
+            Text(tekst).font(.archivo(15, vekt: 700))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
+    }
+}
+
+/// Feilen fra serveren, med «Prøv igjen»
+private struct AdminFeilBoks: View {
+    let melding: String
+    let knapp: String
+    let igjen: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(melding).font(.archivo(16, vekt: 800)).foregroundColor(AdminFarge.feil).fixedSize(horizontal: false, vertical: true)
+            Button(action: igjen) { AdminKnappTekst(tekst: knapp, farge: Tema.gul, skygge: true) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("admin-igjen")
+        }
+        .adminKort()
+    }
+}
+
+// MARK: Admin – Statistikk
+
+private struct AdminStatistikk: View {
+    let engelsk: Bool
+    @State private var dager = 30
+    @State private var data: [String: Any]? = nil
+    @State private var feil = ""
+    /// Pluss-delen kommer fram første gang statistikken er hentet (da vet vi at kontoen slipper inn), og blir stående
+    @State private var plussKlar = false
+
+    private func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                AdminValg(valg: [(tekst: T("7 dager", "7 days"), verdi: 7), (tekst: T("30 dager", "30 days"), verdi: 30), (tekst: T("90 dager", "90 days"), verdi: 90)], valgt: $dager)
+                    .accessibilityIdentifier("admin-periode")
+                if let d = data {
+                    oversikt(d)
+                    resten(d)
+                } else if !feil.isEmpty {
+                    AdminFeilBoks(melding: feil, knapp: T("Prøv igjen", "Try again")) { Task { await hent() } }
+                } else {
+                    AdminHenter(tekst: T("Henter …", "Loading…"))
+                }
+                if plussKlar { AdminPluss(engelsk: engelsk) }
+            }
+            // Litt mer luft til høyre: kortenes harde skygge stikker fem punkter ut
+            .padding(.leading, 16).padding(.trailing, 21).padding(.top, 4).padding(.bottom, 40)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .task(id: dager) { await hent() }
+    }
+
+    private func hent() async {
+        data = nil
+        feil = ""
+        let d: [String: Any] = await Konto.delt.api("api/statistikk", lang: engelsk ? "en" : "no", sporring: ["dager": "\(dager)"])
+        // Byttet periode mens vi ventet: det nye kallet tegner
+        if Task.isCancelled { return }
+        if let f = AdminRegn.feil(d, engelsk: engelsk) {
+            feil = f
+        } else {
+            data = d
+            plussKlar = true
+        }
+    }
+
+    // I dag, flisene, rom per dag, mest spilt, ukedagene og «Ellers»
+    @ViewBuilder private func oversikt(_ d: [String: Any]) -> some View {
+        let rom: [AdminDag] = AdminRegn.dagListe(d["romPerDag"], dager: dager, engelsk: engelsk)
+        let romLeker: [AdminTopprad] = AdminRegn.topp(AdminRegn.liste(d["romLeker"]), engelsk: engelsk)
+        iDag(rom.last?.n ?? 0)
+        fliser(d)
+        AdminSoyler(dager: rom, engelsk: engelsk)
+        AdminToppliste(tittel: T("Mest spilt i rom", "Most played in rooms"), rader: romLeker, tomt: T("Ingen data ennå.", "No data yet."))
+        AdminUkedager(dager: rom, engelsk: engelsk)
+        ellers(d)
+    }
+
+    // Trakten, lekene, kortene som hoppes over og lekene som åpnes på nettsiden
+    @ViewBuilder private func resten(_ d: [String: Any]) -> some View {
+        let apnet: [[String: Any]] = AdminRegn.liste(d["spilt"]).filter { AdminRegn.tekst($0["type"]) == "lek" }
+        let nettLeker: [AdminTopprad] = AdminRegn.topp(apnet, engelsk: engelsk)
+        AdminTrakt(steg: AdminRegn.trakt(d, engelsk: engelsk), engelsk: engelsk)
+        AdminLekGang(rader: AdminRegn.lekGang(d, engelsk: engelsk), engelsk: engelsk)
+        AdminHoppet(rader: AdminRegn.kortHoppet(d, engelsk: engelsk), engelsk: engelsk)
+        AdminToppliste(tittel: T("Mest åpnede leker på nettsiden", "Most opened games on the website"), rader: nettLeker, tomt: T("Ingen data ennå.", "No data yet."))
+        AdminSmaa(T("Tallene er anonyme: bare hva som ble brukt, aldri hvem.", "The numbers are anonymous: only what was used, never who."))
+    }
+
+    private func iDag(_ n: Int) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(T("I dag", "Today").uppercased()).font(.archivo(12, vekt: 800)).kerning(0.8).foregroundColor(Tema.mint)
+            Text(AdminRegn.vis(n)).font(.archivo(76, vekt: 900)).monospacedDigit().foregroundColor(Tema.gul).lineLimit(1).minimumScaleFactor(0.4)
+            Text(T("rom laget i dag", "rooms created today")).font(.archivo(17, vekt: 700)).foregroundColor(Tema.lys)
+        }
+        .adminKort(Tema.morkBlekk)
+    }
+
+    private func fliser(_ d: [String: Any]) -> some View {
+        let f: [String: Any]? = d["forrige"] as? [String: Any]
+        let romSum: Int = AdminRegn.sum(d["romPerDag"])
+        let apnet: Int = AdminRegn.sum(d["perDag"])
+        let forrigeRom: Int? = AdminRegn.valgfritt(f?["rom"])
+        let forrigeApnet: Int? = AdminRegn.valgfritt(f?["apnet"])
+        let romUnder: String = AdminRegn.mot(romSum, forrigeRom, dager: dager, engelsk: engelsk)
+        let apnetUnder: String = AdminRegn.mot(apnet, forrigeApnet, dager: dager, engelsk: engelsk)
+        var kontoUnder: String = T("til sammen", "in total")
+        if let nye = AdminRegn.valgfritt(d["nyeKontoer"]) { kontoUnder = AdminRegn.vis(nye) + T(" nye i perioden", " new in the period") }
+        let salg: String = AdminRegn.vis(AdminRegn.tall(d["salg"]))
+        let kroner: String = AdminRegn.vis(AdminRegn.tall(d["salgKr"]))
+        let plussUnder: String = engelsk ? "\(salg) purchases · \(kroner) NOK in the period" : "\(salg) kjøp · \(kroner) kr i perioden"
+        let kontoer: String = AdminRegn.vis(AdminRegn.tall(d["kontoer"]))
+        let pluss: String = AdminRegn.vis(AdminRegn.tall(d["plussAktive"]))
+        return VStack(spacing: 16) {
+            HStack(alignment: .top, spacing: 14) {
+                AdminFlis(farge: Tema.gul, merke: T("Rom laget", "Rooms created"), verdi: AdminRegn.vis(romSum), under: romUnder)
+                AdminFlis(farge: Color.white, merke: T("Åpnet lek", "Opened a game"), verdi: AdminRegn.vis(apnet), under: apnetUnder)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .top, spacing: 14) {
+                AdminFlis(farge: Tema.blaa, merke: T("Kontoer", "Accounts"), verdi: kontoer, under: kontoUnder)
+                AdminFlis(farge: Tema.rosa, merke: T("Har Pluss nå", "Have Pluss now"), verdi: pluss, under: plussUnder)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder private func ellers(_ d: [String: Any]) -> some View {
+        let alle: [(navn: String, verdi: Int?)] = [
+            (navn: T("Prøvd gratiskvelden", "Tried the free night"), verdi: AdminRegn.valgfritt(d["plussGratis"])),
+            (navn: T("Lagrede kortstokker", "Saved decks"), verdi: AdminRegn.valgfritt(d["kortstokker"])),
+            (navn: T("Delte kortstokker", "Shared decks"), verdi: AdminRegn.valgfritt(d["delteStokker"]))
+        ]
+        let vist: [(navn: String, verdi: Int?)] = alle.filter { $0.verdi != nil }
+        if !vist.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                AdminTittel(T("Ellers", "Other")).padding(.bottom, 8)
+                ForEach(vist.indices, id: \.self) { i in
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text(vist[i].navn).font(.archivo(15, vekt: 600))
+                        Spacer(minLength: 8)
+                        Text(AdminRegn.vis(vist[i].verdi ?? 0)).font(.archivo(15, vekt: 900)).monospacedDigit()
+                    }
+                    .padding(.vertical, 9)
+                    .overlay(alignment: .top) { Rectangle().fill(AdminFarge.linje).frame(height: i > 0 ? 1.5 : 0) }
+                }
+            }
+            .adminKort()
+        }
+    }
+}
+
+/// Én av de fire flisene øverst: merkelapp, stort tall og en linje under
+private struct AdminFlis: View {
+    let farge: Color
+    let merke: String
+    let verdi: String
+    let under: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            AdminEtikett(merke)
+            Text(verdi).font(.archivo(40, vekt: 900)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.4)
+            Text(under).font(.archivo(13, vekt: 700)).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .adminKort(farge, polstring: 14)
+    }
+}
+
+/// Rom per dag: én søyle per dag, fredag og lørdag i oransje
+private struct AdminSoyler: View {
+    let dager: [AdminDag]
+    let engelsk: Bool
+    private let hoyde: CGFloat = 170
+
+    private func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
+
+    private var besteTekst: String {
+        guard let b = AdminRegn.beste(dager), b.n > 0 else { return T("Ingen rom i perioden", "No rooms in the period") }
+        let ukedag: String = (engelsk ? AdminRegn.ukeEn : AdminRegn.uke)[b.uke]
+        let antall: String = AdminRegn.vis(b.n)
+        return engelsk ? "Best day: \(ukedag) \(b.dato) · \(antall) rooms" : "Beste dag: \(ukedag) \(b.dato) · \(antall) rom"
+    }
+
+    var body: some View {
+        let topp: Int = AdminRegn.storst(dager.map { $0.n })
+        let mellom: CGFloat = dager.count > 45 ? 1 : (dager.count > 10 ? 2 : 5)
+        let hjorne: CGFloat = dager.count > 45 ? 1 : 3
+        let lest: String = engelsk ? "Rooms per day for the last \(dager.count) days. \(besteTekst)" : "Rom per dag de siste \(dager.count) dagene. \(besteTekst)"
+        VStack(alignment: .leading, spacing: 12) {
+            AdminTittel(T("Rom per dag", "Rooms per day"))
+            FlytLayout(spacing: 14) {
+                forklaring(Tema.oransje, T("Fredag og lørdag", "Friday and Saturday"))
+                forklaring(Tema.morkBlekk, T("Resten av uka", "Rest of the week"))
+            }
+            HStack(alignment: .bottom, spacing: mellom) {
+                ForEach(dager.indices, id: \.self) { i in
+                    UnevenRoundedRectangle(topLeadingRadius: hjorne, topTrailingRadius: hjorne)
+                        .fill(dager[i].helg ? Tema.oransje : Tema.morkBlekk)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: Swift.max(2, hoyde * CGFloat(dager[i].n) / CGFloat(topp)))
+                }
+            }
+            .frame(height: hoyde, alignment: .bottom)
+            .padding(.bottom, 2.5)
+            .overlay(alignment: .bottom) { Rectangle().fill(Tema.morkBlekk).frame(height: 2.5) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(lest)
+            HStack(alignment: .top, spacing: 8) {
+                Text(dager.first?.dato ?? "").lineLimit(1).fixedSize()
+                Text(besteTekst).multilineTextAlignment(.center).frame(maxWidth: .infinity).fixedSize(horizontal: false, vertical: true)
+                Text(dager.last?.dato ?? "").lineLimit(1).fixedSize()
+            }
+            .font(.archivo(12, vekt: 700))
+        }
+        .adminKort()
+    }
+
+    private func forklaring(_ farge: Color, _ tekst: String) -> some View {
+        HStack(spacing: 6) {
+            RoundedRectangle(cornerRadius: 4).fill(farge).frame(width: 14, height: 14)
+                .overlay(RoundedRectangle(cornerRadius: 4).stroke(Tema.morkBlekk, lineWidth: 2))
+            Text(tekst).font(.archivo(13, vekt: 700)).lineLimit(1)
+        }
+    }
+}
+
+/// Liggende søyler for de mest brukte: nummer én oransje, to til fire gule, resten blå
+private struct AdminToppliste: View {
+    let tittel: String
+    let rader: [AdminTopprad]
+    let tomt: String
+    var body: some View {
+        let topp: Int = Swift.max(rader.first?.antall ?? 0, 1)
+        VStack(alignment: .leading, spacing: 12) {
+            AdminTittel(tittel)
+            if rader.isEmpty { AdminSmaa(tomt) }
+            ForEach(rader) { r in
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("\(r.id + 1)").font(.archivo(18, vekt: 900)).frame(width: 24, alignment: .leading)
+                        Text(r.navn).font(.archivo(15, vekt: 700)).lineLimit(1)
+                        Spacer(minLength: 8)
+                        Text(AdminRegn.vis(r.antall)).font(.archivo(15, vekt: 900)).monospacedDigit().lineLimit(1).fixedSize()
+                    }
+                    AdminBar(andel: Swift.max(0.03, Double(r.antall) / Double(topp)), farge: r.id == 0 ? Tema.oransje : (r.id < 4 ? Tema.gul : Tema.blaa))
+                }
+            }
+        }
+        .adminKort()
+    }
+}
+
+/// Når spiller folk: rommene lagt sammen per ukedag, mandag først
+private struct AdminUkedager: View {
+    let dager: [AdminDag]
+    let engelsk: Bool
+    /// Mandag til søndag (0 = søndag, som i AdminDag)
+    private let rekke: [Int] = [1, 2, 3, 4, 5, 6, 0]
+
+    private func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
+
+    private func travlest(_ s: [Int]) -> String {
+        var a: Int = 1
+        for u in rekke where s[u] > s[a] { a = u }
+        if s[a] <= 0 { return T("Ingen rom i perioden", "No rooms in the period") }
+        let dag: String = (engelsk ? AdminRegn.ukeEn : AdminRegn.uke)[a]
+        let antall: String = AdminRegn.vis(s[a])
+        return engelsk ? "Busiest: \(dag) · \(antall) rooms in the period" : "Travlest: \(dag) · \(antall) rom i perioden"
+    }
+
+    var body: some View {
+        let s: [Int] = AdminRegn.ukesum(dager)
+        let topp: Int = AdminRegn.storst(s)
+        let navn: [String] = engelsk ? AdminRegn.ukeEn : AdminRegn.uke
+        VStack(alignment: .leading, spacing: 12) {
+            AdminTittel(T("Når spiller folk?", "When do people play?"))
+            HStack(alignment: .bottom, spacing: 6) {
+                ForEach(rekke, id: \.self) { u in
+                    VStack(spacing: 4) {
+                        Spacer(minLength: 0)
+                        RoundedRectangle(cornerRadius: 4).fill(Tema.morkBlekk)
+                            .frame(height: Swift.max(2, 78 * CGFloat(s[u]) / CGFloat(topp)))
+                        Text(String(navn[u].prefix(1)).uppercased()).font(.archivo(12, vekt: 800))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(navn[u]): \(s[u])")
+                }
+            }
+            .frame(height: 104)
+            Text(travlest(s)).font(.archivo(14, vekt: 700)).fixedSize(horizontal: false, vertical: true)
+        }
+        .adminKort(Tema.mint)
+    }
+}
+
+/// Hvor mister vi folk: hvert steg med antall, og hvor mange prosent som falt av siden steget over
+private struct AdminTrakt: View {
+    let steg: [AdminSteg]
+    let engelsk: Bool
+
+    private func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            AdminTittel(T("Hvor mister vi folk?", "Where do we lose people?"))
+            AdminEtikett(T("Telles fra 13. des 2026", "Counted from 13 Dec 2026"))
+            ForEach(steg) { s in
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(s.navn).font(.archivo(15, vekt: 700)).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        Text(AdminRegn.vis(s.n)).font(.archivo(15, vekt: 900)).monospacedDigit().lineLimit(1).fixedSize()
+                        Text(s.fall).font(.archivo(14, vekt: s.stort ? 900 : 700)).monospacedDigit().lineLimit(1)
+                            .foregroundColor(s.stort ? AdminFarge.feil : Tema.morkBlekk)
+                            .frame(width: 58, alignment: .trailing)
+                    }
+                    AdminBar(andel: s.andel, farge: s.id == 0 ? Tema.morkBlekk : Tema.gul, hoyde: 24)
+                }
+            }
+            AdminSmaa(T("Prosenten viser hvor mange som falt av siden steget over. Rødt betyr at 40 % eller flere forsvant der.",
+                        "The percentage shows how many dropped off since the step above. Red means 40 % or more disappeared there."))
+        }
+        .adminKort()
+    }
+}
+
+/// Hvordan går lekene: runder, snitt, gitt opp innen to minutter og spilt helt ut – per lek
+private struct AdminLekGang: View {
+    let rader: [AdminLekRad]
+    let engelsk: Bool
+
+    private func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
+
+    var body: some View {
+        let forste: String = rader.first?.id ?? ""
+        VStack(alignment: .leading, spacing: 0) {
+            AdminTittel(T("Hvordan går lekene?", "How are the games going?")).padding(.bottom, 10)
+            if rader.isEmpty {
+                AdminSmaa(T("Ingen runder er talt ennå. Tallene kommer etter hvert som det spilles.", "No rounds have been counted yet. The numbers arrive as people play."))
+            } else {
+                ForEach(rader) { r in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(r.navn).font(.archivo(16, vekt: 800)).fixedSize(horizontal: false, vertical: true)
+                        HStack(alignment: .top, spacing: 10) {
+                            rute(T("Runder", "Rounds"), AdminRegn.vis(r.n))
+                            rute(T("Snitt", "Average"), "\(r.snitt) min")
+                        }
+                        HStack(alignment: .top, spacing: 10) {
+                            rute(T("Gitt opp innen 2 min", "Gave up within 2 min"), "\(r.tidlig) %", stort: r.tidlig >= 30)
+                            rute(T("Spilt helt ut", "Played to the end"), "\(r.ut) %")
+                        }
+                    }
+                    .padding(.vertical, 12)
+                    .overlay(alignment: .top) {
+                        Rectangle().fill(r.id == forste ? Tema.morkBlekk : AdminFarge.linje).frame(height: r.id == forste ? 2.5 : 1.5)
+                    }
+                }
+                AdminSmaa(T("Leker uten en fast slutt blir aldri «spilt helt ut». Se på snittet og «gitt opp» for dem.",
+                            "Games without a fixed ending are never “played to the end”. Look at the average and “gave up” for those."))
+                    .padding(.top, 4)
+            }
+        }
+        .adminKort()
+    }
+
+    private func rute(_ merke: String, _ verdi: String, stort: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(merke.uppercased()).font(.archivo(10, vekt: 800)).kerning(0.5).opacity(0.7).fixedSize(horizontal: false, vertical: true)
+            Text(verdi).font(.archivo(16, vekt: stort ? 900 : 700)).monospacedDigit().lineLimit(1)
+                .foregroundColor(stort ? AdminFarge.feil : Tema.morkBlekk)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Kort som hoppes over: kortene verten oftest går forbi
+private struct AdminHoppet: View {
+    let rader: [AdminHoppRad]
+    let engelsk: Bool
+
+    private func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
+
+    private func antall(_ r: AdminHoppRad) -> String {
+        let hoppet: String = AdminRegn.vis(r.hoppet)
+        let vist: String = AdminRegn.vis(r.vist)
+        return engelsk ? "skipped \(hoppet) of \(vist)" : "hoppet over \(hoppet) av \(vist)"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            AdminTittel(T("Kort som hoppes over", "Cards that get skipped")).padding(.bottom, 6)
+            if rader.isEmpty {
+                AdminSmaa(T("Ingen kort er hoppet over nok ganger ennå. Et kort kommer hit når det er vist minst fem ganger.",
+                            "No card has been skipped enough times yet. A card shows up here once it has been shown at least five times."))
+                    .padding(.top, 4)
+            } else {
+                ForEach(rader) { r in
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            AdminMerke(tekst: r.lek)
+                            Text(r.tekst).font(.archivo(16, vekt: 700)).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(alignment: .trailing, spacing: 4) {
+                            Text("\(r.prosent) %").font(.archivo(24, vekt: 900)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                            Text(antall(r)).font(.archivo(11, vekt: 600)).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(width: 76, alignment: .trailing)
+                    }
+                    .padding(.vertical, 12)
+                    .overlay(alignment: .top) { Rectangle().fill(AdminFarge.linje).frame(height: r.id > 0 ? 1.5 : 0) }
+                }
+                AdminSmaa(T("Hoppet over betyr at verten gikk videre før alle hadde svart, eller innen fire sekunder.",
+                            "Skipped means the host moved on before everyone had answered, or within four seconds."))
+                    .padding(.top, 4)
+            }
+        }
+        .adminKort()
+    }
+}
+
+// MARK: Admin – Pluss (hvem har det, gi det, gavekoder)
+
+private struct AdminPlussKonto: Identifiable {
+    let id: String
+    let hvem: String
+    /// Tom når kontoen ikke har Pluss
+    let til: String
+
+    init(_ d: [String: Any]) {
+        let brukerId: String = AdminRegn.tekst(d["user_id"])
+        let brukernavn: String = AdminRegn.tekst(d["brukernavn"])
+        let epost: String = AdminRegn.tekst(d["epost"])
+        id = brukerId
+        hvem = !brukernavn.isEmpty ? brukernavn : (!epost.isEmpty ? epost : String(brukerId.prefix(8)))
+        til = AdminRegn.tekst(d["til"])
+    }
+}
+
+private struct AdminGavekode: Identifiable {
+    let kode: String
+    let dager: Int
+    let brukt: Int
+    let maks: Int
+    var id: String { kode }
+
+    init(_ d: [String: Any]) {
+        kode = AdminRegn.tekst(d["kode"])
+        dager = AdminRegn.tall(d["dager"])
+        brukt = AdminRegn.tall(d["brukt"])
+        maks = AdminRegn.tall(d["maks"])
+    }
+}
+
+private struct AdminPluss: View {
+    let engelsk: Bool
+    @State private var liste: [AdminPlussKonto]? = nil
+    @State private var listeFeil = ""
+    @State private var koder: [AdminGavekode]? = nil
+    @State private var koderFeil = ""
+    @State private var sok = ""
+    @State private var treff: [AdminPlussKonto]? = nil
+    @State private var kodeNavn = ""
+    @State private var kodeDager = 30
+    @State private var kodeMaks = "1"
+    @State private var melding = ""
+    /// Det som sendes akkurat nå («gi:<konto>:<dager>», «sok», «kode», «slett») – knappen er av så lenge
+    @State private var sender = ""
+    @State private var spoerSlett = false
+    @State private var slettKode = ""
+
+    private func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
+    private var lang: String { engelsk ? "en" : "no" }
+    private var slettTittel: String { engelsk ? "Delete the code \(slettKode)? It will stop working." : "Slette koden \(slettKode)? Den slutter å virke." }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            AdminTittel("Pluss", storrelse: 26)
+            harPluss
+            giPluss
+            gavekoder
+            if !melding.isEmpty {
+                Text(melding).font(.archivo(14, vekt: 800)).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+                    .accessibilityIdentifier("admin-pluss-melding")
+            }
+        }
+        .adminKort()
+        .task { await hentAlt() }
+        .confirmationDialog(slettTittel, isPresented: $spoerSlett, titleVisibility: .visible) {
+            Button(T("Slett", "Delete"), role: .destructive) { slett(slettKode) }
+            Button(T("Avbryt", "Cancel"), role: .cancel) {}
+        }
+    }
+
+    // Har Pluss nå
+    @ViewBuilder private var harPluss: some View {
+        AdminEtikett(T("Har Pluss nå", "Have Pluss now")).padding(.top, 6)
+        if let l = liste {
+            if l.isEmpty { AdminSmaa(T("Ingen har Pluss akkurat nå.", "Nobody has Pluss right now.")) }
+            ForEach(l) { x in
+                kontoLinje(x, etter: " · " + AdminRegn.plussTil(x.til, engelsk: engelsk))
+            }
+        } else if !listeFeil.isEmpty {
+            feilLinje(listeFeil) { Task { await hentListe() } }
+        } else {
+            AdminHenter(tekst: T("Henter …", "Loading…"))
+        }
+    }
+
+    // Finn en konto og gi den Pluss
+    @ViewBuilder private var giPluss: some View {
+        AdminEtikett(T("Gi Pluss", "Give Pluss")).padding(.top, 12)
+        HStack(spacing: 8) {
+            TextField(T("Brukernavn eller e-post", "Username or email"), text: $sok)
+                .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search).onSubmit(finn)
+                .adminFelt()
+                .accessibilityIdentifier("admin-sok")
+            Button(action: finn) { AdminKnappTekst(tekst: T("Finn", "Find"), farge: Tema.gul, skygge: true) }
+                .buttonStyle(.plain).disabled(sender == "sok").opacity(sender == "sok" ? 0.5 : 1)
+                .accessibilityIdentifier("admin-finn")
+        }
+        if let t = treff {
+            if t.isEmpty { AdminSmaa(T("Fant ingen konto med akkurat det navnet.", "Found no account with exactly that name.")) }
+            ForEach(t) { x in
+                kontoLinje(x, etter: x.til.isEmpty ? T(" · uten Pluss", " · no Pluss") : " · Pluss " + AdminRegn.plussTil(x.til, engelsk: engelsk))
+            }
+        }
+    }
+
+    // Gavekoder: lag en ny, og slett de som finnes
+    @ViewBuilder private var gavekoder: some View {
+        AdminEtikett(T("Gavekoder", "Gift codes")).padding(.top, 12)
+        TextField(T("Kode (tom = tilfeldig)", "Code (empty = random)"), text: $kodeNavn)
+            .textInputAutocapitalization(.characters).autocorrectionDisabled().submitLabel(.done)
+            .adminFelt()
+            .accessibilityIdentifier("admin-kode")
+        AdminValg(valg: [(tekst: T("1 dag", "1 day"), verdi: 1), (tekst: T("30 dager", "30 days"), verdi: 30), (tekst: T("1 år", "1 year"), verdi: 365)], valgt: $kodeDager)
+        HStack(spacing: 8) {
+            Text(T("Antall som kan bruke koden", "How many can use the code")).font(.archivo(13, vekt: 700)).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            TextField("1", text: $kodeMaks)
+                .keyboardType(.numberPad).multilineTextAlignment(.center)
+                .adminFelt()
+                .frame(width: 84)
+                .accessibilityIdentifier("admin-kode-maks")
+        }
+        Button(action: lagKode) { AdminKnappTekst(tekst: T("Lag kode", "Create code")) }
+            .buttonStyle(.plain).disabled(sender == "kode").opacity(sender == "kode" ? 0.5 : 1)
+            .accessibilityIdentifier("admin-kode-lag")
+        if let k = koder {
+            if k.isEmpty { AdminSmaa(T("Ingen koder ennå.", "No codes yet.")) }
+            ForEach(k) { x in kodeLinje(x) }
+        } else if !koderFeil.isEmpty {
+            feilLinje(koderFeil) { Task { await hentKoder() } }
+        } else {
+            AdminHenter(tekst: T("Henter …", "Loading…"))
+        }
+    }
+
+    /// En konto med knappene +1 dag, +30 dager og +1 år
+    private func kontoLinje(_ x: AdminPlussKonto, etter: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            (Text(x.hvem).font(.archivo(15, vekt: 900)) + Text(etter).font(.archivo(15, vekt: 600)))
+                .fixedSize(horizontal: false, vertical: true)
+            FlytLayout(spacing: 6) {
+                giKnapp(x, 1, T("+1 dag", "+1 day"))
+                giKnapp(x, 30, T("+30 dager", "+30 days"))
+                giKnapp(x, 365, T("+1 år", "+1 year"))
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Tema.lys))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 2))
+    }
+
+    private func giKnapp(_ x: AdminPlussKonto, _ antall: Int, _ tekst: String) -> some View {
+        let nokkel: String = "gi:\(x.id):\(antall)"
+        return Button { gi(x.id, antall, nokkel) } label: { AdminKnappTekst(tekst: tekst, liten: true) }
+            .buttonStyle(.plain).disabled(sender == nokkel).opacity(sender == nokkel ? 0.5 : 1)
+    }
+
+    private func kodeLinje(_ x: AdminGavekode) -> some View {
+        let etter: String = engelsk ? " · \(x.dager) days · used \(x.brukt) of \(x.maks)" : " · \(x.dager) dager · brukt \(x.brukt) av \(x.maks)"
+        return HStack(alignment: .center, spacing: 8) {
+            (Text(x.kode).font(.archivo(15, vekt: 900)) + Text(etter).font(.archivo(15, vekt: 600)))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button { slettKode = x.kode; spoerSlett = true } label: { AdminKnappTekst(tekst: T("Slett", "Delete"), liten: true) }
+                .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Tema.lys))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 2))
+    }
+
+    private func feilLinje(_ tekst: String, igjen: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(tekst).font(.archivo(14, vekt: 800)).foregroundColor(AdminFarge.feil).fixedSize(horizontal: false, vertical: true)
+            Button(action: igjen) { AdminKnappTekst(tekst: T("Prøv igjen", "Try again"), liten: true) }.buttonStyle(.plain)
+        }
+    }
+
+    private func hentAlt() async {
+        await hentListe()
+        await hentKoder()
+    }
+
+    private func hentListe() async {
+        listeFeil = ""
+        let d: [String: Any] = await Konto.delt.api("api/admin/pluss", lang: lang, sporring: ["liste": "1"])
+        if let f = AdminRegn.feil(d, engelsk: engelsk) { liste = nil; listeFeil = f; return }
+        liste = AdminRegn.liste(d["liste"]).map { AdminPlussKonto($0) }
+    }
+
+    private func hentKoder() async {
+        koderFeil = ""
+        let d: [String: Any] = await Konto.delt.api("api/admin/pluss", lang: lang, sporring: ["koder": "1"])
+        if let f = AdminRegn.feil(d, engelsk: engelsk) { koder = nil; koderFeil = f; return }
+        koder = AdminRegn.liste(d["koder"]).map { AdminGavekode($0) }
+    }
+
+    private func finn() {
+        let q: String = sok.trimmingCharacters(in: .whitespacesAndNewlines)
+        if q.count < 3 { melding = T("Skriv minst tre tegn.", "Type at least three characters."); return }
+        guard sender.isEmpty else { return }
+        sender = "sok"; melding = ""
+        Task {
+            let d: [String: Any] = await Konto.delt.api("api/admin/pluss", lang: lang, sporring: ["sok": q])
+            sender = ""
+            if let f = AdminRegn.feil(d, engelsk: engelsk) { melding = f; return }
+            treff = AdminRegn.liste(d["treff"]).map { AdminPlussKonto($0) }
+        }
+    }
+
+    private func gi(_ konto: String, _ antall: Int, _ nokkel: String) {
+        guard sender.isEmpty else { return }
+        sender = nokkel; melding = ""
+        let kropp: [String: Any] = ["handling": "gi", "user_id": konto, "dager": antall]
+        Task {
+            let d: [String: Any] = await Konto.delt.api("api/admin/pluss", post: kropp, lang: lang)
+            sender = ""
+            if let f = AdminRegn.feil(d, engelsk: engelsk) { melding = f; return }
+            melding = T("Pluss er lagt til.", "Pluss has been added.")
+            treff = nil
+            Haptikk.melding(.success)
+            await hentListe()
+        }
+    }
+
+    private func lagKode() {
+        guard sender.isEmpty else { return }
+        sender = "kode"; melding = ""
+        let antall: Int = Swift.max(1, Int(kodeMaks.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 1)
+        let kropp: [String: Any] = ["handling": "kode-lag", "kode": kodeNavn.trimmingCharacters(in: .whitespacesAndNewlines), "dager": kodeDager, "maks": antall]
+        Task {
+            let d: [String: Any] = await Konto.delt.api("api/admin/pluss", post: kropp, lang: lang)
+            sender = ""
+            if let f = AdminRegn.feil(d, engelsk: engelsk) { melding = f; return }
+            let laget: String = AdminRegn.tekst((d["kode"] as? [String: Any])?["kode"])
+            kodeNavn = ""
+            if laget.isEmpty {
+                melding = T("Koden er laget.", "The code has been created.")
+            } else {
+                melding = engelsk ? "The code \(laget) has been created." : "Koden \(laget) er laget."
+            }
+            Haptikk.melding(.success)
+            await hentKoder()
+        }
+    }
+
+    private func slett(_ kode: String) {
+        guard sender.isEmpty, !kode.isEmpty else { return }
+        sender = "slett"; melding = ""
+        let kropp: [String: Any] = ["handling": "kode-slett", "kode": kode]
+        Task {
+            let d: [String: Any] = await Konto.delt.api("api/admin/pluss", post: kropp, lang: lang)
+            sender = ""
+            if let f = AdminRegn.feil(d, engelsk: engelsk) { melding = f; return }
+            melding = T("Koden er slettet.", "The code has been deleted.")
+            await hentKoder()
+        }
+    }
+}
+
+// MARK: Admin – Forslag
+
+/// Et forslag fra gjestene: et kort til en lek, eller en helt ny lek
+private struct AdminForslagRad: Identifiable {
+    let nr: Int
+    let nar: String
+    let fra: String
+    let status: String
+    let type: String
+    let lek: String
+    let tekst: String
+    let navn: String
+    let pl: String
+    let utstyr: String
+    let regler: String
+    var id: Int { nr }
+
+    init?(_ d: [String: Any]) {
+        let n: Int = AdminRegn.tall(d["nr"])
+        if n < 1 { return nil }
+        nr = n
+        nar = AdminRegn.tekst(d["nar"])
+        fra = AdminRegn.tekst(d["fra"])
+        status = AdminRegn.tekst(d["status"])
+        type = AdminRegn.tekst(d["type"])
+        lek = AdminRegn.tekst(d["lek"])
+        tekst = AdminRegn.tekst(d["tekst"])
+        navn = AdminRegn.tekst(d["navn"])
+        pl = AdminRegn.tekst(d["pl"])
+        utstyr = AdminRegn.tekst(d["utstyr"])
+        regler = AdminRegn.tekst(d["regler"])
+    }
+
+    /// Filtrene på siden: nye, nye kort, nye leker, tatt med og avvist
+    func passer(_ filter: String) -> Bool {
+        switch filter {
+        case "ny": return status == "ny"
+        case "kort": return status == "ny" && type == "kort"
+        case "lek": return status == "ny" && type == "lek"
+        case "tatt": return status == "tatt"
+        default: return status == "avvist"
+        }
+    }
+}
+
+private struct AdminForslag: View {
+    let engelsk: Bool
+    @State private var alle: [AdminForslagRad]? = nil
+    @State private var feil = ""
+    @State private var filter = "ny"
+    /// Forslaget som sendes akkurat nå (0 = ingen) – knappene på det er av så lenge
+    @State private var sender = 0
+    /// Feilen fra siste forsøk, vist på forslaget det gjaldt
+    @State private var melding = ""
+    @State private var meldingNr = 0
+
+    private func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
+
+    private var filtre: [(id: String, navn: String)] {
+        [(id: "ny", navn: T("Nye", "New")), (id: "kort", navn: T("Kort til leker", "Cards for games")), (id: "lek", navn: T("Nye leker", "New games")),
+         (id: "tatt", navn: T("Tatt med", "Accepted")), (id: "avvist", navn: T("Avvist", "Rejected"))]
+    }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 20) {
+                if let l = alle {
+                    tellere(l)
+                    filterRad(l)
+                    listen(l.filter { $0.passer(filter) })
+                    AdminSmaa(T("«Ta med» flytter forslaget til lista over det som skal inn i lekene. Kortene kommer i leken ved neste oppdatering av nettsiden og appen.",
+                                "“Accept” moves the suggestion to the list of what goes into the games. The cards reach the game with the next update of the website and the app."))
+                } else if !feil.isEmpty {
+                    AdminFeilBoks(melding: feil, knapp: T("Prøv igjen", "Try again")) { Task { await hent() } }
+                } else {
+                    AdminHenter(tekst: T("Henter …", "Loading…"))
+                }
+            }
+            .padding(.leading, 16).padding(.trailing, 21).padding(.top, 4).padding(.bottom, 40)
+        }
+        .task { if alle == nil { await hent() } }
+    }
+
+    private func hent() async {
+        feil = ""
+        // Forslagene ligger foreløpig bare på nettsidens server (ikke hos romverten)
+        let d: [String: Any] = await Konto.delt.api("api/admin/forslag", lang: engelsk ? "en" : "no", base: RomKlient.base)
+        if let f = AdminRegn.feil(d, engelsk: engelsk) { alle = nil; feil = f; return }
+        alle = AdminRegn.liste(d["forslag"]).compactMap { AdminForslagRad($0) }
+    }
+
+    private func antall(_ l: [AdminForslagRad], _ id: String) -> Int {
+        var n: Int = 0
+        for f in l where f.passer(id) { n += 1 }
+        return n
+    }
+
+    private func tellere(_ l: [AdminForslagRad]) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            teller(antall(l, "ny"), T("nye", "new"), Tema.gul)
+            teller(antall(l, "tatt"), T("tatt med", "accepted"), Tema.mint)
+            teller(antall(l, "avvist"), T("avvist", "rejected"), Color.white)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func teller(_ n: Int, _ tekst: String, _ farge: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(AdminRegn.vis(n)).font(.archivo(30, vekt: 900)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+            Text(tekst).font(.archivo(13, vekt: 800)).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 14).fill(farge))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.morkBlekk, lineWidth: 2.5))
+        .background(RoundedRectangle(cornerRadius: 14).fill(Tema.morkBlekk).offset(x: 3, y: 3))
+    }
+
+    private func filterRad(_ l: [AdminForslagRad]) -> some View {
+        let valg: [(id: String, navn: String)] = filtre
+        return FlytLayout(spacing: 8) {
+            ForEach(valg.indices, id: \.self) { i in
+                Button {
+                    Haptikk.valg()
+                    filter = valg[i].id
+                } label: {
+                    AdminPille(tekst: "\(valg[i].navn) · \(antall(l, valg[i].id))", valgt: filter == valg[i].id)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("admin-filter-\(valg[i].id)")
+            }
+        }
+    }
+
+    @ViewBuilder private func listen(_ vis: [AdminForslagRad]) -> some View {
+        if vis.isEmpty {
+            AdminSmaa(filter == "ny" ? T("Ingen nye forslag akkurat nå.", "No new suggestions right now.") : T("Ingenting her ennå.", "Nothing here yet."))
+        } else {
+            ForEach(vis) { f in kort(f) }
+        }
+    }
+
+    /// Ett forslag: merkelappene, selve kortet (eller navnet og reglene til en ny lek), hvem det er fra, og knappene
+    private func kort(_ f: AdminForslagRad) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            merker(f)
+            if f.type == "lek" {
+                AdminTittel(f.navn)
+                Text(f.regler).font(.archivo(15, vekt: 600)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(f.tekst).font(.archivo(19, vekt: 800)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Tema.gul))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 2.5))
+                    .rotationEffect(.degrees(-0.6))
+            }
+            fraLinje(f)
+            knapper(f)
+            if meldingNr == f.nr && !melding.isEmpty {
+                Text(melding).font(.archivo(14, vekt: 800)).foregroundColor(AdminFarge.feil).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .adminKort()
+    }
+
+    private func merker(_ f: AdminForslagRad) -> some View {
+        FlytLayout(spacing: 6) {
+            if f.type == "lek" {
+                AdminMerke(tekst: T("Ny lek", "New game"), farge: Tema.rosa)
+                if !f.pl.isEmpty { AdminMerke(tekst: f.pl + T(" spillere", " players")) }
+                if !f.utstyr.isEmpty { AdminMerke(tekst: T("Trenger: ", "Needs: ") + f.utstyr) }
+            } else {
+                AdminMerke(tekst: T("Kort til lek", "Card for a game"), farge: Tema.blaa)
+                if !f.lek.isEmpty { AdminMerke(tekst: f.lek) }
+            }
+        }
+    }
+
+    private func fraLinje(_ f: AdminForslagRad) -> some View {
+        let hvem: Text = f.fra.isEmpty
+            ? Text(T("Uten navn", "No name")).font(.archivo(14, vekt: 600))
+            : Text(T("Fra ", "From ")).font(.archivo(14, vekt: 600)) + Text(f.fra).font(.archivo(14, vekt: 900))
+        let siden: String = AdminRegn.siden(f.nar, engelsk: engelsk)
+        let naar: Text = Text(siden.isEmpty ? "" : " · " + siden).font(.archivo(14, vekt: 600))
+        return (hvem + naar).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func knapper(_ f: AdminForslagRad) -> some View {
+        FlytLayout(spacing: 8) {
+            if f.status != "ny" {
+                Button { send("angre", f.nr) } label: { AdminKnappTekst(tekst: T("Flytt tilbake til nye", "Move back to new")) }
+                    .buttonStyle(.plain).accessibilityIdentifier("admin-angre-\(f.nr)")
+            } else {
+                Button { send("avvis", f.nr) } label: { AdminKnappTekst(tekst: T("Avvis", "Reject")) }
+                    .buttonStyle(.plain).accessibilityIdentifier("admin-avvis-\(f.nr)")
+                if f.type == "kort" {
+                    Button { rett(f) } label: { AdminKnappTekst(tekst: T("Rett på teksten", "Edit the text")) }
+                        .buttonStyle(.plain).accessibilityIdentifier("admin-rett-\(f.nr)")
+                }
+                Button { send("ta-med", f.nr) } label: { AdminKnappTekst(tekst: T("Ta med", "Accept"), farge: Tema.mint, skygge: true) }
+                    .buttonStyle(.plain).accessibilityIdentifier("admin-ta-med-\(f.nr)")
+            }
+        }
+        .disabled(sender == f.nr)
+        .opacity(sender == f.nr ? 0.5 : 1)
+    }
+
+    /// Rett på teksten: iPhonens egen skrivedialog (den lekene bruker), med kortets tekst ferdig utfylt
+    private func rett(_ f: AdminForslagRad) {
+        let felt = SkriveDialog.Felt(navn: "tekst", plass: T("Teksten på kortet", "The text on the card"), maks: 300, verdi: f.tekst)
+        let nr: Int = f.nr
+        let gammel: String = f.tekst
+        SkriveDialog.vis(tittel: T("Rett på teksten", "Edit the text"), felter: [felt], knapp: T("Lagre teksten", "Save the text"), avbryt: T("Avbryt", "Cancel")) { svar in
+            let ny: String = svar["tekst"] ?? ""
+            if ny.isEmpty || ny == gammel { return }
+            send("rett", nr, tekst: ny)
+        }
+    }
+
+    private func send(_ handling: String, _ nr: Int, tekst: String? = nil) {
+        guard sender == 0 else { return }
+        sender = nr
+        melding = ""
+        var kropp: [String: Any] = ["handling": handling, "nr": nr]
+        if let tekst { kropp["tekst"] = tekst }
+        let sendes: [String: Any] = kropp
+        Task {
+            let d: [String: Any] = await Konto.delt.api("api/admin/forslag", post: sendes, lang: engelsk ? "en" : "no", base: RomKlient.base)
+            sender = 0
+            var oppdatert: AdminForslagRad? = nil
+            if let raa = d["forslag"] as? [String: Any] { oppdatert = AdminForslagRad(raa) }
+            guard AdminRegn.feil(d, engelsk: engelsk) == nil, let ny = oppdatert else {
+                let m: String = d["melding"] as? String ?? ""
+                melding = m.isEmpty ? T("Det gikk ikke. Prøv igjen.", "That didn't work. Try again.") : m
+                meldingNr = nr
+                Haptikk.melding(.error)
+                return
+            }
+            alle = (alle ?? []).map { $0.nr == ny.nr ? ny : $0 }
+            Haptikk.melding(.success)
+        }
     }
 }

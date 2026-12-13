@@ -58,10 +58,10 @@ final class Konto {
     // MARK: Kall til serveren
 
     /// Et kall til romverten med innloggingen. Svaret er alltid en ordbok: «feil» (og «melding») når det ikke gikk,
-    /// «status» er HTTP-koden (0 = ingen kontakt).
-    func api(_ sti: String, post body: [String: Any]? = nil, erPost: Bool = false, lang: String = "no", sporring: [String: String] = [:]) async -> [String: Any] {
+    /// «status» er HTTP-koden (0 = ingen kontakt). `base` er for det som bare finnes på nettsidens server (RomKlient.base).
+    func api(_ sti: String, post body: [String: Any]? = nil, erPost: Bool = false, lang: String = "no", sporring: [String: String] = [:], base: URL? = nil) async -> [String: Any] {
         let en = lang == "en"
-        var adresse: URL = RomKlient.sky.appendingPathComponent(sti)
+        var adresse: URL = (base ?? RomKlient.sky).appendingPathComponent(sti)
         if !sporring.isEmpty, var deler = URLComponents(url: adresse, resolvingAgainstBaseURL: false) {
             deler.queryItems = sporring.map { URLQueryItem(name: $0.key, value: $0.value) }
             adresse = deler.url ?? adresse
@@ -91,17 +91,13 @@ final class Konto {
     func sjekkAdmin() async {
         guard !token.isEmpty else { erAdmin = false; adminSpurtFor = ""; return }
         guard adminSpurtFor != token else { return }
+        // En annen konto enn den vi sist spurte for: ingen knapp før serveren har svart ja for akkurat denne
+        if erAdmin { erAdmin = false }
         let t = token
         let d = await api("api/statistikk", sporring: ["sjekk": "1"])
         guard t == token, (d["status"] as? Int ?? 0) != 0 else { return }
         adminSpurtFor = t
         erAdmin = d["ok"] as? Bool ?? false
-    }
-
-    /// Adressen til adminsiden i nettleseren, ferdig innlogget (en egen innlogging, så appen forblir innlogget om du logger ut der)
-    func adminLenke() async -> URL? {
-        let d = await api("api/konto/adminlenke", erPost: true)
-        return (d["lenke"] as? String).flatMap { URL(string: $0) }
     }
 
     // MARK: Inn og ut
@@ -156,32 +152,29 @@ final class Konto {
     }
 }
 
-/// «Admin» under profilen: bare eierens konto ser den. Åpner adminsiden (statistikk, hvem som har Pluss, gi Pluss, gavekoder) i nettleseren.
+/// «Admin» under profilen: bare eierens konto ser den (serveren svarer på api/statistikk?sjekk=1, og svaret lagres ikke).
+/// Åpner adminsidene i appen: statistikk, Pluss og gavekoder, og forslagene (AdminSkjerm i DegSkjerm.swift).
 struct AdminKnapp: View {
-    @State private var henter = false
-    @State private var feil = false
+    var engelsk = false
+    @State private var vis = false
 
     var body: some View {
         let konto = Konto.delt
         Group {
             if konto.erAdmin {
                 Button {
-                    guard !henter else { return }
-                    henter = true; feil = false
-                    Task {
-                        let adresse = await konto.adminLenke()
-                        henter = false
-                        if let adresse { await UIApplication.shared.open(adresse) } else { feil = true }
-                    }
+                    Haptikk.valg()
+                    vis = true
                 } label: {
                     HStack(spacing: 10) {
                         Image(systemName: "wrench.and.screwdriver.fill").font(.system(size: 15, weight: .bold))
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Admin").font(.archivo(17, vekt: 800))
-                            Text(feil ? "Fikk ikke åpnet. Prøv igjen." : "Statistikk, Pluss og gavekoder").font(.archivo(13, vekt: 600)).opacity(0.65)
+                            Text(engelsk ? "Statistics, Pluss, gift codes and suggestions" : "Statistikk, Pluss, gavekoder og forslag")
+                                .font(.archivo(13, vekt: 600)).opacity(0.65).lineLimit(2).multilineTextAlignment(.leading)
                         }
                         Spacer(minLength: 8)
-                        if henter { ProgressView() } else { Image(systemName: "arrow.up.right").font(.system(size: 14, weight: .bold)).opacity(0.5) }
+                        Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).opacity(0.5)
                     }
                     .padding(.horizontal, 16).frame(minHeight: 58)
                     .background(RoundedRectangle(cornerRadius: 14).fill(Tema.lys))
@@ -190,6 +183,9 @@ struct AdminKnapp: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("admin")
+                .fullScreenCover(isPresented: $vis) {
+                    AdminSkjerm(engelsk: engelsk, lukk: { vis = false })
+                }
             }
         }
         .task(id: konto.token) { await konto.sjekkAdmin() }

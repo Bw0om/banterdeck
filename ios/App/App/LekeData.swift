@@ -64,6 +64,17 @@ enum LekeData {
     /// «3+» – hvor mange leken trenger
     static func romSpillere(_ id: String) -> String { (romLek(id)?["pl"] as? String) ?? (id == "quiz" ? "3+" : "2+") }
     static func romMin(_ id: String) -> Int { (romLek(id)?["min"] as? Int) ?? (id == "quiz" ? 3 : 2) }
+    /// Navnet på en lek ut fra id-en (statistikken har bare id-er): lekelista i app-pakken, så sofa-lekene.
+    /// En id appen ikke kjenner navnet på, kommer tilbake som den er.
+    static func romNavn(_ id: String, lang: String) -> String {
+        if id == "egen-kortstokk" { return lang == "en" ? "Own deck" : "Egen kortstokk" }
+        let slug: String = romSlug[id] ?? id
+        for sprak in [lang, "no"] {
+            let liste: [[String: Any]] = (paa(sprak)["leker"] as? [[String: Any]]) ?? []
+            if let navn = liste.first(where: { ($0["slug"] as? String) == slug })?["navn"] as? String, !navn.isEmpty { return navn }
+        }
+        return EnData.lekInfo(id, en: lang == "en")?.navn ?? id
+    }
 
     // MARK: Bildene
     private static let buffer: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 120; return c }()
