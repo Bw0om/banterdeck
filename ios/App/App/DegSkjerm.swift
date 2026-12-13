@@ -503,6 +503,13 @@ private enum AdminRegn {
         return s
     }
 
+    /// Rader der navnet lages av tallet eller ordet i ref (spillere per rom, app eller nettside)
+    static func toppMed(_ rader: [[String: Any]], _ navnFor: (String) -> String) -> [AdminTopprad] {
+        var ut: [AdminTopprad] = []
+        for x in rader.prefix(12) { ut.append(AdminTopprad(id: ut.count, navn: navnFor(tekst(x["ref"])), antall: tall(x["antall"]))) }
+        return ut
+    }
+
     /// De ti mest brukte, med navn
     static func topp(_ rader: [[String: Any]], engelsk: Bool) -> [AdminTopprad] {
         var ut: [AdminTopprad] = []
@@ -868,6 +875,13 @@ private struct AdminStatistikk: View {
         let nettLeker: [AdminTopprad] = AdminRegn.topp(apnet, engelsk: engelsk)
         AdminTrakt(steg: AdminRegn.trakt(d, engelsk: engelsk), engelsk: engelsk)
         AdminLekGang(rader: AdminRegn.lekGang(d, engelsk: engelsk), engelsk: engelsk)
+        AdminToppliste(tittel: T("Siste lek før rommet stopper", "Last game before the room stops"), rader: AdminRegn.topp(AdminRegn.liste(d["sisteLek"]), engelsk: engelsk), tomt: T("Ingen data ennå.", "No data yet."))
+        AdminToppliste(tittel: T("Spillere når første lek starter", "Players when the first game starts"),
+                       rader: AdminRegn.toppMed(AdminRegn.liste(d["spillere"])) { r in (r == "12" ? "12+" : r) + T(" spillere", " players") },
+                       tomt: T("Ingen data ennå.", "No data yet."))
+        AdminToppliste(tittel: T("Spillere fra appen og nettsiden", "Players from the app and the website"),
+                       rader: AdminRegn.toppMed(AdminRegn.liste(d["klient"])) { r in r == "app" ? T("Appen", "The app") : T("Nettsiden", "The website") },
+                       tomt: T("Ingen data ennå.", "No data yet."))
         AdminHoppet(rader: AdminRegn.kortHoppet(d, engelsk: engelsk), engelsk: engelsk)
         AdminToppliste(tittel: T("Mest åpnede leker på nettsiden", "Most opened games on the website"), rader: nettLeker, tomt: T("Ingen data ennå.", "No data yet."))
         AdminSmaa(T("Tallene er anonyme: bare hva som ble brukt, aldri hvem.", "The numbers are anonymous: only what was used, never who."))

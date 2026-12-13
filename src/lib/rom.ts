@@ -3027,6 +3027,8 @@ function kortUtenNavn(s: any, data: any) {
   }
   return t.slice(0, 200);
 }
+/** Kom spilleren fra appen eller nettsiden? Leses av hva som spør, og bare svaret telles. */
+export const klientFra = (request: Request): 'app' | 'nett' => (/CFNetwork/i.test(request.headers.get('user-agent') || '') ? 'app' : 'nett');
 /** Det vi må huske fra før handlingen for å se hva den gjorde. */
 export function maalFor(data: any, h: any) {
   const s = data.spill;
@@ -3037,8 +3039,10 @@ export function maalFor(data: any, h: any) {
   };
 }
 /** Det som skal telles etter handlingen. Merkene i data.maalt sørger for at hvert steg telles én gang per rom. */
-export function maalEtter(data: any, h: any, for_: ReturnType<typeof maalFor> | null): Telling[] {
+export function maalEtter(data: any, h: any, for_: ReturnType<typeof maalFor> | null, klient?: 'app' | 'nett'): Telling[] {
   const ut: Telling[] = [], m = (data.maalt = data.maalt || { med2: false, leker: 0, lek: '', start: 0 }), s = data.spill, naa = Date.now();
+  // En ny spiller kom inn: fra appen eller fra nettsiden (bare det, aldri hvem)
+  if (klient) ut.push({ hva: 'klient', ref: klient });
   if (!m.med2 && (data.spillere || []).length >= 2) { m.med2 = true; ut.push({ hva: 'trakt', ref: 'med2' }); }
   // Leken som var i gang er slutt: verten gikk til lobbyen eller startet en ny
   const slutt = for_ && for_.hadde && m.lek && (h.handling === 'avslutt' ? !s : h.handling === 'start' && !!s);
@@ -3051,6 +3055,11 @@ export function maalEtter(data: any, h: any, for_: ReturnType<typeof maalFor> | 
   if (h.handling === 'start' && s) {
     m.leker++; m.lek = h.lek === 'egen' ? 'egen-kortstokk' : String(h.lek || ''); m.start = naa;
     if (m.leker <= 3) ut.push({ hva: 'trakt', ref: 'lek' + m.leker });
+    // Hvor mange som er med når første lek starter (12 = tolv eller flere)
+    if (m.leker === 1) ut.push({ hva: 'spillere', ref: String(Math.min(12, (data.spillere || []).length)) });
+    // Siste lek i rommet: den nye leken tar over merket fra den forrige, så bare den siste står igjen
+    if (m.siste) ut.push({ hva: 'siste', ref: m.siste, antall: -1 });
+    m.siste = m.lek; ut.push({ hva: 'siste', ref: m.lek });
     if (s.type === 'kort') s.vistTid = naa;
   }
   // Kortlekene: kortet som lå der er vist. Hoppet over = verten gikk videre mens det ventet på svar, eller det lå under fire sekunder.

@@ -189,7 +189,6 @@ const T = no ? {
             <button type="button" class="inn-rad" id="endreNavnBtn">{no ? 'Brukernavn' : 'Username'}<span class="inn-verdi" id="innBrukernavn"></span><svg aria-hidden="true" class="inn-pil" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
             <button type="button" class="inn-rad" id="endrePwBtn">{no ? 'Passord' : 'Password'}<span class="inn-verdi">••••••••</span><svg aria-hidden="true" class="inn-pil" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
             <div class="inn-rad stille">{no ? 'E-post' : 'Email'}<span class="inn-verdi" id="who"></span></div>
-            <a class="inn-rad" id="statLenke" href="/no/statistikk" hidden>{T.stats}<svg aria-hidden="true" class="inn-pil" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></a>
           </div>
           <button type="button" class="inn-verv" data-vis="verv">
             <span class="inn-verv-ik" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 8h17v4h-17zM5 12h14v8H5zM12 8v12M12 8c-3-1-5-3-3.5-4.5S12 5 12 8c0-3 2-5.5 3.5-4.5S15 7 12 8"/></svg></span>
@@ -773,7 +772,6 @@ const T = no ? {
             $('navnForm').hidden = !!u.brukernavn;
             if (erGjenoppretting) { $('pwForm').hidden = false; $('pwTittel').textContent = T.choosePw; $('pwLead').hidden = true; $('pwNy').focus(); }
             else if (!u.brukernavn) $('pwForm').hidden = false;
-            hentDel('stat', '/api/statistikk?sjekk=1').then(function (r) { return r.ok ? r.json() : {}; }).then(function (d) { $('statLenke').hidden = !d.ok; }).catch(function () {});
             hentStokker();
             hentDel('pluss', '/api/pluss/status').then(function (r) { return r.json(); }).then(function (d) {
               var el = $('plussLinje'); el.hidden = false;
@@ -839,7 +837,7 @@ const T = no ? {
             var send = function () {
               var d = { skjerm: 'deg', visning: bruker ? visningNaa() : 'profil', innlogget: !!b, navn: mittNavn(), brukernavn: b && b.brukernavn || '', epost: b && b.email || '',
                 gjeng: ($('gjengTall') || {}).textContent || '', stokker: ($('stokkTall') || {}).textContent || '',
-                stat: !!$('statLenke') && !$('statLenke').hidden, moerk: document.documentElement.dataset.theme === 'dark', png: degPng };
+                stat: false, moerk: document.documentElement.dataset.theme === 'dark', png: degPng };
               if (degPluss) d.pluss = degPluss;
               if (b && b.id) {
                 var h = degHusket(b.id) || { id: b.id };

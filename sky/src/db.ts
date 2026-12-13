@@ -786,6 +786,10 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
       trakt: await alle("SELECT ref, sum(antall) AS antall FROM rom_logg WHERE hva = 'trakt' AND dag > ? GROUP BY ref", fra),
       // Per lek: spilt ferdig, stoppet underveis, stoppet innen to minutter, og minutter til sammen
       lekSlutt: await alle("SELECT hva, ref, sum(antall) AS antall FROM rom_logg WHERE hva IN ('ferdig', 'stoppet', 'tidlig', 'min') AND dag > ? GROUP BY hva, ref", fra),
+      // Hvor mange som er med når første lek starter, om de kom fra appen eller nettsiden, og hvilken lek som var den siste i rommet
+      spillere: await alle("SELECT ref, sum(antall) AS antall FROM rom_logg WHERE hva = 'spillere' AND dag > ? GROUP BY ref ORDER BY antall DESC", fra),
+      klient: await alle("SELECT ref, sum(antall) AS antall FROM rom_logg WHERE hva = 'klient' AND dag > ? GROUP BY ref ORDER BY antall DESC", fra),
+      sisteLek: await alle("SELECT ref, sum(antall) AS antall FROM rom_logg WHERE hva = 'siste' AND dag > ? GROUP BY ref HAVING sum(antall) > 0 ORDER BY antall DESC", fra),
       // Kortene som oftest hoppes over, blant dem som er vist minst fem ganger
       kortHoppet: await alle('SELECT lek, tekst, vist, hoppet FROM kort_stat WHERE vist >= 5 AND hoppet > 0 AND sist > ? ORDER BY hoppet * 1.0 / vist DESC, vist DESC LIMIT 30', fraTid).catch(() => []),
     };
@@ -821,7 +825,8 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
     return null;
   },
   async logg_rom(db, a) {
-    const n = Math.max(0, Math.min(1000, Math.round(Number(a.p_antall ?? 1)) || 0));
+    // «siste» flytter merket fra forrige lek til den nye, og får derfor trekke fra én
+    const n = Math.max(String(a.p_hva) === 'siste' ? -1 : 0, Math.min(1000, Math.round(Number(a.p_antall ?? 1)) || 0));
     await db.prepare('INSERT INTO rom_logg (dag, hva, ref, antall) VALUES (?, ?, ?, ?) ON CONFLICT (dag, hva, ref) DO UPDATE SET antall = antall + excluded.antall')
       .bind(naa().slice(0, 10), String(a.p_hva), String(a.p_ref).slice(0, 40), n).run();
     return null;
