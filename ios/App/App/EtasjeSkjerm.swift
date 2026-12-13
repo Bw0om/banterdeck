@@ -90,7 +90,7 @@ struct EtasjeLaas: Identifiable {
 }
 
 enum EtasjeArk: Int, Identifiable {
-    case besok, kort, bytte, profil, garderobe, prat
+    case besok, kort, bytte, profil, garderobe
     var id: Int { rawValue }
 }
 
@@ -342,6 +342,8 @@ final class EtasjeStyring {
     var hjemAndre: Int = 0
     /// Det som er sagt i leiligheten du er i
     var hjemPrat: [PratMelding] = []
+    /// Du skriver i rommet: tastaturet er oppe, og utkastet står i bobla over figuren din
+    var skriver = false
 
     private init() {
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.lagre(); self?.hjemPause() }
@@ -653,6 +655,12 @@ final class EtasjeStyring {
         }
     }
 
+    /// Det du holder på å skrive, står i bobla over figuren din (bare hos deg). nil = ferdig eller avbrutt.
+    func skriv(_ tekst: String?) {
+        if let tekst { motor.kall("skriv", [tekst]) } else { motor.kall("skrivSlutt") }
+        vekk()
+    }
+
     /// Noen i festen sier noe: boble over figuren deres
     func festSi(_ id: String, _ tekst: String, erMeg: Bool) {
         guard iFest else { return }
@@ -846,7 +854,7 @@ final class EtasjeStyring {
         hjemNekt = ""
         if hjemAndre != 0 { hjemAndre = 0 }
         if !hjemPrat.isEmpty { hjemPrat = [] }
-        if ark == .prat { ark = nil }
+        if skriver { skriver = false }
         if !pid.isEmpty { Task { @MainActor in let _: [String: Any] = await Konto.delt.api("api/hjem", post: ["hva": "ut", "pid": pid]) } }
     }
 
@@ -1195,7 +1203,9 @@ struct EtasjeSkjerm: View {
         VStack(spacing: 0) {
             topp
             EtasjeFlateVisning(s: styring).frame(maxWidth: .infinity, maxHeight: styring.innred ? 300 : .infinity)
-            if styring.innred { innredPanel } else { bunn }
+            if styring.innred { innredPanel }
+            else if styring.skriver { SkriveLinje(paa: Binding(get: { styring.skriver }, set: { styring.skriver = $0 })) { styring.hjemSi($0) } }
+            else { bunn }
         }
         .background(Tema.papir.ignoresSafeArea())
         .foregroundColor(Tema.blekk)
@@ -1215,8 +1225,6 @@ struct EtasjeSkjerm: View {
             if let p = styring.profil { EtasjeProfilArk(p: p, styring: styring) }
         case .garderobe:
             EtasjeGarderobeArk(styring: styring, lukk: { styring.ark = nil })
-        case .prat:
-            PratArk(meldinger: { styring.hjemPrat }, sendTekst: { styring.hjemSi($0) })
         }
     }
 
@@ -1277,7 +1285,7 @@ struct EtasjeSkjerm: View {
                 HStack(spacing: 8) {
                     brikke("Profil", fylt: true, action: styring.aapneProfil)
                     brikke("Garderobe", fylt: true, action: styring.aapneGarderobe)
-                    if styring.hjemAndre > 0 { brikke("Si noe", fylt: true) { Haptikk.valg(); styring.ark = .prat } }
+                    if styring.hjemAndre > 0 { brikke("Si noe", fylt: true) { Haptikk.valg(); styring.skriver = true } }
                     if !styring.mitt { brikke("Besøk flere", fylt: false) { Haptikk.valg(); styring.aapneBesok() } }
                     ForEach(Array(styring.fraser.enumerated()), id: \.offset) { par in
                         brikke(par.element, fylt: false) { styring.si(par.offset) }

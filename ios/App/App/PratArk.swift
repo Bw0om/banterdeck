@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Én melding i praten
 struct PratMelding: Identifiable, Equatable {
@@ -8,102 +9,148 @@ struct PratMelding: Identifiable, Equatable {
     let meg: Bool
 }
 
-/// Praten: meldingene fra alle som er her, og ett felt å skrive i. Det du sender står også som boble over figuren din
-/// hos alle (og på TV-en i en fest). Hatefulle ord vises ikke – i en fest koster de en slurk (serveren avgjør).
-/// Brukes både i festen og når venner er i samme leilighet utenom fest.
-struct PratArk: View {
-    let meldinger: () -> [PratMelding]
-    let sendTekst: (String) -> Void
-    var vist: (Bool) -> Void = { _ in }
+/// Skriv i rommet: tastaturet er oppe, og det du skriver står i bobla over figuren din mens du skriver (kjernen tegner
+/// utkastet). Linja ligger rett over tastaturet med teller og «Send». Brukes i festen, i Stua-arket under en lek og når
+/// venner er i samme leilighet. Hatefulle ord vises ikke – i en fest koster de en slurk (serveren avgjør).
+struct SkriveLinje: View {
+    @Binding var paa: Bool
     var engelsk: Bool = false
+    let send: (String) -> Void
     @State private var tekst: String = ""
-    @FocusState private var skriver: Bool
-    @Environment(\.dismiss) private var lukk
+    @FocusState private var fokus: Bool
 
-    /// Så lang kan en melding være (samme som serveren)
-    private static let maks: Int = 140
+    /// Så lang kan en boble være: fire linjer à tjue tegn
+    static let maks: Int = 80
     private func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text(T("Praten", "Chat").uppercased()).font(.archivo(24, vekt: 900)).tracking(-0.5)
-                Spacer(minLength: 8)
-                Button(action: { lukk() }) { Text(T("Lukk", "Close")).font(.archivo(15, vekt: 800)).underline().frame(minWidth: 44, minHeight: 44) }
-                    .buttonStyle(.plain)
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(T("Du skriver i bobla di", "You’re writing in your bubble")).font(.archivo(15, vekt: 800)).lineLimit(1).minimumScaleFactor(0.7)
+                Text("\(tekst.count)" + T(" av ", " of ") + "\(SkriveLinje.maks)" + T(" tegn", " characters")).font(.archivo(13, vekt: 700)).opacity(0.7)
             }
-            .padding(.horizontal, 18).padding(.top, 18)
-            liste
-            felt
-        }
-        .background(Tema.papir.ignoresSafeArea())
-        .foregroundColor(Tema.blekk)
-        .onAppear { vist(true) }
-        .onDisappear { vist(false) }
-    }
-
-    private var liste: some View {
-        let prat: [PratMelding] = meldinger()
-        return ScrollViewReader { rull in
-            ScrollView {
-                VStack(spacing: 8) {
-                    if prat.isEmpty {
-                        Text(T("Ingen har skrevet noe ennå.", "Nobody has written anything yet."))
-                            .font(.archivo(15, vekt: 700)).opacity(0.65).frame(maxWidth: .infinity).padding(.top, 40)
-                    }
-                    ForEach(prat) { p in boble(p).id(p.id) }
-                }
-                .padding(.horizontal, 18).padding(.vertical, 10)
-            }
-            .onAppear { if let s = prat.last { rull.scrollTo(s.id, anchor: .bottom) } }
-            .onChange(of: prat.last?.id) { _, ny in
-                guard let ny else { return }
-                withAnimation(.easeOut(duration: 0.2)) { rull.scrollTo(ny, anchor: .bottom) }
-            }
-        }
-    }
-
-    private func boble(_ p: PratMelding) -> some View {
-        HStack {
-            if p.meg { Spacer(minLength: 40) }
-            VStack(alignment: .leading, spacing: 2) {
-                if !p.meg { Text(p.navn.uppercased()).font(.archivo(11, vekt: 900)).opacity(0.65).lineLimit(1) }
-                Text(p.tekst).font(.archivo(16, vekt: 600)).fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .foregroundColor(p.meg ? Tema.morkBlekk : Tema.blekk)
-            .background(RoundedRectangle(cornerRadius: 14).fill(p.meg ? Tema.gul : Tema.kort))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.blekk, lineWidth: 2))
-            if !p.meg { Spacer(minLength: 40) }
-        }
-    }
-
-    private var felt: some View {
-        HStack(spacing: 8) {
-            TextField(T("Skriv til de andre …", "Write to the others …"), text: $tekst)
-                .font(.archivo(17, vekt: 600)).submitLabel(.send).focused($skriver)
-                .padding(.horizontal, 14).frame(height: 48)
-                .background(RoundedRectangle(cornerRadius: 12).fill(Tema.kort))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.blekk, lineWidth: 2.5))
-                .onChange(of: tekst) { _, ny in if ny.count > PratArk.maks { tekst = String(ny.prefix(PratArk.maks)) } }
-                .onSubmit { send() }
-                .accessibilityIdentifier("prat-felt")
-            Button(action: { send() }) {
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // Selve feltet synes ikke: teksten står i bobla i rommet
+            .background(
+                TextField("", text: $tekst).focused($fokus).submitLabel(.send).onSubmit { sendNaa() }
+                    .opacity(0.02).accessibilityIdentifier("skriv-felt")
+            )
+            Button(action: { sendNaa() }) {
                 Text(T("Send", "Send").uppercased()).font(.archivo(15, vekt: 900))
-                    .padding(.horizontal, 16).frame(height: 48).foregroundColor(Tema.morkBlekk)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(Tema.gul))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 2.5))
+                    .padding(.horizontal, 20).frame(height: 46).foregroundColor(Tema.morkBlekk)
+                    .background(ZStack {
+                        RoundedRectangle(cornerRadius: 12).fill(Tema.morkBlekk).offset(x: 3, y: 3)
+                        RoundedRectangle(cornerRadius: 12).fill(Tema.gul)
+                        RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 3)
+                    })
             }
-            .buttonStyle(.plain).accessibilityIdentifier("prat-send")
+            .buttonStyle(.plain).accessibilityIdentifier("skriv-send")
         }
-        .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 12)
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(Tema.papir)
+        .overlay(alignment: .top) { Rectangle().fill(Tema.blekk).frame(height: 3) }
+        .foregroundColor(Tema.blekk)
+        .onAppear {
+            EtasjeStyring.felles.skriv("")
+            // Feltet får fokus først når det står på skjermen (og et ark er ferdig med å gli opp)
+            DispatchQueue.main.async { fokus = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { if !fokus { fokus = true } }
+        }
+        .onDisappear { EtasjeStyring.felles.skriv(nil) }
+        .onChange(of: tekst) { _, ny in
+            let kort: String = String(ny.prefix(SkriveLinje.maks))
+            if kort != ny { tekst = kort }
+            EtasjeStyring.felles.skriv(kort)
+        }
+        // Tastaturet er lagt bort: da er du ferdig med å skrive
+        .onChange(of: fokus) { _, har in if !har { paa = false } }
     }
 
-    private func send() {
+    private func sendNaa() {
         let t: String = tekst.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !t.isEmpty else { return }
         tekst = ""
-        skriver = true
-        sendTekst(t)
+        if !t.isEmpty { Haptikk.valg(); send(t) }
+        paa = false
+    }
+}
+
+/// Snakkebobla øverst i en lek: åpner rommet med tastaturet klart. Tallet er det som er sagt siden du sist så rommet.
+/// Ligger i DelUtKnapp, så alle lekene får den uten egne linjer.
+struct PratKnapp: View {
+    var body: some View {
+        if RomStyring.delt.aktiv {
+            let m: RomLobbyModell = RomStyring.delt.lobby
+            Button(action: { RomStyring.delt.trykk("skriv-ark") }) {
+                Image(systemName: "bubble.left.fill").font(.system(size: 13, weight: .bold))
+                    .padding(.horizontal, 11).frame(height: 34)
+                    .background(Capsule().fill(Tema.kort)).overlay(Capsule().stroke(Tema.blekk, lineWidth: 2))
+                    .overlay(alignment: .topTrailing) {
+                        if m.ulest > 0 {
+                            Text("\(min(m.ulest, 99))").font(.archivo(11, vekt: 900)).foregroundColor(.white)
+                                .padding(.horizontal, 5).frame(minWidth: 20, minHeight: 20)
+                                .background(Capsule().fill(Tema.kortRod)).overlay(Capsule().stroke(Tema.morkBlekk, lineWidth: 2))
+                                .offset(x: 7, y: -7)
+                        }
+                    }
+            }
+            .buttonStyle(.plain).accessibilityLabel(m.T("Si noe", "Say something")).accessibilityIdentifier("si-noe")
+        }
+    }
+}
+
+/// Det noen sa mens du er i en lek: hodet deres og bobla, rett under topplinja i noen sekunder
+struct PratSprett: View {
+    let navn: String
+    let tekst: String
+    let png: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Figur(png, 40)
+                .frame(width: 46, height: 46).background(Circle().fill(Tema.mint)).clipShape(Circle())
+                .overlay(Circle().stroke(Tema.morkBlekk, lineWidth: 2.5))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(navn.uppercased()).font(.archivo(11, vekt: 900)).opacity(0.65).lineLimit(1)
+                Text(tekst).font(.archivo(15, vekt: 800)).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .foregroundColor(Tema.morkBlekk)
+            .background(ZStack {
+                RoundedRectangle(cornerRadius: 14).fill(Tema.morkBlekk).offset(x: 3, y: 3)
+                RoundedRectangle(cornerRadius: 14).fill(Color.white)
+                RoundedRectangle(cornerRadius: 14).stroke(Tema.morkBlekk, lineWidth: 2.5)
+            })
+        }
+        .padding(.trailing, 4).padding(.bottom, 4)
+    }
+}
+
+@MainActor private var sprettVisning: UIView?
+@MainActor private var sprettArbeid: DispatchWorkItem?
+
+extension SkallViewController {
+    /// Viser det som ble sagt under topplinja i leken. Trykk går rett gjennom til leken under.
+    func visPratSprett(navn: String, tekst: String, png: String) {
+        sprettVisning?.removeFromSuperview(); sprettArbeid?.cancel()
+        let h = UIHostingController(rootView: PratSprett(navn: navn, tekst: tekst, png: png))
+        h.sizingOptions = .intrinsicContentSize
+        guard let boks: UIView = h.view else { return }
+        boks.backgroundColor = .clear
+        boks.isUserInteractionEnabled = false
+        boks.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(boks)
+        NSLayoutConstraint.activate([
+            boks.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 54),
+            boks.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
+            boks.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -16)
+        ])
+        boks.alpha = 0; boks.transform = CGAffineTransform(translationX: 0, y: -10)
+        UIView.animate(withDuration: 0.22) { boks.alpha = 1; boks.transform = .identity }
+        sprettVisning = boks
+        let arbeid = DispatchWorkItem { [weak boks] in
+            UIView.animate(withDuration: 0.25, animations: { boks?.alpha = 0 }) { _ in boks?.removeFromSuperview() }
+        }
+        sprettArbeid = arbeid
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(min(7000, max(3500, tekst.count * 75))), execute: arbeid)
     }
 }

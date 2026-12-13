@@ -117,8 +117,11 @@ globalThis.APP = (() => {
         return naa;
       } catch (e) { return ''; }
     },
-    /* Noe en i festen har sagt (eller reagert med): snakkeboble over figuren. Lange setninger kortes ned. */
-    festSi(id, tekst, erMeg) { if (!FEST) return; const f = erMeg ? meg : folk.find((x) => x.id === 'p:' + id), t = [...String(tekst || '').trim()]; if (f && t.length) si(f, t.length > 22 ? t.slice(0, 21).join('') + '…' : t.join('')); },
+    /* Noe en i festen har sagt (eller reagert med): snakkeboble over figuren, brutt over opptil fire linjer. */
+    festSi(id, tekst, erMeg) { if (!FEST) return; const f = erMeg ? meg : folk.find((x) => x.id === 'p:' + id), t = String(tekst || '').trim(); if (f && t) si(f, t); },
+    /* Det du holder på å skrive, står i bobla over figuren din (bare hos deg). skrivSlutt = ferdig eller avbrutt. */
+    skriv(tekst) { if (meg) meg.skriver = String(tekst == null ? '' : tekst); },
+    skrivSlutt() { if (meg) meg.skriver = null; },
     /* Det som skjer i leken, vist på figurene. type: drikk | bom | pekt | vinner | pall | straff, eller en gest (vink, juble, skaal, klapp, kyss).
        ider (JSON): de det gjelder; for pall er det [vinneren, den som drakk mest]. */
     festHend(type, idTekst, tekst) { if (!FEST) return; let ider = []; try { ider = JSON.parse(idTekst) || []; } catch (e) {}

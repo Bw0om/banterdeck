@@ -155,7 +155,7 @@ final class RomLobbyModell {
     var visInviter = false
     /// PIN-koden TV-en spør etter (bare verten får den, etter «Vis på TV»)
     var skjermPin = ""
-    /// Praten i festen (de siste meldingene), og hvor langt du har lest
+    /// Det som er sagt i festen (de siste meldingene), og hvor langt du har sett. visPrat = Stua-arket er oppe under en lek.
     var prat: [PratMelding] = []
     var visPrat = false
     @ObservationIgnored private var pratLest = -1
@@ -178,7 +178,9 @@ final class RomLobbyModell {
         }
         if pl != prat { prat = pl }
         // Det som sto der da du kom inn, teller ikke som ulest
-        if pratLest < 0 || visPrat { pratLest = pl.last?.id ?? 0 }
+        // … og det som blir sagt mens du ser rommet (festen, eller Stua-arket under en lek), er sett
+        let iLek: Bool = t.spill != nil && t.spill != .null
+        if pratLest < 0 || visPrat || !iLek { pratLest = pl.last?.id ?? 0 }
         let nyePrat: Int = pl.filter { $0.id > pratLest && !$0.meg }.count
         if nyePrat != ulest { ulest = nyePrat }
         vertNavn = t.spiller(t.vert)?.navn ?? ""
@@ -567,19 +569,29 @@ final class RomStyring {
         let liste: [JSONVerdi] = t.raa["reak"]?.liste ?? []
         let nyeste: Int = Int(liste.last?["nr"]?.tall ?? 0)
         if reakKode != t.kode { reakKode = t.kode; sisteReak = nyeste; return }
+        let iLek: Bool = t.spill != nil && t.spill != .null
         for r in liste {
             let nr: Int = Int(r["nr"]?.tall ?? 0)
             guard nr > sisteReak, let fra = r["fra"]?.tekst, !fra.isEmpty else { continue }
             // En slurk sendt til noen er ikke noe figuren sier
             if let til = r["til"]?.tekst, !til.isEmpty { continue }
             let tekst: String = r["t"]?.tekst ?? r["e"]?.tekst ?? ""
+            let skrevet: Bool = !(r["t"]?.tekst ?? "").isEmpty
+            // Det du selv skrev, står der allerede (si)
+            if skrevet && fra == t.meg { continue }
             if !tekst.isEmpty { EtasjeStyring.felles.festSi(fra, tekst, erMeg: fra == t.meg) }
+            // Under en lek ser du ikke rommet: da spretter det som ble sagt inn under topplinja
+            if skrevet, iLek, let s = SkallViewController.delt, s.presentedViewController == nil {
+                let p: RomFolk? = lobby.folk.first { $0.id == fra }
+                s.visPratSprett(navn: p?.navn ?? "", tekst: tekst, png: p?.png ?? "")
+            }
         }
         if nyeste > sisteReak { sisteReak = nyeste }
     }
 
-    /// Praten: det du skriver går til alle i festen
+    /// Det du skriver står som boble over figuren din med en gang, og går til alle i festen
     func si(_ tekst: String) {
+        if let jeg = rom.tilstand?.meg, !jeg.isEmpty { EtasjeStyring.felles.festSi(jeg, tekst, erMeg: true) }
         let h: [String: Any] = ["handling": "si", "tekst": tekst]
         gjor(h)
     }
@@ -770,9 +782,7 @@ final class RomStyring {
         switch g {
         case "mer-ark": visMer()
         case "stua-ark": visArk(RomStuaArk(m: lobby))
-        case "prat-ark":
-            let m: RomLobbyModell = lobby
-            visArk(PratArk(meldinger: { m.prat }, sendTekst: { RomStyring.delt.si($0) }, vist: { paa in m.visPrat = paa; if paa { m.lesPrat() } }, engelsk: m.engelsk))
+        case "skriv-ark": visArk(RomStuaArk(m: lobby, skriver: true), stort: true)
         case "del-ut", "send-velg": visDelUt()
         case "del": inviter()
         case "del-kveld": delKvelden()
@@ -825,12 +835,8 @@ final class RomStyring {
         let lydTekst: String = Lyd.paa ? T("Slå av lyden", "Turn sound off") : T("Slå på lyden", "Turn sound on")
         a.addAction(UIAlertAction(title: lydTekst, style: .default) { _ in Lyd.paa.toggle() })
         let iLek: Bool = t.spill != nil && t.spill != .null
-        // I festen har Inviter og snakkebobla egne knapper øverst – her trengs de bare under en lek
-        if iLek {
-            a.addAction(UIAlertAction(title: T("Inviter", "Invite"), style: .default) { [weak self] _ in self?.inviter() })
-            let pratTekst: String = T("Praten", "Chat") + (lobby.ulest > 0 ? " (\(lobby.ulest))" : "")
-            a.addAction(UIAlertAction(title: pratTekst, style: .default) { [weak self] _ in self?.trykk("prat-ark") })
-        }
+        // I festen har Inviter egen knapp øverst – her trengs den bare under en lek
+        if iLek { a.addAction(UIAlertAction(title: T("Inviter", "Invite"), style: .default) { [weak self] _ in self?.inviter() }) }
         let regler: [String: Any] = reglerData(t)
         if !regler.isEmpty {
             a.addAction(UIAlertAction(title: T("Slik spiller dere", "How to play"), style: .default) { _ in
@@ -888,12 +894,19 @@ final class RomStyring {
         })
     }
 
-    private func visArk<V: View>(_ innhold: V) {
+    /// Arket du har oppe, går til full høyde (når tastaturet kommer opp i Stua-arket)
+    func stortArk() {
+        guard let sp = ark?.sheetPresentationController else { return }
+        sp.animateChanges { sp.selectedDetentIdentifier = .large }
+    }
+
+    private func visArk<V: View>(_ innhold: V, stort: Bool = false) {
         guard let s = SkallViewController.delt else { return }
         let h = UIHostingController(rootView: innhold)
         if let sp = h.sheetPresentationController {
             sp.detents = [.medium(), .large()]
             sp.prefersGrabberVisible = true
+            if stort { sp.selectedDetentIdentifier = .large }
         }
         ark = h
         Haptikk.valg()
@@ -909,14 +922,20 @@ struct RomLobbySkjerm: View {
     @Bindable var m: RomLobbyModell
     /// Den du trykket på i navnerekka (for å legge til som venn)
     @State private var vennValg: RomFolk? = nil
+    /// Du skriver i rommet: tastaturet er oppe, rommet fyller plassen over det, og lekene viker
+    @State private var skriver = false
 
     var body: some View {
         GeometryReader { g in
             let romH: CGFloat = min(g.size.width * 0.86, g.size.height * 0.48)
             VStack(spacing: 0) {
                 topp.padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 10)
-                rom.frame(height: romH)
-                panel.padding(.top, 14)
+                rom.frame(height: skriver ? nil : romH).frame(maxHeight: skriver ? .infinity : nil)
+                if skriver {
+                    SkriveLinje(paa: $skriver, engelsk: m.engelsk) { RomStyring.delt.si($0) }
+                } else {
+                    panel.padding(.top, 14)
+                }
             }
         }
         .background(Tema.oransje.ignoresSafeArea())
@@ -976,36 +995,35 @@ struct RomLobbySkjerm: View {
             }
             .layoutPriority(-1)
             Spacer(minLength: 4)
-            Button(action: { Haptikk.valg(); m.visInviter = true }) {
-                HStack(spacing: 6) {
-                    Image(systemName: "square.and.arrow.up").font(.system(size: 15, weight: .bold))
-                    Text(m.T("Inviter", "Invite").uppercased()).font(.archivo(15, vekt: 900)).lineLimit(1)
+            if skriver {
+                Button(action: { skriver = false }) {
+                    Text(m.T("Avbryt", "Cancel")).font(.archivo(15, vekt: 800)).underline().frame(minWidth: 44, minHeight: 48)
                 }
-                .fixedSize()
-                .padding(.horizontal, 13).frame(height: 48)
-                .background(ZStack {
-                    RoundedRectangle(cornerRadius: 12).fill(Tema.morkBlekk).offset(x: 3, y: 3)
-                    RoundedRectangle(cornerRadius: 12).fill(Tema.gul)
-                    RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 3)
-                })
-            }
-            .buttonStyle(.plain).accessibilityIdentifier("inviter")
-            Button(action: { RomStyring.delt.trykk("prat-ark") }) {
-                Image(systemName: "bubble.left.fill").font(.system(size: 19, weight: .bold)).frame(width: 44, height: 48)
-                    .overlay(alignment: .topTrailing) {
-                        if m.ulest > 0 {
-                            Text("\(min(m.ulest, 99))").font(.archivo(11, vekt: 900)).foregroundColor(.white)
-                                .padding(.horizontal, 5).frame(minWidth: 20, minHeight: 20)
-                                .background(Capsule().fill(Tema.kortRod)).overlay(Capsule().stroke(Tema.morkBlekk, lineWidth: 2))
-                                .offset(x: 2, y: 2)
-                        }
+                .buttonStyle(.plain).accessibilityIdentifier("skriv-avbryt")
+            } else {
+                Button(action: { Haptikk.valg(); skriver = true }) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "bubble.left.fill").font(.system(size: 15, weight: .bold))
+                        Text(m.T("Si noe", "Say it").uppercased()).font(.archivo(15, vekt: 900)).lineLimit(1)
                     }
+                    .fixedSize()
+                    .padding(.horizontal, 12).frame(height: 48)
+                    .background(ZStack {
+                        RoundedRectangle(cornerRadius: 12).fill(Tema.morkBlekk).offset(x: 3, y: 3)
+                        RoundedRectangle(cornerRadius: 12).fill(Tema.gul)
+                        RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 3)
+                    })
+                }
+                .buttonStyle(.plain).accessibilityIdentifier("si-noe")
+                Button(action: { Haptikk.valg(); m.visInviter = true }) {
+                    Image(systemName: "square.and.arrow.up").font(.system(size: 19, weight: .bold)).frame(width: 44, height: 48)
+                }
+                .buttonStyle(.plain).accessibilityLabel(m.T("Inviter", "Invite")).accessibilityIdentifier("inviter")
+                Button(action: { RomStyring.delt.trykk("mer-ark") }) {
+                    Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).frame(width: 40, height: 48)
+                }
+                .buttonStyle(.plain).accessibilityLabel(m.T("Mer", "More"))
             }
-            .buttonStyle(.plain).accessibilityLabel(m.T("Praten", "Chat")).accessibilityIdentifier("prat")
-            Button(action: { RomStyring.delt.trykk("mer-ark") }) {
-                Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).frame(width: 44, height: 48)
-            }
-            .buttonStyle(.plain).accessibilityLabel(m.T("Mer", "More"))
         }
         .foregroundColor(Tema.morkBlekk)
     }
@@ -1229,6 +1247,8 @@ struct RomLobbySkjerm: View {
 
 struct RomStuaArk: View {
     var m: RomLobbyModell
+    /// Åpnet fra snakkebobla i leken: tastaturet er klart med en gang
+    @State var skriver: Bool = false
 
     var body: some View {
         ScrollView {
@@ -1239,6 +1259,20 @@ struct RomStuaArk: View {
                     .frame(maxWidth: .infinity).frame(height: 250)
                     .padding(.horizontal, -18)
                     .accessibilityIdentifier("stua-rom")
+                if skriver {
+                    SkriveLinje(paa: $skriver, engelsk: m.engelsk) { RomStyring.delt.si($0) }.padding(.horizontal, -18)
+                } else {
+                    Button(action: { Haptikk.valg(); RomStyring.delt.stortArk(); skriver = true }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "bubble.left.fill").font(.system(size: 15, weight: .bold))
+                            Text(m.T("Si noe", "Say it").uppercased()).font(.archivo(15, vekt: 900))
+                        }
+                        .frame(maxWidth: .infinity).frame(height: 46).foregroundColor(Tema.morkBlekk)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(Tema.gul))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 2.5))
+                    }
+                    .buttonStyle(.plain).accessibilityIdentifier("stua-si-noe")
+                }
                 ForEach(m.folk) { p in
                     HStack(spacing: 10) {
                         Figur(p.png, 44)
@@ -1257,6 +1291,9 @@ struct RomStuaArk: View {
         }
         .background(Tema.papir.ignoresSafeArea())
         .foregroundColor(Tema.blekk)
+        // Du ser rommet: det som er sagt, er sett
+        .onAppear { m.visPrat = true; m.lesPrat() }
+        .onDisappear { m.visPrat = false }
     }
 }
 
