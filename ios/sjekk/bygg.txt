@@ -2,9 +2,9 @@
 ----- siste linjer -----
 
 AppIntentsSSUTraining (in target 'App' from project 'App')
-2026-12-13 19:47:54.105 appintentsnltrainingprocessor[6646:22459] Parsing options for appintentsnltrainingprocessor
-2026-12-13 19:47:54.105 appintentsnltrainingprocessor[6646:22459] Starting AppIntents SSU YAML Generation
-2026-12-13 19:47:54.111 appintentsnltrainingprocessor[6646:22459] No AppShortcuts found - Skipping.
+2026-12-13 21:41:05.948 appintentsnltrainingprocessor[5533:19353] Parsing options for appintentsnltrainingprocessor
+2026-12-13 21:41:05.949 appintentsnltrainingprocessor[5533:19353] Starting AppIntents SSU YAML Generation
+2026-12-13 21:41:05.954 appintentsnltrainingprocessor[5533:19353] No AppShortcuts found - Skipping.
 
 RegisterExecutionPolicyException /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
 
