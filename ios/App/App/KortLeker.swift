@@ -80,8 +80,24 @@ enum KortFerdig: KortLek {
     static func handling(_ g: String, _ attrs: [String: String], _ k: LekKontekst) -> [String: Any]? { nil }
 }
 
-/// Jeg har aldri: alle svarer i hemmelighet, så snus svarene samtidig (aldriSpill i rom.js)
+/// Jeg har aldri: alle svarer i hemmelighet, så snus svarene samtidig (aldriSpill i rom.js).
+/// Ved avsløringen deler rommet seg i to: de som har, går til den ene siden, resten til den andre.
 enum JegHarAldri: KortLek {
+    /// Kortet figurene i rommet sist ble stilt opp etter (én gang per kort, ikke for hver oppdatering)
+    private static var stilt: String = ""
+
+    /// De to sidene etter avsløringen: «Har» (rosa, drikker) og «Har aldri» (slipper), med hodene på hver side
+    private static func side(_ k: LekKontekst, _ tittel: String, _ ider: [String], har: Bool) -> [String: Any] {
+        var hoder: [String] = []
+        var navnene: [String] = []
+        for id in ider { hoder.append(k.png(id, har ? "oi" : "")); navnene.append(k.duNavn(id)) }
+        let ingen: [String: String] = [:]
+        var f: [String: Any] = ["tekst": tittel, "under": navnene.joined(separator: " · "), "alene": har, "stor": false, "hoder": hoder, "farge": har ? "rosa" : "mint"]
+        f["valgt"] = false; f["g"] = ""; f["attrs"] = ingen
+        f["stempel"] = har ? k.T("drikker", "drinks") : k.T("slipper", "safe")
+        return f
+    }
+
     static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
         guard let a = k.s["aldri"], a.objekt != nil else { return nil }
         let T = k.T
@@ -101,25 +117,32 @@ enum JegHarAldri: KortLek {
             let mitt: String = a["mitt"]?.tekst ?? ""
             ut.append(Blokk.topp(nr, T("Svar i hemmelighet", "Answer in secret"), frist: k.s["frist"]?.tall ?? 0))
             ut.append(kortet(liten: false))
-            ut.append(Blokk.rad([
-                Blokk.knapp("aldri-svar", T("Jeg har", "I have"), under: T("og drikker", "and drink"), attrs: ["v": "har"], stil: "ja", paa: mitt == "har"),
-                Blokk.knapp("aldri-svar", T("Aldri", "Never"), under: T("går fri", "off the hook"), attrs: ["v": "aldri"], stil: "nei", paa: mitt == "aldri")
-            ]))
+            // To store knapper under hverandre: rosa «Jeg har» og mint «Har aldri» (holdstem-blokka sender «lh-stem»)
+            let harKnapp: [String: Any] = ["paa": "har", "tekst": T("Jeg har", "I have"), "under": T("jeg drikker", "I drink"), "valgt": mitt == "har", "dempet": mitt == "aldri", "x2": false, "logn": true]
+            let aldriKnapp: [String: Any] = ["paa": "aldri", "tekst": T("Har aldri", "Never"), "under": T("jeg slipper", "I’m safe"), "valgt": mitt == "aldri", "dempet": mitt == "har", "x2": false, "logn": false]
+            ut.append(["type": "holdstem", "knapper": [harKnapp, aldriKnapp]])
+            ut.append(Blokk.tekst(T("SVARET VISES FØRST NÅR ALLE HAR SVART", "ANSWERS SHOW ONCE EVERYONE HAS ANSWERED"), "etikett"))
             var mangler: [String] = []
             for p in k.t.spillere where !svart.contains(p.id) { mangler.append(p.navn) }
-            if mitt.isEmpty {
-                ut.append(Blokk.tekst(T("Ingen ser hva du svarer før alle har svart.", "Nobody sees your answer until everyone has answered.")))
-            } else if !mangler.isEmpty {
+            if !mitt.isEmpty && !mangler.isEmpty {
                 var hvem: String = mangler.prefix(3).joined(separator: ", ")
                 if mangler.count > 3 { hvem += T(" og ", " and ") + "\(mangler.count - 3)" + T(" til", " more") }
                 ut.append(Blokk.tekst(T("Venter på ", "Waiting for ") + hvem + T(". Du kan bytte svar så lenge.", ". You can still change your answer.")))
             }
             if k.vert && !svart.isEmpty { ut.append(Blokk.knapp("avslor", T("Vis svarene nå", "Show the answers now"), stil: "link")) }
-            let status: String = "\(svart.count)" + T(" av ", " of ") + "\(k.t.spillere.count)" + T(" har svart", " answered")
+            let status: String = "\(svart.count)" + T(" AV ", " OF ") + "\(k.t.spillere.count)" + T(" HAR SVART", " HAVE ANSWERED")
             ut.append(Blokk.benk(k, status: status, oppe: Set(svart)))
         } else {
             let har = k.ider(a["har"])
             let n = k.t.spillere.count
+            var resten: [String] = []
+            for p in k.t.spillere where !har.contains(p.id) { resten.append(p.id) }
+            // Rommet deler seg i to – én gang per kort
+            let kortNokkel: String = k.t.kode + "|\(k.pos)|" + (k.s["kort"]?["id"]?.tekst ?? "")
+            if kortNokkel != stilt {
+                stilt = kortNokkel
+                EtasjeStyring.felles.festStill("sider", [har, resten])
+            }
             let sisteKort: Bool = k.pos + 1 >= k.antall
             let videre = Blokk.videre(k, sisteKort ? T("Til oppsummeringen", "To the recap") : T("Neste kort", "Next card"))
             ut.append(Blokk.topp(nr, T("Snudd!", "Flipped!"), gul: true))
@@ -155,13 +178,19 @@ enum JegHarAldri: KortLek {
                     let hvem: String = har.contains(k.meg) ? T("dere drikker én.", "you drink one.") : T("de drikker én.", "they drink one.")
                     dom = "\(har.count)" + T(" av ", " of ") + "\(n)" + T(" har gjort det", " have done it") + " – " + hvem
                 }
+                // De to sidene med hodene: «Har» drikker, «Har aldri» slipper
+                var sidene: [[String: Any]] = []
+                if !har.isEmpty { sidene.append(side(k, T("Har", "Have"), har, har: true)) }
+                if !har.isEmpty && !resten.isEmpty { sidene.append(side(k, T("Har aldri", "Never have"), resten, har: false)) }
+                if !sidene.isEmpty { ut.append(["type": "flokker", "kort": sidene, "side": true]) }
                 ut.append(Blokk.tekst(dom, "dom"))
                 if let mest = a["mest"], let id = mest["id"]?.tekst {
                     let ganger = Int(mest["n"]?.tall ?? 0)
                     ut.append(Blokk.tekst(k.navn(id) + T(" har gjort det ", " has done it ") + "\(ganger)" + T(" ganger i kveld. Mest av alle.", " times tonight. More than anyone."), "merk"))
                 }
                 ut.append(videre)
-                ut.append(Blokk.benk(k, oi: (kjedelig ?? "").isEmpty ? nil : kjedelig, flat: true))
+                // Uten sider (ingen har gjort det) står benken der, med den som trakk det kjedelige kortet
+                if sidene.isEmpty { ut.append(Blokk.benk(k, oi: (kjedelig ?? "").isEmpty ? nil : kjedelig, flat: true)) }
             }
         }
         if let bryter = Blokk.bryter(k) { ut.append(bryter) }
@@ -170,8 +199,9 @@ enum JegHarAldri: KortLek {
 
     static func handling(_ g: String, _ attrs: [String: String], _ k: LekKontekst) -> [String: Any]? {
         switch g {
-        case "aldri-svar":
-            guard let v = attrs["v"], v == "har" || v == "aldri" else { return nil }
+        case "lh-stem":
+            // De to store svarknappene (holdstem-blokka): «paa» er svaret
+            guard let v = attrs["paa"], v == "har" || v == "aldri" else { return nil }
             return ["handling": "aldri-svar", "v": v]
         case "aldri-nekt": return ["handling": "aldri-nekt"]
         default: return nil

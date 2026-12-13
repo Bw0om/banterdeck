@@ -1,2 +1,2 @@
 // LAGET AV scripts/bygg-etasje.mjs – ikke rediger her.
-export const ETASJE_VERSJON = '3a69f7ef4d';
+export const ETASJE_VERSJON = 'adf313415e';

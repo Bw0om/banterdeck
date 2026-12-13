@@ -347,26 +347,32 @@ struct BlokkListe: View {
     /// Saueflokken: flokkene som kort med hodene i
     private func flokker(_ b: [String: Any]) -> some View {
         let kort = b["kort"] as? [[String: Any]] ?? []
-        return VStack(spacing: 10) {
+        // «side»: to flokker ved siden av hverandre som ett delt panel (Jeg har aldri: HAR | HAR ALDRI)
+        let side: Bool = (b["side"] as? Bool ?? false) && kort.count == 2
+        let oppsett: AnyLayout = side ? AnyLayout(HStackLayout(alignment: .top, spacing: 8)) : AnyLayout(VStackLayout(spacing: 10))
+        return oppsett {
             ForEach(Array(kort.enumerated()), id: \.offset) { _, k in
                 let alene = k["alene"] as? Bool ?? false, stor = k["stor"] as? Bool ?? false, valgt = k["valgt"] as? Bool ?? false, harG = !s(k, "g").isEmpty
                 let hoder = k["hoder"] as? [String] ?? []
+                let egen: Color? = s(k, "farge") == "mint" ? mint : s(k, "farge") == "rosa" ? rosa : nil
+                let fyll: Color = egen ?? (alene ? rosa : stor ? gul : lys)
+                let hodePx: CGFloat = side ? 34 : 40
                 Button(action: { if harG { m.trykk(k) } }) {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .top) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(s(k, "tekst")).font(.archivo(20, vekt: 900)).fixedSize(horizontal: false, vertical: true)
+                                Text(s(k, "tekst")).font(.archivo(side ? 17 : 20, vekt: 900)).fixedSize(horizontal: false, vertical: true)
                                 Text(s(k, "under")).font(.archivo(12, vekt: 700)).opacity(0.75)
                             }
                             Spacer(minLength: 6)
                             if !s(k, "stempel").isEmpty { Text(s(k, "stempel").uppercased()).font(.archivo(11, vekt: 900)).padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(gul)).overlay(Capsule().stroke(morkBlekk, lineWidth: 2)).rotationEffect(.degrees(-4)) }
                         }
-                        Hodestabel(antall: hoder.count, maks: 6, storrelse: 40, avstand: -8) { i in
-                            if let img = m.bilde(hoder[i]) { Image(uiImage: img).resizable().aspectRatio(contentMode: .fit).frame(width: 40, height: 44) }
+                        Hodestabel(antall: hoder.count, maks: side ? 4 : 6, storrelse: hodePx, avstand: -8) { i in
+                            if let img = m.bilde(hoder[i]) { Image(uiImage: img).resizable().aspectRatio(contentMode: .fit).frame(width: hodePx, height: hodePx + 4) }
                         }
                     }
-                    .padding(12).frame(maxWidth: .infinity, alignment: .leading).foregroundColor(morkBlekk)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(alene ? rosa : stor ? gul : lys))
+                    .padding(12).frame(maxWidth: .infinity, maxHeight: side ? .infinity : nil, alignment: .topLeading).foregroundColor(morkBlekk)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(fyll))
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(morkBlekk, lineWidth: valgt ? 4 : 2.5))
                 }
                 .buttonStyle(.plain).disabled(!harG)
@@ -378,7 +384,7 @@ struct BlokkListe: View {
     private func holdstem(_ b: [String: Any]) -> some View {
         let kn = b["knapper"] as? [[String: Any]] ?? []
         return VStack(spacing: 10) {
-            ForEach(Array(kn.enumerated()), id: \.offset) { _, k in HoldStem(m: m, paa: s(k, "paa"), tekst: s(k, "tekst"), valgt: k["valgt"] as? Bool ?? false, x2: k["x2"] as? Bool ?? false, logn: k["logn"] as? Bool ?? false) }
+            ForEach(Array(kn.enumerated()), id: \.offset) { _, k in HoldStem(m: m, paa: s(k, "paa"), tekst: s(k, "tekst"), valgt: k["valgt"] as? Bool ?? false, x2: k["x2"] as? Bool ?? false, logn: k["logn"] as? Bool ?? false, under: s(k, "under"), dempet: k["dempet"] as? Bool ?? false) }
         }
     }
 
@@ -454,15 +460,22 @@ struct HoldKort: View {
 struct HoldStem: View {
     var m: KortModell
     let paa: String, tekst: String, valgt: Bool, x2: Bool, logn: Bool
+    /// Jeg har aldri: en liten linje under («jeg drikker»), og knappen du ikke valgte dempes
+    var under: String = ""
+    var dempet: Bool = false
     @State private var holder = false
     var body: some View {
         ZStack {
-            Text(tekst.uppercased()).font(.archivo(22, vekt: 900))
+            VStack(spacing: 1) {
+                Text(tekst.uppercased()).font(.archivo(under.isEmpty ? 22 : 26, vekt: 900))
+                if !under.isEmpty { Text(under).font(.archivo(12, vekt: 700)) }
+            }
             if x2 { Text("×2").font(.archivo(14, vekt: 900)).padding(.horizontal, 8).padding(.vertical, 3).background(Capsule().fill(.white)).overlay(Capsule().stroke(morkBlekk, lineWidth: 2)).frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 12) }
         }
-        .frame(maxWidth: .infinity).frame(height: 64).foregroundColor(morkBlekk)
+        .frame(maxWidth: .infinity).frame(height: under.isEmpty ? 64 : 84).foregroundColor(morkBlekk)
+        .opacity(dempet ? 0.5 : 1)
         .background(ZStack {
-            RoundedRectangle(cornerRadius: 14).fill(morkBlekk).offset(x: valgt || holder ? 1 : 4, y: valgt || holder ? 1 : 4)
+            RoundedRectangle(cornerRadius: 14).fill(morkBlekk).offset(x: valgt || holder ? 1 : 4, y: valgt || holder ? 1 : 4).opacity(dempet ? 0 : 1)
             RoundedRectangle(cornerRadius: 14).fill(logn ? rosa : mint)
             RoundedRectangle(cornerRadius: 14).stroke(morkBlekk, lineWidth: valgt ? 4 : 3)
         })

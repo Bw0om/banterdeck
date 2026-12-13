@@ -668,6 +668,15 @@ final class EtasjeStyring {
         vekk()
     }
 
+    /// Leken stiller figurene opp i rommet: «rundt» (Pekeleken: [[den det gjelder, de som går bort …]])
+    /// eller «sider» (Jeg har aldri: [[venstre gruppe], [høyre gruppe]]). Se festStill i kjernen.
+    func festStill(_ type: String, _ grupper: [[String]]) {
+        guard iFest, let d = try? JSONSerialization.data(withJSONObject: grupper),
+              let tekst = String(data: d, encoding: .utf8) else { return }
+        motor.kall("festStill", [type, tekst])
+        vekk()
+    }
+
     /// Festen er over for deg (du gikk, eller rommet er borte): hjem til din egen leilighet, alene
     func festSlutt() {
         guard iFest, !hjemFest else { return }

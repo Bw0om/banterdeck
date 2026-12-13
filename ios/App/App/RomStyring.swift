@@ -503,7 +503,7 @@ final class RomStyring {
             return (t.raa["ferdig"]?.tall ?? 0) > 0 && !t.venter ? "slutt" : "romlobby"
         }
         let type: String = s["type"]?.tekst ?? ""
-        if type == "kort", s["pek"]?.bool == true { return "lek" }
+        if type == "kort", s["pek"]?.objekt != nil { return "lek" }
         let egne: [String: String] = [
             "veddelopet": "vl", "yatzy": "yz", "pyramiden": "py", "bussruta": "br", "president": "pr", "gris": "gr", "bingo": "bg",
             "tosannheter": "ts", "regelfabrikken": "sd", "overunder": "ou", "opus": "op", "dealer": "ftd", "quiz": "qz",
