@@ -78,3 +78,24 @@
 .so-regler{margin:0;font-size:16px;line-height:1.45;white-space:pre-line;overflow-wrap:anywhere}
 .so-bunn{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:auto}
 .so-bunn > div{display:flex;flex-wrap:wrap;gap:8px}
+.so-trakt{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.so-trakt li{display:grid;grid-template-columns:minmax(90px,30%) minmax(0,1fr) 56px 58px;gap:12px;align-items:center;font-size:16px;font-weight:700}
+.so-trakt .bar{height:30px;background:#F1E7D6;border-radius:8px;overflow:hidden}
+.so-trakt .bar i{display:block;height:100%;background:#FFD23F;border-right:2.5px solid var(--bl);box-sizing:border-box}
+.so-trakt li:first-child .bar i{background:var(--bl)}
+.so-trakt b{text-align:right;font-variant-numeric:tabular-nums}
+.so-trakt .fall{font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+.so .stort{color:#A3220A;font-weight:900}
+.so-gang{display:flex;flex-direction:column;overflow-x:auto}
+.so-gang > div{display:grid;grid-template-columns:minmax(120px,2fr) repeat(4,minmax(70px,1fr));gap:12px;padding:10px 0;border-bottom:1.5px solid #E5D9C5;font-size:16px;align-items:center;min-width:520px}
+.so-gang > div:last-child{border-bottom:0}
+.so-gang .hode{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border-bottom:2.5px solid var(--bl)}
+.so-gang span{font-variant-numeric:tabular-nums}
+.so-gang .navn{font-weight:700}
+.so-hopp{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.so-hopp li{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:4px 16px;padding:12px 0;border-bottom:1.5px solid #E5D9C5;align-items:center}
+.so-hopp li:last-child{border-bottom:0}
+.so-hopp li > div{grid-row:span 2;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.so-hopp p{margin:0;font-size:17px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.so-hopp b{font-size:26px;font-weight:900;font-stretch:80%;text-align:right;line-height:1}
+.so-hopp li > span{font-size:12px;text-align:right}
