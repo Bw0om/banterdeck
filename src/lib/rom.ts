@@ -3032,7 +3032,7 @@ export function maalFor(data: any, h: any) {
   const s = data.spill;
   return {
     hadde: !!s, ute: lekSpiltUt(s),
-    kort: s && s.type === 'kort' && h.handling === 'neste' && s.lek !== 'ring-of-fire' && !s.ferdig
+    kort: s && s.type === 'kort' && h.handling === 'neste' && s.lek !== 'ring-of-fire' && !s.egen && !s.ferdig
       ? { pos: s.pos, lek: String(s.lek || ''), tekst: kortUtenNavn(s, data), venter: kortVenterSvar(s), vist: Number(s.vistTid) || 0 } : null,
   };
 }
