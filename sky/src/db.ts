@@ -759,7 +759,7 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
         FROM spilt WHERE dag > ? GROUP BY type, ref) WHERE nr <= ? ORDER BY type, antall DESC`).bind(fra, tak).all<any>()).results;
   },
   async statistikk(db, a) {
-    const dager = Number(a.p_dager) || 30, fra = om(-dager * DOGN).slice(0, 10), fraTid = om(-dager * DOGN), t = naa();
+    const dager = Number(a.p_dager) || 30, fra = om(-dager * DOGN).slice(0, 10), fraTid = om(-dager * DOGN), forFra = om(-2 * dager * DOGN).slice(0, 10), t = naa();
     const alle = async (sql: string, ...b: any[]) => (await db.prepare(sql).bind(...b).all<any>()).results;
     const tall = async (sql: string, ...b: any[]) => Number(((await db.prepare(sql).bind(...b).first<any>()) || {}).n || 0);
     return {
@@ -776,6 +776,18 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
       plussGratis: await tall('SELECT count(*) AS n FROM pluss WHERE gratis_brukt = 1'),
       salg: await tall("SELECT count(*) AS n FROM betalinger WHERE status = 'fullfort' AND fullfort > ?", fraTid),
       salgKr: (await tall("SELECT coalesce(sum(belop_ore), 0) AS n FROM betalinger WHERE status = 'fullfort' AND fullfort > ?", fraTid)) / 100,
+      // Perioden rett før, så siden kan vise om det går opp eller ned
+      forrige: {
+        rom: await tall("SELECT coalesce(sum(antall), 0) AS n FROM rom_logg WHERE hva = 'lag' AND dag > ? AND dag <= ?", forFra, fra),
+        apnet: await tall('SELECT coalesce(sum(antall), 0) AS n FROM spilt WHERE dag > ? AND dag <= ?', forFra, fra),
+      },
+      nyeKontoer: await tall('SELECT count(*) AS n FROM brukere WHERE laget > ?', fraTid),
+      // Hvor rommene stopper opp: fikk med flere, startet lek 1, 2 og 3
+      trakt: await alle("SELECT ref, sum(antall) AS antall FROM rom_logg WHERE hva = 'trakt' AND dag > ? GROUP BY ref", fra),
+      // Per lek: spilt ferdig, stoppet underveis, stoppet innen to minutter, og minutter til sammen
+      lekSlutt: await alle("SELECT hva, ref, sum(antall) AS antall FROM rom_logg WHERE hva IN ('ferdig', 'stoppet', 'tidlig', 'min') AND dag > ? GROUP BY hva, ref", fra),
+      // Kortene som oftest hoppes over, blant dem som er vist minst fem ganger
+      kortHoppet: await alle('SELECT lek, tekst, vist, hoppet FROM kort_stat WHERE vist >= 5 AND hoppet > 0 AND sist > ? ORDER BY hoppet * 1.0 / vist DESC, vist DESC LIMIT 30', fraTid).catch(() => []),
     };
   },
 
@@ -809,8 +821,17 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
     return null;
   },
   async logg_rom(db, a) {
-    await db.prepare('INSERT INTO rom_logg (dag, hva, ref, antall) VALUES (?, ?, ?, 1) ON CONFLICT (dag, hva, ref) DO UPDATE SET antall = antall + 1')
-      .bind(naa().slice(0, 10), String(a.p_hva), String(a.p_ref).slice(0, 40)).run();
+    const n = Math.max(0, Math.min(1000, Math.round(Number(a.p_antall ?? 1)) || 0));
+    await db.prepare('INSERT INTO rom_logg (dag, hva, ref, antall) VALUES (?, ?, ?, ?) ON CONFLICT (dag, hva, ref) DO UPDATE SET antall = antall + excluded.antall')
+      .bind(naa().slice(0, 10), String(a.p_hva), String(a.p_ref).slice(0, 40), n).run();
+    return null;
+  },
+  /** Ett kort er vist i en kortlek, og kanskje hoppet over. Teksten er uten navn (lib/rom.ts kortUtenNavn). */
+  async logg_kort(db, a) {
+    const lek = String(a.p_lek || '').slice(0, 40), tekst = String(a.p_tekst || '').trim().slice(0, 200);
+    if (!lek || !tekst) return null;
+    await db.prepare('INSERT INTO kort_stat (lek, tekst, vist, hoppet, sist) VALUES (?, ?, 1, ?, ?) ON CONFLICT (lek, tekst) DO UPDATE SET vist = vist + 1, hoppet = hoppet + excluded.hoppet, sist = excluded.sist')
+      .bind(lek, tekst, a.p_hoppet ? 1 : 0, naa()).run();
     return null;
   },
 };

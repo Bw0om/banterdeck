@@ -13,6 +13,7 @@ enum Tema {
     static let rust = Color(red: 0.776, green: 0.235, blue: 0.067)
     static let mint = Color(red: 0.388, green: 0.886, blue: 0.659)
     static let rosa = Color(red: 1, green: 0.612, blue: 0.761)
+    static let blaa = Color(red: 0.486, green: 0.776, blue: 0.996)
     static let kortRod = Color(red: 0.843, green: 0.149, blue: 0.239)
     /// Mørk blekk og lyst papir: faste farger, samme i begge modi (tekst på gule knapper osv.)
     static let morkBlekk = Color(red: 0.086, green: 0.071, blue: 0.059)

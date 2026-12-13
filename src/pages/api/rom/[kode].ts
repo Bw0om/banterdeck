@@ -1,7 +1,7 @@
 // Ett rom: hente tilstanden (GET) eller gjøre noe i det (POST).
 // Telefonen identifiserer seg med spiller-id og pollett i egne felt, aldri i adressen.
 import type { APIRoute } from 'astro';
-import { kobleTv, hentRom, endreRom, visning, skjermVisning, skjermPinOk, handling, blimed, startSaldoFor, venteInn, finnVenter, finnSpiller, gyldigKode, rensNavn, lekelisteFor, varsle, loggRom, erPlussLek, rensLang } from '../../../lib/rom';
+import { kobleTv, hentRom, endreRom, visning, skjermVisning, skjermPinOk, handling, blimed, startSaldoFor, venteInn, finnVenter, finnSpiller, gyldigKode, rensNavn, lekelisteFor, varsle, loggRom, erPlussLek, rensLang, maalFor, maalEtter, loggTellinger, type Telling } from '../../../lib/rom';
 import { rpc } from '../../../lib/spilt';
 import { melding } from '../../../lib/rommelding';
 import { etterpaa } from '../../../lib/etterpaa';
@@ -151,7 +151,7 @@ export const POST: APIRoute = async ({ params, request }) => {
     if (!d._plussTil && d.handling === 'start' && harTesterNokkel(request)) d._plussTil = Date.now() + 2 * 3600 * 1000;
   }
   try {
-    let meg: any = null, ny: any = null, vent: any = null;
+    let meg: any = null, ny: any = null, vent: any = null, tell: Telling[] = [];
     const res: any = await endreRom(kode, (data) => {
       if (d.handling === 'bli-med') {
         const navn = rensNavn(d.navn);
@@ -167,11 +167,14 @@ export const POST: APIRoute = async ({ params, request }) => {
         if (!r.feil && d._bruker) { r.spiller.bruker = d._bruker; r.spiller.kvelder = d._kvelder || 0; r.spiller.laast = d._laast || []; }
         if (r.feil) return r;
         meg = r.spiller; ny = r.spiller;
+        tell = maalEtter(data, d, null);
         return { ok: true };
       }
       meg = finnSpiller(data, String(d.id || ''), String(d.pollett || ''));
       if (!meg) return { feil: 'ikke-med' };
-      return handling(data, meg, d);
+      const foer = maalFor(data, d), ut: any = handling(data, meg, d);
+      tell = ut && ut.feil ? [] : maalEtter(data, d, foer);
+      return ut;
     });
     if (res.feil === 'fullt-gratis') etterpaa(varsle(kode, 0));
     // Verten skannet QR-koden på TV-en: legg romkode + PIN på TV-koblingen
@@ -190,6 +193,7 @@ export const POST: APIRoute = async ({ params, request }) => {
     // Si fra til de andre telefonene, og tell hvilke leker som startes (uten navn).
     // Dette skjer etter at svaret er sendt – telefonen som trykket, slipper å vente på det.
     etterpaa(varsle(kode, res.versjon));
+    if (tell.length) etterpaa(loggTellinger(tell));
     if (d.handling === 'start' && res.data.spill) etterpaa(loggRom('lek', d.lek === 'egen' ? 'egen-kortstokk' : String(d.lek || '')));
     // Verving: husk at en innlogget konto faktisk har spilt i et rom med andre (sjekkes før vervebelønning)
     if ((d.handling === 'bli-med' || d.handling === 'start') && res.data.spillere.length >= 2 && request.headers.get('authorization')) {

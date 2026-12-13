@@ -3002,8 +3002,71 @@ export async function varsle(kode: string, versjon: number) {
   } catch { /* polling tar over */ }
 }
 /** Teller rom og leker per dag, uten navn. Feiler stille hvis tabellen ikke finnes ennå. */
-export async function loggRom(hva: 'lag' | 'lek', ref: string) {
-  try { await Promise.race([rpc('logg_rom', { p_hva: hva, p_ref: ref.slice(0, 40) }), new Promise((r) => setTimeout(r, 1500))]); } catch { /* ignorert */ }
+export async function loggRom(hva: string, ref: string, antall = 1) {
+  try { await Promise.race([rpc('logg_rom', { p_hva: hva, p_ref: ref.slice(0, 40), p_antall: antall }), new Promise((r) => setTimeout(r, 1500))]); } catch { /* ignorert */ }
+}
+
+/* ---------- måling uten navn: hvor rommene stopper opp, og hvilke kort som hoppes over ---------- */
+export type Telling = { hva: string; ref: string; antall?: number } | { kort: { lek: string; tekst: string; hoppet: boolean } };
+/** Er leken spilt til den sa stopp selv? Leker uten slutt blir aldri «ferdig». */
+function lekSpiltUt(s: any) { return !!s && (s.ferdig === true || s.fase === 'slutt' || s.fase === 'ferdig'); }
+/** Venter kortet på svar fra spillerne? Går verten videre da, er kortet hoppet over. */
+function kortVenterSvar(s: any) {
+  return !!((s.aldri && s.aldri.fase === 'svar') || (s.ee && s.ee.fase !== 'avslort') || (s.rr && s.rr.fase === 'svar') || (s.ns && s.ns.fase !== 'avslort')
+    || (s.pek && s.pek.fase === 'peker') || (s.lb && s.lb.fase !== 'ferdig'));
+}
+/** Teksten på kortet uten navnene til dem som spiller, så statistikken aldri inneholder hvem. */
+function kortUtenNavn(s: any, data: any) {
+  const k = s.rekke && s.rekke[s.pos];
+  const ra = (k && k.t) || (s.kort && s.kort.t) || '';   // tekst, eller { no, en }
+  let t = String(typeof ra === 'string' ? ra : (ra && (ra.no || ra.en)) || '').trim();
+  if (!t) return '';
+  for (const p of data.spillere || []) {
+    const n = String(p.navn || '').trim();
+    if (n.length >= 2) t = t.split(n).join('{navn}');
+  }
+  return t.slice(0, 200);
+}
+/** Det vi må huske fra før handlingen for å se hva den gjorde. */
+export function maalFor(data: any, h: any) {
+  const s = data.spill;
+  return {
+    hadde: !!s, ute: lekSpiltUt(s),
+    kort: s && s.type === 'kort' && h.handling === 'neste' && s.lek !== 'ring-of-fire' && !s.egen && !s.ferdig
+      ? { pos: s.pos, lek: String(s.lek || ''), tekst: kortUtenNavn(s, data), venter: kortVenterSvar(s), vist: Number(s.vistTid) || 0 } : null,
+  };
+}
+/** Det som skal telles etter handlingen. Merkene i data.maalt sørger for at hvert steg telles én gang per rom. */
+export function maalEtter(data: any, h: any, for_: ReturnType<typeof maalFor> | null): Telling[] {
+  const ut: Telling[] = [], m = (data.maalt = data.maalt || { med2: false, leker: 0, lek: '', start: 0 }), s = data.spill, naa = Date.now();
+  if (!m.med2 && (data.spillere || []).length >= 2) { m.med2 = true; ut.push({ hva: 'trakt', ref: 'med2' }); }
+  // Leken som var i gang er slutt: verten gikk til lobbyen eller startet en ny
+  const slutt = for_ && for_.hadde && m.lek && (h.handling === 'avslutt' ? !s : h.handling === 'start' && !!s);
+  if (slutt) {
+    const min = m.start ? Math.max(0, Math.min(180, Math.round((naa - m.start) / 60000))) : 0;
+    ut.push({ hva: for_!.ute ? 'ferdig' : 'stoppet', ref: m.lek }, { hva: 'min', ref: m.lek, antall: min });
+    if (m.start && naa - m.start < 120000) ut.push({ hva: 'tidlig', ref: m.lek });
+    m.lek = ''; m.start = 0;
+  }
+  if (h.handling === 'start' && s) {
+    m.leker++; m.lek = h.lek === 'egen' ? 'egen-kortstokk' : String(h.lek || ''); m.start = naa;
+    if (m.leker <= 3) ut.push({ hva: 'trakt', ref: 'lek' + m.leker });
+    if (s.type === 'kort') s.vistTid = naa;
+  }
+  // Kortlekene: kortet som lå der er vist. Hoppet over = verten gikk videre mens det ventet på svar, eller det lå under fire sekunder.
+  const k = for_ && for_.kort;
+  if (k && s && s.type === 'kort' && (s.pos !== k.pos || s.ferdig)) {
+    if (k.tekst) ut.push({ kort: { lek: k.lek, tekst: k.tekst, hoppet: k.venter || (k.vist > 0 && naa - k.vist < 4000) } });
+    s.vistTid = naa;
+  }
+  return ut;
+}
+/** Sender tellingene til databasen. Feiler stille, akkurat som loggRom. */
+export async function loggTellinger(l: Telling[]) {
+  for (const t of l) {
+    if ('kort' in t) { try { await Promise.race([rpc('logg_kort', { p_lek: t.kort.lek, p_tekst: t.kort.tekst, p_hoppet: t.kort.hoppet }), new Promise((r) => setTimeout(r, 1500))]); } catch { /* ignorert */ } }
+    else await loggRom(t.hva, t.ref, t.antall ?? 1);
+  }
 }
 
 /* ---------- egen kortstokk (lagret på kontoen) ---------- */
