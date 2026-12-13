@@ -1116,11 +1116,14 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
     function lagVlKommentator(volum) {
       var F = { '♥': 'hjerter', '♠': 'spar', '♦': 'ruter', '♣': 'klover' }, FARGER = ['♥', '♠', '♦', '♣'];
       var ANT = { start: 8, fram: 6, tilbake: 4, leder: 5, jevnt: 5, vinner: 4, seier: 5, fyll: 8, igjen: 3, ifra: 2, innspurt: 2, henter: 1, side: 1,
-        heia: 8, tomaal: 4, nese: 4, reiser: 2, frati: 2, mister: 3, stille: 3, comeback: 1, halv: 2 };
+        heia: 8, tomaal: 4, nese: 4, reiser: 2, frati: 2, mister: 3, stille: 3, comeback: 1, halv: 2,
+              inn: 6, tidlig: 4, varsel: 4, rad: 6, bytte: 6, likt: 4, nei: 2, opplop: 2, favleder: 2, favsliter: 2, favvinner: 2, outsider: 2, skrell: 2,
+              klar: 2, startmaal: 2, tapere: 2, lang: 2, rolig: 2, rop: 2, kom: 2, vaakner: 2, ettkort: 2, stall: 2, foran: 2 };
       var musikk = null, fadeT = null, stemme = null, ko = [], brukt = [], pause = 0, st = null, viktig = null;
       function nytt(r) {
         st = { runde: r, fase: '', leder: '', jevnt: false, sistSagt: false, innspurt: {}, ifra: '', tomaal: false, n: null, pos: {}, forrigeF: '', rad: 0,
-          snudd: 0, falt: '', varSist: {}, stilleSagt: {}, flyttet: {}, kort: 0, halv: false };
+          snudd: 0, falt: '', varSist: {}, stilleSagt: {}, flyttet: {}, kort: 0, halv: false,
+        bytter: 0, forsteLeder: '', likt: {}, varsel: false, foran: '', opplop: false, favLeder: false, favSliter: false, outsider: false, ettkort: {}, vaaknet: {}, lang: false };
       }
       nytt(0);
       function varianter(navn) { var n = ANT[navn.split('-')[0]]; if (!n) return [navn]; var l = []; for (var i = 0; i < n; i++) l.push(navn + '-' + 'abcdefgh'.charAt(i)); return l; }
@@ -1189,8 +1192,16 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
         FARGER.forEach(function (x) { var p = pos[x] || 0; if (p > best) { best = p; leder = x; delt = false; } else if (p === best) delt = true; });
         return { best: best, leder: leder, delt: delt };
       }
+      function innsats(s) {
+        var n = { '♥': 0, '♠': 0, '♦': 0, '♣': 0 }, alle = 0;
+        Object.keys(s.veddemaal || {}).forEach(function (id) { var v = s.veddemaal[id]; if (v && n[v.farge] != null) { n[v.farge]++; alle++; } });
+        var flest = Math.max.apply(null, FARGER.map(function (x) { return n[x]; }));
+        var topp = FARGER.filter(function (x) { return n[x] === flest; });
+        return { n: n, alle: alle, fav: flest >= 2 && topp.length === 1 ? topp[0] : '' };
+      }
       function kort(s) {
         st.kort++;
+        var inns = innsats(s);
         var pos = s.pos || {}, forrige = st.pos || {}, naa = lederAv(pos), foer = lederAv(forrige), best = naa.best, leder = naa.leder, delt = naa.delt;
         var f = s.sist && s.sist.f, p = f ? pos[f] || 0 : 0;
         // Sidekortet som ble snudd i dette trekket: den fargen går ett steg tilbake (også om den nettopp gikk fram – da står den der den sto)
@@ -1200,6 +1211,8 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
           if (t && (pos[t] || 0) < (forrige[t] || 0) + (t === f ? 1 : 0)) tilbake = t;
         }
         st.snudd = ant;
+        // Hesten som har stått lenge og endelig rører seg (må leses før «flyttet» oppdateres)
+        var sov = !!f && st.kort >= 7 && st.kort - (st.flyttet[f] || 0) >= 6 && !st.vaaknet[f];
         FARGER.forEach(function (x) { if ((pos[x] || 0) > (forrige[x] || 0)) st.flyttet[x] = st.kort; });
         st.pos = Object.assign({}, pos);
         var falt = st.falt; st.falt = tilbake;
@@ -1215,6 +1228,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
         // 1) Sidekortet: fram og rett tilbake, lederen faller, eller bare tilbake
         if (tilbake) {
           if (tilbake === f) return viktigSi(velg(varianter('frati-' + F[f])));
+          if ((forrige[tilbake] || 0) >= 7) { if (tilbake === st.leder) st.leder = ''; return viktigSi(velg(varianter('nei'))); }
           if (tilbake === foer.leder && !foer.delt && foer.best >= 2) { st.leder = ''; return viktigSi(velg(varianter('mister-' + F[tilbake]))); }
           return viktigSi(velg(varianter('tilbake-' + F[tilbake])));
         }
@@ -1222,12 +1236,28 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
         if (f && falt === f) return viktigSi(velg(varianter('reiser-' + F[f])));
         if (vedMaal >= 2 && !st.tomaal) { st.tomaal = true; return viktigSi(velg(varianter('tomaal'))); }
         if (f && p >= 7 && !st.innspurt[f]) { st.innspurt[f] = true; return viktigSi(velg(varianter('innspurt-' + F[f]))); }
-        if (best >= 2 && !delt && leder !== st.leder) { st.leder = leder; return viktigSi(velg(varianter('leder-' + F[leder]))); }
+        if (best >= 2 && !delt && leder !== st.leder) {
+          st.leder = leder; st.bytter++; if (st.bytter === 1) st.forsteLeder = leder;
+          if (inns.fav === leder && best >= 3 && !st.favLeder) { st.favLeder = true; return viktigSi(velg(varianter('favleder'))); }
+          if (inns.alle >= 2 && !inns.n[leder] && best >= 4 && !st.outsider) { st.outsider = true; return viktigSi(velg(varianter('outsider'))); }
+          if (st.bytter >= 3 && Math.random() < 0.5) return viktigSi(velg(varianter('bytte')));
+          return viktigSi(velg(varianter('leder-' + F[leder])));
+        }
+        if (best >= 6 && !st.opplop) { st.opplop = true; if (best === 6) return viktigSi(velg(varianter('opplop'))); }
+        if (best >= 2 && best === verst && !st.likt[best]) { st.likt[best] = true; return viktigSi(velg(varianter('likt'))); }
         if (best >= 6 && delt && !st.jevnt) { st.jevnt = true; return viktigSi(velg(varianter('jevnt'))); }
         // Halvveis: sies én gang, når den første hesten er midt på banen
         if (best === 4 && !st.halv) { st.halv = true; if (si(velg(varianter('halv')))) return; }
         if (f && f === leder && !delt && p - nest >= 2 && st.ifra !== f) { if (si(velg(varianter('ifra-' + F[f])))) st.ifra = f; return; }
         if (sistAlene && !st.sistSagt) { if (si('sist-' + F[sist])) st.sistSagt = true; return; }
+        if (st.rad === 4) { if (si(velg(varianter('rad')))) return; }
+        if (inns.fav && !st.favSliter && best >= 4 && (pos[inns.fav] || 0) === verst && best - verst >= 3) { if (si(velg(varianter('favsliter')))) { st.favSliter = true; return; } }
+        // Ett steg fra mål, men kortet kommer ikke
+        var venter = FARGER.filter(function (x) { return (pos[x] || 0) === 7 && !st.ettkort[x] && st.kort - (st.flyttet[x] || 0) >= 3; })[0];
+        if (venter && si(velg(varianter('ettkort-' + F[venter])))) { st.ettkort[venter] = true; return; }
+        // Bare én hest holder igjen neste sidekort
+        if (best >= 4 && verst < 7 && sisteListe.length === 1 && !(s.snudd || [])[verst] && !st.varsel && Math.random() < 0.6) { if (si(velg(varianter('varsel')))) { st.varsel = true; return; } }
+        if (st.kort >= 26 && !st.lang) { if (si(velg(varianter('lang')))) { st.lang = true; return; } }
         // 3) En hest som ikke har rørt seg på lenge
         if (st.kort >= 8) {
           var stille = FARGER.filter(function (x) { return !st.stilleSagt[x] && st.kort - (st.flyttet[x] || 0) >= 7; })[0];
@@ -1235,22 +1265,35 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
         }
         if (!f) return;
         // 4) Et vanlig steg: henter inn, oppe på siden, igjen – eller han heier
-        var linjer;
-        if (varSist && p >= 2) linjer = varianter('henter-' + F[f]);
+        var linjer, bak = FARGER.filter(function (x) { return x !== leder; }), toP = Math.max.apply(null, bak.map(function (x) { return pos[x] || 0; }));
+        var toer = delt ? [] : bak.filter(function (x) { return (pos[x] || 0) === toP; }), par = toer.length === 1 ? F[leder] + '-' + F[toer[0]] : '';
+        if (sov) { st.vaaknet[f] = true; linjer = varianter('vaakner-' + F[f]); }
+        else if (varSist && p >= 2) linjer = varianter('henter-' + F[f]);
+        // Stillingen: hvem som ligger foran hvem, når det er klart og ikke nettopp sagt
+        else if (par && best >= 3 && best < 6 && st.foran !== par && Math.random() < 0.5) { st.foran = par; linjer = varianter('foran-' + par); }
         else if (delt && p === best && best >= 2 && best < 6) linjer = varianter('side-' + F[f]);
         else if (st.rad >= 2) linjer = varianter('igjen-' + F[f]).concat(st.rad >= 3 ? ['fyll-a', 'fyll-b', 'fyll-c'] : []);
-        else if (best >= 3 && Math.random() < 0.35) linjer = varianter(Math.random() < 0.6 ? 'heia' : 'fyll');
+        // Buen: rolig i åpningen, korte rop i oppløpet, og stillingen innimellom
+        else if (best >= 6) linjer = varianter('rop-' + F[f]).concat(varianter('kom-' + F[f]), Math.random() < 0.3 ? varianter('heia') : []);
+        else if (best < 3) linjer = Math.random() < 0.25 ? varianter('tidlig') : varianter('rolig-' + F[f]);
+        else if (Math.random() < 0.3) linjer = varianter(Math.random() < 0.6 ? 'heia' : 'fyll');
         else linjer = varianter('fram-' + F[f]);
         si(velg(linjer));
       }
-      function maal(vinner, pos) {
+      function maal(vinner, pos, siste) {
         ko = []; viktig = null; musikkPaa(false);
         if (stemme) { var a = stemme; stemme = null; try { a.pause(); } catch (e) {} }
         var nestBest = Math.max.apply(null, FARGER.filter(function (x) { return x !== vinner; }).map(function (x) { return pos[x] || 0; }));
+        var inns = innsats(siste || {}), stall = FARGER.filter(function (x) { return x !== vinner && !(pos[x] || 0); })[0];
         var rekke = [];
         if (vinner) rekke.push(velg(varianter('vinner-' + F[vinner])));
         // Til slutt: comeback (vinneren lå sist), neselengde (to ved mål), ellers seiersropet
-        rekke.push('jubel', vinner && st.varSist[vinner] ? 'comeback-' + F[vinner] + '-a' : nestBest >= 7 ? velg(varianter('nese')) : velg(varianter('seier')));
+        // Til slutt, det mest spesielle først: comeback, neselengde, skrell, favoritten, start til mål, soleklart – ellers seiersropet
+        rekke.push('jubel', vinner && st.varSist[vinner] ? 'comeback-' + F[vinner] + '-a' : nestBest >= 7 ? velg(varianter('nese'))
+          : vinner && inns.alle >= 2 && !inns.n[vinner] ? velg(varianter('skrell')) : vinner && inns.fav === vinner ? velg(varianter('favvinner'))
+          : vinner && st.bytter === 1 && st.forsteLeder === vinner ? velg(varianter('startmaal')) : nestBest <= 4 ? velg(varianter('klar')) : velg(varianter('seier')));
+        if (stall) rekke.push(velg(varianter('stall-' + F[stall])));
+        if (vinner && inns.alle > inns.n[vinner]) rekke.push(velg(varianter('tapere')));
         ko = rekke.slice(1); spill(rekke[0]);
       }
       function oppdater(s, aktiv) {
@@ -1261,7 +1304,8 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
           musikkPaa(true);
           if (st.fase !== 'lop') { st.pos = Object.assign({}, s.pos || {}); st.n = s.n; st.snudd = (s.snudd || []).filter(Boolean).length; si(velg(varianter('start'))); }
           else if (s.n !== st.n) { st.n = s.n; kort(s); }
-        } else if (f === 'ferdig' && st.fase === 'lop') maal(s.vinner, s.pos || {});
+        } else if (f === 'ferdig' && st.fase === 'lop') maal(s.vinner, s.pos || {}, s);
+        else if (f === 'vedd' && st.fase !== 'vedd') { musikkPaa(false); si(velg(varianter('inn'))); }
         else musikkPaa(false);
         st.fase = f;
       }

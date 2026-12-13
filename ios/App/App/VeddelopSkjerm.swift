@@ -550,6 +550,9 @@ final class VlKommentator: NSObject, AVAudioPlayerDelegate {
     private static let antall: [String: Int] = [
         "start": 8, "fram": 6, "tilbake": 4, "leder": 5, "jevnt": 5, "vinner": 4, "seier": 5, "fyll": 8, "igjen": 3, "ifra": 2, "innspurt": 2,
         "henter": 1, "side": 1, "heia": 8, "tomaal": 4, "nese": 4, "reiser": 2, "frati": 2, "mister": 3, "stille": 3, "comeback": 1, "halv": 2,
+        "inn": 6, "tidlig": 4, "varsel": 4, "rad": 6, "bytte": 6, "likt": 4, "nei": 2, "opplop": 2, "favleder": 2, "favsliter": 2, "favvinner": 2,
+        "outsider": 2, "skrell": 2, "klar": 2, "startmaal": 2, "tapere": 2, "lang": 2, "rolig": 2, "rop": 2, "kom": 2, "vaakner": 2, "ettkort": 2,
+        "stall": 2, "foran": 2,
     ]
     private let volum: Float = 0.9
     private var musikk: AVAudioPlayer? = nil
@@ -564,11 +567,28 @@ final class VlKommentator: NSObject, AVAudioPlayerDelegate {
     private var runde = 0, fase = "", leder = "", jevnt = false, sistSagt = false, ifra = "", tomaal = false, halv = false
     private var n = -1, snudd = 0, falt = "", forrigeF = "", rad = 0, kortNr = 0
     private var pos: [String: Int] = [:], innspurt: Set<String> = [], varSist: Set<String> = [], stilleSagt: Set<String> = [], flyttet: [String: Int] = [:]
+    private var bytter = 0, forsteLeder = "", opplop = false, favLeder = false, favSliter = false, outsider = false, lang = false
+    private var likt: Set<Int> = [], varsel = false, foranSagt = "", ettkort: Set<String> = [], vaaknet: Set<String> = []
 
     private func nytt(_ r: Int) {
         runde = r; fase = ""; leder = ""; jevnt = false; sistSagt = false; ifra = ""; tomaal = false; halv = false
         n = -1; snudd = 0; falt = ""; forrigeF = ""; rad = 0; kortNr = 0
         pos = [:]; innspurt = []; varSist = []; stilleSagt = []; flyttet = [:]
+        bytter = 0; forsteLeder = ""; opplop = false; favLeder = false; favSliter = false; outsider = false; lang = false
+        likt = []; varsel = false; foranSagt = ""; ettkort = []; vaaknet = []
+    }
+
+    /// Hvem folk har veddet på: antall per farge, alle til sammen, og favoritten (flest, minst to)
+    private func innsats(_ s: JSONVerdi) -> (n: [String: Int], alle: Int, fav: String) {
+        var n: [String: Int] = [:]
+        var alle = 0
+        for (_, v) in s["veddemaal"]?.objekt ?? [:] {
+            let farge: String = v["farge"]?.tekst ?? ""
+            if VlKommentator.farger.contains(farge) { n[farge, default: 0] += 1; alle += 1 }
+        }
+        let flest: Int = n.values.max() ?? 0
+        let topp: [String] = VlKommentator.farger.filter { (n[$0] ?? 0) == flest }
+        return (n, alle, flest >= 2 && topp.count == 1 ? topp[0] : "")
     }
 
     private func varianter(_ navn: String) -> [String] {
@@ -692,7 +712,7 @@ final class VlKommentator: NSObject, AVAudioPlayerDelegate {
 
     private func fil(_ type: String, _ farge: String) -> String { type + "-" + (VlKommentator.navn[farge] ?? "") }
 
-    private func kort(_ ny: [String: Int], f: String, bane: [JSONVerdi]) {
+    private func kort(_ ny: [String: Int], f: String, bane: [JSONVerdi], inns: (n: [String: Int], alle: Int, fav: String)) {
         kortNr += 1
         let farger: [String] = VlKommentator.farger
         let forrige: [String: Int] = pos
@@ -707,6 +727,8 @@ final class VlKommentator: NSObject, AVAudioPlayerDelegate {
             if !t.isEmpty, (ny[t] ?? 0) < (forrige[t] ?? 0) + (t == f ? 1 : 0) { tilbake = t }
         }
         snudd = ant
+        // Hesten som har stått lenge og endelig rører seg (må leses før «flyttet» oppdateres)
+        let sov: Bool = !f.isEmpty && kortNr >= 7 && kortNr - (flyttet[f] ?? 0) >= 6 && !vaaknet.contains(f)
         for x in farger where (ny[x] ?? 0) > (forrige[x] ?? 0) { flyttet[x] = kortNr }
         pos = ny
         let faltFor: String = falt
@@ -725,6 +747,7 @@ final class VlKommentator: NSObject, AVAudioPlayerDelegate {
         // 1) Sidekortet: fram og rett tilbake, lederen faller, eller bare tilbake
         if !tilbake.isEmpty {
             if tilbake == f { viktigSi(velg(varianter(fil("frati", f)))); return }
+            if (forrige[tilbake] ?? 0) >= 7 { if tilbake == leder { leder = "" }; viktigSi(velg(varianter("nei"))); return }
             if tilbake == foer.leder, !foer.delt, foer.best >= 2 { leder = ""; viktigSi(velg(varianter(fil("mister", tilbake)))); return }
             viktigSi(velg(varianter(fil("tilbake", tilbake)))); return
         }
@@ -732,12 +755,34 @@ final class VlKommentator: NSObject, AVAudioPlayerDelegate {
         if !f.isEmpty, faltFor == f { viktigSi(velg(varianter(fil("reiser", f)))); return }
         if vedMaal >= 2, !tomaal { tomaal = true; viktigSi(velg(varianter("tomaal"))); return }
         if !f.isEmpty, p >= 7, !innspurt.contains(f) { innspurt.insert(f); viktigSi(velg(varianter(fil("innspurt", f)))); return }
-        if best >= 2, !delt, naa.leder != leder { leder = naa.leder; viktigSi(velg(varianter(fil("leder", naa.leder)))); return }
+        if best >= 2, !delt, naa.leder != leder {
+            leder = naa.leder; bytter += 1
+            if bytter == 1 { forsteLeder = leder }
+            if inns.fav == leder, best >= 3, !favLeder { favLeder = true; viktigSi(velg(varianter("favleder"))); return }
+            if inns.alle >= 2, (inns.n[leder] ?? 0) == 0, best >= 4, !outsider { outsider = true; viktigSi(velg(varianter("outsider"))); return }
+            if bytter >= 3, Double.random(in: 0..<1) < 0.5 { viktigSi(velg(varianter("bytte"))); return }
+            viktigSi(velg(varianter(fil("leder", leder)))); return
+        }
+        if best >= 6, !opplop { opplop = true; if best == 6 { viktigSi(velg(varianter("opplop"))); return } }
+        if best >= 2, best == verst, !likt.contains(best) { likt.insert(best); viktigSi(velg(varianter("likt"))); return }
         if best >= 6, delt, !jevnt { jevnt = true; viktigSi(velg(varianter("jevnt"))); return }
         // Halvveis: sies én gang, når den første hesten er midt på banen
         if best == 4, !halv { halv = true; if si(velg(varianter("halv"))) { return } }
         if !f.isEmpty, f == naa.leder, !delt, p - nest >= 2, ifra != f { if si(velg(varianter(fil("ifra", f)))) { ifra = f }; return }
         if sistAlene, !sistSagt { if si(fil("sist", sisteListe[0])) { sistSagt = true }; return }
+        if rad == 4 { if si(velg(varianter("rad"))) { return } }
+        if !inns.fav.isEmpty, !favSliter, best >= 4, (ny[inns.fav] ?? 0) == verst, best - verst >= 3 {
+            if si(velg(varianter("favsliter"))) { favSliter = true; return }
+        }
+        // Ett steg fra mål, men kortet kommer ikke
+        if let venter = farger.first(where: { (ny[$0] ?? 0) == 7 && !ettkort.contains($0) && kortNr - (flyttet[$0] ?? 0) >= 3 }) {
+            if si(velg(varianter(fil("ettkort", venter)))) { ettkort.insert(venter); return }
+        }
+        // Bare én hest holder igjen neste sidekort
+        if best >= 4, verst < 7, sisteListe.count == 1, verst < bane.count, bane[verst] == .null, !varsel, Double.random(in: 0..<1) < 0.6 {
+            if si(velg(varianter("varsel"))) { varsel = true; return }
+        }
+        if kortNr >= 26, !lang { if si(velg(varianter("lang"))) { lang = true; return } }
         // 3) En hest som ikke har rørt seg på lenge
         if kortNr >= 8, let stille = farger.first(where: { !stilleSagt.contains($0) && kortNr - (flyttet[$0] ?? 0) >= 7 }) {
             if si(velg(varianter(fil("stille", stille)))) { stilleSagt.insert(stille); return }
@@ -745,15 +790,26 @@ final class VlKommentator: NSObject, AVAudioPlayerDelegate {
         guard !f.isEmpty else { return }
         // 4) Et vanlig steg: henter inn, oppe på siden, igjen – eller han heier
         var linjer: [String]
-        if laSist, p >= 2 { linjer = varianter(fil("henter", f)) }
+        let bak: [String] = farger.filter { $0 != naa.leder }
+        let toP: Int = bak.map { ny[$0] ?? 0 }.max() ?? 0
+        let toer: [String] = delt ? [] : bak.filter { (ny[$0] ?? 0) == toP }
+        let par: String = toer.count == 1 ? (VlKommentator.navn[naa.leder] ?? "") + "-" + (VlKommentator.navn[toer[0]] ?? "") : ""
+        let terning: Double = Double.random(in: 0..<1)
+        if sov { vaaknet.insert(f); linjer = varianter(fil("vaakner", f)) }
+        else if laSist, p >= 2 { linjer = varianter(fil("henter", f)) }
+        // Stillingen: hvem som ligger foran hvem, når det er klart og ikke nettopp sagt
+        else if !par.isEmpty, best >= 3, best < 6, foranSagt != par, terning < 0.5 { foranSagt = par; linjer = varianter("foran-" + par) }
         else if delt, p == best, best >= 2, best < 6 { linjer = varianter(fil("side", f)) }
         else if rad >= 2 { linjer = varianter(fil("igjen", f)) + (rad >= 3 ? ["fyll-a", "fyll-b", "fyll-c"] : []) }
-        else if best >= 3, Double.random(in: 0..<1) < 0.35 { linjer = varianter(Double.random(in: 0..<1) < 0.6 ? "heia" : "fyll") }
+        // Buen: rolig i åpningen, korte rop i oppløpet, og stillingen innimellom
+        else if best >= 6 { linjer = varianter(fil("rop", f)) + varianter(fil("kom", f)) + (terning < 0.3 ? varianter("heia") : []) }
+        else if best < 3 { linjer = terning < 0.25 ? varianter("tidlig") : varianter(fil("rolig", f)) }
+        else if terning > 0.7 { linjer = varianter(Double.random(in: 0..<1) < 0.6 ? "heia" : "fyll") }
         else { linjer = varianter(fil("fram", f)) }
         si(velg(linjer))
     }
 
-    private func maal(_ vinner: String, _ p: [String: Int]) {
+    private func maal(_ vinner: String, _ p: [String: Int], inns: (n: [String: Int], alle: Int, fav: String)) {
         ko = []; viktig = nil
         musikkPaa(false)
         if let a = stemme { stemme = nil; a.stop() }
@@ -764,7 +820,14 @@ final class VlKommentator: NSObject, AVAudioPlayerDelegate {
         rekke.append("jubel")
         if !vinner.isEmpty, varSist.contains(vinner) { rekke.append(fil("comeback", vinner) + "-a") }
         else if nestBest >= 7 { rekke.append(velg(varianter("nese"))) }
+        // Så det mest spesielle først: skrell, favoritten, start til mål, soleklart – ellers seiersropet
+        else if !vinner.isEmpty, inns.alle >= 2, (inns.n[vinner] ?? 0) == 0 { rekke.append(velg(varianter("skrell"))) }
+        else if !vinner.isEmpty, inns.fav == vinner { rekke.append(velg(varianter("favvinner"))) }
+        else if !vinner.isEmpty, bytter == 1, forsteLeder == vinner { rekke.append(velg(varianter("startmaal"))) }
+        else if nestBest <= 4 { rekke.append(velg(varianter("klar"))) }
         else { rekke.append(velg(varianter("seier"))) }
+        if let stall = VlKommentator.farger.first(where: { $0 != vinner && (p[$0] ?? 0) == 0 }) { rekke.append(velg(varianter(fil("stall", stall)))) }
+        if !vinner.isEmpty, inns.alle > (inns.n[vinner] ?? 0) { rekke.append(velg(varianter("tapere"))) }
         ko = Array(rekke.dropFirst())
         spill(rekke[0])
     }
@@ -789,10 +852,13 @@ final class VlKommentator: NSObject, AVAudioPlayerDelegate {
                 si(velg(varianter("start")))
             } else if nNaa != n {
                 n = nNaa
-                kort(ny, f: s["sist"]?["f"]?.tekst ?? "", bane: bane)
+                kort(ny, f: s["sist"]?["f"]?.tekst ?? "", bane: bane, inns: innsats(s))
             }
         } else if f == "ferdig", fase == "lop" {
-            maal(s["vinner"]?.tekst ?? "", ny)
+            maal(s["vinner"]?.tekst ?? "", ny, inns: innsats(s))
+        } else if f == "vedd", fase != "vedd" {
+            musikkPaa(false)
+            si(velg(varianter("inn")))
         } else {
             musikkPaa(false)
         }
