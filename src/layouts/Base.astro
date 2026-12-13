@@ -38,7 +38,7 @@ const enHref = new URL(lang === 'en' ? Astro.url.pathname : altPath, Astro.site)
 const noHref = new URL(lang === 'no' ? Astro.url.pathname : altPath, Astro.site);
 const current = Astro.url.pathname.replace(/\/$/, '') || '/';
 // Terningen (tilfeldig replikk) hører til humordelen – skjul den på vorssidene
-const erHumor = current === '/' || /^(\/no)?\/(situations|ord|uttrykk|dictionary|favourites|categories|kategori)(\/|$)/.test(current);
+const erHumor = current === '/' || /^(\/no)?\/(situations|ord|uttrykk|dictionary|categories|kategori)(\/|$)/.test(current);
 
 const hasDict = visible(dictSection, lang);
 const nav = [
@@ -63,15 +63,15 @@ if (lang === 'no') {
     { href: '/en', label: 'Home', icon: 'hjem' },
     { href: '/drinking-games', label: 'Drinking games', icon: 'drikkeleker' },
     { href: '/room', label: 'Play together', icon: 'terning' },
-    { href: '/plan', label: 'Plan the night', icon: 'nyhet' },
+    { href: '/crew', label: 'Your crew', icon: 'gjeng' },
   );
 }
 const subNav = collectionsFor(lang).map((s) => ({ href: path(lang, `/categories/${s.id}`), label: t(s.title, lang) }));
 const quick = lang === 'no'
   ? [{ href: '/no/rom', label: 'Spill sammen' }, { href: '/no/drinking-games', label: 'Drikkeleker' }, { href: '/no/nyhetsrunden', label: 'Nyhetsrunden' },
-     { href: '/no/kveld', label: 'Kveldsplan' }, { href: '/no/finn-lek', label: 'Finn lek' }, { href: '/no/gjeng', label: 'Gjengen' }, { href: '/no/situations', label: 'Replikker' }]
-  : [{ href: '/room', label: 'Play together' }, { href: '/drinking-games', label: 'Drinking games' }, { href: '/plan', label: 'Plan the night' },
-     { href: '/find-a-game', label: 'Find a game' }, { href: '/crew', label: 'Your crew' }, { href: '/situations', label: 'Comebacks' }];
+     { href: '/no/gjeng', label: 'Gjengen' }, { href: '/no/situations', label: 'Replikker' }]
+  : [{ href: '/room', label: 'Play together' }, { href: '/drinking-games', label: 'Drinking games' },
+     { href: '/crew', label: 'Your crew' }, { href: '/situations', label: 'Comebacks' }];
 const isCurrent = (href: string) => {
   const h = href.replace(/\/$/, '') || '/';
   return current === h || (h !== '/' && h !== '/no' && current.startsWith(h + '/'));
@@ -316,7 +316,6 @@ const isCurrent = (href: string) => {
         {subNav.map((n) => <a class="sub" href={n.href} aria-current={isCurrent(n.href) ? 'page' : undefined}>{n.label}</a>)}
       </nav>
       <a class="pluss-pille" href={lang === 'no' ? '/no/pluss' : '/plus'} data-pluss-pille>mittvors pluss</a>
-      <a class="appbtn" href={path(lang, '/favourites')}><Icon name="favoritt" />{L.favourites}</a>
       <button class="langlink temaknapp" type="button" data-tema aria-label={lang === 'no' ? 'Bytt mellom lys og mørk modus' : 'Switch light or dark mode'}><svg class="tema-sol" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg><svg class="tema-maane" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg><span class="tema-sol">{lang === 'no' ? 'Lys modus' : 'Light mode'}</span><span class="tema-maane">{lang === 'no' ? 'Mørk modus' : 'Dark mode'}</span></button>
       <a class="langlink" href={altPath} hreflang={lang === 'en' ? 'no' : 'en'}>{L.switchTo}</a>
       <p class="sidefoot">
@@ -349,7 +348,6 @@ const isCurrent = (href: string) => {
         <a href={path(lang, '/account')}>{L.nav.account}</a>
         <a href={path(lang, '/about')}>{L.nav.about}</a>
         <a href={path(lang, '/privacy')}>{L.nav.privacy}</a>
-        <a href={path(lang, '/favourites')}>{L.favourites}</a>
         <a href={altPath}>{L.switchTo}</a>
         <a href={lang === 'no' ? '/no/vilkar' : '/terms'}>{lang === 'no' ? 'Salgsvilkår' : 'Terms of sale'}</a>
         <button type="button" class="feilknapp" data-feil>{lang === 'no' ? 'Noe galt?' : 'Something wrong?'}</button>
@@ -366,8 +364,8 @@ const isCurrent = (href: string) => {
       <span class="ti"><Icon name="drikkeleker" size={22} /></span><span class="tl">{lang === 'no' ? 'Leker' : 'Games'}</span></a>
     <a href={lang === 'no' ? '/no/rom' : '/room'} aria-current={isCurrent(lang === 'no' ? '/no/rom' : '/room') ? 'page' : undefined}>
       <span class="ti"><Icon name="terning" size={22} /></span><span class="tl">{lang === 'no' ? 'Spill sammen' : 'Play'}</span></a>
-    <a href={lang === 'no' ? '/no/nyhetsrunden' : '/plan'} aria-current={isCurrent(lang === 'no' ? '/no/nyhetsrunden' : '/plan') ? 'page' : undefined}>
-      <span class="ti"><Icon name="nyhet" size={22} /></span><span class="tl">{lang === 'no' ? 'Nyheter' : 'Plan'}</span></a>
+    <a href={lang === 'no' ? '/no/nyhetsrunden' : '/crew'} aria-current={isCurrent(lang === 'no' ? '/no/nyhetsrunden' : '/crew') ? 'page' : undefined}>
+      <span class="ti"><Icon name={lang === 'no' ? 'nyhet' : 'gjeng'} size={22} /></span><span class="tl">{lang === 'no' ? 'Nyheter' : 'Crew'}</span></a>
     <a href={path(lang, '/situations')} aria-current={isCurrent(path(lang, '/situations')) || current.includes('/categories/') || isCurrent(path(lang, '/ord')) || isCurrent(path(lang, '/uttrykk')) ? 'page' : undefined}>
       <span class="ti"><Icon name="replikker" size={22} /></span><span class="tl">{lang === 'no' ? 'Humor' : 'Humour'}</span></a>
   </nav>
@@ -503,7 +501,7 @@ const isCurrent = (href: string) => {
         }
       });
       document.addEventListener('click', function (e) {
-        if (e.target.closest('a, .starbtn, .sharebtn')) return;
+        if (e.target.closest('a, .sharebtn')) return;
         var c = e.target.closest('[data-copy]');
         if (!c) return;
         var text = c.getAttribute('data-copy');

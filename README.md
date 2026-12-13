@@ -153,7 +153,6 @@ Appen og nettsiden er slått sammen. `/app/` sender nå videre til forsiden, og 
 
 - **Søk** – knapp i menyen (⌘K / Ctrl+K på PC, forstørrelsesglass på mobil). Søker i replikker, ord og leker på valgt språk.
 - **Terning** – den runde knappen nede til høyre trekker en tilfeldig replikk.
-- **Favoritter** – stjerna på hvert kort, samlet på `/favourites`.
 - **Offline** – en service worker (`public/sw.js`) lagrer sidene du har besøkt.
 - **Installerbar** – `public/manifest.webmanifest` gjør at «Legg til på Hjem-skjerm» oppfører seg som en app.
 
@@ -175,7 +174,7 @@ Ordboka er ikke lenger en kategori under replikker. Vil du legge til flere toppn
 
 ## Sømløshet
 
-- **Sideoverganger** – Astros ClientRouter bytter side uten hvitt blink. Verktøyene (søk, terning, favoritter) kobler seg på igjen automatisk ved hvert sidebytte via `astro:page-load`.
+- **Sideoverganger** – Astros ClientRouter bytter side uten hvitt blink. Verktøyene (søk, terning) kobler seg på igjen automatisk ved hvert sidebytte via `astro:page-load`.
 - **Fanelinje nederst på mobil** – Hjem, Replikker, Ordbok, Drikkeleker, Favoritter. Samme mønster som en app; du er aldri mer enn ett trykk fra hoveddelene.
 - **Klebrig navigasjon** – gruppevelgeren på kategorisider og søkefeltet i ordboka følger med når du scroller.
 - **Toppmenyen på mobil** viser nå bare situasjonene, siden fanene dekker toppnivåene.

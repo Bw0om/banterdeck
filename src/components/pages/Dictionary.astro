@@ -46,9 +46,6 @@ const groups = dictGroups(view, lang).map((g: any) => ({
                 ))}
               </p>
             )}
-            <div class="cardacts">
-              <button class="starbtn" data-fav={`${it.word} – ${tdef(it, lang)}`} aria-label={L.favAdd}><Icon name="favoritt" /></button>
-            </div>
           </article>
         ))}
       </div>

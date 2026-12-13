@@ -6,8 +6,8 @@
 const { items, title, lang = 'no', shuffle = false } =
   Astro.props as { items: { l: string; k?: string }[]; title: string; lang?: string; shuffle?: boolean };
 const T = lang === 'no'
-  ? { back: 'Forrige', copy: 'Kopier', save: 'Lagre', close: 'Lukk', of: 'av', hint: 'Sveip for neste', done: 'Du har sett alle. Starter på nytt.' }
-  : { back: 'Previous', copy: 'Copy', save: 'Save', close: 'Close', of: 'of', hint: 'Swipe for next', done: 'You have seen them all. Starting over.' };
+  ? { back: 'Forrige', copy: 'Kopier', close: 'Lukk', of: 'av', hint: 'Sveip for neste', done: 'Du har sett alle. Starter på nytt.' }
+  : { back: 'Previous', copy: 'Copy', close: 'Close', of: 'of', hint: 'Swipe for next', done: 'You have seen them all. Starting over.' };
 ---
 <div class="sw" id="sveip" hidden tabindex="-1" role="dialog" aria-modal="true" aria-label={title}>
   <div class="sw-top">
@@ -32,9 +32,6 @@ const T = lang === 'no'
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-2"/></svg>
     </button>
     <button class="sw-copy" data-copy="">{T.copy}</button>
-    <button class="sw-round starbtn" data-fav="" aria-label={T.save}>
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>
-    </button>
   </div>
 </div>
 
@@ -44,7 +41,7 @@ const T = lang === 'no'
   if (!root || root.dataset.bound) return; root.dataset.bound = '1';
   var front = root.querySelector('.sw-front'), line = root.querySelector('.sw-line'), tag = root.querySelector('.sw-tag');
   var count = root.querySelector('.sw-count'), bar = root.querySelector('.sw-bar i');
-  var copyBtn = root.querySelector('.sw-copy'), favBtn = root.querySelector('[data-fav]');
+  var copyBtn = root.querySelector('.sw-copy');
   var order = [], pos = 0;
   function stokk() {
     order = ITEMS.slice();
@@ -59,9 +56,6 @@ const T = lang === 'no'
     count.textContent = (pos + 1) + ' ' + T.of + ' ' + order.length;
     bar.style.width = (100 * (pos + 1) / order.length) + '%';
     copyBtn.setAttribute('data-copy', it.l);
-    favBtn.setAttribute('data-fav', it.l);
-    var favs = []; try { favs = JSON.parse(localStorage.getItem('bd_favs') || '[]'); } catch (e) {}
-    favBtn.classList.toggle('on', favs.indexOf(it.l) !== -1);
   }
   function neste(retning, straks) {
     // Fra tastaturet blas det mange ganger på rad – da skal neste kort bare være der, uten animasjon

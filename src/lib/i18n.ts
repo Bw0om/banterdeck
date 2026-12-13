@@ -11,8 +11,8 @@ export function path(lang: Lang, p: string): string {
 /** Samme side på det andre språket. */
 // Sider med ulike navn på norsk og engelsk (norsk sti uten /no → engelsk sti)
 const NAVNEPAR: [string, string][] = [
-  ['/rom', '/room'], ['/pluss', '/plus'], ['/gjeng', '/crew'], ['/kveld', '/plan'],
-  ['/finn-lek', '/find-a-game'], ['/vilkar', '/terms'], ['/kortstokk', '/deck'],
+  ['/rom', '/room'], ['/pluss', '/plus'], ['/gjeng', '/crew'],
+  ['/vilkar', '/terms'], ['/kortstokk', '/deck'],
 ];
 export function otherLangPath(lang: Lang, pathname: string): string {
   const clean = pathname.replace(/\/$/, '') || '/';
@@ -100,7 +100,7 @@ export const UI = {
     standalone: 'You are running the installed app. Nice.',
     // Konto
     accountTitle: 'Profile',
-    accountLead: 'Sign in to save your own lines and favourites, and get them on every device.',
+    accountLead: 'Sign in to save your own lines, and get them on every device.',
     email: 'Email address',
     sendLink: 'Send me a sign-in link',
     linkSent: 'Check your inbox – the sign-in link is on its way.',
@@ -142,10 +142,6 @@ export const UI = {
     close: 'Close',
     dice: 'Deal me a line',
     another: 'Another',
-    favourites: 'Favourites',
-    favEmpty: 'No favourites yet – tap the star on a line to keep it here.',
-    favAdd: 'Save to favourites',
-    favRemove: 'Remove from favourites',
     install: 'Add to home screen',
     whatsHappening: "What's happening?",
     whatsHappeningLead: 'Pick the moment you are in – every line that fits, from every category.',
@@ -235,7 +231,7 @@ export const UI = {
     desktopSteps: 'Du er på en datamaskin. Åpne mittvors.no på telefonen for å legge den til på hjem-skjermen.',
     standalone: 'Du kjører den installerte appen. Fint.',
     accountTitle: 'Profil',
-    accountLead: 'Logg inn for å lagre egne replikker og favoritter, og få dem på alle enheter.',
+    accountLead: 'Logg inn for å lagre egne replikker, og få dem på alle enheter.',
     email: 'E-postadresse',
     sendLink: 'Send meg en innloggingslenke',
     linkSent: 'Sjekk innboksen – innloggingslenken er på vei.',
@@ -275,10 +271,6 @@ export const UI = {
     close: 'Lukk',
     dice: 'Trekk en replikk',
     another: 'En til',
-    favourites: 'Favoritter',
-    favEmpty: 'Ingen favoritter ennå – trykk stjerna på en replikk for å ta vare på den.',
-    favAdd: 'Lagre som favoritt',
-    favRemove: 'Fjern fra favoritter',
     install: 'Legg til på Hjem-skjerm',
     whatsHappening: 'Hva skjer?',
     whatsHappeningLead: 'Velg øyeblikket du står i – alle replikker som passer, fra alle kategorier.',

@@ -1,5 +1,5 @@
 ---
-import { ui, path, type Lang } from '../lib/i18n';
+import { ui, type Lang } from '../lib/i18n';
 import Icon from './Icon.astro';
 import { iconSvg } from '../lib/icons';
 const { lang = 'en' } = Astro.props as { lang?: Lang };
@@ -32,23 +32,19 @@ const L = ui(lang);
 
 <script is:inline define:vars={{ T: {
   hint: L.searchHint, none: L.noResults, results: L.results, copy: L.copy,
-  favAdd: L.favAdd, favRemove: L.favRemove, copied: L.copied, star: iconSvg('favoritt'), share: iconSvg('del') },
-  LANG: lang, FAVPATH: path(lang, '/favourites') }}>
+  copied: L.copied, share: iconSvg('del') },
+  LANG: lang }}>
 (function () {
   if (window.__bdTools) { window.__bdTools.rebind(); return; }
-  var FAVS = 'bd_favs', OLD = 'lommearsenalet_v3';
-  var data = null, favs = [];
+  var OLD = 'lommearsenalet_v3';
+  var data = null;
 
-  /* ---------- favoritter, med overføring fra den gamle appen ---------- */
-  function load() { try { return JSON.parse(localStorage.getItem(FAVS) || '[]'); } catch (e) { return []; } }
-  function save() { try { localStorage.setItem(FAVS, JSON.stringify(favs)); } catch (e) {} }
-  favs = load();
+  /* ---------- egne replikker fra den gamle appen flyttes over én gang ---------- */
   (function migrate() {
     try {
       if (localStorage.getItem('bd_migrated') === '1') return;
       var old = JSON.parse(localStorage.getItem(OLD) || 'null');
       if (old) {
-        (old.favs || []).forEach(function (f) { if (favs.indexOf(f) === -1) favs.push(f); });
         var mine = [];
         try { mine = JSON.parse(localStorage.getItem('bd_mine') || '[]'); } catch (e) {}
         Object.keys(old.custom || {}).forEach(function (k) {
@@ -57,37 +53,10 @@ const L = ui(lang);
           });
         });
         localStorage.setItem('bd_mine', JSON.stringify(mine));
-        save();
       }
       localStorage.setItem('bd_migrated', '1');
     } catch (e) {}
   })();
-
-  function isFav(t) { return favs.indexOf(t) !== -1; }
-  function paintStars(root) {
-    (root || document).querySelectorAll('[data-fav]').forEach(function (b) {
-      var on = isFav(b.getAttribute('data-fav'));
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-label', on ? T.favRemove : T.favAdd);
-    });
-  }
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-fav]');
-    if (!b) return;
-    e.preventDefault(); e.stopPropagation();
-    var t = b.getAttribute('data-fav');
-    var i = favs.indexOf(t);
-    if (i === -1) favs.push(t); else favs.splice(i, 1);
-    save(); paintStars();
-    if (window.BDKonto && window.BDKonto.favEndret) window.BDKonto.favEndret();
-    if (document.body.dataset.page === 'favourites') location.reload();
-  });
-  // Favorittene kan komme inn fra kontoen etter at siden er tegnet
-  document.addEventListener('bd:favs', function () {
-    favs = load(); paintStars();
-    if (document.body.dataset.page === 'favourites') location.reload();
-  });
-  paintStars();
 
   /* ---------- felles innhold ---------- */
   function getData() {
@@ -124,8 +93,7 @@ const L = ui(lang);
           (it.note ? '<p class="note">' + esc(it.note) + '</p>' : '');
     return '<article class="card" data-copy="' + esc(copy) + '" tabindex="0">' +
       '<p class="catlabel">' + esc(it.cat) + '</p>' + body +
-      '<div class="cardacts"><button class="starbtn" data-fav="' + esc(copy) + '">' + T.star + '</button>' +
-      '<button class="sharebtn" data-share="' + esc(copy) + '">' + T.share + '</button></div></article>';
+      '<div class="cardacts"><button class="sharebtn" data-share="' + esc(copy) + '">' + T.share + '</button></div></article>';
   }
 
   /* ---------- søk ---------- */
@@ -155,7 +123,6 @@ const L = ui(lang);
         }).slice(0, 60);
         sn.textContent = hits.length ? hits.length + ' ' + T.results : T.none;
         sr.innerHTML = hits.map(cardHTML).join('');
-        paintStars(sr);
       });
     }, 120);
   }
@@ -199,8 +166,6 @@ const L = ui(lang);
     var dcl = document.getElementById('dealClose');
     if (dcl) dcl.addEventListener('click', closeDice);
     if (dov) dov.addEventListener('click', function (e) { if (e.target === dov) closeDice(); });
-
-    paintStars();
   }
 
   window.__bdTools = { rebind: rebind };

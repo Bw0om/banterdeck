@@ -25,8 +25,6 @@ export const GET: APIRoute = () => {
   ut.push(`- [Drikkeleker](${url('/no/drinking-games')}): alle lekene med regler, antall spillere og utstyr.`);
   ut.push(`- [Spill sammen](${url('/no/rom')}): lag et rom, alle blir med fra sin egen telefon, og TV-en viser spørsmål og resultater. Lekene i rommet: Pekeleken, Jeg har aldri, Enten eller, Kategorier, Nødt eller sannhet, Rygg mot rygg, Låtbekjennelsen, Ring of Fire, Løgnhalsen, Skriv og drikk, Nyhetsrunden og flere.`);
   ut.push(`- [Nyhetsrunden](${url('/no/nyhetsrunden')}): ny quiz om ukas nyheter hver fredag kl. 12, med arkiv over tidligere uker.`);
-  ut.push(`- [Finn lek](${url('/no/finn-lek')}): velg antall, utstyr og stemning, og få forslag til leker.`);
-  ut.push(`- [Kveldsplan](${url('/no/kveld')}): en plan for hele kvelden, fra vors til nach.`);
   ut.push(`- [mittvors pluss](${url('/no/pluss')}): flere kortpakker og flere plasser i rommet.`);
   ut.push(`- [English version](${url('/drinking-games')}): the drinking games in English.`);
   ut.push('');

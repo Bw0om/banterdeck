@@ -846,8 +846,7 @@ const T = no ? {
               if (tilbake && (EN ? /^\/(?!no\/|\/)[a-z0-9/?=&%-]*$/i : /^\/no\/[a-z0-9/?=&%-]*$/i).test(tilbake)) { location.href = tilbake; return; }
               visVerv(); visGjenger(); visFigur();
             }
-            try { sessionStorage.setItem('bd_favsynk', '1'); } catch (x) {}
-            K.synkFav().catch(function () {}).then(pull).then(function (remote) {
+            pull().then(function (remote) {
               if (remote && remote.lines) {
                 var seen = {};
                 mine.concat(remote.lines).forEach(function (it) { seen[JSON.stringify(it)] = it; });

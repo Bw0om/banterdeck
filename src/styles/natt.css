@@ -362,8 +362,6 @@ html.hemmelig .hemmelig-merke{display:flex;align-items:center;justify-content:ce
    Andre gule flater fra før: nå papir eller nattlilla
    ===================================================================== */
 .sw-front{background:var(--paper);color:var(--ink2)}
-.favlek{background:var(--card2);color:var(--ink);border:1px solid var(--border2)}
-.favlek .badges i{background:var(--gold);color:var(--ink2)}
 .boss-kort{background:var(--paper);color:var(--ink2);box-shadow:8px 8px 0 var(--accent)}
 .pk-kort{background:var(--card2);color:var(--ink);border:1px solid var(--border2)}
 .delt-smak li{background:var(--card2);color:var(--ink);border:1px solid var(--border2)}
@@ -665,7 +663,7 @@ html .ut-ark .rom-stor-knapp,html.i-spill .ut-ark .rom-stor-knapp{position:stati
 :root[data-theme="light"]{--volt-kant:#9A7426}
 :root[data-theme="light"] :is(.rom-spillere span.meg,.rom-anbefalt-lek,.rom-lek.klar,.pluss-status,.pluss-laas,.op-pille,.rom-mester.meg,.nr-opples,
   .rom-skjerm,.rom-tavle-liste li.meg,.pluss-pris.beste,.featured,.h2-gjeng-start,.rom-bg .btn.gold,.h2-kode.klar input,.rom-fortsett,.h2-rom.fortsett,
-  .notice,.q-chal,.gt-mode[aria-pressed=true],.lk-chips button[aria-pressed="true"],.kv-liste li.aktiv .kv-lek,.rom-valg button[aria-pressed=true],
+  .notice,.q-chal,.gt-mode[aria-pressed=true],.lk-chips button[aria-pressed="true"],.rom-valg button[aria-pressed=true],
   .rom-bingo button[aria-pressed=true]){border-color:var(--volt-kant)}
 :root[data-theme="light"] :focus-visible{outline-color:var(--volt-kant)}
 :root[data-theme="light"] :is(input,select,textarea):focus{border-color:var(--volt-kant)!important;box-shadow:0 0 0 4px rgb(154 116 38 / .16)}
@@ -765,13 +763,6 @@ input,textarea{caret-color:var(--gold)}
 .rom-etikett:has(.icon){display:inline-flex;align-items:center;gap:6px}
 h2.withicon{gap:10px}
 
-/* Kveldsplan: hele brikken er valget – skjul nettleserens egne runde knapper og avkrysningsbokser */
-.kv-valg label{position:relative;min-height:44px;padding:0 18px}
-.kv-valg input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
-.kv-valg label:has(input:focus-visible){outline:3px solid var(--gold);outline-offset:3px}
-:root[data-theme="light"] .kv-valg label:has(input:focus-visible){outline-color:var(--volt-kant)}
-@media (hover:hover) and (pointer:fine){.kv-valg label:hover{border-color:var(--gold-t)}}
-
 /* Pluss-fordelene: en ryddig liste med streker, ikke seks like bokser */
 .pluss-fordeler{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 36px;margin:26px 0 30px}
 .pluss-fordeler div{background:none;border:0;border-top:1px solid var(--border);border-radius:0;padding:16px 0 18px;
@@ -805,10 +796,10 @@ p:has(> .btn:only-child) + p.small{margin-top:12px}
 /* ---------- Bevegelse (okt 2026) ---------- */
 /* Alt man trykker på, gir et lite svar under fingeren. `scale` (ikke transform) så det legger seg
    oppå skrå merker og 3D-knapper i stedet for å overstyre dem. */
-:is(.lk-chips button,.kv-valg label,.alkfri-bryter,.lk-rad,.lk-liten,.card,.tile,.starbtn,.tabbar a,.mobilenav a,
+:is(.lk-chips button,.alkfri-bryter,.lk-rad,.lk-liten,.card,.tile,.tabbar a,.mobilenav a,
   .sidenav a,.langlink,.h2-rom,.h2-uke,.h2-start,.h2-jul,.h2-pluss-stubb,.sitlist a){transition:scale 160ms var(--ease-out)}
 .lk-kort{transition:transform 200ms var(--ease-out),scale 160ms var(--ease-out),border-color .15s ease}
-:is(.lk-chips button,.kv-valg label,.alkfri-bryter,.lk-rad,.lk-liten,.tabbar a,.mobilenav a,.sidenav a,.langlink,.starbtn):active{scale:.97}
+:is(.lk-chips button,.alkfri-bryter,.lk-rad,.lk-liten,.tabbar a,.mobilenav a,.sidenav a,.langlink):active{scale:.97}
 /* Store flater krymper mindre – samme følelse, mindre bevegelse */
 :is(.lk-kort,.card,.tile,.h2-rom,.h2-uke,.h2-start,.h2-jul,.h2-pluss-stubb,.sitlist a):active{scale:.985}
 
@@ -818,7 +809,7 @@ html{-webkit-tap-highlight-color:transparent}
 
 /* Kontroller er ikke tekst: et langt trykk skal ikke markere knappeteksten eller åpne lenkemenyen.
    Innhold (replikker, regler, kvitteringer) forblir markerbart. */
-:is(button,.btn,[role=button],.tabbar a,.mobilenav a,.sidenav a,.lk-chips button,.kv-valg label,.alkfri-bryter,.pluss-pille,.tool,.langlink){
+:is(button,.btn,[role=button],.tabbar a,.mobilenav a,.sidenav a,.lk-chips button,.alkfri-bryter,.pluss-pille,.tool,.langlink){
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 
 /* Felt uten egen skriftstørrelse arver nettleserens 13px – under 16px zoomer iPhone inn på siden */
@@ -861,14 +852,6 @@ html[data-laast] .utvikling{overscroll-behavior:contain}
   @starting-style{.rom-tavle:not(.bs-modal) > .rom-tavle-innhold,.del-ark > .del-ark-innhold{transform:scale(.96);opacity:0}}
 }
 
-/* 2. Kveldsplanen: en helt ny plan glir inn punkt for punkt (bare når den lages, ikke ved hvert steg) */
-.kv-ny > li{animation:kvInn 260ms var(--ease-out) both}
-.kv-ny > li:nth-child(2){animation-delay:40ms}.kv-ny > li:nth-child(3){animation-delay:80ms}
-.kv-ny > li:nth-child(4){animation-delay:120ms}.kv-ny > li:nth-child(5){animation-delay:160ms}
-.kv-ny > li:nth-child(6){animation-delay:200ms}.kv-ny > li:nth-child(7){animation-delay:240ms}
-.kv-ny > li:nth-child(n+8){animation-delay:280ms}
-@keyframes kvInn{from{opacity:0;transform:translateY(6px)}}
-
 /* 3. Pluss ble nettopp aktivert: boksen setter seg på plass og den grønne kanten roer seg – én gang */
 .pluss-status.pluss-feiring{animation:plussFeir 420ms var(--ease-out),plussKant 900ms ease-out}
 @keyframes plussFeir{from{transform:scale(.97)}}
@@ -897,7 +880,6 @@ html[data-laast] .utvikling{overscroll-behavior:contain}
 @keyframes rolig-inn{from{opacity:0}}
 @keyframes rolig-ut{to{opacity:0}}
 @media (prefers-reduced-motion:reduce){
-  .kv-ny > li{animation:rolig-inn 200ms ease-out both!important}
   .pluss-status.pluss-feiring{animation:plussKant 900ms ease-out!important}
   .kort-inn{animation:rolig-inn 200ms ease-out both!important}
   .kort-ut{animation:rolig-ut 200ms ease-out forwards!important}

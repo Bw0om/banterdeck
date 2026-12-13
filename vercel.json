@@ -59,6 +59,36 @@
       "permanent": true
     },
     {
+      "source": "/no/finn-lek",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/find-a-game",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/favourites",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/favourites",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
+      "source": "/no/kveld",
+      "destination": "/no/",
+      "permanent": true
+    },
+    {
+      "source": "/plan",
+      "destination": "/en",
+      "permanent": true
+    },
+    {
       "source": "/",
       "has": [
         {

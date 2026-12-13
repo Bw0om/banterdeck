@@ -1037,8 +1037,8 @@ export function startRom(LEKNAVN, LANG) {
   /** Anbefalte leker: de faste først, så de som er sluppet, så det alltid er noe å foreslå. */
   function anbefalteIder(n) {
     var ider = ((tilstand && tilstand.leker) || []).filter(function (l) { return !l.skjult; }).map(function (l) { return l.id; });
-    return (n >= 3 ? ['hvemskrev', 'mest', 'spion', 'quiz', 'nyhetsrunden', 'skal'] : ['mest', 'ring-of-fire', 'skal', 'overunder', 'quiz'])
-      .filter(function (id) { return id === 'mest' ? ider.indexOf('pekeleken') !== -1 : ider.indexOf(id) !== -1; }).slice(0, 3);
+    return (n >= 3 ? ['hvemskrev', 'pekeleken', 'spion', 'quiz', 'nyhetsrunden', 'skal'] : ['pekeleken', 'ring-of-fire', 'skal', 'overunder', 'quiz'])
+      .filter(function (id) { return ider.indexOf(id) !== -1; }).slice(0, 3);
   }
   function sofaLobby() {
     var folk = sofaFolk(), n = folk.length;
@@ -1224,8 +1224,8 @@ export function startRom(LEKNAVN, LANG) {
         var min = forFa(l);
         var infoKn = '<button type="button" class="lek-info" data-g="lek-info" data-lek="' + esc(l.id) + '" aria-label="' + T('Om ', 'About ') + esc(l.navn) + '">i</button>';
         if (min) return '<div class="rom-lek for-fa">' + klistremerke(l.id, 'rom-lek-merke') + '<b>' + esc(l.navn) + infoKn + '</b><p class="small">👥 ' + T('Minst ' + min, 'At least ' + min) + '</p></div>';
-        var lekId = l.id === 'pekeleken' && pkMobil ? 'mest' : l.id;
-        return '<div class="rom-lek">' + klistremerke(l.id, 'rom-lek-merke') + '<b>' + esc(l.navn) + infoKn + '</b>' + (l.id === 'pekeleken' ? pkVariant() : '') +
+        var lekId = l.id;
+        return '<div class="rom-lek">' + klistremerke(l.id, 'rom-lek-merke') + '<b>' + esc(l.navn) + infoKn + '</b>' +
           '<div class="rom-mod">' + (mod.length
             ? mod.slice(0, l.type === 'nyhetsrunden' ? 4 : 99).map(function (m) { return '<button type="button" data-g="start" data-lek="' + lekId + '" data-modus="' + esc(m.v) + '">' + esc(m.t) + '</button>'; }).join('') +
               (l.type !== 'bingo' && l.type !== 'nyhetsrunden' && l.type !== 'quiz' ? '<button type="button" data-g="start" data-lek="' + lekId + '" data-modus="*">' + T('Alle', 'All') + '</button>' : '') +
@@ -1251,7 +1251,7 @@ export function startRom(LEKNAVN, LANG) {
     var leker = (t.leker || []).filter(function (l) { return !l.skjult; });
     function rad(l) {
       var laast = l.pluss && !t.pluss;
-      var lekId = l.id === 'pekeleken' && pkMobil ? 'mest' : l.id;
+      var lekId = l.id;
       var mod = l.type === 'nyhetsrunden' && l.moduser && l.moduser[0] ? l.moduser[0].v : '*';
       // Nyhetsrunden: velg uke først. Ring of Fire: kortreglene kan endres før start. Resten starter med ett trykk.
       var g = laast ? 'start' : l.type === 'nyhetsrunden' ? 'app-uke' : l.id === 'ring-of-fire' ? 'app-rof' : 'start';
@@ -1292,7 +1292,7 @@ export function startRom(LEKNAVN, LANG) {
     var t = tilstand, leker = (t.leker || []).filter(function (l) { return !l.skjult; });
     function en(l) {
       var laast = !!(l.pluss && !t.pluss), min = forFa(l);
-      var lekId = l.id === 'pekeleken' && pkMobil ? 'mest' : l.id;
+      var lekId = l.id;
       var mod = l.type === 'nyhetsrunden' && l.moduser && l.moduser[0] ? l.moduser[0].v : '*';
       var g = laast ? 'start' : l.type === 'nyhetsrunden' ? 'app-uke' : l.id === 'ring-of-fire' ? 'app-rof' : 'start';
       return { id: l.id, navn: l.navn, om: l.om || '', g: g, lek: lekId, modus: mod, laast: laast, pluss: !!l.pluss, min: min || 0,
@@ -1590,13 +1590,6 @@ export function startRom(LEKNAVN, LANG) {
   var apneGrupper = {};
   function erApen(n, standard) { return n in apneGrupper ? apneGrupper[n] : standard; }
   root.addEventListener('toggle', function (e) { var d = e.target; if (d && d.dataset && d.dataset.gruppe) apneGrupper[d.dataset.gruppe] = d.open; }, true);
-  /** Pekeleken har to måter: pek med fingeren i rommet, eller stem i det stille på mobilen (det som før var «Mest sannsynlig»). */
-  var pkMobil = false; try { pkMobil = localStorage.getItem('bd_pk_mobil') === '1'; } catch (e) {}
-  function pkVariant() {
-    return '<div class="pk-variant" role="group" aria-label="' + T('Hvordan peker dere?', 'How do you point?') + '">' +
-      '<button type="button" data-g="pk-variant" data-v="rom" aria-pressed="' + !pkMobil + '">' + T('Pek i rommet', 'Point in the room') + '</button>' +
-      '<button type="button" data-g="pk-variant" data-v="mobil" aria-pressed="' + pkMobil + '">' + T('Stem på mobilen', 'Vote on phones') + '</button></div>';
-  }
   // Kort- og terningspill som krever Pluss: står i «Kort og terninger» med lås, ikke i en egen Pluss-gruppe
   var KORT_PLUSS = ['bussruta', 'pyramiden', 'gris', 'president', 'yatzy'];
   function plussFlis(x) {
@@ -6813,7 +6806,7 @@ export function startRom(LEKNAVN, LANG) {
     kropp.innerHTML = (l.om ? '<p class="info-om">' + esc(l.om) + '</p>' : '') +
       (r.length ? '<p class="rom-etikett">' + T('Slik spiller dere', 'How to play') + '</p><ol class="info-regler">' + r.map(function (x) { return '<li>' + esc(T(x[0], x[1])) + '</li>'; }).join('') + '</ol>' : '') +
       (forFa(l) ? '<p class="small">👥 ' + T('Minst ' + forFa(l) + ' spillere', 'At least ' + forFa(l) + ' players') + '</p>' : '') +
-      (erVert() && !forFa(l) && !(l.pluss && !tilstand.pluss) ? '<div class="dl-knapper"><button type="button" class="btn gold" data-g="start" data-lek="' + esc(l.id === 'pekeleken' && pkMobil ? 'mest' : l.id) + '" data-modus="' + esc(l.type === 'nyhetsrunden' && l.moduser && l.moduser[0] ? l.moduser[0].v : '*') + '">Start ' + esc(l.navn) + '</button></div>' : '');
+      (erVert() && !forFa(l) && !(l.pluss && !tilstand.pluss) ? '<div class="dl-knapper"><button type="button" class="btn gold" data-g="start" data-lek="' + esc(l.id) + '" data-modus="' + esc(l.type === 'nyhetsrunden' && l.moduser && l.moduser[0] ? l.moduser[0].v : '*') + '">Start ' + esc(l.navn) + '</button></div>' : '');
     aapentArk = { el: m, oppdater: function () {} };
   }
   /** Appen, før start: Nyhetsrunden – hvilken uke? Nyeste øverst, spilte uker er merket. */
@@ -7881,7 +7874,6 @@ export function startRom(LEKNAVN, LANG) {
     if (g === 'ee-med') { eeVelgMed = true; return tegn(); }
     if (g === 'lb-gjett' || g === 'lb-stem') { if (b.getAttribute('aria-pressed') === 'true') return; spillLyd('pop'); gjorAlltid({ handling: g, v: b.dataset.paa }); return; }
     if (g === 'lb-neste') { spillLyd('pop'); gjorAlltid({ handling: 'lb-neste', nr: Number(b.dataset.nr) }); return; }
-    if (g === 'pk-variant') { pkMobil = b.dataset.v === 'mobil'; try { localStorage.setItem('bd_pk_mobil', pkMobil ? '1' : '0'); } catch (e) {} spillLyd('pop'); return tegn(); }
     if (g === 'kb-send') { spillLyd('pop'); gjorAlltid({ handling: 'kb-send', fra: b.dataset.fra }); return; }
     if (g === 'kb-protest') { spillLyd('womp'); gjorAlltid({ handling: 'kb-protest' }); return; }
     if (g === 'ns-velg' || g === 'ns-stem') { if (b.getAttribute('aria-pressed') === 'true') return; spillLyd('pop'); gjorAlltid({ handling: g, v: b.dataset.v }); return; }
