@@ -338,7 +338,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
     }
     function sidebar(d) {
       var ut = '';
-      if (d.mester) ut += '<section class="tv-mester"><h3>❓ ' + T('Spørsmålsmester', 'Question master') + '</h3><p><b>' + esc(navn(d.mester.id)) + '</b></p><p class="tv-liten">' + T('Svarer du på et spørsmål fra hen, drikker du.', 'Answer one of their questions and you drink.') + '</p></section>';
+      if (d.mester && !(d.spill && d.spill.rof && d.spill.rof.mester)) ut += '<section class="tv-mester"><h3>❓ ' + T('Spørsmålsmester', 'Question master') + '</h3><p><b>' + esc(navn(d.mester.id)) + '</b></p><p class="tv-liten">' + T('Svarer du på et spørsmål fra hen, drikker du.', 'Answer one of their questions and you drink.') + '</p></section>';
       var k = d.kveld;
       if (k && k.stilling && k.stilling.some(function (x) { return x.p > 0; })) ut += '<section><h3>🏅 ' + T('Kveldspoeng', 'Night points') + '</h3><ol class="tv-liste">' + k.stilling.slice(0, 8).map(function (x) { return '<li><span>' + esc(navn(x.id)) + '</span><b>' + x.p + '</b></li>'; }).join('') + '</ol></section>';
       var sl = (d.spillere || []).slice().sort(function (a, b) { return b.slurker - a.slurker; });

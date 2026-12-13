@@ -2025,9 +2025,11 @@ export function startRom(LEKNAVN, LANG) {
     var halv = rofHalv(s), sp = holder ? holder.sp : 0, hp = holder ? rofSpor(holder.t) : null;
     var visSpor = (min || holder) && !s.ringBrutt;
     var visKort = k && rofSkjult !== s.nr && !holder;   // kortet ligger over ringen til neste trekk begynner (eller du legger det bort)
+    // De som ser på trenger ikke plassen over ringen (sporet ut) før noen holder et kort eller kortet ligger over: da vises bare ringen
+    var ser = !min && !holder && !s.ringBrutt && !visKort;
     return rofTre(s) + rofEtter(s) + rofHalvHtml(s) + rofSkjemaer(s) +
-      '<div class="ring-boks' + (min ? ' aktiv' : '') + (s.ringBrutt ? ' fri' : '') + '" data-nr="' + s.nr + '">' +
-        '<svg class="ring-svg" viewBox="0 0 358 500" role="img" aria-label="' + T('Ringen av kort rundt kongekoppen', 'The ring of cards around the king’s cup') + '">' +
+      '<div class="ring-boks' + (min ? ' aktiv' : '') + (s.ringBrutt ? ' fri' : '') + (ser ? ' ser' : '') + '" data-nr="' + s.nr + '">' +
+        '<svg class="ring-svg" viewBox="' + (ser ? '0 160 358 340' : '0 0 358 500') + '" role="img" aria-label="' + T('Ringen av kort rundt kongekoppen', 'The ring of cards around the king’s cup') + '">' +
           (visSpor ? '<path class="ring-spor-bred" d="' + ROF_D + '" stroke-width="' + Math.min(80, halv * 2) + '" stroke="' + rofFarge(sp) + '"/><path class="ring-spor" d="' + ROF_D + '"/>' : '') +
           (min && !s.ringBrutt ? '<g class="ring-slot"><rect x="153" y="22" width="52" height="34" rx="4"/><text x="179" y="44">' + T('UT HER', 'OUT HERE') + '</text></g>' : '') +
           '<g class="ring-rist"><g class="ring-rotor" transform="rotate(' + rofA + ' ' + ROF_CX + ' ' + ROF_CY + ')">' + kort +
@@ -2041,7 +2043,7 @@ export function startRom(LEKNAVN, LANG) {
           '<button class="btn gold" data-g="rof-lukk" type="button">' + (min ? T('Greit – din tur', 'Got it – your turn') : T('Greit', 'Got it')) + '</button>' +
           (!min && s.turId && !s.ferdig ? '<p class="ring-neste">' + T('Neste: ', 'Next: ') + esc(navn(s.turId)) + '</p>' : '') + '</div>' : '') +
       '</div>' + rofHvem(s, min) +
-      '<p class="ring-hint">' + (vent ? T('Vent til dere er ferdige med kortet.', 'Wait until you’re done with the card.')
+      '<p class="ring-hint">' + (s.ferdig ? (s.ringBrutt ? T('Ringen er tom.', 'The ring is empty.') : T('Ringen er tom – den holdt hele veien!', 'The ring is empty – it held all the way!')) : vent ? T('Vent til dere er ferdige med kortet.', 'Wait until you’re done with the card.')
         : s.ringBrutt ? (min ? '💥 ' + T('Ringen er brutt. Trykk på ringen – den snurrer og velger kortet for deg.', 'The ring is broken. Tap the ring – it spins and picks the card for you.')
           : holder ? esc(navn(holder.hvem)) + T(' snurrer ringen …', ' is spinning the ring …') : '💥 ' + T('Ringen er brutt av ', 'The ring was broken by ') + esc((s.brudd && s.brudd.navn) || '') + T('. Nå snurrer ringen og velger kortet.', '. The ring now spins and picks the card.'))
         : min ? T('Snurr ringen. Hold på det gule kortet og følg sporet ut – stø hånd.', 'Spin the ring. Hold the yellow card and follow the lane out – steady hand.')

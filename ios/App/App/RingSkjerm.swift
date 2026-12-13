@@ -44,11 +44,8 @@ extension RofData {
         return (forste ? 30.0 : 26.0) - 14.0 * (1.0 - igjen / Double(Rof.n))
     }
 
-    /// «Ringen tåler»: sporets bredde som et tall fra 5 (romslig) til 1 (trangt)
-    static func taaler(_ halv: Double) -> Int {
-        let trinn: Double = ((halv - 12.0) / 18.0 * 4.0).rounded()
-        return max(1, Swift.min(5, Int(trinn) + 1))
-    }
+    /// «Ringen tåler»: sporets bredde i prosent av det romsligste, samme tall som nettsiden viser
+    static func taaler(_ halv: Double) -> Int { Int((Swift.min(1.0, halv / 30.0) * 100.0).rounded()) }
 
     /// Skjermen bygd rett fra rommet: `spill` er rommets kortlek med ringen (rom.ts).
     /// `sist` er det nettsiden sendte sist: der står det om verten har valgt «Trekk for …» i Mer-arket.
@@ -99,7 +96,7 @@ extension RofData {
 
         // Tallene øverst
         d["igjenMerke"] = T("KORT IGJEN", "CARDS LEFT"); d["kongerMerke"] = T("KONGER", "KINGS"); d["koppMerke"] = T("KONGEKOPPEN", "KING’S CUP")
-        d["ringTall"] = ringBrutt ? T("BRUTT", "BROKEN") : "\(RofData.taaler(halv)) / 5"
+        d["ringTall"] = ringBrutt ? T("BRUTT", "BROKEN") : "\(RofData.taaler(halv)) %"
         d["ringMerke"] = ringBrutt ? T("RINGEN", "THE RING") : T("RINGEN TÅLER", "RING HOLDS")
 
         // Hvem som trekker, og hva som skjer nå
