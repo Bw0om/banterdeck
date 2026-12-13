@@ -550,7 +550,7 @@ final class VlKommentator: NSObject, AVAudioPlayerDelegate {
     private static let antall: [String: Int] = [
         "start": 8, "fram": 6, "tilbake": 4, "leder": 5, "jevnt": 5, "vinner": 4, "seier": 5, "fyll": 8, "igjen": 3, "ifra": 2, "innspurt": 2,
         "henter": 1, "side": 1, "heia": 8, "tomaal": 4, "nese": 4, "reiser": 2, "frati": 2, "mister": 3, "stille": 3, "comeback": 1, "halv": 2,
-        "inn": 6, "tidlig": 4, "varsel": 4, "rad": 6, "bytte": 6, "likt": 4, "nei": 2, "opplop": 2, "favleder": 2, "favsliter": 2, "favvinner": 2,
+        "tidlig": 4, "varsel": 4, "rad": 6, "bytte": 6, "likt": 4, "nei": 2, "opplop": 2, "favleder": 2, "favsliter": 2, "favvinner": 2,
         "outsider": 2, "skrell": 2, "klar": 2, "startmaal": 2, "tapere": 2, "lang": 2, "rolig": 2, "rop": 2, "kom": 2, "vaakner": 2, "ettkort": 2,
         "stall": 2, "foran": 2,
     ]
@@ -677,7 +677,7 @@ final class VlKommentator: NSObject, AVAudioPlayerDelegate {
 
     private func musikkPaa(_ paa: Bool) {
         if paa {
-            if musikk == nil, let m = spiller("musikk") { m.numberOfLoops = -1; musikk = m }
+            if musikk == nil, let m = spiller("musikk-tell") { m.numberOfLoops = -1; musikk = m }
             guard let m = musikk else { return }
             if !m.isPlaying { m.volume = volum * 0.45; m.play() }
             return
@@ -856,9 +856,6 @@ final class VlKommentator: NSObject, AVAudioPlayerDelegate {
             }
         } else if f == "ferdig", fase == "lop" {
             maal(s["vinner"]?.tekst ?? "", ny, inns: innsats(s))
-        } else if f == "vedd", fase != "vedd" {
-            musikkPaa(false)
-            si(velg(varianter("inn")))
         } else {
             musikkPaa(false)
         }

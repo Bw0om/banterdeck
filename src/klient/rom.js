@@ -3348,7 +3348,7 @@ export function startRom(LEKNAVN, LANG) {
     var F = { '♥': 'hjerter', '♠': 'spar', '♦': 'ruter', '♣': 'klover' }, FARGER = ['♥', '♠', '♦', '♣'];
     var ANT = { start: 8, fram: 6, tilbake: 4, leder: 5, jevnt: 5, vinner: 4, seier: 5, fyll: 8, igjen: 3, ifra: 2, innspurt: 2, henter: 1, side: 1,
       heia: 8, tomaal: 4, nese: 4, reiser: 2, frati: 2, mister: 3, stille: 3, comeback: 1, halv: 2,
-            inn: 6, tidlig: 4, varsel: 4, rad: 6, bytte: 6, likt: 4, nei: 2, opplop: 2, favleder: 2, favsliter: 2, favvinner: 2, outsider: 2, skrell: 2,
+            tidlig: 4, varsel: 4, rad: 6, bytte: 6, likt: 4, nei: 2, opplop: 2, favleder: 2, favsliter: 2, favvinner: 2, outsider: 2, skrell: 2,
             klar: 2, startmaal: 2, tapere: 2, lang: 2, rolig: 2, rop: 2, kom: 2, vaakner: 2, ettkort: 2, stall: 2, foran: 2 };
     var musikk = null, fadeT = null, stemme = null, ko = [], brukt = [], pause = 0, st = null, viktig = null;
     function nytt(r) {
@@ -3397,7 +3397,7 @@ export function startRom(LEKNAVN, LANG) {
     function musikkPaa(paa) {
       if (paa) {
         clearInterval(fadeT); fadeT = null;
-        if (!musikk) { musikk = new Audio('/lyd/veddelop/musikk.mp3'); musikk.loop = true; }
+        if (!musikk) { musikk = new Audio('/lyd/veddelop/musikk-tell.mp3'); musikk.loop = true; }
         try { musikk.volume = volum * 0.45; } catch (e) {}
         if (musikk.paused) { var p = musikk.play(); if (p && p.catch) p.catch(function () {}); }
         return;
@@ -3536,7 +3536,6 @@ export function startRom(LEKNAVN, LANG) {
         if (st.fase !== 'lop') { st.pos = Object.assign({}, s.pos || {}); st.n = s.n; st.snudd = (s.snudd || []).filter(Boolean).length; si(velg(varianter('start'))); }
         else if (s.n !== st.n) { st.n = s.n; kort(s); }
       } else if (f === 'ferdig' && st.fase === 'lop') maal(s.vinner, s.pos || {}, s);
-      else if (f === 'vedd' && st.fase !== 'vedd') { musikkPaa(false); si(velg(varianter('inn'))); }
       else musikkPaa(false);
       st.fase = f;
     }
