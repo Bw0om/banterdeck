@@ -2085,6 +2085,21 @@ globalThis.APP = (() => {
       else if (type === 'pall') { const v = av(ider[0]), t = av(ider[1]); if (v) { gjor(v, 'juble', 60); lenge(v, '🏆', 60); } if (t && t !== v) lenge(t, '😵', 20); folk.filter((f) => f !== v && f !== t && !(FEST.tv && f.meg)).forEach((f) => gjor(f, 'klapp', 4)); }
       else if (type === 'straff') mine.forEach((f) => { gjor(f, 'skaal', 3); const k = [...String(tekst || '🍺').trim()]; si(f, k.length > 22 ? k.slice(0, 21).join('') + '…' : k.join('')); });
       else if (GESTER.some((g) => g[0] === type)) mine.forEach((f) => gjor(f, type)); },
+    /* Leken stiller figurene opp i rommet, likt på alle skjermer (din egen figur også).
+       'rundt': [[den det gjelder, de som går bort til hen …], …] – Pekeleken: du går bort til den du pekte på.
+       'sider': [[venstre gruppe …], [høyre gruppe …]] – Jeg har aldri: rommet deler seg i to. */
+    festStill(type, tekst) { if (!FEST) return; let g = []; try { g = JSON.parse(tekst) || []; } catch (e) {} if (!Array.isArray(g)) return;
+      const c = ROM[naa], av = (id) => folk.find((x) => x.id === 'p:' + id) || (!FEST.tv && id && FEST.megId === String(id) ? meg : null), tatt = new Set();
+      const send = (f, x, y) => { if (!f) return; const kl = (v, n) => Math.max(0, Math.min(n - 1, Math.round(v)));
+        let q = ledigNaer(kl(x, c.nx), kl(y, c.ny));
+        for (let r = 1; tatt.has(nk(q[0], q[1])) && r < 6; r++) q = ledigNaer(kl(x + (r % 2 ? r : -r), c.nx), kl(y + (r % 3 ? -r : r), c.ny));
+        tatt.add(nk(q[0], q[1])); if (rute(f)[0] !== q[0] || rute(f)[1] !== q[1]) gaaTil(f, q); };
+      const RING = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [0, 2], [-2, 0], [0, -2]];
+      if (type === 'rundt') for (const rad of g) { const m = av(rad && rad[0]); if (!m) continue; const [mx, my] = rute(m); tatt.add(nk(mx, my));
+        rad.slice(1).map(av).filter((f) => f && f !== m).forEach((f, i) => { const o = RING[i % RING.length]; send(f, mx + o[0], my + o[1]); }); }
+      else if (type === 'sider') { const SPRE = [[0, 0], [1, 0], [0, -1], [1, -1], [2, 0], [0, -2], [2, -1], [1, -2]];
+        (g[0] || []).map(av).filter(Boolean).forEach((f, i) => { const o = SPRE[i % SPRE.length]; send(f, 1 + o[0], c.ny - 2 + o[1]); });
+        (g[1] || []).map(av).filter(Boolean).forEach((f, i) => { const o = SPRE[i % SPRE.length]; send(f, c.nx - 2 - o[0], 1 - o[1]); }); } },
     /* Ruta du er på vei til (eller står på) – appen sender den til de andre */
     festMaal() { if (!FEST || !meg) return ''; const s = meg.vilSete || meg.sete, t = s ? s.rute : meg.sti.length ? meg.sti[meg.sti.length - 1] : rute(meg); return JSON.stringify([t[0] | 0, t[1] | 0]); },
     /* Festen er over (eller du gikk): hjem til din egen leilighet, alene */

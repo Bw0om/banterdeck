@@ -302,7 +302,7 @@ export function skjermVisning(data: any, versjon: number, sprak: Lang | string =
     spill = { type: s.type, lek: s.lek, navn: s.navn, runde: s.runde || null, frist: s.frist || null, antallLeker: (data.historikk || []).length };
     if (s.type === 'kort' && s.pek) Object.assign(spill, { pek: pekVisning(s, null), pektTavle: pektTavle(data), pekForrige: s.pekForrige || null });
     if (s.type === 'kort') Object.assign(spill, { videre: kortVidere(s, data), kort: s.kort, pos: s.pos, antall: s.rekke.length, konger: s.konger, makkere: s.makkere || [], velgMakker: s.velgMakker || null,
-      aldri: aldriVisning(s, null), ee: eeVisning(s, null), rr: rrVisning(s, null), ns: nsVisning(s, null), kb: kbVisning(s), lb: lbVisning(s, null), fase: s.ferdig ? 'kort-ferdig' : s.aldri ? 'aldri-' + s.aldri.fase : s.ee ? 'ee-' + s.ee.fase : s.rr ? 'rr-' + s.rr.fase : s.ns ? 'ns-' + s.ns.fase : s.kb ? 'kb-' + s.kb.fase : s.lb ? 'lb-' + s.lb.fase + (s.lb.fase === 'gjett' || s.lb.fase === 'avslort' ? s.lb.nr : '') : undefined, ferdig: !!s.ferdig, jaTavle: s.ferdig && s.lek === 'jeg-har-aldri' ? aldriTavle(s, data) : null, pekSlutt: s.ferdig && s.lek === 'pekeleken' ? pektTavle(data) : null,
+      rof: rofVisning(s), aldri: aldriVisning(s, null), ee: eeVisning(s, null), rr: rrVisning(s, null), ns: nsVisning(s, null), kb: kbVisning(s), lb: lbVisning(s, null), fase: s.ferdig ? 'kort-ferdig' : s.aldri ? 'aldri-' + s.aldri.fase : s.ee ? 'ee-' + s.ee.fase : s.rr ? 'rr-' + s.rr.fase : s.ns ? 'ns-' + s.ns.fase : s.kb ? 'kb-' + s.kb.fase : s.lb ? 'lb-' + s.lb.fase + (s.lb.fase === 'gjett' || s.lb.fase === 'avslort' ? s.lb.nr : '') : undefined, ferdig: !!s.ferdig, jaTavle: s.ferdig && s.lek === 'jeg-har-aldri' ? aldriTavle(s, data) : null, pekSlutt: s.ferdig && s.lek === 'pekeleken' ? pektTavle(data) : null,
       turId: s.tur !== null && s.tur !== undefined ? (data.spillere[s.tur % Math.max(1, data.spillere.length)] || {}).id || null : null },
       s.ring ? { ring: true, tatt: s.tatt, nr: s.nr, brudd: s.brudd, ringBrutt: !!s.ringBrutt, bruddPlass: s.bruddPlass == null ? null : s.bruddPlass, igjen: s.rekke.length - s.tatt.length, holder: s.holder || null } : {});
     if (s.type === 'mest') Object.assign(spill, { tot: s.tot || {}, tekst: s.tekst, fase: s.fase, stemt: Object.keys(s.stemmer || {}).length, harStemt: Object.keys(s.stemmer || {}), resultat: s.fase === 'resultat' ? s.resultat : null });
@@ -385,7 +385,7 @@ export function visning(data: any, versjon: number, meg: any, sprak: Lang | stri
     spill = { type: s.type, lek: s.lek, navn: s.navn, modus: modusNavn(s, lang), runde: s.runde, frist: s.frist || null, turStart: s.turNokkel ? s.turStart || null : null };
     if (s.type === 'kort' && s.pek) Object.assign(spill, { pek: pekVisning(s, meg), pektTavle: pektTavle(data), pekForrige: s.pekForrige || null });
     if (s.type === 'kort') Object.assign(spill, { videre: kortVidere(s, data), kort: s.kort, pos: s.pos, antall: s.rekke.length, tur: s.tur, konger: s.konger, makkere: s.makkere || [], velgMakker: s.velgMakker || null,
-      aldri: aldriVisning(s, meg), ee: eeVisning(s, meg), rr: rrVisning(s, meg), ns: nsVisning(s, meg), kb: kbVisning(s), lb: lbVisning(s, meg), svarPaa: !!s.svarPaa, kanSvar: SVAR_LEKER.includes(s.lek), ferdig: !!s.ferdig, jaTavle: s.ferdig && s.lek === 'jeg-har-aldri' ? aldriTavle(s, data) : null, pekSlutt: s.ferdig && s.lek === 'pekeleken' ? pektTavle(data) : null },
+      rof: rofVisning(s), aldri: aldriVisning(s, meg), ee: eeVisning(s, meg), rr: rrVisning(s, meg), ns: nsVisning(s, meg), kb: kbVisning(s), lb: lbVisning(s, meg), svarPaa: !!s.svarPaa, kanSvar: SVAR_LEKER.includes(s.lek), ferdig: !!s.ferdig, jaTavle: s.ferdig && s.lek === 'jeg-har-aldri' ? aldriTavle(s, data) : null, pekSlutt: s.ferdig && s.lek === 'pekeleken' ? pektTavle(data) : null },
       s.ring ? { ring: true, tatt: s.tatt, nr: s.nr, brudd: s.brudd, ringBrutt: !!s.ringBrutt, bruddPlass: s.bruddPlass == null ? null : s.bruddPlass, sist: s.sist, turId: (data.spillere[s.tur % Math.max(1, data.spillere.length)] || {}).id || null, igjen: s.rekke.length - s.tatt.length, holder: s.holder || null } : {});
     if (s.type === 'mest') Object.assign(spill, {
       tekst: s.tekst, fase: s.fase,
@@ -471,12 +471,11 @@ function enVisning(s: any, data: any, lang: string) {
   }
   return ut;
 }
-/* ---------- Pekeleken: 3 · 2 · 1 · PEK! og fingertelling ----------
-   Den som leser går på rundgang. Nedtellingen har et felles starttidspunkt, så alle telefoner og TV-en
-   viser «PEK!» samtidig. Etterpå trykker hver person inn hvor mange som pekte på dem. Flest fingre drikker
-   like mange slurker (dobbelt på vrien «Dobbel»). Hvert femte kort eller så får en vri. */
-const PEK_TELL = 2400;   // 3, 2, 1 à 800 ms – så PEK!
-const PEK_VRIER = ['lukk', 'flertall', 'forsvar', 'selv', 'dobbel'];
+/* ---------- Pekeleken: alle peker i hemmelighet på telefonen ----------
+   Den som leser går på rundgang. Hver spiller trykker på den kortet passer på, og ingen ser noe før siste
+   finger er inne. Da vises alle fingrene samtidig: hvem som pekte på hvem, og hvor mange hver fikk. Flest
+   fingre drikker like mange slurker (dobbelt på vrien «Dobbel»). Hvert femte kort eller så får en vri. */
+const PEK_VRIER = ['flertall', 'forsvar', 'selv', 'dobbel'];
 /** Duo-kort i Pekeleken: «Hvem hadde …» – alle peker med begge hender, på to forskjellige. De to med flest fingre er duoen. */
 const PEK_DUO_SJANSE = 8;
 function pekDuoKort(s: any) {
@@ -500,17 +499,34 @@ function nyPekRunde(s: any, data: any) {
   // Duo-kort: sjeldent og tilfeldig (ingen fast rytme), aldri to på rad og aldri samme kort som en vri
   if (data.spillere.length >= 3 && s.pekSidenDuo >= 3 && !(forrige && forrige.duo) && tilfeldig(100) < PEK_DUO_SJANSE) {
     s.rekke[s.pos] = pekDuoKort(s); s.kort = visKort(s, data); s.pekTekst = s.kort && s.kort.t; s.pekSidenDuo = 0;
-    s.pek = { fase: 'klar', leser: data.spillere[s.pekLeser]?.id || null, vri: null, duo: true, start: null, fingre: {}, selv: [], resultat: null };
+    s.pek = { fase: 'peker', leser: data.spillere[s.pekLeser]?.id || null, vri: null, duo: true, start: null, valg: {}, fingre: {}, selv: [], resultat: null };
     return;
   }
   let vri: string | null = null;
   if (data.spillere.length >= 3 && s.pekSidenVri >= 4 && (s.pekSidenVri >= 7 || Math.random() < 0.4) && !(forrige && forrige.vri)) {
     vri = PEK_VRIER[tilfeldig(PEK_VRIER.length)]; s.pekSidenVri = 0;
   }
-  s.pek = { fase: 'klar', leser: data.spillere[s.pekLeser]?.id || null, vri, start: null, fingre: {}, selv: [], resultat: null };
+  s.pek = { fase: 'peker', leser: data.spillere[s.pekLeser]?.id || null, vri, start: null, valg: {}, fingre: {}, selv: [], resultat: null };
 }
+/** Alle har pekt på telefonen: fingrene telles av seg selv, og alle ser hvem som pekte på hvem. */
 function avgjorPek(data: any) {
   const s = data.spill, pk = s.pek; if (!pk || pk.fase === 'ferdig' || pk.fase === 'forsvar') return;
+  const valg: Record<string, string[]> = pk.valg || {};
+  pk.fingre = {}; data.spillere.forEach((p: any) => { pk.fingre[p.id] = 0; });
+  Object.keys(valg).forEach((fra) => valg[fra].forEach((id) => { if (pk.fingre[id] != null) pk.fingre[id]++; }));
+  // Vrien «Pek på deg selv»: de som tør, får en slurk å dele ut
+  if (pk.vri === 'selv') { pk.selv = Object.keys(valg).filter((id) => valg[id].includes(id)); pk.selv.forEach((id: string) => giUtdeling(data, id, 1)); }
+  tellPek(data);
+  const r = pk.resultat; if (!r) return;
+  r.hvem = valg;
+  // Vrien «Pek der flertallet peker»: de som bommet på flertallet, drikker én
+  if (pk.vri === 'flertall' && (r.topp || []).length) {
+    r.bom = Object.keys(valg).filter((id) => !valg[id].some((x) => r.topp.includes(x)));
+    r.bom.forEach((id: string) => giSlurker(data, id, 1));
+  }
+}
+function tellPek(data: any) {
+  const s = data.spill, pk = s.pek;
   const f = pk.fingre || {}, ider = Object.keys(f);
   const maks = ider.reduce((m: number, id: string) => Math.max(m, f[id] || 0), 0);
   const topp = maks > 0 ? ider.filter((id) => f[id] === maks) : [];
@@ -535,8 +551,9 @@ function avgjorPek(data: any) {
 }
 function pekVisning(s: any, meg: any) {
   const pk = s.pek;
-  return { fase: pk.fase, leser: pk.leser, vri: pk.vri, duo: !!pk.duo, start: pk.start || null, tell: PEK_TELL, harTalt: Object.keys(pk.fingre || {}),
-    mine: meg && pk.fingre ? pk.fingre[meg.id] ?? null : null, selv: pk.selv || [], forsvarFra: pk.forsvarFra || null,
+  const ferdig = pk.fase === 'ferdig' || pk.fase === 'forsvar';
+  return { fase: pk.fase, leser: pk.leser, vri: pk.vri, duo: !!pk.duo, harPekt: Object.keys(pk.valg || {}),
+    mittValg: meg && pk.valg ? pk.valg[meg.id] || null : null, mine: ferdig && meg && pk.fingre ? pk.fingre[meg.id] ?? null : null, selv: pk.selv || [], forsvarFra: pk.forsvarFra || null,
     resultat: pk.fase === 'ferdig' || pk.fase === 'forsvar' ? pk.resultat : null };
 }
 /** Hvem som har blitt pekt mest på i kveld. */
@@ -730,7 +747,7 @@ function kbSmell(data: any) {
 }
 function kbVisning(s: any) {
   const b = s.kb; if (!b) return null;
-  return { fase: b.fase, holder: b.holder, svar: b.svar, start: b.start, smell: b.smell, protest: b.protest, resultat: b.resultat };
+  return { fase: b.fase, holder: b.holder, svar: b.svar, start: b.start, smell: b.smell, protest: b.protest, resultat: b.resultat, ord: b.ord || null, sort: b.sort || null };
 }
 /* ---------- Låtbekjennelsen: hvem valgte låta? ----------
    Alle skriver inn én låt til kategorien i hemmelighet. Så kommer låtene én og én i tilfeldig rekkefølge;
@@ -794,7 +811,7 @@ function lbVisning(s: any, meg: any) {
 function nyAldriRunde(s: any) {
   if (!s.svarPaa || !s.kort || s.kort.h) { s.aldri = null; s.frist = null; return; }
   s.aldri = { fase: 'svar', svar: {}, har: [] };
-  settFrist(s, FRIST.aldri);
+  s.frist = null;   // ingen klokke: kortet snus når alle har svart (verten kan gå videre)
 }
 function avgjorAldri(data: any) {
   const s = data.spill, a = s && s.aldri; if (!a || a.fase !== 'svar') return;
@@ -940,11 +957,60 @@ function rofKortregler(en: boolean) {
 }
 const ROF_BRUDD = 5;   // slurker når ringen ryker («drikk opp»)
 const KONGE_NR: [string, string][] = [['Første', 'First'], ['Andre', 'Second'], ['Tredje', 'Third'], ['Fjerde', 'Fourth']];
+/* ---------- Ring of Fire i rommet: telefonen gjør det hendene gjorde rundt bordet ----------
+   A  Fossefall: alle holder inne en knapp mens de drikker. Slipper du før den foran deg, blir det to ekstra.
+   4/6 Halve rommet: appen trekker halvparten tilfeldig, de drikker én.
+   5  Tommel: den som trakk, får en tommel til senere. Når den brukes, går alarmen – sistemann som trykker, drikker.
+   7  Himmel: samme alarm med en gang.
+   9/10 Rim og kategori: bomba fra Kategorier går fra telefon til telefon.
+   J  Regel: skrives inn og ligger synlig for alle, med «Brudd!». Q Spørsmålsmester: trykker på den som svarte. */
+const ROF_REGLER_MAKS = 4, ROF_FOSS_STRAFF = 2;
+const ROF_ROM: Record<string, [L, L]> = {
+  A: [L('Fossefall', 'Waterfall'), L('Alle holder inne knappen og drikker. Slipp først når den foran deg har sluppet.', 'Everyone holds the button and drinks. Let go only when the one before you has.')],
+  '4': [L('Halve rommet', 'Half the room'), L('Appen trekker halve rommet. Lyser du opp, drikker du.', 'The app picks half the room. If you light up, you drink.')],
+  '5': [L('Tommel', 'Thumb'), L('Du får tommelen. Bruk den når du vil – sistemann som trykker etter deg, drikker.', 'You get the thumb. Use it whenever – the last one to tap after you drinks.')],
+  '6': [L('Halve rommet', 'Half the room'), L('Appen trekker halve rommet. Lyser du opp, drikker du.', 'The app picks half the room. If you light up, you drink.')],
+  '7': [L('Himmel', 'Heaven'), L('Alle trykker! Sistemann drikker.', 'Everybody tap! Last one drinks.')],
+  '9': [L('Rim', 'Rhyme'), L('Si et ord og start bomba. Alle rimer etter tur – den som har bomba når det smeller, drikker.', 'Say a word and start the bomb. Everyone rhymes in turn – whoever holds the bomb when it blows drinks.')],
+  '10': [L('Kategori', 'Category'), L('Velg en kategori og start bomba. Si én hver – den som har bomba når det smeller, drikker.', 'Pick a category and start the bomb. One each – whoever holds the bomb when it blows drinks.')],
+  J: [L('Regel', 'Rule'), L('Skriv en regel. Den gjelder resten av ringen – bryter du den, drikker du.', 'Write a rule. It lasts for the rest of the ring – break it and you drink.')],
+  Q: [L('Spørsmålsmester', 'Question master'), L('Svarer noen på spørsmålene dine, trykker du på dem – og de drikker.', 'If anyone answers your questions, tap them – and they drink.')],
+};
+function rofNy() { return { regler: [] as any[], mester: null, tommel: null, skriv: null, bombe: null, halv: null, akt: null as any, rid: 0 }; }
+/** Noe pågår som må bli ferdig før neste kort trekkes (verten kan alltid trekke videre). */
+function rofOpptatt(s: any) { const a = s.rof && s.rof.akt; return !!(a && a.fase !== 'ferdig') || !!(s.kb && s.kb.fase === 'gaar'); }
+function rofEtterTrekk(data: any, s: any, v: string, hvem: string | null) {
+  const r = s.rof || (s.rof = rofNy()), ider: string[] = data.spillere.map((p: any) => p.id), n = ider.length;
+  r.skriv = null; r.bombe = null; r.halv = null; r.akt = null; s.kb = null;
+  if (!hvem || n < 2) return;
+  if (v === 'A') { const i = Math.max(0, ider.indexOf(hvem)); r.akt = { type: 'foss', fase: 'klar', fra: hvem, rekke: ider.slice(i).concat(ider.slice(0, i)), inne: [], slapp: [], straff: [] }; }
+  if (v === '4' || v === '6') { const ut = stokk(ider).slice(0, Math.ceil(n / 2)); ut.forEach((id) => giSlurker(data, id, 1)); r.halv = { ider: ut }; }
+  if (v === '5') r.tommel = hvem;
+  if (v === '7') r.akt = { type: 'alarm', sort: 'himmel', fase: 'gaar', fra: hvem, trykt: [], taper: [] };
+  if (v === '9' || v === '10') r.bombe = { hvem, sort: v === '9' ? 'rim' : 'kategori' };
+  if (v === 'J') r.skriv = hvem;
+  if (v === 'Q') r.mester = hvem;
+}
+/** Alarmen (tommel/himmel) er over når bare én står igjen – eller når verten avslutter, da drikker alle som ikke trykket. */
+function rofAlarmSjekk(data: any, a: any, tving = false) {
+  if (!a || a.type !== 'alarm' || a.fase !== 'gaar') return;
+  const igjen: string[] = data.spillere.map((p: any) => p.id).filter((id: string) => !a.trykt.includes(id));
+  if (igjen.length > 1 && !tving) return;
+  a.taper = igjen; a.fase = 'ferdig'; igjen.forEach((id) => giSlurker(data, id, 1));
+  if (igjen.length) melde(data, `${a.sort === 'tommel' ? '👍' : '☝️'} ${igjen.map((id) => navnPaa(data, id)).join(' og ')} var sist – én slurk`, `${a.sort === 'tommel' ? '👍' : '☝️'} ${igjen.map((id) => navnPaa(data, id)).join(' and ')} was last – one sip`);
+}
+function rofFossSjekk(a: any) { if (a.fase === 'gaar' && a.inne.every((id: string) => a.slapp.includes(id))) a.fase = 'ferdig'; }
+function rofVisning(s: any) {
+  if (s.lek !== 'ring-of-fire') return null;
+  const r = s.rof || rofNy();
+  return { regler: r.regler, mester: r.mester, tommel: r.tommel, skriv: r.skriv, bombe: r.bombe, halv: r.halv, akt: r.akt, opptatt: rofOpptatt(s) };
+}
 function visKort(s: any, data: any) {
   const k = s.rekke[s.pos];
   if (s.lek !== 'ring-of-fire') return { t: k.t, k: k.k, h: k.h || undefined, ns: k.ns || undefined, id: k.smak || k.h || k.nsPlass ? null : kortId(k) };
   const info = D['ring-of-fire'].kort[k.v], infoEn = (DE['ring-of-fire'] && DE['ring-of-fire'].kort && DE['ring-of-fire'].kort[k.v]) || info;
   let regel: any = L(info[0], infoEn[0]), tekst: any = L(info[1], infoEn[1]);
+  if (ROF_ROM[k.v]) { regel = ROF_ROM[k.v][0]; tekst = ROF_ROM[k.v][1]; }
   // Verten kan ha byttet regelen på kortet (standard, et alternativ eller sin egen tekst)
   const egen = data.rofRegler && data.rofRegler[k.v];
   if (egen && k.v !== 'K') { regel = egen[0]; tekst = egen[1]; }
@@ -1597,6 +1663,77 @@ function handlingInne(data: any, meg: any, h: any) {
       s.velgMakker = null;
       return { ok: true };
     }
+    case 'rof-foss': {   // fossefall: knappen holdes inne (ned) eller slippes
+      const a = s && s.type === 'kort' && s.rof && s.rof.akt;
+      if (!a || a.type !== 'foss') return { ok: true };
+      const ned = h.ned === true;
+      if (a.fase === 'klar') {
+        a.inne = a.inne.filter((id: string) => id !== meg.id); if (ned) a.inne.push(meg.id);
+        if (data.spillere.every((p: any) => a.inne.includes(p.id))) a.fase = 'gaar';
+      } else if (a.fase === 'gaar' && !ned && a.inne.includes(meg.id) && !a.slapp.includes(meg.id)) {
+        const med = a.rekke.filter((id: string) => a.inne.includes(id)), i = med.indexOf(meg.id);
+        if (i > 0 && !a.slapp.includes(med[i - 1])) { a.straff.push(meg.id); giSlurker(data, meg.id, ROF_FOSS_STRAFF); melde(data, `🌊 ${navnPaa(data, meg.id)} slapp for tidlig – ${ROF_FOSS_STRAFF} ekstra slurker`, `🌊 ${navnPaa(data, meg.id)} let go too early – ${ROF_FOSS_STRAFF} extra sips`); }
+        a.slapp.push(meg.id); rofFossSjekk(a);
+      }
+      return { ok: true };
+    }
+    case 'rof-foss-start': {   // den som trakk (eller verten) starter selv om ikke alle holder: de som ikke er med, står over
+      const a = s && s.type === 'kort' && s.rof && s.rof.akt;
+      if (!a || a.type !== 'foss' || a.fase !== 'klar' || (meg.id !== a.fra && !erVert)) return { ok: true };
+      if (!a.inne.length) return feilL('tom', 'Noen må holde inne knappen først.', 'Someone has to hold the button first.');
+      a.fase = 'gaar'; return { ok: true };
+    }
+    case 'rof-akt-ferdig': {   // verten eller den som startet, avslutter fossefallet eller alarmen
+      const a = s && s.type === 'kort' && s.rof && s.rof.akt;
+      if (!a || a.fase === 'ferdig' || (meg.id !== a.fra && !erVert)) return { ok: true };
+      if (a.type === 'alarm') rofAlarmSjekk(data, a, true); else a.fase = 'ferdig';
+      return { ok: true };
+    }
+    case 'rof-tommel': {   // den som har tommelen, legger den ned: alarmen går på alle telefoner
+      const r = s && s.type === 'kort' && s.rof;
+      if (!r || r.tommel !== meg.id || s.ferdig || rofOpptatt(s) || data.spillere.length < 2) return { ok: true };
+      r.tommel = null; r.akt = { type: 'alarm', sort: 'tommel', fase: 'gaar', fra: meg.id, trykt: [meg.id], taper: [] };
+      rofAlarmSjekk(data, r.akt);
+      return { ok: true };
+    }
+    case 'rof-trykk': {   // alarmen: trykk før de andre
+      const a = s && s.type === 'kort' && s.rof && s.rof.akt;
+      if (!a || a.type !== 'alarm' || a.fase !== 'gaar' || a.trykt.includes(meg.id)) return { ok: true };
+      a.trykt.push(meg.id); rofAlarmSjekk(data, a);
+      return { ok: true };
+    }
+    case 'rof-ny-regel': {   // knekten: den som trakk, skriver regelen
+      const r = s && s.type === 'kort' && s.rof;
+      if (!r || !r.skriv || (meg.id !== r.skriv && !erVert)) return { ok: true };
+      const t = rens(h.t, 60); if (!t) return feilL('tom', 'Skriv en regel først.', 'Write a rule first.');
+      r.regler.push({ id: ++r.rid, t, fra: r.skriv }); r.regler = r.regler.slice(-ROF_REGLER_MAKS);
+      melde(data, `📜 Ny regel fra ${navnPaa(data, r.skriv)}: ${t}`, `📜 New rule from ${navnPaa(data, r.skriv)}: ${t}`);
+      r.skriv = null; return { ok: true };
+    }
+    case 'rof-brudd': {   // «Brudd!»: hvem som helst melder at noen brøt en regel – synderen drikker én
+      const r = s && s.type === 'kort' && s.rof;
+      const regel = r && r.regler.find((x: any) => x.id === Number(h.regel)), hvem = String(h.hvem || '');
+      if (!regel || !data.spillere.some((p: any) => p.id === hvem)) return { ok: true };
+      if (r.sistBrudd && r.sistBrudd.hvem === hvem && r.sistBrudd.regel === regel.id && Date.now() - r.sistBrudd.tid < 4000) return { ok: true };
+      r.sistBrudd = { hvem, regel: regel.id, tid: Date.now() };
+      giSlurker(data, hvem, 1);
+      melde(data, `📜 ${navnPaa(data, hvem)} brøt regelen «${regel.t}» – én slurk`, `📜 ${navnPaa(data, hvem)} broke the rule “${regel.t}” – one sip`);
+      return { ok: true };
+    }
+    case 'rof-svarte': {   // spørsmålsmesteren trykker på den som svarte
+      const r = s && s.type === 'kort' && s.rof, hvem = String(h.hvem || '');
+      if (!r || r.mester !== meg.id || hvem === meg.id || !data.spillere.some((p: any) => p.id === hvem)) return { ok: true };
+      giSlurker(data, hvem, 1);
+      melde(data, `❓ ${navnPaa(data, hvem)} svarte spørsmålsmesteren – én slurk`, `❓ ${navnPaa(data, hvem)} answered the question master – one sip`);
+      return { ok: true };
+    }
+    case 'rof-bombe': {   // rim eller kategori: den som trakk, starter bomba (ordet eller kategorien er valgfri tekst)
+      const r = s && s.type === 'kort' && s.rof;
+      if (!r || !r.bombe || (meg.id !== r.bombe.hvem && !erVert) || data.spillere.length < 2) return { ok: true };
+      const naa = Date.now();
+      s.kb = { fase: 'gaar', holder: r.bombe.hvem, svar: 0, start: naa, smell: naa + (KB_LES + KB_MIN + tilfeldig(KB_SPENN + 1)) * 1000, sist: 0, protest: [], resultat: null, ord: rens(h.t, 30) || null, sort: r.bombe.sort };
+      r.bombe = null; return { ok: true };
+    }
     case 'rof-holder': {
       // Den som trekker forteller hvor langt kortet er kommet (t 0–1) og hvor stram ringen er (sp 0–1), så de andre kan se på
       if (!s || s.type !== 'kort' || !s.ring) return { feil: 'feil-spill' };
@@ -1614,6 +1751,7 @@ function handlingInne(data: any, meg: any, h: any) {
       // (Samme kort to ganger avvises under – så et dobbelt trykk eller en telefon som henger litt etter gjør ingen skade)
       const tur = data.spillere[s.tur % Math.max(1, data.spillere.length)];
       if (tur && tur.id !== meg.id && !erVert) return feilL('ikke-tur', 'Det er ikke din tur å trekke.', "It's not your turn to draw.");
+      if (rofOpptatt(s) && !erVert) return feilL('opptatt', 'Vent til dere er ferdige med kortet.', 'Wait until the card is done.');
       const plass = Math.round(Number(h.plass));
       if (!(plass >= 0 && plass < s.rekke.length) || s.tatt.includes(plass)) return { ok: true };
       const hvem = tur ? tur.id : meg.id;
@@ -1633,6 +1771,7 @@ function handlingInne(data: any, meg: any, h: any) {
       if (v === '3') giSlurker(data, hvem, 1);
       if (v === '2') giUtdeling(data, hvem, 1);
       s.velgMakker = v === '8' && data.spillere.length >= 2 ? hvem : null;   // 8: den som trakk, velger makker
+      rofEtterTrekk(data, s, v, hvem);
       if (h.brutt === true && s.brudd && s.brudd.nr === s.nr) { data.rekord = data.rekord || {}; const r = data.rekord.brudd || (data.rekord.brudd = {}); r[hvem] = (r[hvem] || 0) + 1; }
       s.tur = (s.tur + 1) % Math.max(1, data.spillere.length);
       // Tomt for kort: leken er ferdig – verten velger ny ring eller noe annet
@@ -1653,6 +1792,7 @@ function handlingInne(data: any, meg: any, h: any) {
       if (s.rr && s.rr.fase === 'svar' && !erVert) return { ok: true };       // Rygg mot rygg: det samme
       if (s.ns && s.ns.fase !== 'avslort' && !erVert) return { ok: true };    // Nødt eller sannhet: det samme
       if (s.kb && s.kb.fase === 'gaar' && !erVert) return { ok: true };       // Kategorier: bomba går – bare verten kan hoppe over
+      if (s.lek === 'ring-of-fire' && rofOpptatt(s) && !erVert) return { ok: true };   // Ring of Fire: fossefall eller alarm pågår
       if (s.lb && s.lb.fase !== 'ferdig' && !erVert) return { ok: true };     // Låtbekjennelsen: det samme
       if (s.ferdig) return { ok: true };
       s.pos++;
@@ -1680,6 +1820,7 @@ function handlingInne(data: any, meg: any, h: any) {
         if (hvem && v === '2') giUtdeling(data, hvem, 1);
         s.velgMakker = hvem && v === '8' && data.spillere.length >= 2 ? hvem : null;
       }
+      if (s.lek === 'ring-of-fire') rofEtterTrekk(data, s, s.rekke[s.pos].v, s.tur !== null && data.spillere[s.tur] ? data.spillere[s.tur].id : meg.id);
       if (s.lek === 'pekeleken') { if (s.pek && s.pek.resultat) s.pekForrige = { tekst: s.pekTekst || '', resultat: s.pek.resultat }; s.pekTekst = s.kort && s.kort.t; nyPekRunde(s, data); }
       nyAldriRunde(s);
       nyEeRunde(s);
@@ -1803,28 +1944,20 @@ function handlingInne(data: any, meg: any, h: any) {
       else { r.drakk = true; giSlurker(data, r.alene, 2); }
       e.fase = 'avslort'; return { ok: true };
     }
-    case 'pek-start': {
-      if (!s || s.type !== 'kort' || !s.pek || s.pek.fase !== 'klar') return { ok: true };
-      s.pek.fase = 'teller'; s.pek.start = Date.now() + 500;
+    case 'pek-paa': {   // du peker i hemmelighet: én (to på duo-kort). Kan byttes til siste finger er inne.
+      const pk = s && s.type === 'kort' && s.pek;
+      if (!pk || pk.fase !== 'peker') return { ok: true };
+      const ider: string[] = Array.from(new Set((Array.isArray(h.ider) ? h.ider : [h.id]).map((x: any) => String(x || ''))));
+      const trengs = pk.duo ? 2 : 1;
+      if (ider.length !== trengs || !ider.every((id) => data.spillere.some((p: any) => p.id === id))) return { feil: 'ugyldig' };
+      if (ider.includes(meg.id) && pk.vri !== 'selv') return feilL('ugyldig', 'Du kan ikke peke på deg selv.', 'You can’t point at yourself.');
+      pk.valg[meg.id] = ider;
+      if (data.spillere.every((p: any) => pk.valg[p.id])) avgjorPek(data);
       return { ok: true };
     }
-    case 'pek-fingre': {
+    case 'pek-tell-ferdig': {   // leseren eller verten går videre selv om noen ikke har pekt
       const pk = s && s.type === 'kort' && s.pek;
-      if (!pk || pk.fase !== 'teller' || Date.now() < pk.start + PEK_TELL - 300) return { ok: true };
-      const n = Math.max(0, Math.min(20, Math.round(Number(h.n) || 0)));
-      pk.fingre[meg.id] = n;
-      if (data.spillere.every((p: any) => pk.fingre[p.id] != null)) avgjorPek(data);
-      return { ok: true };
-    }
-    case 'pek-selv': {
-      const pk = s && s.type === 'kort' && s.pek;
-      if (!pk || pk.vri !== 'selv' || pk.fase !== 'teller' || pk.selv.includes(meg.id)) return { ok: true };
-      pk.selv.push(meg.id); giUtdeling(data, meg.id, 1);
-      return { ok: true };
-    }
-    case 'pek-tell-ferdig': {   // leseren eller verten går videre selv om noen ikke har trykket
-      const pk = s && s.type === 'kort' && s.pek;
-      if (!pk || pk.fase !== 'teller') return { ok: true };
+      if (!pk || pk.fase !== 'peker') return { ok: true };
       if (meg.id !== pk.leser && !erVert) return { feil: 'ikke-din-tur' };
       avgjorPek(data); return { ok: true };
     }
@@ -1857,7 +1990,7 @@ function handlingInne(data: any, meg: any, h: any) {
       if (!erVert) return feilL('bare-vert', 'Verten bestemmer hva som skjer nå.', 'The host decides what happens next.');
       if (s.lek === 'ring-of-fire') {   // ny ring (eller ny kortstokk uten ring): alle 52 kortene ut igjen
         const rekke = kortstokkFor(s.lek, s.modus);
-        Object.assign(s, { rekke, pos: 0, ferdig: false, konger: 0, velgMakker: null });
+        Object.assign(s, { rekke, pos: 0, ferdig: false, konger: 0, velgMakker: null, rof: rofNy(), kb: null });
         if (s.ring) Object.assign(s, { tatt: [], brudd: null, ringBrutt: false, bruddPlass: null, kort: null, sist: null, holder: null });
         else { if (rekke[0].v === 'K') s.konger = 1; s.kort = visKort(s, data); }
         melde(data, s.ring ? '🔥 Ny ring!' : 'Ny kortstokk!', s.ring ? '🔥 A new ring!' : 'A new deck!');
