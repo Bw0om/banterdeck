@@ -835,8 +835,10 @@ final class RomStyring {
         let lydTekst: String = Lyd.paa ? T("Slå av lyden", "Turn sound off") : T("Slå på lyden", "Turn sound on")
         a.addAction(UIAlertAction(title: lydTekst, style: .default) { _ in Lyd.paa.toggle() })
         let iLek: Bool = t.spill != nil && t.spill != .null
-        // I festen har Inviter egen knapp øverst – her trengs den bare under en lek
-        if iLek { a.addAction(UIAlertAction(title: T("Inviter", "Invite"), style: .default) { [weak self] _ in self?.inviter() }) }
+        // Inviter ligger her: i festen åpner den avgangstavla med koden og TV-en, under en lek deler den lenka
+        a.addAction(UIAlertAction(title: T("Inviter", "Invite"), style: .default) { [weak self] _ in
+            if iLek { self?.inviter() } else { self?.lobby.visInviter = true }
+        })
         let regler: [String: Any] = reglerData(t)
         if !regler.isEmpty {
             a.addAction(UIAlertAction(title: T("Slik spiller dere", "How to play"), style: .default) { _ in
@@ -1015,14 +1017,10 @@ struct RomLobbySkjerm: View {
                     })
                 }
                 .buttonStyle(.plain).accessibilityIdentifier("si-noe")
-                Button(action: { Haptikk.valg(); m.visInviter = true }) {
-                    Image(systemName: "square.and.arrow.up").font(.system(size: 19, weight: .bold)).frame(width: 44, height: 48)
-                }
-                .buttonStyle(.plain).accessibilityLabel(m.T("Inviter", "Invite")).accessibilityIdentifier("inviter")
                 Button(action: { RomStyring.delt.trykk("mer-ark") }) {
-                    Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).frame(width: 40, height: 48)
+                    Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).frame(width: 44, height: 48)
                 }
-                .buttonStyle(.plain).accessibilityLabel(m.T("Mer", "More"))
+                .buttonStyle(.plain).accessibilityLabel(m.T("Mer", "More")).accessibilityIdentifier("mer")
             }
         }
         .foregroundColor(Tema.morkBlekk)
