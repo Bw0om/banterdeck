@@ -826,6 +826,29 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
       .bind(naa().slice(0, 10), String(a.p_hva), String(a.p_ref).slice(0, 40), n).run();
     return null;
   },
+  // ---------- innsendt fra gjestene: forslag og «Noe galt?» ----------
+  async innsendt_ny(db, a) {
+    const type = String(a.p_type || '');
+    if (!['kort', 'lek', 'feil'].includes(type)) return null;
+    const data = JSON.stringify(a.p_data || {});
+    if (data.length > 16000) return null;
+    await db.prepare('INSERT INTO innsendt (type, data, laget) VALUES (?, ?, ?)').bind(type, data, naa()).run();
+    return true;
+  },
+  async innsendt_liste(db) {
+    return (await db.prepare('SELECT id, type, data, status, laget FROM innsendt ORDER BY id DESC LIMIT 500').all<any>()).results.map((r) => ({ ...r, data: json(r.data, {}) }));
+  },
+  /** Ny status, eller ny tekst på et kortforslag. Svaret er raden slik den er etterpå. */
+  async innsendt_sett(db, a) {
+    const id = Number(a.p_id), r = await db.prepare('SELECT id, type, data, status, laget FROM innsendt WHERE id = ?').bind(id).first<any>();
+    if (!r) return null;
+    const data = json(r.data, {} as any);
+    let status = r.status;
+    if (['ny', 'tatt', 'avvist'].includes(String(a.p_status))) status = String(a.p_status);
+    if (typeof a.p_tekst === 'string' && r.type === 'kort') data.tekst = a.p_tekst.slice(0, 300);
+    await db.prepare('UPDATE innsendt SET status = ?, data = ? WHERE id = ?').bind(status, JSON.stringify(data), id).run();
+    return { ...r, status, data };
+  },
   /** Ett kort er vist i en kortlek, og kanskje hoppet over. Teksten er uten navn (lib/rom.ts kortUtenNavn). */
   async logg_kort(db, a) {
     const lek = String(a.p_lek || '').slice(0, 40), tekst = String(a.p_tekst || '').trim().slice(0, 200);
