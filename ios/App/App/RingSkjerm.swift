@@ -47,7 +47,7 @@ extension RofData {
     /// «Ringen tåler»: sporets bredde som et tall fra 5 (romslig) til 1 (trangt)
     static func taaler(_ halv: Double) -> Int {
         let trinn: Double = ((halv - 12.0) / 18.0 * 4.0).rounded()
-        return max(1, min(5, Int(trinn) + 1))
+        return max(1, Swift.min(5, Int(trinn) + 1))
     }
 
     /// Skjermen bygd rett fra rommet: `spill` er rommets kortlek med ringen (rom.ts).
@@ -378,7 +378,7 @@ final class RofModell {
         sp = max(0, sp + over * 0.14 - 0.012)
         draT = max(draT, t)
         let sx = Rof.punkt(draT)
-        holdt = sx; vri = max(-18, min(18, (p.x - sx.x) * 0.8))
+        holdt = sx; vri = max(-18, Swift.min(18, (p.x - sx.x) * 0.8))
         skjelv = sp > 0.6
         if over > 0 { tikk.selectionChanged(); if naa - sistKnirk > 0.24 { sistKnirk = naa; lyd("knirk") } }
         if sp >= 1 { trekk(brutt: true); return }
@@ -432,7 +432,7 @@ final class RofModell {
     /// Ett steg av snurringen – usant når den er ferdig
     private func friSteg() -> Bool {
         guard let f = fri, let d = d, d.nr == f.nr else { fri = nil; modus = ""; return false }
-        let x = min(1, (Date().timeIntervalSince1970 - f.t0) / f.varighet), e = 1 - pow(1 - x, 3)
+        let x = Swift.min(1, (Date().timeIntervalSince1970 - f.t0) / f.varighet), e = 1 - pow(1 - x, 3)
         vinkel = f.fra + f.lengde * e
         oppdaterValgt()
         if x < 1 { return true }
@@ -617,7 +617,7 @@ struct RingSkjerm: View {
     /// Ringen, og over den kortet som ligger ute (med det kortet setter i gang)
     private func midten(_ d: RofData) -> some View {
         GeometryReader { g in
-            let skala = min(g.size.width / 358, g.size.height / 500)
+            let skala = Swift.min(g.size.width / 358, g.size.height / 500)
             let w = 358 * skala, h = 500 * skala
             let visKort: Bool = m.aktiv || (d.kort != nil && m.skjultNr != d.nr && d.holderT <= 0)
             ZStack(alignment: .top) {
@@ -633,7 +633,7 @@ struct RingSkjerm: View {
                 if visKort && m.harMekanikk {
                     panel(d).frame(width: max(0, g.size.width - 20), height: g.size.height)
                 } else if visKort, let kd = d.kort {
-                    kortet(d, kd).frame(width: min(320, max(0, g.size.width - 40))).padding(.top, h * 0.06)
+                    kortet(d, kd).frame(width: Swift.min(320, max(0, g.size.width - 40))).padding(.top, h * 0.06)
                 }
                 if let r = m.rok {
                     Text(r).font(.archivo(20, vekt: 900)).multilineTextAlignment(.center).foregroundColor(.white)
@@ -655,7 +655,7 @@ struct RingSkjerm: View {
             // Sporet ut av ringen
             if visSpor {
                 var bane = Path(); bane.move(to: Rof.punkt(0)); bane.addCurve(to: CGPoint(x: 179, y: 50), control1: CGPoint(x: 212, y: 150), control2: CGPoint(x: 146, y: 110))
-                ctx.stroke(bane, with: .color(Rof.farge(spen).opacity(0.35)), style: StrokeStyle(lineWidth: min(80, d.halv * 2), lineCap: .round))
+                ctx.stroke(bane, with: .color(Rof.farge(spen).opacity(0.35)), style: StrokeStyle(lineWidth: Swift.min(80, d.halv * 2), lineCap: .round))
                 ctx.stroke(bane, with: .color(ink.opacity(0.45)), style: StrokeStyle(lineWidth: 2, dash: [4, 6]))
             }
             if kanDra && !d.ringBrutt {
@@ -683,7 +683,7 @@ struct RingSkjerm: View {
             // Kongekoppen i midten: en firedel fullere for hver konge
             var kopp = Path(); kopp.move(to: CGPoint(x: 147, y: 276)); kopp.addLine(to: CGPoint(x: 211, y: 276)); kopp.addLine(to: CGPoint(x: 203, y: 356)); kopp.addLine(to: CGPoint(x: 155, y: 356)); kopp.closeSubpath()
             ctx.fill(kopp, with: .color(Color.white))
-            let fyllH: CGFloat = 80 * CGFloat(min(4, max(0, d.konger))) / 4
+            let fyllH: CGFloat = 80 * CGFloat(Swift.min(4, max(0, d.konger))) / 4
             if fyllH > 0 {
                 var inni = ctx
                 inni.clip(to: kopp)
@@ -706,7 +706,7 @@ struct RingSkjerm: View {
             let navn = d.holderT > 0 && !m.drar ? d.holderNavn.uppercased() : d.spenning
             ctx.draw(Text(navn).font(.archivo(11, vekt: 900)).foregroundColor(ink), in: CGRect(x: 14, y: 471, width: 84, height: 16))
             ctx.fill(Path(roundedRect: CGRect(x: 100, y: 470, width: 244, height: 16), cornerRadius: 8), with: .color(ink.opacity(0.12)))
-            let bredde = 244 * min(1, spen)
+            let bredde = 244 * Swift.min(1, spen)
             if bredde > 0 { ctx.fill(Path(roundedRect: CGRect(x: 100, y: 470, width: bredde, height: 16), cornerRadius: 8), with: .color(Rof.farge(spen))) }
             ctx.stroke(Path(roundedRect: CGRect(x: 100, y: 470, width: 244, height: 16), cornerRadius: 8), with: .color(ink), lineWidth: 2)
         }

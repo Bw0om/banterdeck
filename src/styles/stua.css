@@ -431,13 +431,6 @@ html.i-spill .rom-kode{font-size:.92em}
 
 /* ---------- Ring of Fire på telefonen: ringen, sporet og kortet som dekker ringen ---------- */
 .ring-topp{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:0 0 10px}
-.ring-tur{display:flex;flex-direction:column;gap:3px}
-.ring-tur span{font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.ring-tur b{display:inline-block;align-self:flex-start;font-family:var(--display);font-stretch:62%;font-weight:900;text-transform:uppercase;font-size:28px;line-height:.95;padding:4px 8px;background:var(--card);color:var(--ink);border:var(--strek) solid var(--ink);box-shadow:var(--skygge-liten)}
-.ring-tur.min b{background:var(--gul);color:var(--blekk)}
-.ring-merker{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
-.ring-merker span{padding:3px 8px;border:2.5px solid var(--ink);border-radius:4px;background:var(--card);color:var(--ink)}
-.ring-merker .rosa{background:var(--rosa);color:var(--blekk)}
 .ring-boks{position:relative;width:min(100%,358px);aspect-ratio:358/500;margin:0 auto;border:var(--strek) solid var(--ink);border-radius:8px;background:#FFFFFF;box-shadow:var(--skygge);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 :root[data-theme="dark"] .ring-boks{background:#2A292E}
 .ring-svg{display:block;width:100%;height:100%}
@@ -768,7 +761,7 @@ button.lh-grill b{font-family:var(--display);font-size:20px;font-weight:900;font
 @media (prefers-reduced-motion:reduce){.nr-alt.inn .nr-hvem>span,.nr-linje.inn .nr-fasit-flagg,.nr-pall.inn .nr-h.stor,.nr-pall.inn .nr-krone{animation:none}}
 @media (prefers-reduced-motion:reduce){.lh-forside,.lh-kikk.vis .lh-forside,.lh-sikker{transition:none}.lh-stempel.inn,.lh-kol.inn>div>span,.lh-ide.inn{animation:none}}
 
-/* ---------- Pekeleken: kortet, nedtellingen, fingrene og resultatet ---------- */
+/* ---------- Pekeleken: kortet og forsvarstalen (hemmelig peking og avsløringen står nederst i fila) ---------- */
 .rom-spill:has(.pk-topp){align-items:stretch;text-align:left;gap:0}
 .rom-spill:has(.pk-topp) .rom-stor-knapp{align-self:stretch}
 .rom-spill:has(.pk-topp) .rom-spillnavn{display:none}
@@ -780,27 +773,6 @@ button.lh-grill b{font-family:var(--display);font-size:20px;font-weight:900;font
 .pk-vri b{font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.06em}
 .pk-vri span{font-size:15px;font-weight:800}
 .pk-vri-tekst{display:block;margin-top:10px;font-size:13px;font-weight:700;color:var(--muted)}
-.pk-start{font-size:22px}
-.pk-scene{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:260px}
-.pk-hand{width:200px;height:112px;animation:pkHand 450ms cubic-bezier(.23,1,.32,1) both}
-.pk-hand .f{fill:#FFF8EE;stroke:#16120F;stroke-width:5;stroke-linejoin:round}
-.pk-hand .s{fill:none;stroke:#16120F;stroke-width:5;stroke-linecap:round}
-@keyframes pkHand{from{transform:translateX(-40px) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
-.pk-tall{display:block;font-family:var(--display);font-size:200px;font-weight:900;font-stretch:62%;line-height:1;color:var(--ink)}
-.pk-tall.en{color:var(--oransje)}
-.pk-tall.pek{font-size:96px;line-height:.85;text-transform:uppercase;padding:4px 16px 8px;color:var(--blekk);background:var(--oransje);border:4px solid var(--blekk);box-shadow:8px 8px 0 var(--hard);transform:rotate(-3deg)}
-.pk-tall.inn{animation:pkTall 520ms var(--fjaer) both}
-.pk-tall.pek.inn{animation:pkPek 520ms var(--fjaer) both}
-@keyframes pkTall{from{transform:scale(1.45);opacity:0}to{transform:none;opacity:1}}
-@keyframes pkPek{from{transform:rotate(-3deg) scale(1.5);opacity:0}to{transform:rotate(-3deg);opacity:1}}
-.pk-sporsmal{margin:0 0 10px;font-size:18px;font-weight:900}
-.pk-fingre{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;margin:0 0 12px}
-.pk-fingre button{min-height:58px;font:900 26px var(--display);font-stretch:70%;color:var(--ink);background:var(--card);border:var(--strek) solid var(--ink);border-radius:4px;box-shadow:3px 3px 0 var(--hard);cursor:pointer;transition:transform 90ms ease-out,box-shadow 90ms ease-out,background-color .15s}
-.pk-fingre button:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--hard)}
-.pk-fingre button[aria-pressed="true"]{background:var(--gul);color:var(--blekk);transform:translate(2px,2px);box-shadow:1px 1px 0 var(--hard)}
-.pk-selv{width:100%;margin:0 0 12px;padding:12px;font:900 15px var(--display);font-stretch:78%;text-transform:uppercase;color:var(--blekk);background:var(--mint);border:var(--strek) solid var(--blekk);border-radius:4px;box-shadow:3px 3px 0 var(--hard);cursor:pointer}
-.pk-selv:disabled{opacity:.6;box-shadow:none;cursor:default}
-.pk-videre{display:block;margin:4px auto 0}
 .pk-resultat{display:flex;flex-direction:column;gap:6px;padding:12px 14px;margin:0 0 12px;color:var(--ink);background:var(--card);border:var(--strek) solid var(--ink);border-radius:6px;box-shadow:var(--skygge)}
 .pk-resultat.drikk,.pk-resultat.forsvar{background:var(--oransje);color:var(--blekk);border-color:var(--blekk)}
 .pk-resultat.inn{animation:nrInn 420ms var(--fjaer) both}
@@ -823,7 +795,7 @@ button.lh-grill b{font-family:var(--display);font-size:20px;font-weight:900;font
 .pk-soyler.inn i b{animation:pkSoyle 560ms var(--fjaer) both;animation-delay:calc(200ms + var(--i) * 70ms)}
 @keyframes pkSoyle{from{transform:scaleX(0)}}
 .pk-soyler em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
-@media (prefers-reduced-motion:reduce){.pk-hand,.pk-tall.inn,.pk-tall.pek.inn,.pk-resultat.inn,.pk-soyler.inn i b,.pk-forsvar-tid::after{animation:none}}
+@media (prefers-reduced-motion:reduce){.pk-resultat.inn,.pk-soyler.inn i b,.pk-forsvar-tid::after{animation:none}}
 
 /* ---------- Skriv og drikk: skriv, bunken, trekk, «til deg» og Skammekroken ---------- */
 .rom-spill:has(.sd-topp){align-items:stretch;text-align:left;gap:0}
@@ -2789,3 +2761,126 @@ button.vl-bane:active{transform:translate(2px,2px)}
 .gy-stempel{width:max-content;margin:2px auto 14px;padding:2px 18px;font-size:56px;font-weight:900;letter-spacing:-2px;line-height:1.05;color:#16120F;background:#FFD23F;border:4px solid #16120F;border-radius:10px;box-shadow:4px 4px 0 #16120F;transform:rotate(-4deg)}
 .gy-hint{margin:4px 0 12px;text-align:center;font-size:14px;font-weight:700;opacity:.75}
 @media (prefers-reduced-motion:reduce){.gy-plate.snurrer{animation:none}}
+
+/* ---------- Pekeleken: hemmelig peking og «hvem pekte på hvem» ---------- */
+.pk-hint{margin:0 0 10px;font-size:11.5px;font-weight:900;letter-spacing:.06em;line-height:1.35;text-transform:uppercase;text-align:center;color:var(--muted)}
+.pk-valg{display:grid;grid-template-columns:repeat(var(--kol,3),minmax(0,1fr));gap:8px;margin:0 0 12px}
+.pk-pers{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:10px 4px 8px;font-family:inherit;color:var(--ink);background:var(--card);border:var(--strek) solid var(--ink);border-radius:14px;cursor:pointer;transition:transform 90ms ease-out,box-shadow 90ms ease-out,background-color .15s}
+.pk-pers .nr-h{width:min(76px,100%);height:auto;aspect-ratio:1;box-shadow:none}
+.pk-pers b{max-width:100%;font-size:13px;font-weight:900;line-height:1.1;text-align:center;overflow-wrap:anywhere}
+.pk-pers[aria-pressed="true"]{color:var(--blekk);background:var(--oransje);border-color:var(--blekk);box-shadow:4px 4px 0 var(--hard);transform:translateY(-4px)}
+.pk-finger{position:absolute;left:-6px;top:22px;font-size:28px;font-style:normal;line-height:1;filter:drop-shadow(2px 2px 0 #16120F);pointer-events:none}
+.pk-status{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 0;padding:10px 0 0;border-top:2.5px solid var(--ink);font-size:12px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;color:var(--ink)}
+.pk-status>span:first-child{flex:none}
+.pk-status-hoder{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.pk-status-hoder .nr-h{width:30px;height:30px}
+.pk-status-hoder .nr-h.venter{opacity:.35}
+.pk-status-hoder .nr-h.ok{box-shadow:0 0 0 3px var(--mint)}
+.pk-spm-liten{margin:0 0 10px;font-size:14px;font-weight:800;line-height:1.25;color:var(--muted)}
+.pk-vinner{display:flex;flex-direction:column;align-items:center;gap:4px;margin:0 0 12px;padding:14px 12px 12px;text-align:center;color:var(--ink);background:var(--card);border:var(--strek) solid var(--ink);border-radius:16px;box-shadow:var(--skygge)}
+.pk-vinner.drikk{color:var(--blekk);background:var(--oransje);border-color:var(--blekk)}
+.pk-vinner.inn{animation:nrInn 420ms var(--fjaer) both}
+.pk-vinner-hoder{position:relative;display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+.pk-vinner-hoder.mange .hode-merke{width:56px;height:62px}
+.pk-vinner-hoder.mange .hode-merke .mv-hode{width:56px}
+.pk-vinner-tall{position:absolute;right:-34px;top:0;display:grid;place-items:center;width:44px;height:44px;font:900 22px var(--display);color:var(--blekk);background:var(--gul);border:var(--strek) solid var(--blekk);border-radius:50%}
+.pk-vinner-hoder.mange .pk-vinner-tall{right:-10px;top:-10px}
+.pk-vinner>b{max-width:100%;font-family:var(--display);font-size:26px;font-weight:900;font-stretch:62%;text-transform:uppercase;line-height:1;overflow-wrap:anywhere}
+.pk-vinner>span{font-size:13.5px;font-weight:800;line-height:1.3}
+.pk-hvem{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px}
+.pk-hvem li{display:flex;align-items:center;gap:7px;min-width:0;padding:4px 12px 4px 5px;color:var(--ink);background:var(--card);border:2.5px solid var(--ink);border-radius:999px}
+.pk-hvem li.meg{color:var(--blekk);background:var(--gul);border-color:var(--blekk)}
+.pk-hvem .nr-h{width:30px;height:30px;box-shadow:none}
+.pk-hvem b,.pk-hvem em{flex:1 1 0;min-width:0;font-size:13.5px;font-weight:900;font-style:normal;line-height:1.1;overflow-wrap:anywhere}
+.pk-hvem i{flex:none;font-style:normal;font-size:17px;line-height:1}
+
+/* ---------- Jeg har aldri: to store knapper, og rommet delt i to ---------- */
+.aldri-valg.ja-to{grid-template-columns:minmax(0,1fr);gap:12px}
+.aldri-valg.ja-to button{min-height:96px;border-radius:22px;transition:transform 120ms ease-out,box-shadow 120ms ease-out,opacity .15s}
+.aldri-valg.ja-to .aldri-har{background:var(--rosa)!important}
+.aldri-valg.ja-to .aldri-aldri{background:var(--mint)!important}
+.aldri-valg.ja-to.valgt button[aria-pressed="false"]{opacity:.5}
+.aldri-valg.ja-to button[aria-pressed="true"]{outline:0;transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--hard)!important}
+.ja-delt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 14px;color:var(--blekk);border:var(--strek) solid var(--blekk);border-radius:18px;box-shadow:var(--skygge);overflow:hidden}
+.ja-delt.inn{animation:nrInn 420ms var(--fjaer) both}
+.ja-side{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;padding:14px 6px 12px;text-align:center}
+.ja-side.har{background:var(--rosa)}
+.ja-side.aldri{background:var(--mint);border-left:var(--strek) solid var(--blekk)}
+.ja-side>b{font-family:var(--display);font-size:22px;font-weight:900;font-stretch:62%;text-transform:uppercase;line-height:1}
+.ja-side-hoder{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;min-height:52px}
+.ja-side-hoder .nr-h{width:52px;height:52px}
+.ja-side-hoder.mange .nr-h{width:36px;height:36px}
+.ja-side p{margin:0;font-size:12.5px;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
+.ja-side em{font-style:normal;font-size:11px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;color:#FFF8EE;background:var(--blekk);border-radius:999px;padding:2px 10px}
+
+/* ---------- Ring of Fire: tre tall øverst, «Gjelder nå», fossefall, alarm, regler ---------- */
+.rof-tre{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:0;align-self:stretch;margin:0 0 10px;color:var(--ink);background:var(--card);border:var(--strek) solid var(--ink);border-radius:14px;overflow:hidden}
+.rof-tre>div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;padding:7px 2px;text-align:center}
+.rof-tre>div+div{border-left:2.5px solid var(--ink)}
+.rof-tre b{font-family:var(--display);font-size:19px;font-weight:900;font-stretch:75%;line-height:1.1;font-variant-numeric:tabular-nums}
+.rof-tre b.brutt{color:var(--oransje);text-transform:uppercase}
+.rof-tre span{font-size:9.5px;font-weight:900;letter-spacing:.05em;line-height:1.2;text-transform:uppercase;color:var(--muted)}
+.rof-kroner i{font-style:normal;color:var(--muted);opacity:.35}
+.rof-kroner i.paa{color:var(--oransje);opacity:1}
+.rof-hvem{display:flex;align-items:center;gap:10px;align-self:stretch;margin:10px 0 0;padding:8px 12px;text-align:left;color:var(--ink);background:var(--card);border:var(--strek) solid var(--ink);border-radius:14px}
+.rof-hvem.min{color:var(--blekk);background:var(--gul);border-color:var(--blekk);box-shadow:var(--skygge-liten)}
+.rof-hvem .nr-h{width:38px;height:38px;box-shadow:none}
+.rof-hvem b{display:block;font-family:var(--display);font-size:20px;font-weight:900;font-stretch:70%;text-transform:uppercase;line-height:1.05;overflow-wrap:anywhere}
+.rof-hvem span{font-size:13px;font-weight:700}
+.rof-gjelder{display:flex;flex-wrap:wrap;gap:6px;align-self:stretch;margin:12px 0 0;padding:8px 0 0;text-align:left;border-top:2.5px solid var(--ink)}
+.rof-gjelder>.nr-etikett{width:100%;margin:0}
+.rof-lapp{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:32px;padding:2px 10px 2px 3px;font:800 12.5px var(--sans);line-height:1.15;text-align:left;color:var(--ink);background:var(--card);border:2.5px solid var(--ink);border-radius:16px}
+button.rof-lapp{min-height:38px;cursor:pointer;box-shadow:2px 2px 0 var(--hard)}
+button.rof-lapp:active{transform:translate(2px,2px);box-shadow:0 0 0 var(--hard)}
+button.rof-lapp[aria-pressed="true"],.rof-lapp.gul{color:var(--blekk);background:var(--gul);border-color:var(--blekk)}
+button.rof-lapp:disabled{opacity:.5;box-shadow:none;cursor:default}
+.rof-lapp>i{flex:none;display:grid;place-items:center;width:24px;height:24px;font-style:normal;font-size:11px;font-weight:900;color:#FFF8EE;background:#16120F;border-radius:50%}
+.rof-lapp>span{min-width:0;overflow-wrap:anywhere}
+.rof-lapp .nr-h{width:24px;height:24px;margin-left:-2px;box-shadow:none}
+.rof-panel{width:100%;margin:6px 0 0;padding:10px 12px 12px;text-align:left;color:var(--ink);background:var(--card);border:var(--strek) solid var(--ink);border-radius:14px;box-shadow:var(--skygge-liten)}
+.rof-panel-tekst{margin:0 0 8px}
+.rof-panel-tekst b{display:block;font-size:16px;font-weight:900;line-height:1.2;overflow-wrap:anywhere}
+.rof-panel-tekst span{font-size:12px;color:var(--muted)}
+.rof-panel .nr-etikett{margin:0 0 8px;color:var(--ink)}
+.rof-hoder{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;margin:0 0 10px}
+.rof-hoder button{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;padding:7px 2px 6px;font:900 12px var(--sans);color:var(--ink);background:var(--card);border:2.5px solid var(--ink);border-radius:12px;cursor:pointer}
+.rof-hoder button:active{transform:translate(2px,2px)}
+.rof-hoder .nr-h{width:40px;height:40px;box-shadow:none}
+.rof-hoder span{max-width:100%;line-height:1.1;overflow-wrap:anywhere}
+.rof-etter,.rof-venter{align-self:stretch;margin:0 0 10px;padding:8px 12px;font-size:14px;font-weight:800;line-height:1.3;text-align:center;color:var(--blekk);background:var(--gul);border:2.5px solid var(--blekk);border-radius:12px}
+.rof-venter{color:var(--ink);background:var(--card);border-color:var(--ink);border-style:dashed}
+.rof-skjema{align-self:stretch;text-align:left}
+.rof-skjema label{font-size:11px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.rof-skjema button{white-space:nowrap}
+.rof-halv{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;align-self:stretch;margin:0 0 10px;padding:8px 12px;text-align:left;color:var(--blekk);background:#7CC6FE;border:var(--strek) solid var(--blekk);border-radius:14px}
+.rof-halv.meg{background:var(--gul);box-shadow:var(--skygge-liten)}
+.rof-halv>span{font-size:11px;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+.rof-halv>div{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 auto}
+.rof-halv .nr-h{width:32px;height:32px;box-shadow:none}
+.rof-halv>b{font-size:13px;font-weight:900}
+.rof-rkort{display:flex;align-items:center;gap:12px;align-self:stretch;margin:0 0 12px;padding:10px;text-align:left;color:var(--ink);background:var(--card);border:var(--strek) solid var(--ink);border-radius:16px;box-shadow:var(--skygge)}
+.rof-rkort>b{flex:none;display:grid;place-items:center;width:52px;height:70px;font:900 26px var(--display);color:var(--blekk);background:var(--oransje);border:2.5px solid var(--blekk);border-radius:8px}
+.rof-rkort strong{display:block;font-family:var(--display);font-size:22px;font-weight:900;font-stretch:70%;text-transform:uppercase;line-height:1;overflow-wrap:anywhere}
+.rof-rkort span{display:block;margin-top:4px;font-size:13px;line-height:1.3}
+.rof-foss{list-style:none;align-self:stretch;margin:0 0 14px;padding:0;display:grid;gap:6px}
+.rof-foss li{display:flex;align-items:center;gap:10px;min-width:0;padding:5px 10px 5px 6px;text-align:left;color:var(--blekk);background:#7CC6FE;border:2.5px solid var(--blekk);border-radius:12px}
+.rof-foss li b{flex:1;min-width:0;font-size:14.5px;font-weight:900;overflow-wrap:anywhere}
+.rof-foss li em{flex:none;font-style:normal;font-size:11px;font-weight:900;text-transform:uppercase}
+.rof-foss li.ferdig,.rof-foss li.venter{color:var(--ink);background:var(--card);border-color:var(--ink);opacity:.6}
+.rof-foss li.kan{background:var(--gul);box-shadow:var(--skygge-liten)}
+.rof-foss .nr-h{width:32px;height:32px;box-shadow:none}
+.rof-hold{display:block;align-self:center;width:156px;height:156px;margin:0 auto 10px;font:900 15px var(--display);line-height:1.2;text-transform:uppercase;color:var(--blekk);background:#7CC6FE;border:var(--strek) solid var(--blekk);border-radius:50%;box-shadow:inset 0 -10px 0 rgb(22 18 15 / .18),5px 5px 0 var(--hard);cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;transition:transform 90ms ease-out,box-shadow 90ms ease-out,background-color .15s}
+.rof-hold.nede{background:var(--gul);transform:translate(4px,4px);box-shadow:inset 0 -4px 0 rgb(22 18 15 / .18),1px 1px 0 var(--hard)}
+.rof-alarm{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;align-self:stretch;min-height:min(76vh,620px);padding:22px 16px;text-align:center;color:var(--blekk);background:var(--oransje);border:var(--strek) solid var(--blekk);border-radius:18px;box-shadow:var(--skygge)}
+.rof-alarm>.nr-h{width:60px;height:60px;box-shadow:none}
+.rof-alarm-tittel{max-width:100%;font-family:var(--display);font-size:clamp(28px,9vw,38px);font-weight:900;font-stretch:70%;text-transform:uppercase;line-height:1;overflow-wrap:anywhere}
+.rof-trykk{flex:none;width:172px;height:172px;font:900 34px var(--display);font-stretch:75%;text-transform:uppercase;color:var(--blekk);background:var(--gul);border:4px solid var(--blekk);border-radius:50%;box-shadow:7px 7px 0 var(--hard);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform 80ms ease-out,box-shadow 80ms ease-out}
+.rof-trykk:active{transform:translate(6px,6px);box-shadow:1px 1px 0 var(--hard)}
+.rof-trykk:disabled{background:var(--mint);transform:translate(5px,5px);box-shadow:2px 2px 0 var(--hard);cursor:default}
+.rof-alarm-liste{list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:0;padding:0}
+.rof-alarm-liste li{display:flex;align-items:center;gap:5px;padding:2px 10px 2px 2px;font-size:12.5px;font-weight:800;color:var(--blekk);background:#FFF8EE;border:2.5px solid var(--blekk);border-radius:999px}
+.rof-alarm-liste li.venter{opacity:.55}
+.rof-alarm-liste .nr-h{width:28px;height:28px;box-shadow:none}
+.rof-alarm-merke{padding:4px 14px;font-size:12.5px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#FFF8EE;background:var(--blekk);border-radius:999px}
+.rof-alarm .rof-alarm-slutt{color:var(--blekk)}
+@media (prefers-reduced-motion:reduce){.pk-vinner.inn,.ja-delt.inn{animation:none}.pk-pers,.rof-hold,.rof-trykk,.aldri-valg.ja-to button{transition:none}}

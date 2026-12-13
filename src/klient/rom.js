@@ -1549,7 +1549,7 @@ export function startRom(LEKNAVN, LANG) {
     gris: [['Trykk på kortet du vil sende til venstre – 10 sekunder per bytte, ellers sendes kortet lengst til venstre.', 'Tap the card to pass left – 10 seconds per swap, or your leftmost card goes.'], ['Fire like? Trykk på trynet. Da har resten 5 sekunder – sistemann får en bokstav. For tidlig = bokstav.', 'Four of a kind? Tap the snout. The rest get 5 seconds – the last one gets a letter. Too early = a letter.'], ['Den som staver G-R-I-S først, er grisen og tar en shot.', 'The first to spell P-I-G-S is the pig and takes a shot.']],
     president: [['Bli kvitt kortene først: legg like mange som ligger, men høyere. Toer er høyest og feier bordet.', 'Get rid of your cards first: play as many as lie there, but higher. Twos are highest and clear the table.'], ['20 sekunder per tur – ellers passes det for deg.', '20 seconds per turn – otherwise you pass.'], ['Rævkjøreren drikker 3, Viserævkjøreren 2, Presidenten deler ut 3. Neste runde gir Rævkjøreren sitt beste kort til Presidenten.', 'The Scumbag drinks 3, the Vice Scumbag 2, the President hands out 3. Next round the Scumbag gives their best card to the President.']],
     bingo: [['Alle får sitt eget bingobrett med sanger.', 'Everyone gets their own bingo card with songs.'], ['Spill spillelista og kryss av sangene du hører.', 'Play the playlist and mark the songs you hear.'], ['Rekke: del ut to slurker. Fullt brett: BINGO – alle andre drikker opp, og leken er ferdig.', 'A line: hand out two sips. Full card: BINGO – everyone else finishes their drink, and the game is over.']],
-    pekeleken: [['Den som leser, leser kortet høyt og starter nedtellingen. Alle telefonene sier PEK! samtidig.', 'The reader reads the card out loud and starts the countdown. Every phone says POINT! at the same time.'], ['Pek på den det passer best på. Trykk inn hvor mange som pekte på deg.', 'Point at who it fits best. Then tap how many pointed at you.'], ['Flest fingre drikker like mange slurker. Av og til kommer en vri.', 'Most fingers drinks that many sips. Now and then there is a twist.']],
+    pekeleken: [['Den som leser, leser kortet høyt.', 'The reader reads the card out loud.'], ['Pek i hemmelighet på telefonen: trykk på hodet til den det passer best på. Ingen ser hvem du velger.', 'Point in secret on your phone: tap the head of whoever it fits best. Nobody sees who you pick.'], ['Når alle har pekt, vises alle fingrene samtidig – og hvem som pekte på hvem.', 'When everyone has pointed, all the fingers show at once – and who pointed at whom.'], ['Flest fingre drikker like mange slurker. Av og til kommer en vri.', 'Most fingers drinks that many sips. Now and then there is a twist.']],
     tjueen: [['Ett felles tall stiger mot 21. På din tur triller du én eller to terninger på din telefon.', 'One shared number climbs towards 21. On your turn you roll one or two dice on your phone.'], ['Treffer du akkurat 21, deler du ut 3 slurker.', 'Hit exactly 21 and you hand out 3 sips.'], ['Går du over 21, sprakk du: drikk like mange som du gikk over, høyst 5. Neste starter på 0.', 'Go over 21 and you are bust: drink as many as you went over by, 5 at most. The next player starts at 0.'], ['Lander tallet akkurat på 7 eller 14, drikker alle de andre 1.', 'If the number lands exactly on 7 or 14, everyone else drinks 1.']],
     powerhour: [['Verten velger 20, 40 eller 60 minutter og starter klokka. Sett på musikken først.', 'The host picks 20, 40 or 60 minutes and starts the clock. Put the music on first.'], ['Hvert minutt er det skål: ta én slurk og trykk «Drukket».', 'Every minute is a cheers: take one sip and tap “Done”.'], ['Trykker du ikke før neste skål, ryker rekka di. Du er fortsatt med, og kan starte en ny rekke.', 'If you do not tap before the next cheers, your streak breaks. You are still in, and can start a new one.'], ['Trenger du en pause, trykker du «Jeg står over». Drikk vann innimellom.', 'Need a break? Tap “I am sitting out”. Drink water in between.']],
     gjettaret: [['Verten trykker «Spill sangen». Sangen spilles på TV-en, eller på vertens telefon.', 'The host taps “Play the song”. It plays on the TV, or on the host’s phone.'], ['Alle – verten også – velger et årstall på sin telefon og låser det.', 'Everyone – the host too – picks a year on their phone and locks it in.'], ['Én slurk per år du bommer, høyst fem. Treffer du året, deler du ut tre.', 'One sip per year you are off, five at most. Get the year right and you hand out three.'], ['Fasiten vises når alle har låst. Verten kan vise den før – da drikker den som ikke svarte fem.', 'The answer shows when everyone has locked in. The host can show it earlier – then anyone who did not answer drinks five.']],
@@ -1794,16 +1794,13 @@ export function startRom(LEKNAVN, LANG) {
     }).catch(function (e) { toast(e.message || T('Fikk ikke lagret.', 'Couldn\'t save.')); });
   }
 
-  /** Makkere (8): den som trakk åtteren, velger makker. Etterpå vises parene under kortet. */
+  /** Makkere (8): den som trakk åtteren, velger makker. Parene står etterpå under «Gjelder nå» (rofGjelder). */
   function makkerHtml(s) {
-    var ut = '';
-    if (s.velgMakker && (s.velgMakker === tilstand.meg || erVert())) {
-      var jeg = s.velgMakker === tilstand.meg;
-      ut += '<div class="rof-makker-valg"><p class="rom-etikett">🤝 ' + (jeg ? T('Velg makkeren din', 'Pick your mate') : esc(navn(s.velgMakker)) + T(' velger makker', ' picks a mate')) + '</p><div class="rom-valg">' +
-        tilstand.spillere.filter(function (p) { return p.id !== s.velgMakker; }).map(function (p) { return '<button type="button" data-g="rof-makker" data-paa="' + p.id + '">' + esc(p.navn) + '</button>'; }).join('') + '</div></div>';
-    } else if (s.velgMakker) ut += '<p class="small">🤝 ' + esc(navn(s.velgMakker)) + T(' velger makker …', ' is picking a mate …') + '</p>';
-    if (s.makkere && s.makkere.length) ut += '<p class="rof-makkere">🤝 ' + s.makkere.map(function (m) { return esc(navn(m[0])) + ' ↔ ' + esc(navn(m[1])); }).join(' · ') + '</p>';
-    return ut;
+    if (!s.velgMakker) return '';
+    if (s.velgMakker !== tilstand.meg && !erVert()) return '<p class="small">🤝 ' + esc(navn(s.velgMakker)) + T(' velger makker …', ' is picking a mate …') + '</p>';
+    var jeg = s.velgMakker === tilstand.meg;
+    return '<div class="rof-makker-valg"><p class="rom-etikett">🤝 ' + (jeg ? T('Velg makkeren din', 'Pick your mate') : esc(navn(s.velgMakker)) + T(' velger makker', ' picks a mate')) + '</p><div class="rom-valg">' +
+      tilstand.spillere.filter(function (p) { return p.id !== s.velgMakker; }).map(function (p) { return '<button type="button" data-g="rof-makker" data-paa="' + p.id + '">' + esc(p.navn) + '</button>'; }).join('') + '</div></div>';
   }
   /* ---------- Ring of Fire: ringen rundt koppen, og trekket med stø hånd ----------
      Snurr: sveip rundt ringen. Trekk: hold på det gule kortet øverst og følg sporet ut av ringen.
@@ -1846,9 +1843,185 @@ export function startRom(LEKNAVN, LANG) {
       '<div class="rof-midt"><b class="rof-regel">' + esc(k.regel) + '</b><span class="rof-tekst">' + esc(k.tekst) + '</span></div>' +
       '<div class="rof-hj rof-hj2"><b>' + esc(k.v) + '</b><span>' + esc(k.s) + '</span></div></div>';
   }
+  /* ---------- Ring of Fire: det telefonen gjør for dere ----------
+     Fossefall (ess): hold-knapp og rekkefølge. Tommel (5) og himmel (7): alarm, sistemann drikker. Knekt: skriv en regel,
+     «Gjelder nå» husker den. Dame: spørsmålsmester. 4/6: halve rommet. 9/10: bomba fra Kategorier (kbSpill).
+     Alt ligger i spill.rof og gjelder både ringen og den enkle kortstokken. */
+  var rofHoldt = false, rofValg = null, rofBomSett = -1, rofAlarmSett = '', rofKanSett = '';
+  /** Tre tall øverst: kort igjen, konger og hva ringen tåler (sporets bredde, slik rofHalv regner det). */
+  function rofTre(s) {
+    var igjen = s.ring ? (s.igjen != null ? s.igjen : ROF_N - (s.tatt || []).length) : Math.max(0, s.antall - s.pos - 1), konger = Math.min(4, s.konger || 0), kroner = '';
+    for (var i = 0; i < 4; i++) kroner += '<i' + (i < konger ? ' class="paa"' : '') + '>♛</i>';
+    var tredje = !s.ring ? [konger * 25 + ' %', T('Kongekoppen', 'King’s cup')] : s.ringBrutt ? [T('Brutt', 'Broken'), T('Ringen', 'The ring')] : [Math.round(Math.min(1, rofHalv(s) / 30) * 100) + ' %', T('Ringen tåler', 'Ring tolerance')];
+    return '<div class="' + (s.ring ? 'ring-topp ' : '') + 'rof-tre"><div><b>' + igjen + '</b><span>' + T('Kort igjen', 'Cards left') + '</span></div>' +
+      '<div><b class="rof-kroner" role="img" aria-label="' + konger + ' / 4">' + kroner + '</b><span>' + T('Konger', 'Kings') + '</span></div>' +
+      '<div><b' + (s.ring && s.ringBrutt ? ' class="brutt"' : '') + '>' + tredje[0] + '</b><span>' + tredje[1] + '</span></div></div>';
+  }
+  /** Hvem som trekker, under ringen. */
+  function rofHvem(s, min) {
+    if (s.ferdig) return '<div class="rof-hvem"><div><b>' + T('Siste kort', 'Last card') + '</b></div></div>';
+    var alle = tilstand.spillere || [], jeg = tilstand.meg, i = alle.findIndex(function (p) { return p.id === s.turId; }), neste = alle.length > 1 && i !== -1 ? alle[(i + 1) % alle.length] : null;
+    return '<div class="rof-hvem' + (min ? ' min' : '') + '">' + nrHode(s.turId) + '<div><b>' + (s.turId === jeg ? T('Din tur', 'Your turn') : min ? T('Du trekker for ', 'You draw for ') + esc(navn(s.turId)) : esc(navn(s.turId)) + T(' trekker', ' draws')) + '</b>' +
+      (!min && neste && neste.id === jeg ? '<span>' + T('Du er nestemann', 'You’re next') + '</span>' : '') + '</div></div>';
+  }
+  /** Kortet som liten stripe over fossefallet. */
+  function rofRkort(k) { return '<div class="rof-rkort"><b>' + esc(k.v || '') + '</b><div><strong>' + esc(k.regel || '') + '</strong><span>' + esc(k.tekst || '') + '</span></div></div>'; }
+  /** Neste kort i den enkle kortstokken: ingen (unntatt verten) trekker mens noe pågår. */
+  function rofVidere(s) {
+    return s.rof && s.rof.opptatt && !erVert() ? '<p class="nr-vent">' + T('Vent til dere er ferdige med kortet.', 'Wait until you’re done with the card.') + '</p>' : videreKnapp(s, T('Neste kort', 'Next card'));
+  }
+  /** 4 og 6: halve rommet lyste opp (serveren har alt gitt dem én slurk). */
+  function rofHalvHtml(s) {
+    var h = s.rof && s.rof.halv; if (!h || !(h.ider || []).length) return '';
+    var jeg = h.ider.indexOf(tilstand.meg) !== -1;
+    return '<div class="rof-halv' + (jeg ? ' meg' : '') + '"><span>' + T('Halve rommet', 'Half the room') + '</span><div>' + h.ider.map(function (id) { return nrHode(id); }).join('') + '</div>' +
+      '<b>' + (jeg ? T('Du lyste opp – drikk én', 'You lit up – drink one') : T('drikker én', 'drink one')) + '</b></div>';
+  }
+  /** Det som nettopp ble avgjort (alarmen eller fossefallet), som en linje over ringen til neste kort trekkes. */
+  function rofEtter(s) {
+    var a = s.rof && s.rof.akt; if (!a || a.fase !== 'ferdig') return '';
+    var flere = function (l) { return l.length > 1 || l[0] === tilstand.meg; }, navnene = function (l) { return l.map(jaNavn).join(T(' og ', ' and ')); };
+    if (a.type === 'alarm') {
+      var tp = a.taper || [];
+      return '<p class="rof-etter">' + (tp.length ? navnene(tp) + T(' var sist – én slurk', (flere(tp) ? ' were' : ' was') + ' last – one sip') : T('Alle rakk det.', 'Everyone made it.')) + '</p>';
+    }
+    var st = a.straff || [];
+    return '<p class="rof-etter">' + T('Fossefallet er over.', 'The waterfall is over.') + (st.length ? ' ' + navnene(st) + T(' slapp for tidlig – 2 ekstra slurker.', ' let go too early – 2 extra sips.') : '') + '</p>';
+  }
+  /** Knekt: den som trakk, skriver regelen. 9/10: den som trakk, velger ord eller kategori og starter bomba. De andre ser hvem de venter på. */
+  function rofSkjemaer(s) {
+    var r = s.rof || {}, jeg = tilstand.meg, ut = '';
+    if (r.skriv) ut += r.skriv === jeg || erVert()
+      ? '<form class="nr-fritt rof-skjema" id="rofRegelSkjema"><label for="rofRegelInp">' + (r.skriv === jeg ? T('Din regel', 'Your rule') : T('Regelen til ', 'The rule from ') + esc(navn(r.skriv))) + '</label>' +
+        '<div><input id="rofRegelInp" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="' + T('F.eks. ingen sier fornavn', 'E.g. no first names') + '"><button type="submit">' + T('Lagre', 'Save') + '</button></div></form>'
+      : '<p class="nr-vent rof-venter">' + esc(navn(r.skriv)) + T(' skriver en regel …', ' is writing a rule …') + '</p>';
+    if (r.bombe) {
+      var rim = r.bombe.sort === 'rim';
+      ut += (r.bombe.hvem === jeg || erVert()) && (tilstand.spillere || []).length > 1
+        ? '<form class="nr-fritt rof-skjema" id="rofBombeSkjema"><label for="rofBombeInp">' + (rim ? T('Hva skal det rimes på?', 'What should it rhyme with?') : T('Hvilken kategori?', 'Which category?')) + (r.bombe.hvem === jeg ? '' : ' · ' + esc(navn(r.bombe.hvem))) + '</label>' +
+          '<div><input id="rofBombeInp" maxlength="30" autocomplete="off" enterkeyhint="go" placeholder="' + (rim ? T('Ordet (valgfritt)', 'The word (optional)') : T('Kategorien (valgfritt)', 'The category (optional)')) + '"><button type="submit">' + T('Start bomba', 'Start the bomb') + '</button></div></form>'
+        : '<p class="nr-vent rof-venter">' + esc(navn(r.bombe.hvem)) + (rim ? T(' velger et ord å rime på …', ' is picking a word to rhyme with …') : T(' velger kategori …', ' is picking a category …')) + '</p>';
+    }
+    return ut;
+  }
+  /** Hoder å trykke på (hvem brøt regelen, hvem svarte spørsmålsmesteren). */
+  function rofHoder(g, attrs, unntak) {
+    return '<div class="rof-hoder">' + (tilstand.spillere || []).filter(function (p) { return p.id !== unntak; }).map(function (p) {
+      return '<button type="button" data-g="' + g + '"' + attrs + ' data-hvem="' + esc(p.id) + '">' + nrHode(p.id) + '<span>' + (p.id === tilstand.meg ? T('Meg', 'Me') : esc(p.navn)) + '</span></button>'; }).join('') + '</div>';
+  }
+  /** «Gjelder nå»: regler (knekt), spørsmålsmester (dame), makkere (8) og tommel (5). Tom liste = ingenting.
+      Trykk på en regel for å melde brudd; spørsmålsmesteren trykker på sin egen lapp for å ta den som svarte. */
+  function rofGjelder(s) {
+    var r = s.rof || {}, jeg = tilstand.meg, lapper = [], aapen = rofValg || {};
+    var regel = aapen.type === 'brudd' ? (r.regler || []).find(function (x) { return x.id === aapen.regel; }) : null, svarte = aapen.type === 'svarte' && r.mester === jeg;
+    (r.regler || []).forEach(function (x) {
+      lapper.push('<button type="button" class="rof-lapp" data-g="rof-velg" data-type="brudd" data-regel="' + x.id + '" aria-pressed="' + (regel === x) + '"><i>' + T('Kn', 'J') + '</i><span>' + esc(x.t) + '</span></button>');
+    });
+    if (r.mester) lapper.push(r.mester === jeg
+      ? '<button type="button" class="rof-lapp" data-g="rof-velg" data-type="svarte" aria-pressed="' + svarte + '"><i>' + T('D', 'Q') + '</i><span>' + T('Du er spørsmålsmester', 'You’re question master') + '</span></button>'
+      : '<span class="rof-lapp"><i>' + T('D', 'Q') + '</i><span>' + T('Spørsmålsmester', 'Question master') + '</span>' + nrHode(r.mester) + '</span>');
+    (s.makkere || []).forEach(function (m) { lapper.push('<span class="rof-lapp"><i>8</i><span>' + T('Makkere', 'Mates') + '</span>' + nrHode(m[0]) + nrHode(m[1]) + '</span>'); });
+    if (r.tommel) lapper.push(r.tommel === jeg
+      ? '<button type="button" class="rof-lapp gul" data-g="rof-tommel"' + (r.opptatt ? ' disabled' : '') + '><i>5</i><span>' + T('Du har tommelen – trykk for å bruke', 'You hold the thumb – tap to use it') + '</span></button>'
+      : '<span class="rof-lapp"><i>5</i><span>' + T('Tommel', 'Thumb') + '</span>' + nrHode(r.tommel) + '</span>');
+    if (!lapper.length) return '';
+    var avbryt = '<button type="button" class="linkbtn" data-g="rof-valg-lukk">' + T('Avbryt', 'Cancel') + '</button>', panel = '';
+    if (regel) panel = '<div class="rof-panel"><p class="rof-panel-tekst"><b>' + esc(regel.t) + '</b><span>' + T('fra ', 'from ') + esc(navn(regel.fra)) + '</span></p>' +
+      '<p class="nr-etikett">' + T('Brudd! Hvem brøt regelen?', 'Broken! Who broke the rule?') + '</p>' + rofHoder('rof-brudd', ' data-regel="' + regel.id + '"', '') + avbryt + '</div>';
+    else if (svarte) panel = '<div class="rof-panel"><p class="nr-etikett">' + T('Hvem svarte på spørsmålet ditt?', 'Who answered your question?') + '</p>' + rofHoder('rof-svarte', '', jeg) + avbryt + '</div>';
+    return '<div class="rof-gjelder"><p class="nr-etikett">' + T('Gjelder nå', 'In play') + '</p>' + lapper.join('') + panel + '</div>';
+  }
+  /* Fossefall: rekka og hintet tegnes av egne funksjoner, for mens du holder knappen oppdateres bare de (rofFossLapp). */
+  function rofFossMed(a) { return a.fase === 'gaar' ? a.rekke.filter(function (id) { return a.inne.indexOf(id) !== -1; }) : a.rekke; }
+  function rofFossKan(a, med, i) { return a.fase === 'gaar' && a.slapp.indexOf(med[i]) === -1 && (i === 0 || a.slapp.indexOf(med[i - 1]) !== -1); }
+  function rofFossRader(a) {
+    var jeg = tilstand.meg, gaar = a.fase === 'gaar', med = rofFossMed(a);
+    return med.map(function (id, i) {
+      var inne = a.inne.indexOf(id) !== -1, slapp = a.slapp.indexOf(id) !== -1, kan = id === jeg && rofFossKan(a, med, i);
+      var tekst = !gaar ? (inne ? T('holder', 'holding') : T('venter', 'waiting')) : a.straff.indexOf(id) !== -1 ? T('slapp for tidlig', 'let go too early') : slapp ? T('stoppet', 'stopped') : kan ? T('kan slippe nå', 'can let go now') : T('drikker', 'drinking');
+      return '<li class="' + (gaar ? (slapp ? 'ferdig' : 'drikker') : inne ? 'drikker' : 'venter') + (id === jeg ? ' meg' : '') + (kan ? ' kan' : '') + '">' + nrHode(id) + '<b>' + jaNavn(id) + '</b><em>' + tekst + '</em></li>'; }).join('');
+  }
+  function rofFossHint(a) {
+    var jeg = tilstand.meg;
+    if (a.fase === 'klar') return a.inne.indexOf(jeg) !== -1 ? T('Hold! Fossefallet starter når alle holder.', 'Hold! The waterfall starts when everyone is holding.') : T('Hold inne knappen når du er klar til å drikke.', 'Hold the button down when you’re ready to drink.');
+    var med = rofFossMed(a), i = med.indexOf(jeg);
+    if (i === -1) return T('Du står over dette fossefallet.', 'You’re sitting this waterfall out.');
+    if (a.slapp.indexOf(jeg) !== -1) return a.straff.indexOf(jeg) !== -1 ? T('Du slapp for tidlig: 2 ekstra slurker.', 'You let go too early: 2 extra sips.') : T('Du har stoppet.', 'You’ve stopped.');
+    if (rofFossKan(a, med, i)) return T('Du kan slippe når du vil.', 'You can let go whenever you like.');
+    return T('Slipper du før ', 'Let go before ') + esc(navn(med[i - 1])) + T(': 2 ekstra slurker', ': 2 extra sips');
+  }
+  /** Et lite dunk i hånda i det du får lov til å slippe. */
+  function rofFossVarsel(a) {
+    var med = rofFossMed(a), i = med.indexOf(tilstand.meg), nokkel = i !== -1 && rofFossKan(a, med, i) ? a.fra + ':' + a.rekke.length + ':' + a.slapp.length : '';
+    if (nokkel && nokkel !== rofKanSett && i > 0) vibrer(60);
+    rofKanSett = nokkel;
+  }
+  function rofFoss(s, a) {
+    var jeg = tilstand.meg, styrer = a.fra === jeg || erVert(), med = a.fase === 'klar' || (a.inne.indexOf(jeg) !== -1 && a.slapp.indexOf(jeg) === -1);
+    rofFossVarsel(a);
+    return rofTre(s) + rofRkort(s.kort || {}) + '<ul class="rof-foss" id="rofFossListe">' + rofFossRader(a) + '</ul>' +
+      (med ? '<button type="button" class="rof-hold' + (rofHoldt ? ' nede' : '') + '" id="rofHold">' + T('Hold inne<br>mens du drikker', 'Hold down<br>while you drink') + '</button>' : '') +
+      '<p class="nr-vent" id="rofFossHint">' + rofFossHint(a) + '</p>' +
+      (styrer ? '<p class="ja-vis">' + (a.fase === 'klar' ? '<button type="button" class="linkbtn" data-g="rof-foss-start">' + T('Start uten resten', 'Start without the rest') + '</button> · ' : '') +
+        '<button type="button" class="linkbtn" data-g="rof-akt-ferdig">' + T('Avslutt', 'End') + '</button></p>' : '');
+  }
+  /** Mens du holder knappen tegnes ikke skjermen på nytt (da ville fingeren mistet knappen): bare rekka og hintet oppdateres.
+      Gir false når fossefallet er over for deg – da tegnes alt som vanlig. */
+  function rofFossLapp() {
+    var s = tilstand.spill, a = s && s.rof && s.rof.akt, jeg = tilstand.meg, liste = document.getElementById('rofFossListe');
+    if (!a || a.type !== 'foss' || a.fase === 'ferdig' || !liste || !document.getElementById('rofHold')) return false;
+    if (a.fase === 'gaar' && (a.inne.indexOf(jeg) === -1 || a.slapp.indexOf(jeg) !== -1)) return false;
+    liste.innerHTML = rofFossRader(a);
+    var h = document.getElementById('rofFossHint'); if (h) h.innerHTML = rofFossHint(a);
+    rofFossVarsel(a);
+    return true;
+  }
+  function rofHoldSlipp() {
+    if (!rofHoldt) return;
+    rofHoldt = false; vibrer(20);
+    gjorAlltid({ handling: 'rof-foss', ned: false });
+    tegn();
+  }
+  document.addEventListener('pointerdown', function (e) {
+    var b = e.target.closest && e.target.closest('#rofHold'); if (!b || rofHoldt || !tilstand) return;
+    e.preventDefault(); rofHoldt = true; b.classList.add('nede'); vibrer(20);
+    try { b.setPointerCapture(e.pointerId); } catch (x) {}
+    gjorAlltid({ handling: 'rof-foss', ned: true });
+  });
+  window.addEventListener('pointerup', rofHoldSlipp); window.addEventListener('pointercancel', rofHoldSlipp); window.addEventListener('blur', rofHoldSlipp);
+  document.addEventListener('contextmenu', function (e) { if (e.target.closest && e.target.closest('#rofHold')) e.preventDefault(); });
+  /** Alarmen (tommelen lagt ned, eller himmel): hele skjermen blir oransje, og sistemann som trykker, drikker. */
+  function rofAlarm(s, a) {
+    var jeg = tilstand.meg, alle = tilstand.spillere || [], trykt = a.trykt || [], har = trykt.indexOf(jeg) !== -1, nokkel = (s.ring ? s.nr : s.pos) + ':' + a.sort + ':' + a.fra;
+    if (rofAlarmSett !== nokkel) { rofAlarmSett = nokkel; if (!har) { spillLyd('tur'); vibrer([120, 60, 120]); } }
+    var tittel = a.sort === 'tommel' ? (a.fra === jeg ? T('Du la ned<br>tommelen!', 'You put your<br>thumb down!') : esc(navn(a.fra)) + T(' la ned<br>tommelen!', ' put a<br>thumb down!')) : T('Himmel!', 'Heaven!');
+    return '<div class="rof-alarm" role="alert">' + nrHode(a.fra) + '<b class="rof-alarm-tittel">' + tittel + '</b>' +
+      '<button type="button" class="rof-trykk" data-g="rof-trykk"' + (har ? ' disabled' : '') + '>' + (har ? T('Inne!', 'In!') : T('Trykk!', 'Tap!')) + '</button>' +
+      '<ol class="rof-alarm-liste">' + trykt.map(function (id, i) { return '<li>' + nrHode(id) + (i + 1) + '. ' + jaNavn(id) + '</li>'; }).join('') +
+        alle.filter(function (p) { return trykt.indexOf(p.id) === -1; }).map(function (p) { return '<li class="venter">' + nrHode(p.id) + jaNavn(p.id) + ' …</li>'; }).join('') + '</ol>' +
+      '<span class="rof-alarm-merke">' + T('Sistemann drikker', 'Last one drinks') + '</span>' +
+      (a.fra === jeg || erVert() ? '<button type="button" class="linkbtn rof-alarm-slutt" data-g="rof-akt-ferdig">' + T('Avslutt', 'End') + '</button>' : '') + '</div>';
+  }
+  /** Fossefallet eller alarmen som pågår – tar hele skjermen til det er avgjort. */
+  function rofAkt(s) {
+    var a = s.rof && s.rof.akt; if (!a || a.fase === 'ferdig') return '';
+    return a.type === 'alarm' ? rofAlarm(s, a) : a.type === 'foss' ? rofFoss(s, a) : '';
+  }
+  /** Den enkle kortstokken (uten ring): samme oppstilling og de samme mekanikkene, med «Neste kort» nederst. */
+  function rofEnkel(s) {
+    var akt = rofAkt(s); if (akt) return akt;
+    var k = s.kort || {};
+    return rofTre(s) + (k.hvem ? '<div class="rof-tur"><span>' + T('Trekker', 'Drawing') + '</span><b>' + esc(k.hvem) + '</b></div>' : '') +
+      '<div class="rof-kort rom-rof' + (k.rod ? ' rod' : '') + '"><div class="rof-hj"><b>' + esc(k.v) + '</b><span>' + esc(k.s) + '</span></div>' +
+      '<div class="rof-midt"><b class="rof-regel">' + esc(k.regel) + '</b><span class="rof-tekst">' + esc(k.tekst) + '</span></div>' +
+      '<div class="rof-hj rof-hj2"><b>' + esc(k.v) + '</b><span>' + esc(k.s) + '</span></div></div>' +
+      rofEtter(s) + rofHalvHtml(s) + rofSkjemaer(s) + makkerHtml(s) + rofVidere(s) + rofGjelder(s);
+  }
   function rofSpill(s) {
+    var akt = rofAkt(s); if (akt) return akt;
     // Verten kan trekke for den som har tur (f.eks. hvis telefonen er borte) – gjelder bare dette trekket
-    var tatt = s.tatt || [], min = !s.ferdig && (s.turId === tilstand.meg || (erVert() && rofFor === s.nr)), k = s.kort;
+    var vent = !!(s.rof && s.rof.opptatt) && !erVert();   // noe pågår: ingen andre enn verten trekker neste kort
+    var tatt = s.tatt || [], min = !s.ferdig && !vent && (s.turId === tilstand.meg || (erVert() && rofFor === s.nr)), k = s.kort;
     var igjen = s.igjen != null ? s.igjen : ROF_N - tatt.length, konger = s.konger || 0;
     var holder = s.holder && s.holder.hvem !== tilstand.meg && s.holder.t > 0 ? s.holder : null;   // noen andre er i gang med et trekk
     rofValgt = rofTopp(tatt);
@@ -1861,8 +2034,7 @@ export function startRom(LEKNAVN, LANG) {
     var halv = rofHalv(s), sp = holder ? holder.sp : 0, hp = holder ? rofSpor(holder.t) : null;
     var visSpor = (min || holder) && !s.ringBrutt;
     var visKort = k && rofSkjult !== s.nr && !holder;   // kortet ligger over ringen til neste trekk begynner (eller du legger det bort)
-    return '<div class="ring-topp"><div class="ring-tur' + (min ? ' min' : '') + '"><span>Ring of Fire</span><b>' + (s.ferdig ? T('Siste kort', 'Last card') : min ? T('Din tur', 'Your turn') : esc(navn(s.turId)) + T(' trekker', ' draws')) + '</b></div>' +
-      '<div class="ring-merker"><span>' + igjen + T(' igjen', ' left') + '</span><span class="rosa">' + T('Konger', 'Kings') + ' ' + konger + '/4</span></div></div>' +
+    return rofTre(s) + rofEtter(s) + rofHalvHtml(s) + rofSkjemaer(s) +
       '<div class="ring-boks' + (min ? ' aktiv' : '') + (s.ringBrutt ? ' fri' : '') + '" data-nr="' + s.nr + '">' +
         '<svg class="ring-svg" viewBox="0 0 358 500" role="img" aria-label="' + T('Ringen av kort rundt kongekoppen', 'The ring of cards around the king’s cup') + '">' +
           (visSpor ? '<path class="ring-spor-bred" d="' + ROF_D + '" stroke-width="' + Math.min(80, halv * 2) + '" stroke="' + rofFarge(sp) + '"/><path class="ring-spor" d="' + ROF_D + '"/>' : '') +
@@ -1870,24 +2042,25 @@ export function startRom(LEKNAVN, LANG) {
           '<g class="ring-rist"><g class="ring-rotor" transform="rotate(' + rofA + ' ' + ROF_CX + ' ' + ROF_CY + ')">' + kort +
             (s.ringBrutt && s.bruddPlass != null ? '<text class="ring-sprekk" x="179" y="186" transform="rotate(' + (s.bruddPlass * ROF_STEG).toFixed(2) + ' ' + ROF_CX + ' ' + ROF_CY + ')">💥</text>' : '') + '</g></g>' +
           '<g class="ring-kopp" transform="translate(147 276)"><path d="M8 4h48l-6 72a6 6 0 0 1-6 6H20a6 6 0 0 1-6-6z"/><rect class="ring-kopp-fyll" x="13" y="' + (78 - Math.min(4, konger) * 17) + '" width="38" height="' + (Math.min(4, konger) * 17) + '"/><path class="ring-krone" d="M22 28l6 8 4-12 4 12 6-8-2 16H24z"/></g>' +
-          '<text class="ring-tall" x="179" y="396">' + igjen + T(' kort i ringen', ' cards in the ring') + '</text>' +
+          '<text class="ring-tall" x="179" y="396">' + T('Kongekoppen', 'The king’s cup') + '</text>' +
           '<rect class="ring-holdt" x="' + ((hp ? hp[0] : 179) - 14) + '" y="' + ((hp ? hp[1] : 190) - 22) + '" width="28" height="44" rx="4"' + (hp ? '' : ' visibility="hidden"') + '/>' +
           '<g class="ring-maaler"><text x="14" y="482">' + (holder ? esc(navn(holder.hvem)).toUpperCase() : T('SPENNING', 'TENSION')) + '</text><rect class="ring-maaler-bak" x="100" y="470" width="244" height="14" rx="3"/><rect class="ring-maaler-i" x="100" y="470" width="' + Math.round(244 * Math.min(1, sp)) + '" height="14" rx="3" fill="' + rofFarge(sp) + '"/></g>' +
         '</svg>' +
         (visKort ? '<div class="ring-over"><p class="rom-etikett">' + esc(k.hvem || '') + T(' trakk', ' drew') + '</p>' + rofKortHtml(k, s.nr) +
           '<button class="btn gold" data-g="rof-lukk" type="button">' + (min ? T('Greit – din tur', 'Got it – your turn') : T('Greit', 'Got it')) + '</button>' +
           (!min && s.turId && !s.ferdig ? '<p class="ring-neste">' + T('Neste: ', 'Next: ') + esc(navn(s.turId)) + '</p>' : '') + '</div>' : '') +
-      '</div>' +
-      '<p class="ring-hint">' + (s.ringBrutt ? (min ? '💥 ' + T('Ringen er brutt. Trykk på ringen – den snurrer og velger kortet for deg.', 'The ring is broken. Tap the ring – it spins and picks the card for you.')
+      '</div>' + rofHvem(s, min) +
+      '<p class="ring-hint">' + (vent ? T('Vent til dere er ferdige med kortet.', 'Wait until you’re done with the card.')
+        : s.ringBrutt ? (min ? '💥 ' + T('Ringen er brutt. Trykk på ringen – den snurrer og velger kortet for deg.', 'The ring is broken. Tap the ring – it spins and picks the card for you.')
           : holder ? esc(navn(holder.hvem)) + T(' snurrer ringen …', ' is spinning the ring …') : '💥 ' + T('Ringen er brutt av ', 'The ring was broken by ') + esc((s.brudd && s.brudd.navn) || '') + T('. Nå snurrer ringen og velger kortet.', '. The ring now spins and picks the card.'))
         : min ? T('Snurr ringen. Hold på det gule kortet og følg sporet ut – stø hånd.', 'Spin the ring. Hold the yellow card and follow the lane out – steady hand.')
         : holder ? esc(navn(holder.hvem)) + T(' drar … ryker ringen, drikker de opp.', ' is pulling … if the ring breaks, they finish their drink.')
         : T('Ryker ringen, drikker ', 'If the ring breaks, ') + esc(navn(s.turId)) + T(' opp glasset.', ' finishes their drink.')) + '</p>' +
-      makkerHtml(s) + (erMobil() ? '' : rofMer(s));
+      rofGjelder(s) + makkerHtml(s) + (erMobil() ? '' : rofMer(s));
   }
   /** Swift-skallet: Ring of Fire tegnes native (RingSkjerm.swift). Alt skjermen trenger, ferdig regnet ut her – samme logikk som rofSpill. */
   function rofData(s) {
-    var tatt = s.tatt || [], min = !s.ferdig && (s.turId === tilstand.meg || (erVert() && rofFor === s.nr)), k = s.kort;
+    var tatt = s.tatt || [], min = !s.ferdig && !(s.rof && s.rof.opptatt && !erVert()) && (s.turId === tilstand.meg || (erVert() && rofFor === s.nr)), k = s.kort;
     var igjen = s.igjen != null ? s.igjen : ROF_N - tatt.length, konger = s.konger || 0;
     var holder = s.holder && s.holder.hvem !== tilstand.meg && s.holder.t > 0 ? { navn: navn(s.holder.hvem), t: s.holder.t, sp: s.holder.sp } : null;
     var hint = s.ringBrutt ? (min ? '💥 ' + T('Ringen er brutt. Trykk på ringen – den snurrer og velger kortet for deg.', 'The ring is broken. Tap the ring – it spins and picks the card for you.')
@@ -2058,49 +2231,48 @@ export function startRom(LEKNAVN, LANG) {
     if (!e.target.closest || !e.target.closest('[data-g="rof-lukk"]')) return;
     rofSkjult = tilstand && tilstand.spill ? tilstand.spill.nr : -1; tegn();
   });
-  /* ---------- Pekeleken: 3 · 2 · 1 · PEK! og fingertelling ----------
-     Nedtellingen regnes fra et felles starttidspunkt (justert for klokkeavvik), så alle telefonene og
-     TV-en sier «PEK!» i samme øyeblikk. Tallene bytter med en kort fjær; resten står stille. */
+  /* ---------- Pekeleken: alle peker i hemmelighet på telefonen, og fingrene vises samtidig ----------
+     Ingen ser hvem du velger før siste finger er inne (eller leseren/verten avslører). Serveren teller fingrene,
+     og alle ser hvem som pekte på hvem. I leiligheten går figurene bort til den de pekte på (leilHendelser). */
   var PK_PRE = /^(Hvem er mest sannsynlig til å|Who's most likely to|Who is most likely to)\s+/i;
   var PK_DUO_PRE = /^(Hvem hadde|Which two would)\s+/i;
   var PK_VRI = {
-    lukk: [T('Lukk øynene og pek', 'Close your eyes and point'), T('Ingen ser hvem du peker på før alle åpner samtidig.', 'Nobody sees who you point at until everyone opens at once.')],
     flertall: [T('Pek der flertallet peker', 'Point where the majority points'), T('Ikke hvem det passer på – hvem du tror de andre velger. De som bommer, drikker én.', 'Not who it fits – who you think the others pick. Miss and you drink one.')],
-    forsvar: [T('Forsvarstale', 'Defence speech'), T('Den med flest fingre får 15 sekunder. Får du én til å snu, slipper du.', 'Most fingers gets 15 seconds. Turn one person and you are off the hook.')],
+    forsvar: [T('Forsvarstale', 'Defence speech'), T('Den med flest fingre får forsvare seg. Får du én til å snu, slipper du.', 'Most fingers gets to argue their case. Turn one person and you are off the hook.')],
     selv: [T('Pek på deg selv hvis det stemmer', 'Point at yourself if it is true'), T('Ærlighet lønner seg: del ut én.', 'Honesty pays: hand out one.')],
     dobbel: [T('Dobbel', 'Double'), T('Fingrene teller dobbelt denne runden.', 'Fingers count double this round.')],
   };
-  var pkVist = '', pkTimer = null, pkSist = '';
+  var pkVist = '', pkDuoValg = { nokkel: '', ider: [] };
+  /** Det du har valgt. På duo-kort (to hoder) holdes valget her til begge er trykket – først da sendes det. */
+  function pkMineValg(s) {
+    var pk = s.pek, nokkel = String(s.pos);
+    if (pkDuoValg.nokkel !== nokkel) pkDuoValg = { nokkel: nokkel, ider: (pk.mittValg || []).slice() };
+    return pk.duo ? pkDuoValg.ider : pk.mittValg || [];
+  }
+  function pkHint(pk) { return (pk.duo ? T('Pek på to', 'Point at two') : T('Pek på én', 'Point at one')) + ' · ' + T('ingen ser hvem du velger', 'nobody sees who you pick'); }
+  function pkFingre(n) { return n + (n === 1 ? T(' finger', ' finger') : T(' fingre', ' fingers')); }
   /** Swift-skallet: alt den native Pekeleken-skjermen trenger, ferdig regnet ut her (samme logikk som pekSpill) */
   function pkData(s) {
     var pk = s.pek, vert = erVert(), jegLeser = pk.leser === tilstand.meg, kan = jegLeser || vert, alle = tilstand.spillere || [];
     var tekst = String((s.kort && s.kort.t) || ''), m = tekst.match(pk.duo ? PK_DUO_PRE : PK_PRE), rest = m ? tekst.slice(m[0].length) : tekst;
     var v = pk.duo ? [T('Pek på to', 'Point at two'), T('Én hånd på hver.', 'One hand on each.')] : (pk.vri && PK_VRI[pk.vri]) || null;
     var d = {
-      lek: 'pekeleken', fase: pk.fase, kan: kan, duo: !!pk.duo, start: pk.start || 0, tell: pk.tell || 2400, naa: Date.now() + klokkeAvvik,
+      lek: 'pekeleken', fase: pk.fase, kan: kan, duo: !!pk.duo, vri: pk.vri || '', naa: Date.now() + klokkeAvvik,
       topp: { kort: T('Pekeleken · kort ', 'Most likely to · card ') + (s.pos + 1), leser: jegLeser ? T('Du leser', 'You read') : navn(pk.leser) + T(' leser', ' reads'), jegLeser: jegLeser },
       kort: { pre: m ? m[1] + ' …' : '', tekst: rest, vriNavn: v ? (pk.duo ? 'Duo' : T('Vri', 'Twist')) + ' · ' + v[0] : '', vriTekst: v ? v[1] : '' },
       spillere: alle.map(function (p) { return { id: p.id, navn: p.navn, meg: p.id === tilstand.meg, farge: nrFarge(p.id), init: initialer(p) }; }),
-      pek: pk.duo ? T('Pek på to!', 'Point at two!') : T('Pek!', 'Point!'),
       stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
     if (meg) d.rom = { kode: kode, id: meg.id, pollett: meg.pollett, lang: LANG };   // nyere app: leser rommet og sender trykkene selv
-    if (pk.fase === 'klar') {
-      d.klar = { knapp: kan ? T('Tell ned – 3 · 2 · 1', 'Count down – 3 · 2 · 1') : '', vent: kan ? (jegLeser ? T('Les kortet høyt først. Alle telefonene teller ned samtidig.', 'Read the card out loud first. All the phones count down together.') : T('Du kan starte for ', 'You can start for ') + navn(pk.leser) + '.')
-        : navn(pk.leser) + T(' leser høyt og starter nedtellingen. Gjør deg klar til å peke.', ' reads it out and starts the countdown. Get ready to point.') };
-    } else if (pk.fase === 'teller') {
-      var har = pk.harTalt || [], maks = Math.max(1, Math.min(6, alle.length - 1)), mangler = alle.length - har.length;
-      d.fingre = { mine: pk.mine == null ? -1 : pk.mine, maks: maks, pluss: alle.length - 1 > maks, mangler: mangler,
-        sporsmal: pk.vri === 'dobbel' ? T('Hvor mange pekte på deg? (Teller dobbelt)', 'How many pointed at you? (Counts double)') : T('Hvor mange pekte på deg?', 'How many pointed at you?'),
-        selv: pk.vri === 'selv' ? { tekst: pk.selv.indexOf(tilstand.meg) !== -1 ? T('Ærlig – du deler ut én', 'Honest – you hand out one') : T('Det stemmer – jeg peker på meg selv', 'It’s true – I point at myself'), av: pk.selv.indexOf(tilstand.meg) !== -1 } : null,
-        videre: kan && mangler > 0 ? T('Gå videre uten de siste', 'Move on without the rest') : '',
-        venter: mangler > 0 ? mangler + T(' har ikke svart ennå', ' haven’t answered yet') : T('Alle har svart', 'Everyone has answered') };
+    if (pk.fase === 'peker') {
+      var pekt = pk.harPekt || [];
+      d.peker = { hint: pkHint(pk), valg: pkMineValg(s).slice(), selv: pk.vri === 'selv', harPekt: pekt, status: pekt.length + T(' av ', ' of ') + alle.length + T(' har pekt', ' pointed'),
+        videre: kan && pekt.length && pekt.length < alle.length ? T('Vis fingrene uten de siste', 'Show the fingers without the rest') : '' };
     } else {
       var r = pk.resultat || {}, navnene = (r.topp || []).map(function (id) { return id === tilstand.meg ? T('Du', 'You') : navn(id); }).join(T(' og ', ' and '));
       if (pk.fase === 'forsvar') {
-        var igjen = Math.max(0, 15 - Math.floor((Date.now() + klokkeAvvik - (pk.forsvarFra || Date.now())) / 1000));
-        d.forsvar = { tittel: navnene + T(' – forsvar deg!', ' – defend yourself!'), tekst: T('15 sekunder. Får du én til å snu, slipper du ', '15 seconds. Turn one person and you skip ') + r.slurker + T(' slurker.', ' sips.'), igjen: igjen, fra: pk.forsvarFra || 0, kan: kan,
-          slapp: T('Slapp unna', 'Got away'), drikk: T('Drikk', 'Drink'), topp: r.topp || [] };
+        d.forsvar = { tittel: navnene + T(' – forsvar deg!', ' – defend yourself!'), tekst: T('Får du én til å snu, slipper du ', 'Turn one person and you skip ') + r.slurker + T(' slurker.', ' sips.'), fra: pk.forsvarFra || 0, kan: kan,
+          slapp: T('Slapp unna', 'Got away'), drikk: T('Drikk', 'Drink'), topp: r.topp || [], hvem: r.hvem || {} };
       } else {
         var ford = r.fordeling || {}, maksN = Math.max(1, r.maks || 0), nesteL = pkNesteLeser(pk);
         var rader = alle.slice().sort(function (a, b) { return (ford[b.id] || 0) - (ford[a.id] || 0); }).filter(function (p) { return ford[p.id] > 0 || p.id === tilstand.meg; });
@@ -2109,8 +2281,8 @@ export function startRom(LEKNAVN, LANG) {
         var linje = r.duo ? r.topp.map(function (id) { return (id === tilstand.meg ? T('Du', 'You') : navn(id)) + ' ' + r.hver[id]; }).join(' · ')
           : (r.topp || []).length ? r.maks + (r.maks === 1 ? T(' finger pekte', ' finger pointed') : T(' fingre pekte', ' fingers pointed')) : '';
         var kanVidere = !s.videre || s.videre.indexOf(tilstand.meg) !== -1;
-        d.resultat = { tittel: tittel, linje: linje, drikk: !!(r.topp || []).length && !r.slapp, topp: r.topp || [],
-          merk: pk.vri === 'flertall' && (r.topp || []).length ? T('Pekte du ikke på ', 'Didn’t point at ') + navnene + T('? Drikk én.', '? Drink one.') : '',
+        d.resultat = { tittel: tittel, linje: linje, drikk: !!(r.topp || []).length && !r.slapp, topp: r.topp || [], hvem: r.hvem || {}, bom: r.bom || [], selv: pk.selv || [],
+          merk: pk.vri === 'flertall' && (r.bom || []).length ? T('Bommet på flertallet og drikker én: ', 'Missed the majority and drink one: ') + r.bom.map(function (id) { return id === tilstand.meg ? T('du', 'you') : navn(id); }).join(', ') : '',
           rader: rader.map(function (p) { var n = ford[p.id] || 0; return { navn: p.id === tilstand.meg ? T('Du', 'You') : p.navn, n: n, andel: n / maksN, farge: nrFarge(p.id) }; }),
           videre: kanVidere ? T('Neste kort', 'Next card') + (nesteL ? ' – ' + (nesteL.id === tilstand.meg ? T('du leser', 'you read') : nesteL.navn + T(' leser', ' reads')) : '') : '',
           vent: kanVidere ? '' : s.videre.filter(function (id, i, a) { return a.indexOf(id) === i; }).map(function (id) { return navn(id); }).join(T(' eller ', ' or ')) + T(' går videre.', ' moves on.'),
@@ -2223,7 +2395,7 @@ export function startRom(LEKNAVN, LANG) {
         if (/\brom-kort\b/.test(c)) { ut.push({ type: 'kort', pre: '', tekst: tekstAv(e.querySelector('p')) || tekstAv(e), tag: tekstAv(e.querySelector('.sw-tag')), under: '', stil: '', liten: false }); return; }   // telleren står i toppen (medTopp)
         if (/\brof-kort\b/.test(c)) { var hj = e.querySelector('.rof-hj'); ut.push({ type: 'kort', pre: (tekstAv(hj && hj.querySelector('b')) + ' ' + tekstAv(hj && hj.querySelector('span'))).trim(), tekst: tekstAv(e.querySelector('.rof-regel')), tag: '', under: tekstAv(e.querySelector('.rof-tekst')), stil: /\brod\b/.test(c) ? 'rod' : '', liten: false }); return; }
         if (/\brof-tur\b/.test(c)) { ut.push({ type: 'tekst', tekst: tekstAv(e.querySelector('span')) + ': ' + tekstAv(e.querySelector('b')), stil: 'etikett' }); return; }
-        if (/\b(rom-status|rof-makkere)\b/.test(c)) { ut.push({ type: 'tekst', tekst: tekstAv(e), stil: 'vent' }); return; }
+        if (/\brom-status\b/.test(c)) { ut.push({ type: 'tekst', tekst: tekstAv(e), stil: 'vent' }); return; }
         if (/\brof-makker-valg\b/.test(c)) { ut.push({ type: 'tekst', tekst: tekstAv(e.querySelector('.rom-etikett')), stil: 'etikett' }); gaa(e); return; }
         if (/\blunte\b/.test(c)) return;   // lunta (hvor mye av bunken som er igjen) sies med telleren i toppen
         if (/\bpk-kort\b/.test(c)) { ut.push({ type: 'kort', pre: tekstAv(e.querySelector('.pk-pre')), tekst: tekstAv(e.querySelector('p')) || tekstAv(e), tag: tekstAv(e.querySelector('.ja-tag, .pk-vri, .nr-type')), under: tekstAv(e.querySelector('small')), stil: /\bnodt\b/.test(c) ? 'nodt' : /\bsannhet\b/.test(c) ? 'sannhet' : '', liten: /\bliten\b/.test(c) }); return; }
@@ -2339,25 +2511,6 @@ export function startRom(LEKNAVN, LANG) {
   // Del ut-arket (delUtArk) også: åpnes det fra «Del ut» i toppen av en native lek, må leken vike, ellers havner arket bak den.
   // Lukkes det mens Mer-arket fortsatt er oppe, blir leken borte til Mer-arket lukkes.
   if (harSkall()) { try { var delArkOppe = false; new MutationObserver(function () { var oppe = !!document.querySelector('body > .del-ark, body > .ut-ark'); if (oppe !== delArkOppe) { delArkOppe = oppe; if (oppe || !aapentArk) document.dispatchEvent(new CustomEvent('mv-ark-aapen', { detail: { aapen: oppe } })); } }).observe(document.body, { childList: true }); } catch (e) {} }
-  function pkTid(pk) { return Date.now() + klokkeAvvik - (pk.start || 0); }
-  function pkTrinn(pk) { var t = pkTid(pk); return t < 0 ? 3 : t < 800 ? 3 : t < 1600 ? 2 : t < pk.tell ? 1 : 0; }
-  function pkTikk() {
-    clearInterval(pkTimer);
-    pkTimer = setInterval(function () {
-      var el = document.getElementById('pkTall'), sp = tilstand && tilstand.spill, pk = sp && sp.pek;
-      if (!el || !pk || pk.fase !== 'teller') { clearInterval(pkTimer); return; }
-      var trinn = pkTrinn(pk), nokkel = pk.start + ':' + trinn;
-      if (nokkel !== pkSist) {
-        pkSist = nokkel;
-        el.textContent = trinn ? trinn : pk.duo ? T('Pek på to!', 'Point at two!') : T('Pek!', 'Point!');
-        el.className = 'pk-tall' + (trinn ? '' : ' pek') + (trinn === 1 ? ' en' : '');
-        void el.offsetWidth; el.classList.add('inn');
-        if (trinn) spillLyd('tikk'); else { spillLyd('pek'); vibrer(80); }
-        var hand = document.getElementById('pkHand'); if (hand) { if (trinn) hand.setAttribute('hidden', ''); else hand.removeAttribute('hidden'); }
-      }
-      if (pkTid(pk) > pk.tell + 1400) { clearInterval(pkTimer); tegn(); }
-    }, 60);
-  }
   function pkKort(s, vri) {
     var tekst = String((s.kort && s.kort.t) || ''), duo = s.pek && s.pek.duo, m = tekst.match(duo ? PK_DUO_PRE : PK_PRE), rest = m ? tekst.slice(m[0].length) : tekst;
     var v = duo ? [T('Pek på to', 'Point at two'), T('Én hånd på hver.', 'One hand on each.')] : vri && PK_VRI[vri];
@@ -2376,61 +2529,72 @@ export function startRom(LEKNAVN, LANG) {
     var l = tilstand.spillere || [], i = l.findIndex(function (p) { return p.id === pk.leser; });
     return l.length ? l[(i + 1) % l.length] : null;
   }
+  /** Hodene du kan peke på (ditt eget bare når vrien er «pek på deg selv»), og hvem som har pekt – aldri på hvem. */
+  function pkPeker(s, topp) {
+    var pk = s.pek, alle = tilstand.spillere || [], jeg = tilstand.meg, kan = pk.leser === jeg || erVert();
+    var valgt = pkMineValg(s), pekt = pk.harPekt || [], folk = alle.filter(function (p) { return p.id !== jeg || pk.vri === 'selv'; });
+    var under = pk.duo && valgt.length === 1 ? T('Velg én til.', 'Pick one more.') : pekt.indexOf(jeg) !== -1 ? T('Pekt. Du kan bytte til siste finger er inne.', 'Pointed. You can change until the last finger is in.') : '';
+    return topp + pkKort(s, pk.vri) + '<p class="pk-hint">' + pkHint(pk) + '</p>' +
+      '<div class="pk-valg" style="--kol:' + (folk.length <= 2 ? 2 : folk.length <= 6 ? 3 : 4) + '">' + folk.map(function (p) {
+        var paa = valgt.indexOf(p.id) !== -1;
+        return '<button type="button" class="pk-pers" data-g="pek-paa" data-id="' + esc(p.id) + '" aria-pressed="' + paa + '">' + nrHode(p.id) + '<b>' + (p.id === jeg ? T('Meg selv', 'Myself') : esc(p.navn)) + '</b>' +
+          (paa ? '<i class="pk-finger" aria-hidden="true">👉</i>' : '') + '</button>'; }).join('') + '</div>' +
+      (under ? '<p class="nr-vent">' + under + '</p>' : '') +
+      (kan && pekt.length && pekt.length < alle.length ? '<p class="ja-vis"><button type="button" class="linkbtn" data-g="pek-tell-ferdig">' + T('Vis fingrene uten de siste', 'Show the fingers without the rest') + '</button></p>' : '') +
+      '<div class="pk-status"><span>' + pekt.length + T(' av ', ' of ') + alle.length + T(' har pekt', ' pointed') + '</span><span class="pk-status-hoder">' +
+        alle.map(function (p) { return nrHode(p.id, pekt.indexOf(p.id) !== -1 ? 'ok' : 'venter'); }).join('') + '</span></div>';
+  }
+  /** Hvem pekte på hvem: én rad per spiller (din egen uthevet), så de som ikke pekte og det vrien førte til. */
+  function pkHvem(s) {
+    var pk = s.pek, r = pk.resultat || {}, alle = tilstand.spillere || [], jeg = tilstand.meg, hvem = r.hvem || {}, t = r.topp || [], ford = r.fordeling || {};
+    var til = function (fra, id) { return id === fra ? (fra === jeg ? T('deg selv', 'yourself') : T('seg selv', 'themself')) : id === jeg ? T('deg', 'you') : esc(navn(id)); };
+    var rader = alle.filter(function (p) { return (hvem[p.id] || []).length; }).map(function (p) {
+      return '<li' + (p.id === jeg ? ' class="meg"' : '') + '>' + nrHode(p.id) + '<b>' + jaNavn(p.id) + '</b><i aria-hidden="true">👉</i>' + hvem[p.id].map(function (id) { return nrHode(id); }).join('') +
+        '<em>' + hvem[p.id].map(function (id) { return til(p.id, id); }).join(' & ') + '</em></li>'; }).join('');
+    var andre = alle.filter(function (p) { return ford[p.id] > 0 && t.indexOf(p.id) === -1; }).map(function (p) { return jaNavn(p.id) + T(' fikk ', ' got ') + pkFingre(ford[p.id]); });
+    var uten = alle.filter(function (p) { return !(hvem[p.id] || []).length; }).map(function (p) { return jaNavn(p.id); });
+    return (rader ? '<ul class="pk-hvem">' + rader + '</ul>' : '') +
+      (andre.length ? '<p class="pk-hint">' + andre.join(' · ') + '</p>' : '') +
+      (uten.length && rader ? '<p class="pk-hint">' + T('Pekte ikke: ', 'Didn’t point: ') + uten.join(', ') + '</p>' : '') +
+      ((r.bom || []).length ? '<p class="pk-merk">' + T('Bommet på flertallet og drikker én: ', 'Missed the majority and drink one: ') + r.bom.map(jaNavn).join(', ') + '</p>' : '') +
+      ((pk.selv || []).length ? '<p class="pk-merk">' + pk.selv.map(jaNavn).join(', ') + T(' pekte på seg selv og deler ut én.', ' pointed at themselves and hand out one.') + '</p>' : '');
+  }
   function pekSpill(s) {
-    var pk = s.pek, vert = erVert(), jegLeser = pk.leser === tilstand.meg, kan = jegLeser || vert, alle = tilstand.spillere || [];
+    var pk = s.pek, jeg = tilstand.meg, jegLeser = pk.leser === jeg, kan = jegLeser || erVert();
     var topp = '<div class="nr-topp pk-topp"><div class="nr-topp-tekst"><span>' + T('Pekeleken · kort ', 'Most likely to · card ') + (s.pos + 1) + '</span><b' + (jegLeser ? ' class="gul"' : '') + '>' +
       (jegLeser ? T('Du leser', 'You read') : esc(navn(pk.leser)) + T(' leser', ' reads')) + '</b></div></div>';
-    if (pk.fase === 'klar') {
-      return topp + pkKort(s, pk.vri) +
-        (kan ? '<button class="rom-stor-knapp pk-start" data-g="pek-start" type="button">' + T('Tell ned – 3 · 2 · 1', 'Count down – 3 · 2 · 1') + '</button>' +
-              '<p class="nr-vent">' + (jegLeser ? T('Les kortet høyt først. Alle telefonene teller ned samtidig.', 'Read the card out loud first. All the phones count down together.') : T('Du kan starte for ', 'You can start for ') + esc(navn(pk.leser)) + '.') + '</p>'
-            : '<p class="nr-vent">' + esc(navn(pk.leser)) + T(' leser høyt og starter nedtellingen. Gjør deg klar til å peke.', ' reads it out and starts the countdown. Get ready to point.') + '</p>');
-    }
-    if (pk.fase === 'teller' && pkTid(pk) <= pk.tell + 1400) {
-      var trinn = pkTrinn(pk); pkSist = pk.start + ':' + trinn; setTimeout(pkTikk, 0);
-      return topp + pkKort(s, pk.vri) +
-        '<div class="pk-scene" aria-live="assertive"><svg id="pkHand" class="pk-hand" viewBox="0 0 160 90" aria-hidden="true"' + (trinn ? ' hidden' : '') + '><path class="f" d="M84 40h56a10 10 0 0 1 0 20H96"/><path class="f" d="M14 34c0-6 6-10 14-10h30c10 0 16 6 26 16v34c0 6-6 10-12 10H34C22 84 14 76 14 64z"/><path class="s" d="M58 58h20M58 70h16"/></svg>' +
-        '<span id="pkTall" class="pk-tall' + (trinn ? '' : ' pek') + (trinn === 1 ? ' en' : '') + '">' + (trinn || (pk.duo ? T('Pek på to!', 'Point at two!') : T('Pek!', 'Point!'))) + '</span></div>';
-    }
-    if (pk.fase === 'teller') {
-      var mine = pk.mine, har = pk.harTalt || [], maks = Math.max(1, Math.min(6, alle.length - 1));
-      var knapper = []; for (var i = 0; i <= maks; i++) knapper.push('<button type="button" data-g="pek-fingre" data-n="' + i + '" aria-pressed="' + (mine === i) + '">' + (i === maks && alle.length - 1 > maks ? i + '+' : i) + '</button>');
-      var mangler = alle.length - har.length;
-      return topp + pkKort(s, pk.vri) +
-        '<p class="pk-sporsmal">' + (pk.vri === 'dobbel' ? T('Hvor mange pekte på deg? (Teller dobbelt)', 'How many pointed at you? (Counts double)') : T('Hvor mange pekte på deg?', 'How many pointed at you?')) + '</p>' +
-        '<div class="pk-fingre" style="--n:' + (maks + 1) + '">' + knapper.join('') + '</div>' +
-        (pk.vri === 'selv' ? '<button type="button" class="pk-selv" data-g="pek-selv"' + (pk.selv.indexOf(tilstand.meg) !== -1 ? ' disabled' : '') + '>' + (pk.selv.indexOf(tilstand.meg) !== -1 ? T('Ærlig – du deler ut én', 'Honest – you hand out one') : T('Jeg pekte på meg selv – del ut én', 'I pointed at myself – hand out one')) + '</button>' : '') +
-        (kan && mangler > 0 ? '<button class="btn ghost small pk-videre" data-g="pek-tell-ferdig" type="button">' + T('Gå videre uten de siste', 'Move on without the rest') + '</button>' : '');
-    }
-    var r = pk.resultat || {}, inn = pkVist !== s.pos + ':' + pk.fase; pkVist = s.pos + ':' + pk.fase;
-    var navnene = (r.topp || []).map(function (id) { return id === tilstand.meg ? T('Du', 'You') : esc(navn(id)); }).join(T(' og ', ' and '));
+    if (pk.fase === 'peker') return pkPeker(s, topp);
+    var r = pk.resultat || {}, t = r.topp || [], inn = pkVist !== s.pos + ':' + pk.fase; pkVist = s.pos + ':' + pk.fase;
+    var navnene = t.map(jaNavn).join(r.duo ? ' & ' : T(' og ', ' and '));
     if (pk.fase === 'forsvar') {
-      var igjen = Math.max(0, 15 - Math.floor((Date.now() + klokkeAvvik - (pk.forsvarFra || Date.now())) / 1000));
       return topp + pkKort(s, pk.vri) +
-        '<div class="pk-resultat forsvar' + (inn ? ' inn' : '') + '"><div class="pk-res-topp">' + (r.topp || []).map(function (id) { return nrPille(id); }).join('') + '<b>' + navnene + T(' – forsvar deg!', ' – defend yourself!') + '</b></div>' +
-          '<span>' + T('15 sekunder. Får du én til å snu, slipper du ', '15 seconds. Turn one person and you skip ') + r.slurker + T(' slurker.', ' sips.') + '</span><i class="pk-forsvar-tid" style="--s:' + igjen + 's"></i></div>' +
-        (kan ? '<div class="pk-forsvar-valg"><button type="button" data-g="pek-forsvar" data-slapp="1">' + T('Slapp unna', 'Got away') + '</button><button type="button" class="drikk" data-g="pek-forsvar" data-slapp="0">' + T('Drikk', 'Drink') + '</button></div>' : '<p class="nr-vent">' + esc(navn(pk.leser)) + T(' bestemmer.', ' decides.') + '</p>');
+        '<div class="pk-resultat forsvar' + (inn ? ' inn' : '') + '"><div class="pk-res-topp">' + t.map(function (id) { return nrHode(id); }).join('') + '<b>' + navnene + T(' – forsvar deg!', ' – defend yourself!') + '</b></div>' +
+          '<span>' + pkFingre(r.maks) + '. ' + T('Får du én til å snu, slipper du ', 'Turn one person and you skip ') + r.slurker + ' ' + slurkOrd(r.slurker) + '.</span></div>' +
+        (kan ? '<div class="pk-forsvar-valg"><button type="button" data-g="pek-forsvar" data-slapp="1">' + T('Slapp unna', 'Got away') + '</button><button type="button" class="drikk" data-g="pek-forsvar" data-slapp="0">' + T('Drikk', 'Drink') + '</button></div>' : '<p class="nr-vent">' + esc(navn(pk.leser)) + T(' bestemmer.', ' decides.') + '</p>') +
+        pkHvem(s);
     }
-    // Ferdig
-    var ford = r.fordeling || {}, maksN = Math.max(1, r.maks || 0);
-    var rader = alle.slice().sort(function (a, b) { return (ford[b.id] || 0) - (ford[a.id] || 0); }).filter(function (p) { return ford[p.id] > 0 || p.id === tilstand.meg; });
-    var nesteL = pkNesteLeser(pk);
-    var tittel = r.duo ? (r.topp || []).map(function (id) { return id === tilstand.meg ? T('Du', 'You') : esc(navn(id)); }).join(' & ') + T(' – skål sammen!', ' – cheers together!') : !(r.topp || []).length ? T('Ingen fikk fingre', 'Nobody got any fingers') : r.slapp ? navnene + T(' slapp unna!', ' got away!') : navnene + T(' – drikk ', ' – drink ') + r.slurker;
-    return topp + pkKort(s, pk.vri) +
-      '<div class="pk-resultat' + ((r.topp || []).length && !r.slapp ? ' drikk' : '') + (r.duo ? ' duo' : '') + (inn ? ' inn' : '') + '"><div class="pk-res-topp">' + (r.topp || []).map(function (id) { return nrPille(id); }).join('') + '<b>' + tittel + '</b></div>' +
-        (r.duo ? '<span>' + r.topp.map(function (id) { return (id === tilstand.meg ? T('Du', 'You') : esc(navn(id))) + ' ' + r.hver[id]; }).join(' · ') + '</span>' : (r.topp || []).length ? '<span>' + r.maks + (r.maks === 1 ? T(' finger pekte', ' finger pointed') : T(' fingre pekte', ' fingers pointed')) + (pk.vri === 'dobbel' ? T(' – dobbelt opp.', ' – doubled.') : '.') + '</span>' : '') + '</div>' +
-      (pk.vri === 'flertall' && (r.topp || []).length ? '<p class="pk-merk">' + T('Pekte du ikke på ', 'Didn’t point at ') + navnene + T('? Drikk én.', '? Drink one.') + '</p>' : '') +
-      (rader.length ? '<ul class="pk-soyler' + (inn ? ' inn' : '') + '">' + rader.map(function (p, i) {
-        var n = ford[p.id] || 0;
-        return '<li style="--i:' + i + '"><span>' + (p.id === tilstand.meg ? T('Du', 'You') : esc(p.navn)) + '</span><i><b style="transform:scaleX(' + (n / maksN).toFixed(3) + ');background:' + nrFarge(p.id) + '"></b></i><em>' + n + '</em></li>'; }).join('') + '</ul>' : '') +
-      videreKnapp(s, T('Neste kort', 'Next card') + (nesteL ? ' – ' + (nesteL.id === tilstand.meg ? T('du leser', 'you read') : esc(nesteL.navn) + T(' leser', ' reads')) : ''));
+    // Avsløringen: vinneren stor, så hvem som pekte på hvem
+    var linje = '';
+    if (r.duo) linje = T('Skål sammen! ', 'Cheers together! ') + t.map(function (id) { return jaNavn(id) + ' ' + r.hver[id]; }).join(' · ');
+    else if (t.length) linje = pkFingre(r.maks) + (pk.vri === 'dobbel' ? T(' · teller dobbelt', ' · counts double') : '') + ' · ' +
+      (r.slapp ? T('slapp unna', 'got away') : (t.length === 1 && t[0] !== jeg ? T('drikker ', 'drinks ') : T('drikker ', 'drink ')) + r.slurker + ' ' + slurkOrd(r.slurker));
+    var tekst = String((s.kort && s.kort.t) || ''), nesteL = pkNesteLeser(pk);
+    return topp + '<p class="pk-spm-liten">' + esc(tekst) + '</p>' +
+      '<div class="pk-vinner' + (t.length && !r.slapp ? ' drikk' : '') + (inn ? ' inn' : '') + '">' +
+        (t.length ? '<div class="pk-vinner-hoder' + (t.length > 2 ? ' mange' : '') + '">' + t.map(function (id) { return hodeMerke(id, r.slapp || r.duo ? 'vanlig' : 'oi'); }).join('') + (r.duo ? '' : '<span class="pk-vinner-tall">' + r.maks + '</span>') + '</div>' : '') +
+        '<b>' + (t.length ? navnene : T('Ingen fikk fingre', 'Nobody got any fingers')) + '</b>' + (linje ? '<span>' + linje + '</span>' : '') + '</div>' +
+      pkHvem(s) +
+      videreKnapp(s, T('Neste kort', 'Next card') + (nesteL ? ' – ' + (nesteL.id === jeg ? T('du leser', 'you read') : esc(nesteL.navn) + T(' leser', ' reads')) : ''));
   }
 
   function kortSpill(s) {
+    var rof = s.lek === 'ring-of-fire';
+    // Ring of Fire, 9 og 10: bomba går som i Kategorier. I ringen legges smellet bort med «Tilbake til ringen».
+    if (rof && s.kb && (s.ring ? s.kb.fase === 'gaar' || rofBomSett !== s.kb.start : !s.ferdig)) return kbSpill(s);
     // Ringen er tom: siste kort vises først, og når det er lagt bort kommer «Hva nå?»
-    if (s.ring && s.ferdig && rofSkjult === s.nr) return rofSlutt(s);
+    if (s.ring && s.ferdig && rofSkjult === s.nr && !(s.rof && s.rof.opptatt)) return rofSlutt(s);
     if (s.ring) return rofSpill(s);
-    if (s.ferdig) return s.lek === 'jeg-har-aldri' ? aldriFerdig(s) : s.lek === 'ring-of-fire' ? rofSlutt(s) : kortFerdig(s);
+    if (s.ferdig) return s.lek === 'jeg-har-aldri' ? aldriFerdig(s) : rof ? rofSlutt(s) : kortFerdig(s);
     if (s.ee) return eeSpill(s);
     if (s.rr) return rrSpill(s);
     if (s.ns) return nsSpill(s);
@@ -2438,24 +2602,17 @@ export function startRom(LEKNAVN, LANG) {
     if (s.lb) return lbSpill(s);
     if (s.pek && s.pek.fase !== 'hendelse') return pekSpill(s) + pekBenk(s);
     if (s.aldri) return aldriSpill(s) + aldriBryter(s);
+    if (rof) return rofEnkel(s);
     var k = s.kort || {};
     if (k.id) merkSett(s.lek, k.id);
-    var rof = s.lek === 'ring-of-fire';
-    var kortHtml = rof
-      ? '<div class="rof-kort rom-rof' + (k.rod ? ' rod' : '') + '"><div class="rof-hj"><b>' + esc(k.v) + '</b><span>' + esc(k.s) + '</span></div>' +
-        '<div class="rof-midt"><b class="rof-regel">' + esc(k.regel) + '</b><span class="rof-tekst">' + esc(k.tekst) + '</span></div>' +
-        '<div class="rof-hj rof-hj2"><b>' + esc(k.v) + '</b><span>' + esc(k.s) + '</span></div></div>'
-      : '<div class="rom-kort' + (k.h ? ' hendelse' : '') + '">' + (k.k ? '<span class="sw-tag">' + esc(k.k) + '</span>' : '<span></span>') + '<p>' + esc(k.t) + '</p><span class="rom-teller">' + (s.pos + 1) + ' / ' + s.antall + '</span></div>';
-    return (rof && k.hvem ? '<div class="rof-tur"><span>' + T('Trekker', 'Drawing') + '</span><b>' + esc(k.hvem) + '</b></div>' : '') +
-      (rof ? '<p class="rom-status">' + (s.antall - s.pos - 1) + T(' kort igjen · ', ' cards left · ') + (s.konger || 0) + T(' konger', ' kings') + '</p>' : '') +
-      kortHtml + lunte((s.antall - s.pos - 1) / Math.max(1, s.antall)) + (rof ? makkerHtml(s) : '') +
-      videreKnapp(s, T('Neste kort', 'Next card')) + aldriBryter(s);
+    return '<div class="rom-kort' + (k.h ? ' hendelse' : '') + '">' + (k.k ? '<span class="sw-tag">' + esc(k.k) + '</span>' : '<span></span>') + '<p>' + esc(k.t) + '</p><span class="rom-teller">' + (s.pos + 1) + ' / ' + s.antall + '</span></div>' +
+      lunte((s.antall - s.pos - 1) / Math.max(1, s.antall)) + videreKnapp(s, T('Neste kort', 'Next card')) + aldriBryter(s);
   }
 
   /* ---------- Alle svarer (Jeg har aldri): hver telefon svarer i hemmelighet, så vises det samtidig ----------
      Bevegelse bare når noe skjer: et nytt svar fyller én prikk, avsløringen toner inn én gang.
      Klassene settes bare ved endring, ellers ville hver ny tegning spilt dem på nytt. */
-  var aldriAvslort = '', aldriSvartFor = { nokkel: '', svart: null };
+  var aldriAvslort = '';
   var JA_PRE = /^(Jeg har aldri|Never have I ever)\s+/i;
   function slurkOrd(n) { return tilstand && tilstand.alkoholfri ? T('straffepoeng', n === 1 ? 'penalty point' : 'penalty points') : (n === 1 ? T('slurk', 'sip') : T('slurker', 'sips')); }
   function initialer(p) { return p.id === tilstand.meg ? T('Du', 'You') : String(p.navn || '?').slice(0, 2); }
@@ -2490,43 +2647,42 @@ export function startRom(LEKNAVN, LANG) {
     if (k.id) merkSett(s.lek, k.id);
     if (a.fase === 'avslort') {
       var inn = aldriAvslort !== nokkel; aldriAvslort = nokkel;
-      var har = a.har || [], n = alle.length, sist = s.pos + 1 >= s.antall;
+      var har = a.har || [], n = alle.length, sist = s.pos + 1 >= s.antall, skall = harSkall();
       var videre = videreKnapp(s, (sist ? T('Til oppsummeringen', 'To the recap') : T('Neste kort', 'Next card')));
+      // Rommet deles i to: «Har» til venstre (rosa), «Har aldri» til høyre (mint). I appen tegnes benken native i stedet.
+      var ikke = alle.filter(function (p) { return har.indexOf(p.id) === -1; }).map(function (p) { return p.id; });
+      var side = function (kl, tittel, ider, merke) {
+        return '<div class="ja-side ' + kl + '"><b>' + tittel + '</b><div class="ja-side-hoder' + (ider.length > 4 ? ' mange' : '') + '">' + ider.map(function (id) { return nrHode(id); }).join('') + '</div>' +
+          '<p>' + (ider.length ? ider.map(jaNavn).join(' · ') : T('Ingen', 'Nobody')) + '</p>' + (ider.length ? '<em>' + merke + '</em>' : '') + '</div>'; };
+      var delt = skall ? '' : '<div class="ja-delt' + (inn ? ' inn' : '') + '">' + side('har', T('Har', 'Have'), har, t.alkoholfri ? T('får poeng', 'penalty') : T('drikker', 'drink')) + side('aldri', T('Har aldri', 'Never'), ikke, T('slipper', 'safe')) + '</div>';
       if (a.ulv) {
         var jeg = a.ulv === t.meg, kan = jeg || erVert();
-        return jaTopp(jaNr(s), T('Snudd!', 'Flipped!'), true) + jaKort(s, true) +
+        return jaTopp(jaNr(s), T('Snudd!', 'Flipped!'), true) + jaKort(s, true) + delt +
           '<div class="ja-ulv' + (inn ? ' inn' : '') + '"><span class="ja-ulv-etikett">' + T('Bare én har gjort det', 'Only one has done it') + '</span>' + hodeMerke(a.ulv, 'oi') +
             '<b class="ja-ulv-navn">' + jaNavn(a.ulv) + '</b><span class="ja-ulv-be">' + T('Fortell historien!', 'Tell the story!') + '</span>' +
             '<p>' + (a.nektet ? (jeg ? T('Du nektet. Fire ', 'You refused. Four ') : esc(navn(a.ulv)) + T(' nektet. Fire ', ' refused. Four ')) + slurkOrd(4) + '.'
               : (jeg ? T('Du drikker to. Nekter du å fortelle, blir det fire.', 'You drink two. Refuse to tell and it’s four.') : esc(navn(a.ulv)) + T(' drikker to. Nekter hen å fortelle, blir det fire.', ' drinks two. Refuse to tell and it’s four.'))) + '</p>' +
             (kan && !a.nektet ? '<button type="button" class="ja-nekt" data-g="aldri-nekt">' + (jeg ? T('Jeg nekter (+2)', 'I refuse (+2)') : T('Nekter å fortelle (+2)', 'Refuses to tell (+2)')) + '</button>' : '') + '</div>' +
-          videre + jaBenk(alle, har, a.ulv);
+          videre + (skall ? jaBenk(alle, har, a.ulv) : '');
       }
       var dom;
       if (!har.length) dom = '<b>' + T('Ingen har gjort det.', 'Nobody has.') + '</b> ' + T('Et uskyldig rom.', 'What an innocent room.') +
         (a.kjedelig ? ' ' + (a.kjedelig === t.meg ? T('Du trakk kortet og drikker én for å ha valgt et kjedelig kort.', 'You drew it, so you drink one for picking a boring card.') : esc(navn(a.kjedelig)) + T(' trakk kortet og drikker én for å ha valgt et kjedelig kort.', ' drew it and drinks one for picking a boring card.')) : '');
       else if (har.length === n && n > 1) dom = '<b>' + T('Alle har gjort det.', 'Everyone has.') + '</b> ' + T('Skål – dere er like ille alle sammen.', 'Cheers – you’re all as bad as each other.');
       else dom = '<b>' + har.length + T(' av ', ' of ') + n + T(' har gjort det', ' have done it') + '</b> – ' + (har.indexOf(t.meg) !== -1 ? T('dere drikker én.', 'you drink one.') : T('de drikker én.', 'they drink one.'));
-      return jaTopp(jaNr(s), T('Snudd!', 'Flipped!'), true) + jaKort(s, true) +
+      return jaTopp(jaNr(s), T('Snudd!', 'Flipped!'), true) + jaKort(s, true) + delt +
         '<p class="ja-dom' + (inn ? ' inn' : '') + '" style="--n:0">' + dom + '</p>' +
         (a.mest ? '<p class="ja-mest">' + esc(navn(a.mest.id)) + T(' har gjort det ', ' has done it ') + a.mest.n + T(' ganger i kveld. Mest av alle.', ' times tonight. More than anyone.') + '</p>' : '') +
-        videre + jaBenk(alle, har, a.kjedelig);
+        videre + (skall ? jaBenk(alle, har, a.kjedelig) : '');
     }
-    // Svarrunden: hvem som har svart (ikke hva). Et nytt svar spretter inn i raden.
-    if (aldriSvartFor.nokkel !== nokkel) aldriSvartFor = { nokkel: nokkel, svart: null };
-    var forrige = aldriSvartFor.svart, svart = a.harSvart || [], naa = {};
-    var folk = alle.map(function (p) {
-      var h = svart.indexOf(p.id) !== -1; if (h) naa[p.id] = 1;
-      return nrPille(p.id, (h ? 'svart' : 'mangler') + (h && forrige && !forrige[p.id] ? ' ny' : ''));
-    }).join('');
-    aldriSvartFor.svart = naa;
-    var mangler = alle.filter(function (p) { return !naa[p.id]; });
-    var hint = !a.mitt ? T('Ingen ser hva du svarer før alle har svart.', 'Nobody sees your answer until everyone has answered.')
-      : mangler.length ? T('Venter på ', 'Waiting for ') + mangler.slice(0, 3).map(function (p) { return esc(p.navn); }).join(', ') + (mangler.length > 3 ? T(' og ', ' and ') + (mangler.length - 3) + T(' til', ' more') : '') + T('. Du kan bytte svar så lenge.', '. You can still change your answer.') : '';
+    // Svarrunden: to store knapper under hverandre. Benken viser hvem som har svart (ikke hva).
+    var svart = a.harSvart || [], mangler = alle.filter(function (p) { return svart.indexOf(p.id) === -1; });
+    var venter = a.mitt && mangler.length ? T('Venter på ', 'Waiting for ') + mangler.slice(0, 3).map(function (p) { return esc(p.navn); }).join(', ') + (mangler.length > 3 ? T(' og ', ' and ') + (mangler.length - 3) + T(' til', ' more') : '') + T('. Du kan bytte svar så lenge.', '. You can still change your answer.') : '';
     return jaTopp(jaNr(s), T('Svar i hemmelighet', 'Answer in secret'), false, true) + jaKort(s) +
-      '<div class="aldri-valg ja-valg"><button type="button" class="aldri-har" data-g="aldri-svar" data-v="har" aria-pressed="' + (a.mitt === 'har') + '"><b>' + T('Jeg har', 'I have') + '</b><small>' + T('og drikker', 'and drink') + '</small></button>' +
-        '<button type="button" class="aldri-aldri" data-g="aldri-svar" data-v="aldri" aria-pressed="' + (a.mitt === 'aldri') + '"><b>' + T('Aldri', 'Never') + '</b><small>' + T('går fri', 'off the hook') + '</small></button></div>' +
-      (hint ? '<p class="nr-vent">' + hint + '</p>' : '') +
+      '<div class="aldri-valg ja-valg ja-to' + (a.mitt ? ' valgt' : '') + '"><button type="button" class="aldri-har" data-g="aldri-svar" data-v="har" aria-pressed="' + (a.mitt === 'har') + '"><b>' + T('Jeg har', 'I have') + '</b><small>' + (t.alkoholfri ? T('jeg får poeng', 'I take the point') : T('jeg drikker', 'I drink')) + '</small></button>' +
+        '<button type="button" class="aldri-aldri" data-g="aldri-svar" data-v="aldri" aria-pressed="' + (a.mitt === 'aldri') + '"><b>' + T('Har aldri', 'Never') + '</b><small>' + T('jeg slipper', 'I’m safe') + '</small></button></div>' +
+      '<p class="pk-hint">' + T('Svaret vises først når alle har svart', 'Answers show once everyone has answered') + '</p>' +
+      (venter ? '<p class="nr-vent">' + venter + '</p>' : '') +
       (erVert() && svart.length ? '<p class="ja-vis"><button type="button" class="linkbtn" data-g="avslor">' + T('Vis svarene nå', 'Show the answers now') + '</button></p>' : '') +
       hodeBenk(alle, { oppe: svart, status: svart.length + T(' av ', ' of ') + alle.length + T(' har svart', ' answered') });
   }
@@ -2654,16 +2810,11 @@ export function startRom(LEKNAVN, LANG) {
     se(); benkTimer = setInterval(se, 1400);
   }
   function eeTikk() { benkTikk(); }
-  /** Benken i Pekeleken: reiser seg når de har talt fingre, og etterpå stirrer alle på den som fikk flest. */
+  /** Benken i Pekeleken: forsvarstalen (alle stirrer på den med flest fingre) og duoen (hjertet). Ellers står hodene i selve skjermen. */
   function pekBenk(s) {
-    var pk = s.pek, alle = tilstand.spillere || []; if (!pk) return '';
-    if (pk.fase === 'teller' && pkTid(pk) > pk.tell + 1400) { var har = pk.harTalt || []; return hodeBenk(alle, { oppe: har, status: har.length + T(' av ', ' of ') + alle.length + T(' har talt', ' counted') }); }
-    if ((pk.fase === 'ferdig' || pk.fase === 'forsvar') && pk.resultat) {
-      if (pk.resultat.duo) { var dk = s.pos + ':' + pk.resultat.topp.join(), dInn = pkDuoVist !== dk; pkDuoVist = dk; return hodeBenk(alle, { oppe: true, duo: pk.resultat.topp, duoInn: dInn }); }
-      var topp = pk.resultat.slapp ? [] : pk.resultat.topp || [];
-      if (pk.fase === 'forsvar') topp = pk.resultat.topp || [];
-      return hodeBenk(alle, { oppe: true, oi: topp, stirr: topp.length === 1 ? topp[0] : '', flat: true });
-    }
+    var pk = s.pek, alle = tilstand.spillere || []; if (!pk || !pk.resultat) return '';
+    if (pk.fase === 'ferdig' && pk.resultat.duo) { var dk = s.pos + ':' + pk.resultat.topp.join(), dInn = pkDuoVist !== dk; pkDuoVist = dk; return hodeBenk(alle, { oppe: true, duo: pk.resultat.topp, duoInn: dInn }); }
+    if (pk.fase === 'forsvar') { var topp = pk.resultat.topp || []; return hodeBenk(alle, { oppe: true, oi: topp, stirr: topp.length === 1 ? topp[0] : '', flat: true }); }
     return '';
   }
   /** Benken i Løgnhalsen: den som forteller sitter i stolen midt på, og alle stirrer på hen. Mens de stemmer, svetter hen.
@@ -2888,7 +3039,8 @@ export function startRom(LEKNAVN, LANG) {
   }
   function kbSpill(s) {
     var t = tilstand, b = s.kb, alle = t.spillere || [], jeg = t.meg, har = b.holder === jeg, han = esc(navn(b.holder));
-    var nokkel = s.pos + ':' + s.antall + ':' + b.fase + ':' + b.holder, ny = kbVist !== nokkel, varFase = kbVist.split(':')[2]; kbVist = nokkel;
+    var rof = s.lek === 'ring-of-fire', rim = b.sort === 'rim';   // Ring of Fire låner bomba: 9 = rim, 10 = kategori (b.ord er ordet/kategorien, kan mangle)
+    var nokkel = s.pos + ':' + s.antall + ':' + b.fase + ':' + b.holder + ':' + (b.start || 0), ny = kbVist !== nokkel, varFase = kbVist.split(':')[2]; kbVist = nokkel;
     if (ny && b.fase === 'gaar' && har) { spillLyd('tur'); vibrer(60); }
     if (ny && b.fase === 'bom' && varFase === 'gaar') { spillLyd('dundun'); if (har) { vibrer([90, 50, 160]); } }
     clearTimeout(kbTimer); clearInterval(kbIntervall);
@@ -2897,8 +3049,9 @@ export function startRom(LEKNAVN, LANG) {
       kbIntervall = setInterval(function () { var r = root.querySelector('.kb-rist'); if (!r) return clearInterval(kbIntervall); r.style.setProperty('--fart', kbFart(b)); }, 1000);
     }
     var chip = b.fase === 'bom' ? 'BOM!' : har ? T('Din tur!', 'Your turn!') : han + T(' har bomba', ' has the bomb');
-    var topp = jaTopp(T('Kategorier · kort ', 'Categories · card ') + (s.pos + 1) + T(' av ', ' of ') + s.antall, chip, b.fase === 'gaar' && !har, false);
-    var kort = '<div class="pk-kort kb-kort"><span class="pk-pre">' + T('Kategori', 'Category') + '</span><p>' + esc((s.kort && s.kort.t) || '') + '</p></div>';
+    var topp = jaTopp(rof ? 'Ring of Fire · ' + (rim ? T('rim', 'rhyme') : T('kategori', 'category')) : T('Kategorier · kort ', 'Categories · card ') + (s.pos + 1) + T(' av ', ' of ') + s.antall, chip, b.fase === 'gaar' && !har, false);
+    var kortTekst = !rof ? (s.kort && s.kort.t) || '' : b.ord || (rim ? T('Ordet dere ble enige om', 'The word you agreed on') : T('Kategorien dere ble enige om', 'The category you agreed on'));
+    var kort = '<div class="pk-kort kb-kort"><span class="pk-pre">' + (rof && rim ? T('Rim på', 'Rhymes with') : T('Kategori', 'Category')) + '</span><p>' + esc(kortTekst) + '</p></div>';
     var protest = (b.protest || []).length ? '<p class="kb-protest">' + T('Sagt før!', 'Said before!') + ' <span>' + b.protest.map(function (id) { return esc(id === jeg ? T('du', 'you') : navn(id)); }).join(', ') + '</span></p>' : '';
     var benk = hodeBenk(alle, { oppe: true, stirr: b.holder, bombe: { id: b.holder, fart: kbFart(b), bom: b.fase === 'bom', start: b.start, smell: b.smell }, oi: b.fase === 'bom' ? [b.holder] : [], flat: false, status: b.svar ? b.svar + T(' svar', ' answers') : '' });
     if (b.fase === 'gaar') {
@@ -2910,7 +3063,8 @@ export function startRom(LEKNAVN, LANG) {
     }
     var sist = s.pos + 1 >= s.antall;
     return '<div class="kb-skjelv' + (ny ? ' na' : '') + '">' + topp + kort + '<div class="rr-dom uenige' + (ny ? ' inn' : '') + '"><span>BOM! · ' + b.resultat.svar + T(' svar', ' answers') + '</span><b>' + (har ? T('Du drikker 2', 'You drink 2') : han + T(' drikker 2', ' drinks 2')) + '</b></div>' +
-      videreKnapp(s, (sist ? T('Til oppsummeringen', 'To the recap') : T('Ny kategori', 'New category'))) + '</div>' + benk;
+      (rof ? (s.ring ? '<button class="rom-stor-knapp" data-g="rof-bom-lukk" type="button">' + T('Tilbake til ringen', 'Back to the ring') + '</button>' : rofVidere(s))
+        : videreKnapp(s, (sist ? T('Til oppsummeringen', 'To the recap') : T('Ny kategori', 'New category')))) + '</div>' + benk;
   }
   /* ---------- Låtbekjennelsen: hvem valgte låta? ----------
      Platen glir ut og snurrer mens låta spilles (bare verten har Spotify-knappen), og hodene vugger i takt.
@@ -7126,6 +7280,7 @@ export function startRom(LEKNAVN, LANG) {
     if (tavle && tilstand) tavle.innerHTML = tavleHtml();
     if (!tilstand) return;
     if (rofDrar) { rofVentTegn = true; return; }   // ikke tegn ringen på nytt midt i et drag
+    if (rofHoldt) { if (rofFossLapp()) return; rofHoldt = false; }   // fossefallet: knappen må stå i ro under fingeren
     if (document.documentElement.classList.contains('stua-drar') && Date.now() - stuaDrarFra < 8000) { stuaVentTegn = true; return; }   // eller stua mens noen holder en person (høyst 8 s)
     if (borsLas && document.querySelector('.bs-side .bs-meld, .bs-side .bs-anmeld')) return;   // ikke mist bildet/valgene mens du melder
     var aktivt = document.activeElement;
@@ -7152,6 +7307,7 @@ export function startRom(LEKNAVN, LANG) {
     var nrGammel = document.getElementById('nrInput'), nrVerdi = nrGammel ? nrGammel.value : null, nrFokus = nrGammel && document.activeElement === nrGammel;
     var lbGammel = document.getElementById('lbInput'), lbVerdi = lbGammel ? lbGammel.value : null, lbFokus = lbGammel && document.activeElement === lbGammel;
     var sosGammel = document.getElementById('sosInput'), sosVerdi = sosGammel ? sosGammel.value : null, sosFokus = sosGammel && document.activeElement === sosGammel;
+    var rofFelt = {}; ['rofRegelInp', 'rofBombeInp'].forEach(function (id) { var e = document.getElementById(id); if (e) rofFelt[id] = { v: e.value, f: document.activeElement === e }; });
     var lovGammel = document.getElementById('lovNyTekst'), lovVerdi = lovGammel ? lovGammel.value : null, lovFokus = lovGammel && document.activeElement === lovGammel;
     // Under en lek: leken først, det som går i bakgrunnen etterpå, reaksjonene i en dokk nederst (se natt.css).
     // I lobbyen: som før.
@@ -7243,6 +7399,17 @@ export function startRom(LEKNAVN, LANG) {
     if (lbS) lbS.addEventListener('submit', function (e) {
       e.preventDefault(); var i = document.getElementById('lbInput'), v = i.value.trim(); if (!v) return i.focus();
       spillLyd('pop'); gjorAlltid({ handling: 'lb-lat', v: v }); i.blur();
+    });
+    Object.keys(rofFelt).forEach(function (id) { var e = document.getElementById(id); if (!e) return; e.value = rofFelt[id].v; if (rofFelt[id].f) e.focus({ preventScroll: true }); });
+    var rofRS = document.getElementById('rofRegelSkjema');
+    if (rofRS) rofRS.addEventListener('submit', function (e) {
+      e.preventDefault(); var i = document.getElementById('rofRegelInp'), v = i.value.trim(); if (!v) return i.focus();
+      i.value = ''; i.blur(); spillLyd('pop'); gjorAlltid({ handling: 'rof-ny-regel', t: v });
+    });
+    var rofBS = document.getElementById('rofBombeSkjema');
+    if (rofBS) rofBS.addEventListener('submit', function (e) {
+      e.preventDefault(); var i = document.getElementById('rofBombeInp'), v = i.value.trim();
+      i.value = ''; i.blur(); gjorAlltid({ handling: 'rof-bombe', t: v });
     });
     var nrS = document.getElementById('nrSkjema');
     if (nrS) nrS.addEventListener('submit', function (e) {
@@ -7368,6 +7535,28 @@ export function startRom(LEKNAVN, LANG) {
     var st = tilstand.stua || {}, nr = st.straff ? st.straff.nr : 0;
     if (stuaStraffSett === null) stuaStraffSett = nr;
     else if (nr > stuaStraffSett) { stuaStraffSett = nr; vis('straff', [st.straff.hvem], tilstand.alkoholfri ? T('Straffepoeng!', 'Penalty!') : T('Skål da …', 'Fine, cheers …')); }
+    leilOppstilling();
+  }
+  /** Avsløringene stiller figurene opp i leiligheten – én gang per resultat, og bare mens leiligheten faktisk vises.
+      Pekeleken: alle går bort til den de pekte på ('rundt'). Jeg har aldri: «har» og «har aldri» til hver sin side ('sider'). */
+  var leilStilt = '';
+  function leilOppstilling() {
+    if (!leilVises()) return;
+    var sp = tilstand.spill, nokkel = '', grupper = null, type = '';
+    if (sp && sp.type === 'kort') {
+      var pk = sp.pek, pr = pk && (pk.fase === 'ferdig' || pk.fase === 'forsvar') ? pk.resultat : null, al = sp.aldri;
+      if (pr && (pr.topp || []).length) {
+        var hv = pr.hvem || {};
+        type = 'rundt'; nokkel = 'pek:' + sp.pos + ':' + pr.topp.join();
+        grupper = pr.topp.map(function (id) { return [id].concat(Object.keys(hv).filter(function (fra) { return fra !== id && (hv[fra] || []).indexOf(id) !== -1; })); });
+      } else if (al && al.fase === 'avslort') {
+        var har = al.har || [];
+        type = 'sider'; nokkel = 'aldri:' + sp.pos + ':' + sp.antall;
+        grupper = [har.slice(), (tilstand.spillere || []).map(function (p) { return p.id; }).filter(function (id) { return har.indexOf(id) === -1; })];
+      }
+    }
+    if (nokkel && nokkel !== leilStilt) leil.still(type, grupper);
+    leilStilt = nokkel;
   }
   function tegnLeil(plass, kompakt) {
     if (!plass) { if (leilEl && leilEl.parentNode !== stuaGjem()) stuaGjem().appendChild(leilEl); return; }
@@ -7540,7 +7729,7 @@ export function startRom(LEKNAVN, LANG) {
   // knappen det første 0,7 sekundet – ellers hopper et dobbelttrykk over kortet ingen rakk å lese.
   var sistInnhold = '', sperreTil = 0;
   function merkNyttInnhold(s) {
-    var k = s ? [s.type, s.lek, s.pos, s.fase, s.runde, s.i, s.kast, s.tur, s.aldri ? s.aldri.fase : '', s.ee ? s.ee.fase : '', s.rr ? s.rr.fase : '', s.ns ? s.ns.fase : '', s.kb ? s.kb.fase : '', s.lb ? s.lb.fase + s.lb.nr : '', s.ferdig ? 'f' : ''].join('|') : 'ingen';
+    var k = s ? [s.type, s.lek, s.pos, s.fase, s.runde, s.i, s.kast, s.tur, s.aldri ? s.aldri.fase : '', s.pek ? s.pek.fase : '', s.ee ? s.ee.fase : '', s.rr ? s.rr.fase : '', s.ns ? s.ns.fase : '', s.kb ? s.kb.fase : '', s.lb ? s.lb.fase + s.lb.nr : '', s.ferdig ? 'f' : ''].join('|') : 'ingen';
     if (k !== sistInnhold) { if (sistInnhold) sperreTil = Date.now() + 700; sistInnhold = k; }
   }
 
@@ -7754,9 +7943,26 @@ export function startRom(LEKNAVN, LANG) {
     }
     if (g === 'lh-bytt') return gjor({ handling: 'lh-bytt' });
     if (g === 'lh-grill') { lhGrillI++; return tegn(); }
-    if (g === 'pek-start') return gjor({ handling: 'pek-start' });
-    if (g === 'pek-fingre') return gjorAlltid({ handling: 'pek-fingre', n: Number(b.dataset.n) });
-    if (g === 'pek-selv') return gjor({ handling: 'pek-selv' });
+    if (g === 'pek-paa') {
+      var spP = tilstand.spill, pkP = spP && spP.pek, idP = b.dataset.id; if (!pkP || pkP.fase !== 'peker') return;
+      if (!pkP.duo) { if (b.getAttribute('aria-pressed') === 'true') return; spillLyd('pop'); return gjorAlltid({ handling: 'pek-paa', ider: [idP] }); }
+      // Duo: to hoder. Valget sendes når begge er trykket; et tredje trykk bytter ut det eldste.
+      var vP = pkMineValg(spP), iP = vP.indexOf(idP);
+      if (iP !== -1) vP.splice(iP, 1); else { vP.push(idP); if (vP.length > 2) vP.shift(); }
+      spillLyd('pop'); if (vP.length === 2) gjorAlltid({ handling: 'pek-paa', ider: vP.slice() });
+      return tegn();
+    }
+    if (g === 'rof-velg') {
+      var nyV = b.dataset.type === 'brudd' ? { type: 'brudd', regel: Number(b.dataset.regel) } : { type: 'svarte' };
+      rofValg = rofValg && rofValg.type === nyV.type && rofValg.regel === nyV.regel ? null : nyV; return tegn();
+    }
+    if (g === 'rof-valg-lukk') { rofValg = null; return tegn(); }
+    if (g === 'rof-brudd') { rofValg = null; spillLyd('pop'); gjorAlltid({ handling: 'rof-brudd', regel: Number(b.dataset.regel), hvem: b.dataset.hvem }); return tegn(); }
+    if (g === 'rof-svarte') { rofValg = null; spillLyd('pop'); gjorAlltid({ handling: 'rof-svarte', hvem: b.dataset.hvem }); return tegn(); }
+    if (g === 'rof-tommel') return gjorAlltid({ handling: 'rof-tommel' });
+    if (g === 'rof-trykk') { b.disabled = true; vibrer(30); return gjorAlltid({ handling: 'rof-trykk' }); }
+    if (g === 'rof-foss-start' || g === 'rof-akt-ferdig') return gjor({ handling: g });
+    if (g === 'rof-bom-lukk') { var kbB = tilstand.spill && tilstand.spill.kb; rofBomSett = kbB ? kbB.start : -1; return tegn(); }
     if (g === 'pek-tell-ferdig') return gjor({ handling: 'pek-tell-ferdig' });
     if (g === 'pek-forsvar') return gjor({ handling: 'pek-forsvar', slapp: b.dataset.slapp === '1' });
     if (g === 'lh-ide') { var ide = document.getElementById('lhIde'); if (ide) { ide.textContent = lhIde(); ide.hidden = false; ide.classList.remove('inn'); void ide.offsetWidth; ide.classList.add('inn'); } return; }
