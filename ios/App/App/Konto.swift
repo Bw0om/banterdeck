@@ -89,7 +89,7 @@ final class Konto {
 
     /// Skal Admin-knappen vises? Spør serveren første gang, og på nytt når en annen konto logger inn.
     func sjekkAdmin() async {
-        guard !token.isEmpty else { erAdmin = false; adminSpurtFor = ""; return }
+        guard !token.isEmpty else { erAdmin = false; adminSpurtFor = ""; Utbedre.delt.oppdater(); return }
         guard adminSpurtFor != token else { return }
         // En annen konto enn den vi sist spurte for: ingen knapp før serveren har svart ja for akkurat denne
         if erAdmin { erAdmin = false }
@@ -98,6 +98,7 @@ final class Konto {
         guard t == token, (d["status"] as? Int ?? 0) != 0 else { return }
         adminSpurtFor = t
         erAdmin = d["ok"] as? Bool ?? false
+        Utbedre.delt.oppdater()
     }
 
     // MARK: Inn og ut
@@ -307,5 +308,200 @@ struct Kundenummer: View {
         var i: Int = 0
         while i < tegn.count { deler.append(String(tegn[i..<min(i + 4, tegn.count)])); i += 4 }
         return deler.joined(separator: "-")
+    }
+}
+
+// MARK: - Trykk og utbedre (bare eierens konto)
+
+/// Eierens verktøy-knapp: ligger i et eget, gjennomsiktig vindu over hele appen (også over ark og dialoger).
+/// Trykk på den, så på det du vil ha bedre: appen tar et lite skjermbilde med en ring rundt stedet, finner hva som
+/// ligger der (tilgjengelighetsnavnet), og du skriver hva som skal bli bedre. Lappen havner i Admin → Innboks
+/// (api/admin/utbedre). Bare kontoen serveren sier er admin, ser knappen.
+@MainActor
+final class Utbedre {
+    static let delt = Utbedre()
+    private var vindu: UtbedreVindu?
+    private weak var kontroller: UtbedreKontroller?
+
+    /// Viser eller fjerner knappen etter hva serveren har sagt om kontoen
+    func oppdater() {
+        if Konto.delt.erAdmin { vis() }
+        else if let v = vindu { v.isHidden = true; vindu = nil }
+    }
+
+    private func alleVinduer() -> [UIWindow] {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+    }
+    private func hovedVindu() -> UIWindow? {
+        let v = alleVinduer().filter { !($0 is UtbedreVindu) }
+        return v.first { $0.isKeyWindow } ?? v.first
+    }
+
+    private func vis() {
+        guard vindu == nil, let hoved = hovedVindu(), let scene = hoved.windowScene else { return }
+        let v = UtbedreVindu(windowScene: scene)
+        v.windowLevel = .alert + 1
+        v.backgroundColor = .clear
+        let k = UtbedreKontroller()
+        k.trykket = { [weak self] p in self?.trykket(p) }
+        v.rootViewController = k
+        v.isHidden = false
+        vindu = v
+        kontroller = k
+    }
+
+    /// Hvor i appen du er: fanen, og arket eller skjermen som ligger øverst
+    private func skjerm(_ hoved: UIWindow) -> String {
+        var deler: [String] = []
+        if let s = SkallViewController.delt { deler.append(s.valgtFane) }
+        var topp: UIViewController? = hoved.rootViewController
+        while let p = topp?.presentedViewController { topp = p }
+        if let t = topp, t !== hoved.rootViewController {
+            var navn = String(describing: type(of: t))
+            if let a = navn.firstIndex(of: "<") { navn = String(navn[navn.index(after: a)...]).components(separatedBy: CharacterSet(charactersIn: "<>,")).first ?? navn }
+            deler.append(navn)
+        }
+        return deler.joined(separator: " · ")
+    }
+
+    private func trykket(_ p: CGPoint) {
+        guard let hoved = hovedVindu() else { return }
+        // Hva som ligger der du trykket: tilgjengelighetsnavnet og -id-en, hvis det har noen
+        let el = hoved.accessibilityHitTest(p, with: nil)
+        let id: String = (el as? UIAccessibilityIdentification)?.accessibilityIdentifier ?? ""
+        let navn: String = (el as? NSObject)?.accessibilityLabel ?? ""
+        // Skjermbildet, med en ring rundt stedet, i én skala (lite nok til å sendes)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let bilde = UIGraphicsImageRenderer(bounds: hoved.bounds, format: format).image { c in
+            hoved.drawHierarchy(in: hoved.bounds, afterScreenUpdates: false)
+            let ring = UIBezierPath(ovalIn: CGRect(x: p.x - 26, y: p.y - 26, width: 52, height: 52))
+            ring.lineWidth = 5
+            UIColor(red: 1, green: 0.357, blue: 0.122, alpha: 1).setStroke()   // oransje
+            ring.stroke()
+        }
+        let data = bilde.jpegData(compressionQuality: 0.5) ?? Data()
+        let bildeUrl = data.count < 280_000 ? "data:image/jpeg;base64," + data.base64EncodedString() : ""
+        let hvor = skjerm(hoved)
+        let en = (SkallViewController.delt?.spraak == "en")
+        let tittel = navn.isEmpty ? (en ? "What should be better?" : "Hva skal bli bedre?") : (en ? "Improve: " : "Utbedre: ") + navn
+        let felt = SkriveDialog.Felt(navn: "tekst", plass: en ? "Write what should be better" : "Skriv hva som skal bli bedre", maks: 1000, verdi: "")
+        SkriveDialog.vis(tittel: tittel, felter: [felt], knapp: en ? "Send to the inbox" : "Send til innboksen", avbryt: en ? "Cancel" : "Avbryt") { [weak self] svar in
+            let tekst: String = svar["tekst"] ?? ""
+            guard !tekst.isEmpty else { return }
+            let i = Bundle.main.infoDictionary ?? [:]
+            let versjon = "\(i["CFBundleShortVersionString"] as? String ?? "") (\(i["CFBundleVersion"] as? String ?? ""))"
+            let kropp: [String: Any] = ["tekst": tekst, "skjerm": hvor, "versjon": versjon, "bilde": bildeUrl,
+                                        "ting": ["id": id, "navn": navn, "type": "", "x": Int(p.x), "y": Int(p.y)]]
+            Task { @MainActor in
+                let d = await Konto.delt.api("api/admin/utbedre", post: kropp, lang: en ? "en" : "no", base: RomKlient.base)
+                let ok = d["ok"] as? Bool == true
+                Haptikk.melding(ok ? .success : .error)
+                self?.kontroller?.beskjed(ok ? (en ? "In the inbox" : "Lagt i innboksen") : (d["melding"] as? String ?? (en ? "That didn't work" : "Det gikk ikke")))
+            }
+        }
+    }
+}
+
+/// Vinduet slipper gjennom alle trykk som ikke treffer knappen eller trykkelaget
+private final class UtbedreVindu: UIWindow {
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let h = super.hitTest(point, with: event)
+        return h === rootViewController?.view ? nil : h
+    }
+}
+
+/// Knappen (kan dras dit den er i veien minst), laget som fanger trykket, og en kort beskjed etterpå
+private final class UtbedreKontroller: UIViewController {
+    var trykket: ((CGPoint) -> Void)?
+    private let knapp = UIButton(type: .system)
+    private let lag = UIView()
+    private let banner = UILabel()
+    private let beskjedTekst = UILabel()
+    private var flyttet = false
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .clear
+        let blekk = UIColor(red: 0.086, green: 0.071, blue: 0.059, alpha: 1)
+
+        lag.backgroundColor = blekk.withAlphaComponent(0.18)
+        lag.isHidden = true
+        lag.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(fanget(_:))))
+        view.addSubview(lag)
+
+        banner.text = (SkallViewController.delt?.spraak == "en") ? "Tap what you want improved" : "Trykk på det du vil utbedre"
+        banner.font = .systemFont(ofSize: 15, weight: .heavy)
+        banner.textAlignment = .center
+        banner.backgroundColor = UIColor(red: 1, green: 0.824, blue: 0.247, alpha: 1)   // gul
+        banner.textColor = blekk
+        banner.layer.cornerRadius = 12
+        banner.layer.borderWidth = 2.5
+        banner.layer.borderColor = blekk.cgColor
+        banner.clipsToBounds = true
+        lag.addSubview(banner)
+
+        beskjedTekst.font = .systemFont(ofSize: 15, weight: .heavy)
+        beskjedTekst.textAlignment = .center
+        beskjedTekst.backgroundColor = UIColor(red: 0.388, green: 0.886, blue: 0.659, alpha: 1)   // mint
+        beskjedTekst.textColor = blekk
+        beskjedTekst.layer.cornerRadius = 12
+        beskjedTekst.layer.borderWidth = 2.5
+        beskjedTekst.layer.borderColor = blekk.cgColor
+        beskjedTekst.clipsToBounds = true
+        beskjedTekst.alpha = 0
+        view.addSubview(beskjedTekst)
+
+        knapp.setImage(UIImage(systemName: "wrench.and.screwdriver.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .bold)), for: .normal)
+        knapp.tintColor = blekk
+        knapp.backgroundColor = .white
+        knapp.layer.cornerRadius = 23
+        knapp.layer.borderWidth = 2.5
+        knapp.layer.borderColor = blekk.cgColor
+        knapp.accessibilityLabel = (SkallViewController.delt?.spraak == "en") ? "Improve something" : "Utbedre noe"
+        knapp.addTarget(self, action: #selector(byttModus), for: .touchUpInside)
+        knapp.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(dra(_:))))
+        view.addSubview(knapp)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        lag.frame = view.bounds
+        let s = view.safeAreaInsets
+        banner.frame = CGRect(x: 20, y: s.top + 8, width: view.bounds.width - 40, height: 48)
+        beskjedTekst.frame = CGRect(x: 40, y: s.top + 8, width: view.bounds.width - 80, height: 44)
+        if !flyttet { knapp.frame = CGRect(x: 12, y: view.bounds.height - s.bottom - 150, width: 46, height: 46) }
+    }
+
+    @objc private func byttModus() {
+        Haptikk.valg()
+        lag.isHidden.toggle()
+        view.bringSubviewToFront(knapp)
+        knapp.backgroundColor = lag.isHidden ? .white : UIColor(red: 1, green: 0.824, blue: 0.247, alpha: 1)
+    }
+
+    @objc private func fanget(_ g: UITapGestureRecognizer) {
+        let p = g.location(in: view)
+        lag.isHidden = true
+        knapp.backgroundColor = .white
+        // Laget er borte før skjermbildet tas (det ligger uansett i et annet vindu)
+        DispatchQueue.main.async { [weak self] in self?.trykket?(p) }
+    }
+
+    @objc private func dra(_ g: UIPanGestureRecognizer) {
+        let d = g.translation(in: view)
+        g.setTranslation(.zero, in: view)
+        flyttet = true
+        var c = knapp.center
+        c.x = min(max(c.x + d.x, 30), view.bounds.width - 30)
+        c.y = min(max(c.y + d.y, view.safeAreaInsets.top + 30), view.bounds.height - 30)
+        knapp.center = c
+    }
+
+    func beskjed(_ t: String) {
+        beskjedTekst.text = t
+        view.bringSubviewToFront(beskjedTekst)
+        UIView.animate(withDuration: 0.2) { self.beskjedTekst.alpha = 1 }
+        UIView.animate(withDuration: 0.3, delay: 2.2, options: []) { self.beskjedTekst.alpha = 0 }
     }
 }

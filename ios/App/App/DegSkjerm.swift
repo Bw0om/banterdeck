@@ -295,6 +295,7 @@ struct AdminSkjerm: View {
                 if apnet.contains(2) { side(2) { AdminSalg(engelsk: engelsk) } }
                 if apnet.contains(3) { side(3) { AdminFeillogg(engelsk: engelsk) } }
                 if apnet.contains(4) { side(4) { AdminAksjer(engelsk: engelsk) } }
+                if apnet.contains(5) { side(5) { AdminOnsker(engelsk: engelsk) } }
             }
         }
         .background(Tema.lys.ignoresSafeArea())
@@ -321,7 +322,8 @@ struct AdminSkjerm: View {
             // Fem faner får ikke plass på én linje på en smal telefon: de brytes over på neste
             FlytLayout(spacing: 8) {
                 faneKnapp(T("Statistikk", "Statistics"), 0)
-                faneKnapp(T("Forslag", "Suggestions"), 1)
+                faneKnapp(T("Innboks", "Inbox"), 1)
+                faneKnapp(T("Ønsker", "Wishes"), 5)
                 faneKnapp(T("Salg", "Sales"), 2)
                 faneKnapp(T("Feillogg", "Error log"), 3)
                 faneKnapp(T("Aksjer", "Shares"), 4)
@@ -1526,8 +1528,11 @@ private struct AdminForslagRad: Identifiable {
     let pl: String
     let utstyr: String
     let regler: String
-    /// «Noe galt?»-meldinger: hvor i appen det ble meldt (lek, fase, nettleser, versjon)
+    /// «Noe galt?»-meldinger: hvor i appen det ble meldt (lek, fase, nettleser, versjon).
+    /// «Trykk og utbedre»-lapper: skjermen og det som ble trykket på.
     let hvor: [String]
+    /// Lappen har et skjermbilde (hentes først når kortet vises)
+    let harBilde: Bool
     var id: Int { nr }
 
     init?(_ d: [String: Any]) {
@@ -1544,24 +1549,28 @@ private struct AdminForslagRad: Identifiable {
         pl = AdminRegn.tekst(d["pl"])
         utstyr = AdminRegn.tekst(d["utstyr"])
         regler = AdminRegn.tekst(d["regler"])
-        let k: [String: Any] = d["kontekst"] as? [String: Any] ?? [:]
+        harBilde = d["bilde"] as? Bool ?? false
         var biter: [String] = []
-        for n in ["lek", "fase", "nettleser", "versjon"] {
-            let v: String = AdminRegn.tekst(k[n])
-            if !v.isEmpty { biter.append(v) }
+        if type == "utbedre" {
+            let t: [String: Any] = d["ting"] as? [String: Any] ?? [:]
+            for v in [AdminRegn.tekst(d["skjerm"]), AdminRegn.tekst(t["navn"]), AdminRegn.tekst(d["versjon"])] where !v.isEmpty { biter.append(v) }
+        } else {
+            let k: [String: Any] = d["kontekst"] as? [String: Any] ?? [:]
+            for n in ["lek", "fase", "nettleser", "versjon"] {
+                let v: String = AdminRegn.tekst(k[n])
+                if !v.isEmpty { biter.append(v) }
+            }
         }
         hvor = biter
     }
 
-    /// Filtrene på siden: nye, nye kort, nye leker, tatt med og avvist
+    /// Filtrene i innboksen: alt nytt, mine lapper, «Noe galt?», kort, leker, ferdig (tatt med, ordnet, på ønskelista) og avvist
     func passer(_ filter: String) -> Bool {
         switch filter {
-        case "ny": return status == "ny" && type != "feil"
-        case "feil": return status == "ny" && type == "feil"
-        case "kort": return status == "ny" && type == "kort"
-        case "lek": return status == "ny" && type == "lek"
-        case "tatt": return status == "tatt" && type != "feil"
-        default: return status == "avvist" && type != "feil"
+        case "ny": return status == "ny"
+        case "utbedre", "feil", "kort", "lek": return status == "ny" && type == filter
+        case "ferdig": return ["tatt", "ordnet", "onske"].contains(status)
+        default: return status == "avvist"
         }
     }
 }
@@ -1580,9 +1589,9 @@ private struct AdminForslag: View {
     private func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
 
     private var filtre: [(id: String, navn: String)] {
-        [(id: "ny", navn: T("Nye", "New")), (id: "kort", navn: T("Kort til leker", "Cards for games")), (id: "lek", navn: T("Nye leker", "New games")),
-         (id: "feil", navn: T("Noe galt?", "Something wrong?")),
-         (id: "tatt", navn: T("Tatt med", "Accepted")), (id: "avvist", navn: T("Avvist", "Rejected"))]
+        [(id: "ny", navn: T("Nye", "New")), (id: "utbedre", navn: T("Mine lapper", "My notes")), (id: "feil", navn: T("Noe galt?", "Something wrong?")),
+         (id: "kort", navn: T("Kort til leker", "Cards for games")), (id: "lek", navn: T("Nye leker", "New games")),
+         (id: "ferdig", navn: T("Ferdig", "Done")), (id: "avvist", navn: T("Avvist", "Rejected"))]
     }
 
     var body: some View {
@@ -1592,8 +1601,8 @@ private struct AdminForslag: View {
                     tellere(l)
                     filterRad(l)
                     listen(l.filter { $0.passer(filter) })
-                    AdminSmaa(T("«Ta med» flytter forslaget til lista over det som skal inn i lekene. Kortene kommer i leken ved neste oppdatering av nettsiden og appen.",
-                                "“Accept” moves the suggestion to the list of what goes into the games. The cards reach the game with the next update of the website and the app."))
+                    AdminSmaa(T("«Ta med» flytter forslaget til lista over det som skal inn i lekene. «Til ønskelista» lager et ønske av det, under Ønsker. Lappene dine lager du med verktøy-knappen: trykk på den, så på det du vil ha bedre.",
+                                "“Accept” moves the suggestion to the list of what goes into the games. “To the wish list” makes a wish of it, under Wishes. You make your own notes with the tool button: tap it, then tap what you want improved."))
                 } else if !feil.isEmpty {
                     AdminFeilBoks(melding: feil, knapp: T("Prøv igjen", "Try again")) { Task { await hent() } }
                 } else {
@@ -1610,7 +1619,8 @@ private struct AdminForslag: View {
         // Forslagene ligger foreløpig bare på nettsidens server (ikke hos romverten)
         let d: [String: Any] = await Konto.delt.api("api/admin/forslag", lang: engelsk ? "en" : "no", base: RomKlient.base)
         if let f = AdminRegn.feil(d, engelsk: engelsk) { alle = nil; feil = f; return }
-        alle = (AdminRegn.liste(d["forslag"]) + AdminRegn.liste(d["meldt"])).compactMap { AdminForslagRad($0) }
+        alle = (AdminRegn.liste(d["utbedre"]) + AdminRegn.liste(d["forslag"]) + AdminRegn.liste(d["meldt"])).compactMap { AdminForslagRad($0) }
+            .sorted { $0.nr > $1.nr }
     }
 
     private func antall(_ l: [AdminForslagRad], _ id: String) -> Int {
@@ -1622,7 +1632,7 @@ private struct AdminForslag: View {
     private func tellere(_ l: [AdminForslagRad]) -> some View {
         HStack(alignment: .top, spacing: 10) {
             teller(antall(l, "ny"), T("nye", "new"), Tema.gul)
-            teller(antall(l, "tatt"), T("tatt med", "accepted"), Tema.mint)
+            teller(antall(l, "ferdig"), T("ferdig", "done"), Tema.mint)
             teller(antall(l, "avvist"), T("avvist", "rejected"), Color.white)
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -1658,7 +1668,7 @@ private struct AdminForslag: View {
 
     @ViewBuilder private func listen(_ vis: [AdminForslagRad]) -> some View {
         if vis.isEmpty {
-            AdminSmaa(filter == "ny" ? T("Ingen nye forslag akkurat nå.", "No new suggestions right now.") : filter == "feil" ? T("Ingen har meldt om noe galt.", "Nobody has reported anything wrong.") : T("Ingenting her ennå.", "Nothing here yet."))
+            AdminSmaa(filter == "ny" ? T("Innboksen er tom akkurat nå.", "The inbox is empty right now.") : filter == "feil" ? T("Ingen har meldt om noe galt.", "Nobody has reported anything wrong.") : T("Ingenting her ennå.", "Nothing here yet."))
         } else {
             ForEach(vis) { f in kort(f) }
         }
@@ -1671,8 +1681,9 @@ private struct AdminForslag: View {
             if f.type == "lek" {
                 AdminTittel(f.navn)
                 Text(f.regler).font(.archivo(15, vekt: 600)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
-            } else if f.type == "feil" {
+            } else if f.type == "feil" || f.type == "utbedre" {
                 Text(f.tekst).font(.archivo(16, vekt: 700)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                if f.harBilde { AdminBilde(nr: f.nr, engelsk: engelsk) }
             } else {
                 Text(f.tekst).font(.archivo(19, vekt: 800)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                     .padding(16)
@@ -1696,8 +1707,10 @@ private struct AdminForslag: View {
                 AdminMerke(tekst: T("Ny lek", "New game"), farge: Tema.rosa)
                 if !f.pl.isEmpty { AdminMerke(tekst: f.pl + T(" spillere", " players")) }
                 if !f.utstyr.isEmpty { AdminMerke(tekst: T("Trenger: ", "Needs: ") + f.utstyr) }
-            } else if f.type == "feil" {
-                AdminMerke(tekst: T("Noe galt?", "Something wrong?"), farge: Tema.gul)
+            } else if f.type == "feil" || f.type == "utbedre" {
+                AdminMerke(tekst: f.type == "feil" ? T("Noe galt?", "Something wrong?") : T("Min lapp", "My note"), farge: f.type == "feil" ? Tema.gul : Tema.rosa)
+                if f.status == "onske" { AdminMerke(tekst: T("På ønskelista", "On the wish list"), farge: Tema.mint) }
+                if f.status == "ordnet" { AdminMerke(tekst: T("Ordnet", "Sorted"), farge: Tema.mint) }
                 ForEach(f.hvor, id: \.self) { h in AdminMerke(tekst: h) }
             } else {
                 AdminMerke(tekst: T("Kort til lek", "Card for a game"), farge: Tema.blaa)
@@ -1717,15 +1730,19 @@ private struct AdminForslag: View {
 
     private func knapper(_ f: AdminForslagRad) -> some View {
         FlytLayout(spacing: 8) {
-            if f.type == "feil" {
-                Button { send("ta-med", f.nr) } label: { AdminKnappTekst(tekst: T("Ordnet", "Sorted"), farge: Tema.mint, skygge: true) }
-                    .buttonStyle(.plain).accessibilityIdentifier("admin-ordnet-\(f.nr)")
-            } else if f.status != "ny" {
+            if f.status != "ny" {
                 Button { send("angre", f.nr) } label: { AdminKnappTekst(tekst: T("Flytt tilbake til nye", "Move back to new")) }
                     .buttonStyle(.plain).accessibilityIdentifier("admin-angre-\(f.nr)")
+            } else if f.type == "feil" || f.type == "utbedre" {
+                Button { send("onske", f.nr) } label: { AdminKnappTekst(tekst: T("Til ønskelista", "To the wish list"), farge: Tema.gul) }
+                    .buttonStyle(.plain).accessibilityIdentifier("admin-onske-\(f.nr)")
+                Button { send("ordnet", f.nr) } label: { AdminKnappTekst(tekst: T("Ordnet", "Sorted"), farge: Tema.mint, skygge: true) }
+                    .buttonStyle(.plain).accessibilityIdentifier("admin-ordnet-\(f.nr)")
             } else {
                 Button { send("avvis", f.nr) } label: { AdminKnappTekst(tekst: T("Avvis", "Reject")) }
                     .buttonStyle(.plain).accessibilityIdentifier("admin-avvis-\(f.nr)")
+                Button { send("onske", f.nr) } label: { AdminKnappTekst(tekst: T("Til ønskelista", "To the wish list"), farge: Tema.gul) }
+                    .buttonStyle(.plain).accessibilityIdentifier("admin-onske-\(f.nr)")
                 if f.type == "kort" {
                     Button { rett(f) } label: { AdminKnappTekst(tekst: T("Rett på teksten", "Edit the text")) }
                         .buttonStyle(.plain).accessibilityIdentifier("admin-rett-\(f.nr)")
@@ -2683,5 +2700,211 @@ private struct AdminAksjer: View {
             }
         }
         .adminKort(a.dod ? AdminFarge.spor : Color.white, polstring: 14)
+    }
+}
+
+// MARK: Admin – skjermbildet på en lapp
+
+/// Skjermbildet fra «Trykk og utbedre», med ringen rundt det som ble trykket på. Hentes først når kortet vises.
+private struct AdminBilde: View {
+    let nr: Int
+    let engelsk: Bool
+    @State private var bilde: UIImage? = nil
+    @State private var ferdig = false
+
+    var body: some View {
+        Group {
+            if let bilde {
+                Image(uiImage: bilde).resizable().scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: 420)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 2))
+                    .accessibilityLabel(engelsk ? "Screenshot" : "Skjermbilde")
+            } else if !ferdig {
+                AdminHenter(tekst: engelsk ? "Loading the screenshot…" : "Henter skjermbildet …")
+            }
+        }
+        .task {
+            if ferdig { return }
+            let d: [String: Any] = await Konto.delt.api("api/admin/bilde", lang: engelsk ? "en" : "no", sporring: ["nr": "\(nr)"], base: RomKlient.base)
+            ferdig = true
+            let url: String = d["bilde"] as? String ?? ""
+            guard let komma = url.firstIndex(of: ","), let data = Data(base64Encoded: String(url[url.index(after: komma)...])) else { return }
+            bilde = UIImage(data: data)
+        }
+    }
+}
+
+// MARK: Admin – Ønsker
+
+/// Ett ønske på eierens ønskeliste
+private struct AdminOnske: Identifiable {
+    let nr: Int
+    let tekst: String
+    let steg: String
+    let pri: String
+    let hvor: String
+    var id: Int { nr }
+
+    init?(_ d: [String: Any]) {
+        let n: Int = AdminRegn.tall(d["nr"])
+        if n < 1 { return nil }
+        nr = n
+        tekst = AdminRegn.tekst(d["tekst"])
+        steg = AdminRegn.tekst(d["steg"])
+        pri = AdminRegn.tekst(d["pri"])
+        hvor = AdminRegn.tekst(d["hvor"])
+    }
+}
+
+/// Ønskelista: idé → planlagt → bygget → lagt ut. Den samme lista som eierbordet på PC-en viser.
+private struct AdminOnsker: View {
+    let engelsk: Bool
+    @State private var alle: [AdminOnske]? = nil
+    @State private var feil = ""
+    @State private var sender = 0
+    @State private var melding = ""
+    @State private var fjern: AdminOnske? = nil
+
+    private func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
+    private let stegene = ["ide", "planlagt", "bygget", "ute"]
+    private func stegNavn(_ s: String) -> String {
+        switch s {
+        case "planlagt": return T("Planlagt", "Planned")
+        case "bygget": return T("Bygget", "Built")
+        case "ute": return T("Lagt ut", "Released")
+        default: return T("Idé", "Idea")
+        }
+    }
+    private func stegFarge(_ s: String) -> Color {
+        switch s {
+        case "planlagt": return Tema.blaa
+        case "bygget": return Tema.gul
+        case "ute": return Tema.mint
+        default: return Color.white
+        }
+    }
+    private func priNavn(_ p: String) -> String { p == "hoy" ? T("Høy", "High") : p == "lav" ? T("Lav", "Low") : T("Middels", "Medium") }
+    private func priFarge(_ p: String) -> Color { p == "hoy" ? Tema.oransje : p == "lav" ? Tema.lys : Tema.gul }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 18) {
+                Button { nytt() } label: { AdminKnappTekst(tekst: T("+ Skriv ned et ønske", "+ Write down a wish"), farge: Tema.oransje, skygge: true) }
+                    .buttonStyle(.plain).accessibilityIdentifier("admin-onske-nytt")
+                if !melding.isEmpty {
+                    Text(melding).font(.archivo(14, vekt: 800)).foregroundColor(AdminFarge.feil).fixedSize(horizontal: false, vertical: true)
+                }
+                if let l = alle {
+                    if l.isEmpty { AdminSmaa(T("Ingen ønsker ennå. Skriv ned et, eller send noe hit fra innboksen.", "No wishes yet. Write one down, or send something here from the inbox.")) }
+                    ForEach(stegene, id: \.self) { s in
+                        let her: [AdminOnske] = l.filter { $0.steg == s }
+                        if !her.isEmpty {
+                            HStack {
+                                Text(stegNavn(s).uppercased()).font(.archivo(15, vekt: 900))
+                                Spacer()
+                                Text("\(her.count)").font(.archivo(15, vekt: 900)).monospacedDigit()
+                            }
+                            .padding(.horizontal, 12).frame(minHeight: 40)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(stegFarge(s)))
+                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Tema.morkBlekk, lineWidth: 2.5))
+                            ForEach(her) { o in kort(o) }
+                        }
+                    }
+                } else if !feil.isEmpty {
+                    AdminFeilBoks(melding: feil, knapp: T("Prøv igjen", "Try again")) { Task { await hent() } }
+                } else {
+                    AdminHenter(tekst: T("Henter …", "Loading…"))
+                }
+            }
+            .padding(.leading, 16).padding(.trailing, 21).padding(.top, 4).padding(.bottom, 40)
+        }
+        .task { if alle == nil { await hent() } }
+        .confirmationDialog(T("Fjerne ønsket?", "Remove the wish?"), isPresented: Binding(get: { fjern != nil }, set: { if !$0 { fjern = nil } }), titleVisibility: .visible) {
+            Button(T("Fjern", "Remove"), role: .destructive) { if let o = fjern { send(["handling": "slett", "nr": o.nr], nr: o.nr) } }
+            Button(T("Avbryt", "Cancel"), role: .cancel) {}
+        }
+    }
+
+    private func kort(_ o: AdminOnske) -> some View {
+        let i: Int = stegene.firstIndex(of: o.steg) ?? 0
+        return VStack(alignment: .leading, spacing: 10) {
+            FlytLayout(spacing: 6) {
+                Button { send(["handling": "endre", "nr": o.nr, "pri": o.pri == "hoy" ? "middels" : o.pri == "middels" ? "lav" : "hoy"], nr: o.nr) } label: {
+                    AdminMerke(tekst: priNavn(o.pri), farge: priFarge(o.pri))
+                }
+                .buttonStyle(.plain).accessibilityLabel(T("Prioritet: ", "Priority: ") + priNavn(o.pri)).accessibilityHint(T("Trykk for å bytte", "Tap to change"))
+                if !o.hvor.isEmpty { AdminMerke(tekst: o.hvor) }
+            }
+            Text(o.tekst).font(.archivo(16, vekt: 800)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+            FlytLayout(spacing: 8) {
+                if i + 1 < stegene.count {
+                    Button { send(["handling": "endre", "nr": o.nr, "steg": stegene[i + 1]], nr: o.nr) } label: {
+                        AdminKnappTekst(tekst: "→ " + stegNavn(stegene[i + 1]), farge: stegFarge(stegene[i + 1]), skygge: true)
+                    }
+                    .buttonStyle(.plain).accessibilityIdentifier("admin-onske-videre-\(o.nr)")
+                }
+                if i > 0 {
+                    Button { send(["handling": "endre", "nr": o.nr, "steg": stegene[i - 1]], nr: o.nr) } label: { AdminKnappTekst(tekst: "← " + stegNavn(stegene[i - 1]), liten: true) }
+                        .buttonStyle(.plain)
+                }
+                Button { rett(o) } label: { AdminKnappTekst(tekst: T("Rett", "Edit"), liten: true) }.buttonStyle(.plain)
+                Button { fjern = o } label: { AdminKnappTekst(tekst: T("Fjern", "Remove"), liten: true) }.buttonStyle(.plain)
+            }
+            .disabled(sender == o.nr)
+            .opacity(sender == o.nr ? 0.5 : 1)
+        }
+        .adminKort()
+    }
+
+    private func hent() async {
+        feil = ""
+        let d: [String: Any] = await Konto.delt.api("api/admin/onsker", lang: engelsk ? "en" : "no", base: RomKlient.base)
+        if let f = AdminRegn.feil(d, engelsk: engelsk) { alle = nil; feil = f; return }
+        alle = AdminRegn.liste(d["onsker"]).compactMap { AdminOnske($0) }
+    }
+
+    private func nytt() {
+        let tekst = SkriveDialog.Felt(navn: "tekst", plass: T("Hva ønsker du deg?", "What do you wish for?"), maks: 300, verdi: "")
+        let hvor = SkriveDialog.Felt(navn: "hvor", plass: T("Hvor i appen (valgfritt)", "Where in the app (optional)"), maks: 40, verdi: "")
+        SkriveDialog.vis(tittel: T("Nytt ønske", "New wish"), felter: [tekst, hvor], knapp: T("Lagre", "Save"), avbryt: T("Avbryt", "Cancel")) { svar in
+            let t: String = svar["tekst"] ?? ""
+            if t.isEmpty { return }
+            send(["handling": "ny", "tekst": t, "hvor": svar["hvor"] ?? ""], nr: -1)
+        }
+    }
+
+    private func rett(_ o: AdminOnske) {
+        let felt = SkriveDialog.Felt(navn: "tekst", plass: T("Ønsket", "The wish"), maks: 300, verdi: o.tekst)
+        let nr: Int = o.nr
+        SkriveDialog.vis(tittel: T("Rett ønsket", "Edit the wish"), felter: [felt], knapp: T("Lagre", "Save"), avbryt: T("Avbryt", "Cancel")) { svar in
+            let t: String = svar["tekst"] ?? ""
+            if t.isEmpty || t == o.tekst { return }
+            send(["handling": "endre", "nr": nr, "tekst": t], nr: nr)
+        }
+    }
+
+    private func send(_ kropp: [String: Any], nr: Int) {
+        guard sender == 0 else { return }
+        sender = nr
+        melding = ""
+        Haptikk.valg()
+        Task {
+            let d: [String: Any] = await Konto.delt.api("api/admin/onsker", post: kropp, lang: engelsk ? "en" : "no", base: RomKlient.base)
+            sender = 0
+            if AdminRegn.feil(d, engelsk: engelsk) != nil {
+                let m: String = d["melding"] as? String ?? ""
+                melding = m.isEmpty ? T("Det gikk ikke. Prøv igjen.", "That didn't work. Try again.") : m
+                Haptikk.melding(.error)
+                return
+            }
+            var l: [AdminOnske] = alle ?? []
+            if kropp["handling"] as? String == "slett" { l.removeAll { $0.nr == nr } }
+            else if let raa = d["onske"] as? [String: Any], let ny = AdminOnske(raa) {
+                if let j = l.firstIndex(where: { $0.nr == ny.nr }) { l[j] = ny } else { l.append(ny) }
+            }
+            alle = l
+            Haptikk.melding(.success)
+        }
     }
 }

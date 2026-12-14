@@ -46,6 +46,9 @@ import * as vervFullfor from '../../src/pages/api/verv/fullfor';
 import * as statistikk from '../../src/pages/api/statistikk';
 import * as adminPluss from '../../src/pages/api/admin/pluss';
 import * as adminForslag from '../../src/pages/api/admin/forslag';
+import * as adminOnsker from '../../src/pages/api/admin/onsker';
+import * as adminUtbedre from '../../src/pages/api/admin/utbedre';
+import * as adminBilde from '../../src/pages/api/admin/bilde';
 import * as forslag from '../../src/pages/api/forslag';
 import { CORS, json, feil, kontoRute, kobleTil } from './kobling';
 import { denne } from './erstatt/vercel';
@@ -60,7 +63,7 @@ const MAKS_BODY = 512 * 1024;
 /** Nettsidens API-filer, på samme adresser som der */
 const RUTER: Record<string, any> = {
   rom: romNytt, tv, gjeng, 'gjeng/vis': gjengVis, 'konto/pynt': pynt, 'konto/brukernavn': brukernavn, 'konto/dyronske': dyronske, 'konto/stokker': stokker, 'konto/data': kontodata, 'konto/samlet': kontoSamlet, 'konto/leilighet': kontoLeilighet, leilighet, venner, hjem,
-  verv, 'verv/fullfor': vervFullfor, statistikk, 'admin/pluss': adminPluss, 'admin/forslag': adminForslag, forslag,
+  verv, 'verv/fullfor': vervFullfor, statistikk, 'admin/pluss': adminPluss, 'admin/forslag': adminForslag, 'admin/onsker': adminOnsker, 'admin/utbedre': adminUtbedre, 'admin/bilde': adminBilde, forslag,
   'pluss/status': plussStatus, 'pluss/gratis': plussGratis, 'pluss/kode': plussKode, 'pluss/apple': plussApple,
 };
 

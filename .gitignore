@@ -17,3 +17,6 @@ graphify-out/
 
 # Cloudflare (npm run build:sky)
 .wrangler/
+
+# Eierbordet: admin-nøkkelen ligger bare på eierens PC
+scripts/eierbord/.nokkel*

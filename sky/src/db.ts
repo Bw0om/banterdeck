@@ -834,14 +834,23 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
   // ---------- innsendt fra gjestene: forslag og «Noe galt?» ----------
   async innsendt_ny(db, a) {
     const type = String(a.p_type || '');
-    if (!['kort', 'lek', 'feil'].includes(type)) return null;
+    if (!['kort', 'lek', 'feil', 'utbedre'].includes(type)) return null;
     const data = JSON.stringify(a.p_data || {});
     if (data.length > 16000) return null;
-    await db.prepare('INSERT INTO innsendt (type, data, laget) VALUES (?, ?, ?)').bind(type, data, naa()).run();
-    return true;
+    const r = await db.prepare('INSERT INTO innsendt (type, data, laget) VALUES (?, ?, ?)').bind(type, data, naa()).run();
+    const id = Number(r.meta?.last_row_id) || 0;
+    // Skjermbildet til en «Trykk og utbedre»-lapp: liten JPEG som data-URL
+    const bilde = String(a.p_bilde || '');
+    if (id && bilde.startsWith('data:image/jpeg;base64,') && bilde.length < 400000)
+      await db.prepare('INSERT INTO innsendt_bilde (id, bilde) VALUES (?, ?)').bind(id, bilde).run();
+    return id || true;
+  },
+  async innsendt_bilde(db, a) {
+    const r = await db.prepare('SELECT bilde FROM innsendt_bilde WHERE id = ?').bind(Number(a.p_id)).first<any>();
+    return r ? String(r.bilde) : null;
   },
   async innsendt_liste(db) {
-    return (await db.prepare('SELECT id, type, data, status, laget FROM innsendt ORDER BY id DESC LIMIT 500').all<any>()).results.map((r) => ({ ...r, data: json(r.data, {}) }));
+    return (await db.prepare('SELECT i.id, i.type, i.data, i.status, i.laget, (b.id IS NOT NULL) AS bilde FROM innsendt i LEFT JOIN innsendt_bilde b ON b.id = i.id ORDER BY i.id DESC LIMIT 500').all<any>()).results.map((r) => ({ ...r, bilde: !!r.bilde, data: json(r.data, {}) }));
   },
   /** Ny status, eller ny tekst på et kortforslag. Svaret er raden slik den er etterpå. */
   async innsendt_sett(db, a) {
@@ -849,10 +858,33 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
     if (!r) return null;
     const data = json(r.data, {} as any);
     let status = r.status;
-    if (['ny', 'tatt', 'avvist'].includes(String(a.p_status))) status = String(a.p_status);
+    if (['ny', 'tatt', 'avvist', 'ordnet', 'onske'].includes(String(a.p_status))) status = String(a.p_status);
     if (typeof a.p_tekst === 'string' && r.type === 'kort') data.tekst = a.p_tekst.slice(0, 300);
     await db.prepare('UPDATE innsendt SET status = ?, data = ? WHERE id = ?').bind(status, JSON.stringify(data), id).run();
-    return { ...r, status, data };
+    const bilde = !!(await db.prepare('SELECT 1 AS j FROM innsendt_bilde WHERE id = ?').bind(id).first());
+    return { ...r, status, data, bilde };
+  },
+  // ---------- eierens ønskeliste (Eierbordet) ----------
+  async onsker_liste(db) {
+    return (await db.prepare("SELECT id, tekst, steg, pri, hvor, fra_nr, laget, endret FROM onsker ORDER BY CASE pri WHEN 'hoy' THEN 0 WHEN 'middels' THEN 1 ELSE 2 END, id LIMIT 1000").all<any>()).results;
+  },
+  async onsker_ny(db, a) {
+    const t = naa();
+    const r = await db.prepare('INSERT INTO onsker (tekst, steg, pri, hvor, fra_nr, laget, endret) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *')
+      .bind(String(a.p_tekst), String(a.p_steg || 'ide'), String(a.p_pri || 'middels'), String(a.p_hvor || ''), a.p_fra_nr ? Number(a.p_fra_nr) : null, t, t).first<any>();
+    return r || null;
+  },
+  /** Endrer feltene som er med (tekst, steg, pri, hvor). Svaret er raden etterpå, eller null. */
+  async onsker_sett(db, a) {
+    const r = await db.prepare('SELECT * FROM onsker WHERE id = ?').bind(Number(a.p_id)).first<any>();
+    if (!r) return null;
+    const ny = { tekst: a.p_tekst ?? r.tekst, steg: a.p_steg ?? r.steg, pri: a.p_pri ?? r.pri, hvor: a.p_hvor ?? r.hvor };
+    return await db.prepare('UPDATE onsker SET tekst = ?, steg = ?, pri = ?, hvor = ?, endret = ? WHERE id = ? RETURNING *')
+      .bind(String(ny.tekst), String(ny.steg), String(ny.pri), String(ny.hvor), naa(), r.id).first<any>();
+  },
+  async onsker_slett(db, a) {
+    await db.prepare('DELETE FROM onsker WHERE id = ?').bind(Number(a.p_id)).run();
+    return true;
   },
   /** Ett kort er vist i en kortlek, og kanskje hoppet over. Teksten er uten navn (lib/rom.ts kortUtenNavn). */
   async logg_kort(db, a) {
