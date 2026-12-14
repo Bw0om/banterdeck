@@ -43,8 +43,8 @@ img.skjerm{max-width:100%;max-height:520px;border:2px solid var(--blekk);border-
     <div class="d" style="font-size:24px;padding:0 6px 18px">Eierbordet</div>
     <button class="nav" data-side="innboks">Innboks <span id="nye" class="chip" style="background:var(--blekk);color:var(--krem)">…</span></button>
     <button class="nav" data-side="onsker">Ønskeliste</button>
-    <button class="nav" disabled title="Kommer i neste steg">Kortene <span style="font-size:11px;font-weight:700">kommer</span></button>
-    <div class="smaa" style="margin-top:auto;padding:0 6px">Bare på din PC. Innboksen og ønskelista er de samme som i Admin på telefonen.</div>
+    <button class="nav" data-side="kort">Kortene</button>
+    <div class="smaa" style="margin-top:auto;padding:0 6px">Bare på din PC. Innboksen og ønskelista er de samme som i Admin på telefonen. Kortene lagres i kodemappa og kommer ut når du sier ja til å legge ut.</div>
   </nav>
   <main id="hoved" aria-live="polite"></main>
 </div>
@@ -55,9 +55,9 @@ const tilstand = { side: 'innboks', innboks: null, onsker: null, filter: 'ny', v
 
 async function api(sti, kropp) {
   try {
-    const r = await fetch('/api/' + sti, kropp ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(kropp) } : {});
+    const r = await fetch('/api/' + sti, kropp ? { method: 'POST', headers: { 'content-type': 'application/json', 'x-eierbord': '1' }, body: JSON.stringify(kropp) } : { headers: { 'x-eierbord': '1' } });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) return { feil: d.feil || 'server', melding: d.melding || 'Noe gikk galt. Prøv igjen.' };
+    if (!r.ok) return { feil: d.feil || 'server', melding: d.melding || (sti.startsWith('kort/') && d.feil) || 'Noe gikk galt. Prøv igjen.' };
     return d;
   } catch { return { feil: 'nett', melding: 'Fikk ikke kontakt med eierbordet. Kjører vinduet fortsatt?' }; }
 }
@@ -142,7 +142,7 @@ function tegnInnboks() {
       ? `<button class="knapp" data-h="angre">Flytt tilbake til nye</button>`
       : `<button class="knapp" style="background:var(--gul)" data-h="onske">Til ønskelista</button>` +
         (v.type === 'feil' || v.type === 'utbedre' ? `<button class="knapp" style="background:var(--mint)" data-h="ordnet">Merk ordnet</button>`
-          : `<button class="knapp" style="background:var(--mint)" data-h="ta-med">${v.type === 'kort' ? 'Godta kortet' : 'Ta med'}</button>` + (v.type === 'kort' ? `<button class="knapp" data-h="rett">Rett på teksten</button>` : '')) +
+          : `<button class="knapp" style="background:var(--mint)" data-h="ta-med">${v.type === 'kort' ? 'Godta kortet' : 'Ta med'}</button>` + (v.type === 'kort' ? `<button class="knapp" data-h="rett">Rett på teksten</button><button class="knapp" style="background:var(--blaa)" data-inn="${v.nr}">Legg inn i leken</button>` : '')) +
         `<button class="knapp" style="background:var(--krem);box-shadow:none" data-h="avvis">Avvis</button>`;
     const b = bilder[v.nr];
     detalj = `<section class="k" aria-label="Valgt" style="flex:1 1 360px;min-width:0;background:#fff;padding:20px;display:flex;flex-direction:column;gap:14px">
@@ -208,17 +208,226 @@ function tegnOnsker() {
     <div style="overflow-x:auto;padding-bottom:6px"><div class="kolonner">${kol}</div></div>`;
 }
 
+// ---------- kortene ----------
+// Kortene ligger i kodemappa (src/data). Norsk og engelsk står i to filer i samme rekkefølge; eierbordet endrer begge samtidig.
+const K = { leker: null, id: '', lek: null, sok: '', modus: '', red: null, utkast: null, fraInnboks: 0, ok: '' };
+const FORMER = [['valg', 'Fire valg'], ['utenfor', 'Hvem er utenfor'], ['sant', 'Sant eller usant'], ['tall', 'Tall'], ['rekke', 'Rekkefølge'], ['fritt', 'Skriv svaret']];
+const NIVA = [[1, 'Lett'], [2, 'Middels'], [3, 'Vanskelig']];
+const slugify = (s) => String(s || '').toLowerCase().replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const mangler = (k) => K.lek.type === 'deck' && (!k.en || JSON.stringify(k.en) === JSON.stringify(k.no));
+const kortTekst = (k) => K.lek.type === 'quiz' ? k.s.q : k.no.t;
+
+async function hentLeker() {
+  const d = await api('kort/leker');
+  if (d.feil) { tilstand.feil = d.melding; K.leker = null; } else { tilstand.feil = ''; K.leker = d.leker; }
+  tegn();
+}
+async function velgLek(id, beholdRed) {
+  K.id = id; K.lek = null; K.sok = ''; K.modus = ''; K.ok = '';
+  if (!beholdRed) { K.red = null; K.utkast = null; }
+  tegn();
+  const d = await api('kort/lek?id=' + encodeURIComponent(id));
+  if (d.feil) tilstand.melding = d.melding; else K.lek = d;
+  tegn();
+}
+function svarTekst(s) {
+  const t = s.type || 'valg';
+  if (t === 'valg') return 'Riktig: ' + s.alt[s.svar];
+  if (t === 'utenfor') return 'Utenfor: ' + s.alt[s.svar];
+  if (t === 'sant') return s.svar ? 'Sant' : 'Usant';
+  if (t === 'tall') return 'Svar: ' + s.svar + (s.enhet ? ' ' + s.enhet : '') + ' (' + s.min + '–' + s.max + ')';
+  if (t === 'rekke') return s.alt.join(' → ');
+  return 'Svar: ' + s.svar + (s.godtas && s.godtas.length ? ' (også ' + s.godtas.join(', ') + ')' : '');
+}
+function synlige() {
+  const sok = K.sok.trim().toLowerCase();
+  return K.lek.kort.filter((k) => {
+    if (K.modus === 'mangler' && !mangler(k)) return false;
+    if (K.modus && K.modus !== 'mangler' && (K.lek.type === 'quiz' ? (k.s.type || 'valg') : k.no.m) !== K.modus) return false;
+    if (!sok) return true;
+    return JSON.stringify(K.lek.type === 'quiz' ? k.s : [k.no, k.en]).toLowerCase().includes(sok);
+  });
+}
+function tegnKortliste() {
+  const l = synlige();
+  const modusNavn = Object.fromEntries((K.lek.modes || []).map((m) => [m.v, m.t]));
+  const rader = l.slice(0, 300).map((k) => {
+    const merker = K.lek.type === 'quiz'
+      ? `<span class="chip" style="background:var(--blaa)">${(FORMER.find((f) => f[0] === (k.s.type || 'valg')) || [0, ''])[1]}</span><span class="chip">${(NIVA.find((n) => n[0] === k.s.niva) || [0, 'Uten nivå'])[1]}</span>`
+      : (k.no.m ? `<span class="chip" style="background:var(--gul)" title="${esc(modusNavn[k.no.m] || k.no.m)}">${esc(kortNivaa(modusNavn[k.no.m] || k.no.m))}</span>` : '') + (mangler(k) ? '<span class="chip" style="background:var(--rosa)">Mangler engelsk</span>' : '');
+    const under = K.lek.type === 'quiz' ? svarTekst(k.s) : (!mangler(k) ? k.en.t : '');
+    const ekstra = K.lek.type === 'deck' ? (K.lek.felter || []).filter((f) => f.n !== 't' && k.no[f.n]).map((f) => f.navn + ': ' + k.no[f.n]).join(' · ') : '';
+    return `<button class="k rad" data-kort="${k.i}" aria-pressed="${K.red === k.i}">
+      <span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="font-size:12px;font-weight:800;opacity:.6">#${k.i + 1}</span>${merker}</span>
+      ${ekstra ? `<span class="smaa">${esc(ekstra)}</span>` : ''}
+      <span style="font-size:15px;font-weight:700;line-height:1.35">${esc(kortTekst(k))}</span>
+      ${under ? `<span class="smaa">${esc(under)}</span>` : ''}</button>`;
+  }).join('');
+  return (rader || '<div class="k smaa" style="padding:24px;box-shadow:none;border-style:dashed;text-align:center">Ingen kort passer.</div>') +
+    (l.length > 300 ? `<p class="smaa">Viser 300 av ${l.length}. Søk for å finne resten.</p>` : '');
+}
+// Nivånavnene i lekene er lange («😇 Snill – for alle»): kortet viser bare starten
+const kortNivaa = (t) => String(t).split(/\s[–-]\s/)[0];
+
+function utkastFra(k) {
+  if (K.lek.type === 'quiz') return k ? JSON.parse(JSON.stringify(k.s)) : { type: 'valg', q: '', alt: ['', '', '', ''], svar: 0, niva: 2 };
+  const no = k ? { ...k.no } : { t: '', m: (K.lek.modes[0] || {}).v };
+  const en = k && !mangler(k) ? { ...k.en } : {};
+  return { no, en };
+}
+function lesSkjema() {
+  const s = $('#kortSkjema');
+  if (!s) return;
+  const u = K.utkast, v = (n) => (s.elements[n] ? s.elements[n].value : '');
+  if (K.lek.type === 'quiz') {
+    u.type = v('type') || 'valg'; u.q = v('q'); u.info = v('info');
+    const niva = s.querySelector('[name=niva]:checked'); u.niva = niva ? Number(niva.value) : 2;
+    if (s.elements.alt0) u.alt = [0, 1, 2, 3].map((i) => v('alt' + i));
+    const svar = s.querySelector('[name=svar]:checked');
+    if (svar) u.svar = svar.value === 'true' ? true : svar.value === 'false' ? false : Number(svar.value);
+    else if (s.elements.svar) u.svar = v('svar');
+    for (const n of ['min', 'max', 'steg', 'enhet', 'godtas']) if (s.elements[n]) u[n] = v(n);
+  } else {
+    for (const f of K.lek.felter) { u.no[f.n] = v('no_' + f.n); u.en[f.n] = v('en_' + f.n); }
+    const m = s.querySelector('[name=m]:checked'); if (m) u.no.m = m.value;
+  }
+}
+function felt(navn, etikett, verdi, ekstra = '') {
+  return `<label style="font-weight:800;font-size:13px;display:grid;gap:6px">${etikett}<input type="text" name="${navn}" value="${esc(verdi ?? '')}" ${ekstra}></label>`;
+}
+function tegnRedigering() {
+  if (K.red === null) return '';
+  const u = K.utkast, ny = K.red === 'ny';
+  let innhold = '';
+  if (K.lek.type === 'quiz') {
+    const t = u.type || 'valg';
+    const alt = Array.isArray(u.alt) ? u.alt : ['', '', '', ''];
+    innhold = `<label style="font-weight:800;font-size:13px;display:grid;gap:6px">Spørsmålsform<select name="type" data-form style="font:700 15px Archivo,sans-serif;border:2.5px solid var(--blekk);border-radius:10px;padding:10px;background:var(--krem)">${FORMER.map(([v, n]) => `<option value="${v}"${v === t ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label style="font-weight:800;font-size:13px;display:grid;gap:6px">Spørsmålet<textarea name="q" rows="2" maxlength="300">${esc(u.q)}</textarea></label>`;
+    if (t === 'valg' || t === 'utenfor' || t === 'rekke') {
+      const hint = t === 'rekke' ? 'Skriv dem i riktig rekkefølge, først øverst. Spillet stokker dem.' : t === 'utenfor' ? 'Merk den som ikke hører til.' : 'Merk det riktige svaret.';
+      innhold += `<fieldset style="border:0;padding:0;margin:0;display:grid;gap:8px"><legend style="font-weight:800;font-size:13px;margin-bottom:6px">Alternativene <span class="smaa">${hint}</span></legend>
+        ${alt.map((a, i) => `<div style="display:flex;gap:8px;align-items:center">${t === 'rekke' ? `<b style="width:28px">${i + 1}.</b>` : `<input type="radio" name="svar" value="${i}" aria-label="Alternativ ${i + 1} er ${t === 'utenfor' ? 'utenfor' : 'riktig'}"${u.svar === i ? ' checked' : ''} style="width:22px;height:22px;accent-color:var(--blekk)">`}<input type="text" name="alt${i}" value="${esc(a)}" maxlength="80" aria-label="Alternativ ${i + 1}"></div>`).join('')}</fieldset>`;
+    }
+    if (t === 'sant') innhold += `<div style="display:flex;gap:16px;font-weight:800">${[['true', 'Sant'], ['false', 'Usant']].map(([v, n]) => `<label style="display:flex;gap:6px;align-items:center"><input type="radio" name="svar" value="${v}"${String(u.svar) === v ? ' checked' : ''} style="width:22px;height:22px;accent-color:var(--blekk)">${n}</label>`).join('')}</div>`;
+    if (t === 'tall') innhold += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px">${felt('svar', 'Riktig tall', u.svar, 'inputmode="decimal"')}${felt('enhet', 'Enhet (valgfritt)', u.enhet, 'maxlength="20"')}${felt('min', 'Skala fra', u.min, 'inputmode="decimal"')}${felt('max', 'Skala til', u.max, 'inputmode="decimal"')}${felt('steg', 'Steg', u.steg ?? 1, 'inputmode="decimal"')}</div>`;
+    if (t === 'fritt') innhold += felt('svar', 'Svaret', typeof u.svar === 'string' ? u.svar : '', 'maxlength="60"') + felt('godtas', 'Godtas også (skill med komma)', Array.isArray(u.godtas) ? u.godtas.join(', ') : u.godtas || '');
+    innhold += `<div style="display:flex;gap:16px;flex-wrap:wrap;font-weight:800;align-items:center"><span style="font-size:13px">Nivå</span>${NIVA.map(([v, n]) => `<label style="display:flex;gap:6px;align-items:center"><input type="radio" name="niva" value="${v}"${(u.niva || 2) === v ? ' checked' : ''} style="width:20px;height:20px;accent-color:var(--blekk)">${n}</label>`).join('')}</div>
+      <label style="font-weight:800;font-size:13px;display:grid;gap:6px">Forklaring etter svaret (valgfritt)<textarea name="info" rows="2" maxlength="300">${esc(u.info || '')}</textarea></label>`;
+  } else {
+    innhold = K.lek.felter.map((f) => `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">
+      <label style="font-weight:800;font-size:13px;display:grid;gap:6px">${esc(f.navn)} – norsk${f.paakrevd ? '' : ' (valgfritt)'}<textarea name="no_${f.n}" rows="2" maxlength="600">${esc(u.no[f.n] || '')}</textarea></label>
+      <label style="font-weight:800;font-size:13px;display:grid;gap:6px">${esc(f.navn)} – engelsk<textarea name="en_${f.n}" rows="2" maxlength="600" placeholder="Tom = den norske teksten brukes til den er oversatt">${esc(u.en[f.n] || '')}</textarea></label></div>`).join('') +
+      (K.lek.modes.length ? `<fieldset style="border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><legend style="font-weight:800;font-size:13px;margin-bottom:6px">Nivå</legend>${K.lek.modes.map((m) => `<label class="chip" style="display:flex;gap:6px;align-items:center;min-height:36px;cursor:pointer"><input type="radio" name="m" value="${esc(m.v)}"${u.no.m === m.v ? ' checked' : ''} style="accent-color:var(--blekk)">${esc(m.t)}</label>`).join('')}</fieldset>` : '');
+  }
+  return `<form id="kortSkjema" class="k" style="background:#fff;padding:18px;display:grid;gap:12px" aria-label="${ny ? 'Nytt kort' : 'Rett kortet'}">
+    <div class="d" style="font-size:18px">${ny ? 'Nytt kort' : 'Kort #' + (K.red + 1)}</div>
+    ${innhold}
+    ${tilstand.melding ? `<p class="feil" style="margin:0">${esc(tilstand.melding)}</p>` : ''}
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="knapp" style="background:var(--mint)" ${tilstand.sender ? 'disabled' : ''}>Lagre</button><button type="button" class="knapp" style="box-shadow:none;background:var(--krem)" data-k="lukk">Avbryt</button>${ny ? '' : `<button type="button" class="knapp" style="margin-left:auto;background:var(--krem);box-shadow:none" data-k="slett">Fjern kortet</button>`}</div>
+  </form>`;
+}
+function tegnKort() {
+  if (!K.leker) return tilstand.feil ? `<h1 class="d" style="margin:0;font-size:40px">Kortene</h1><p class="feil">${esc(tilstand.feil)}</p><div><button class="knapp" data-g="hent">Prøv igjen</button></div>` : '<p class="smaa">Henter lekene …</p>';
+  const grupper = [...new Set(K.leker.map((l) => l.gruppe))].map((g) => `<div class="smaa" style="font-weight:900;opacity:1;margin:10px 4px 2px">${esc(g)}</div>` +
+    K.leker.filter((l) => l.gruppe === g).map((l) => `<button class="nav" style="min-height:38px;font-size:14px" data-lek="${esc(l.id)}" aria-current="${K.id === l.id ? 'page' : 'false'}"><span>${esc(l.navn)}</span><span style="font-size:12px;font-weight:700;opacity:.7">${l.antall}</span></button>`).join('')).join('');
+  let hoyre = '<p class="smaa" style="margin:0">Velg en lek til venstre.</p>';
+  if (K.id && !K.lek) hoyre = tilstand.melding ? `<p class="feil">${esc(tilstand.melding)}</p>` : '<p class="smaa">Henter kortene …</p>';
+  if (K.lek) {
+    const quiz = K.lek.type === 'quiz';
+    const filtre = [['', 'Alle · ' + K.lek.kort.length]];
+    if (quiz) for (const [v, n] of FORMER) { const a = K.lek.kort.filter((k) => (k.s.type || 'valg') === v).length; if (a) filtre.push([v, n + ' · ' + a]); }
+    else {
+      for (const m of K.lek.modes) filtre.push([m.v, kortNivaa(m.t) + ' · ' + K.lek.kort.filter((k) => k.no.m === m.v).length]);
+      const mg = K.lek.kort.filter(mangler).length;
+      if (mg) filtre.push(['mangler', 'Mangler engelsk · ' + mg]);
+    }
+    hoyre = `<div class="topp"><h1 class="d" style="margin:0;font-size:34px">${esc(K.lek.navn)}</h1><button class="knapp" style="background:var(--oransje)" data-k="ny">+ Nytt kort</button></div>
+      ${K.ok ? `<p style="margin:0;font-weight:800;background:var(--mint);border:2.5px solid var(--blekk);border-radius:10px;padding:10px 12px">${esc(K.ok)}</p>` : ''}
+      ${tegnRedigering()}
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><input type="text" id="kortSok" placeholder="Søk i kortene" value="${esc(K.sok)}" style="flex:1 1 220px;width:auto" aria-label="Søk i kortene">
+      <div style="display:flex;flex-wrap:wrap;gap:6px" role="group" aria-label="Filter">${filtre.map(([v, n]) => `<button class="chip" style="min-height:34px" data-kfilter="${esc(v)}" aria-pressed="${K.modus === v}">${esc(n)}</button>`).join('')}</div></div>
+      <div id="kortliste" style="display:flex;flex-direction:column;gap:8px">${tegnKortliste()}</div>`;
+  }
+  return `<div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+    <div class="k" style="flex:0 1 240px;min-width:200px;background:var(--krem2);padding:10px;display:flex;flex-direction:column;gap:2px;max-height:calc(100vh - 60px);overflow-y:auto;position:sticky;top:20px" role="navigation" aria-label="Lekene">${grupper}</div>
+    <div style="flex:1 1 480px;min-width:0;display:flex;flex-direction:column;gap:14px">${hoyre}</div></div>`;
+}
+async function lagreKort() {
+  lesSkjema();
+  if (tilstand.sender) return;
+  tilstand.sender = true; tilstand.melding = '';
+  const i = K.red === 'ny' ? null : K.red;
+  const kropp = K.lek.type === 'quiz' ? { id: K.id, i, s: K.utkast } : { id: K.id, i, no: K.utkast.no, en: K.utkast.en };
+  const d = await api('kort/lagre', kropp);
+  tilstand.sender = false;
+  if (d.feil) { tilstand.melding = d.melding; return tegn(); }
+  const fra = K.fraInnboks;
+  K.fraInnboks = 0;
+  await velgLek(K.id);
+  K.ok = (i === null ? 'Kortet er lagt til' : 'Kortet er lagret') + ' i kodemappa. Det kommer ut i appen når du sier ja til å legge ut.';
+  if (fra) { await handling(fra, 'ta-med'); K.ok += ' Forslaget i innboksen er merket «Tatt med».'; }
+  hentLeker();
+}
+async function slettKort() {
+  const k = K.lek.kort[K.red];
+  if (!confirm('Fjerne dette kortet?\n\n«' + kortTekst(k) + '»')) return;
+  const d = await api('kort/slett', { id: K.id, i: K.red, tekst: kortTekst(k) });
+  if (d.feil) { tilstand.melding = d.melding; return tegn(); }
+  await velgLek(K.id);
+  K.ok = 'Kortet er fjernet fra kodemappa.';
+  hentLeker();
+}
+// «Legg inn i leken» fra et kortforslag i innboksen: finn leken på navnet og åpne et nytt kort med teksten
+async function leggInn(nr) {
+  const f = tilstand.innboks.find((x) => x.nr === nr);
+  tilstand.side = 'kort'; tilstand.melding = '';
+  if (!K.leker) await hentLeker();
+  const navn = slugify(f.lek);
+  const lek = (K.leker || []).find((l) => slugify(l.navn) === navn || l.id.slice(5) === navn);
+  if (!lek) { K.id = ''; K.lek = null; tilstand.melding = ''; tegn(); alert('Fant ikke leken «' + f.lek + '». Velg den til venstre og trykk «+ Nytt kort».'); return; }
+  await velgLek(lek.id);
+  if (!K.lek) return;
+  K.red = 'ny'; K.utkast = utkastFra(null);
+  if (K.lek.type === 'quiz') K.utkast.q = f.tekst; else K.utkast.no.t = f.tekst;
+  K.fraInnboks = nr;
+  tegn();
+}
+
 // ---------- felles ----------
 function tegn() {
   document.querySelectorAll('[data-side]').forEach((b) => b.setAttribute('aria-current', b.dataset.side === tilstand.side ? 'page' : 'false'));
   if (tilstand.innboks) $('#nye').textContent = tilstand.innboks.filter((f) => f.status === 'ny').length;
-  $('#hoved').innerHTML = tilstand.side === 'innboks' ? tegnInnboks() : tegnOnsker();
+  $('#hoved').innerHTML = tilstand.side === 'innboks' ? tegnInnboks() : tilstand.side === 'onsker' ? tegnOnsker() : tegnKort();
   document.querySelectorAll('[data-h]').forEach((b) => { b.disabled = tilstand.sender; });
 }
+document.addEventListener('input', (e) => {
+  if (e.target.id !== 'kortSok') return;
+  K.sok = e.target.value;
+  $('#kortliste').innerHTML = tegnKortliste();
+});
+document.addEventListener('change', (e) => {
+  if (!e.target.matches('[data-form]')) return;
+  lesSkjema();
+  const u = K.utkast;
+  if ((u.type === 'valg' || u.type === 'utenfor' || u.type === 'rekke') && !Array.isArray(u.alt)) u.alt = ['', '', '', ''];
+  if (u.type === 'sant' && typeof u.svar !== 'boolean') u.svar = true;
+  if ((u.type === 'valg' || u.type === 'utenfor') && typeof u.svar !== 'number') u.svar = 0;
+  if (u.type === 'tall' || u.type === 'fritt') u.svar = '';
+  tegn();
+});
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
-  if (b.dataset.side) { tilstand.side = b.dataset.side; tilstand.melding = ''; tegn(); if (tilstand.side === 'onsker' && !tilstand.onsker) hentOnsker(); if (tilstand.side === 'innboks' && !tilstand.innboks) hentInnboks(); return; }
+  if (b.dataset.side) { tilstand.side = b.dataset.side; tilstand.melding = ''; tegn(); if (tilstand.side === 'onsker' && !tilstand.onsker) hentOnsker(); if (tilstand.side === 'innboks' && !tilstand.innboks) hentInnboks(); if (tilstand.side === 'kort' && !K.leker) hentLeker(); return; }
+  if (b.dataset.inn) return leggInn(Number(b.dataset.inn));
+  if (b.dataset.lek) { tilstand.melding = ''; K.fraInnboks = 0; return velgLek(b.dataset.lek); }
+  if (b.dataset.kfilter !== undefined) { K.modus = b.dataset.kfilter; document.querySelectorAll('[data-kfilter]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.kfilter === K.modus)); $('#kortliste').innerHTML = tegnKortliste(); return; }
+  if (b.dataset.kort) { K.red = Number(b.dataset.kort); K.utkast = utkastFra(K.lek.kort[K.red]); K.fraInnboks = 0; K.ok = ''; tilstand.melding = ''; tegn(); $('#kortSkjema').scrollIntoView({ block: 'nearest' }); return; }
+  if (b.dataset.k === 'ny') { K.red = 'ny'; K.utkast = utkastFra(null); K.fraInnboks = 0; K.ok = ''; tilstand.melding = ''; tegn(); $('#kortSkjema').scrollIntoView({ block: 'nearest' }); return; }
+  if (b.dataset.k === 'lukk') { K.red = null; K.utkast = null; K.fraInnboks = 0; tilstand.melding = ''; return tegn(); }
+  if (b.dataset.k === 'slett') return slettKort();
+  if (b.dataset.g === 'hent' && tilstand.side === 'kort') return hentLeker();
   if (b.dataset.filter) { tilstand.filter = b.dataset.filter; const f = (tilstand.innboks || []).find((x) => passer(x, tilstand.filter)); tilstand.valgt = f ? f.nr : 0; tilstand.melding = ''; return tegn(); }
   if (b.dataset.velg) { tilstand.valgt = Number(b.dataset.velg); tilstand.melding = ''; return tegn(); }
   if (b.dataset.h) {
@@ -246,6 +455,7 @@ document.addEventListener('click', (e) => {
   if (b.dataset.slett) { const o = tilstand.onsker.find((x) => x.nr === Number(b.dataset.slett)); if (confirm('Fjerne «' + o.tekst + '»?')) onske({ handling: 'slett', nr: o.nr }); }
 });
 document.addEventListener('submit', (e) => {
+  if (e.target.id === 'kortSkjema') { e.preventDefault(); lagreKort(); return; }
   if (e.target.id !== 'nyttSkjema') return;
   e.preventDefault();
   const s = e.target;

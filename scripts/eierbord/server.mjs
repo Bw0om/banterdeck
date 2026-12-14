@@ -8,11 +8,12 @@ import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { exec } from 'node:child_process';
+import * as kort from './kort.mjs';
 
 const her = dirname(fileURLToPath(import.meta.url));
 const lokal = process.argv.includes('--lokal');
 const SERVER = lokal ? 'http://127.0.0.1:8807' : 'https://www.mittvors.no';
-const PORT = 4747;
+const PORT = Number(process.env.EIERBORD_PORT) || 4747;
 const nokkelFil = join(her, lokal ? '.nokkel-lokal' : '.nokkel');
 const NOKKEL = (process.env.EIERBORD_NOKKEL || (existsSync(nokkelFil) ? readFileSync(nokkelFil, 'utf8') : '')).trim();
 if (!NOKKEL) {
@@ -28,9 +29,30 @@ const server = http.createServer(async (req, res) => {
   if (req.socket.remoteAddress !== '127.0.0.1' && req.socket.remoteAddress !== '::1' && req.socket.remoteAddress !== '::ffff:127.0.0.1') {
     res.writeHead(403); return res.end();
   }
+  // Andre nettsider i samme nettleser skal ikke kunne bruke eierbordet: riktig vertsnavn, og eget merke på alle kall
+  if (req.headers.host !== 'localhost:' + PORT && req.headers.host !== '127.0.0.1:' + PORT) { res.writeHead(403); return res.end(); }
   if (url.pathname === '/' || url.pathname === '/index.html') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
     return res.end(readFileSync(join(her, 'index.html')));
+  }
+  if (req.headers['x-eierbord'] !== '1') { res.writeHead(403); return res.end(); }
+  // Kortene: leses og skrives rett i kodemappa på denne maskinen
+  const k = url.pathname.match(/^\/api\/kort\/(leker|lek|lagre|slett)$/);
+  if (k) {
+    let kropp = '';
+    for await (const bit of req) kropp += bit;
+    let svar;
+    try {
+      const b = req.method === 'POST' ? JSON.parse(kropp || '{}') : {};
+      if (k[1] === 'leker') svar = kort.leker();
+      else if (k[1] === 'lek') svar = kort.lek(url.searchParams.get('id') || '');
+      else if (req.method !== 'POST') svar = { feil: 'Bruk POST.' };
+      else svar = k[1] === 'lagre' ? kort.lagre(b) : kort.slett(b);
+    } catch (e) {
+      svar = { feil: 'Noe gikk galt: ' + e.message };
+    }
+    res.writeHead(svar.feil ? 400 : 200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+    return res.end(JSON.stringify(svar));
   }
   const m = url.pathname.match(/^\/api\/([a-z]+)$/);
   if (!m || !TILLATT.has(m[1])) { res.writeHead(404); return res.end(); }
