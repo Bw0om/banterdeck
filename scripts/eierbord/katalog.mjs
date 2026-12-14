@@ -98,13 +98,13 @@ export function liste(hva) {
   return { feil: 'Ukjent del av katalogen.' };
 }
 
-/** Økonomien slik den står nå, mot siste versjon i GitHub (det som er sjekket inn): før → etter */
-export function okonomi() {
+/** Økonomien slik den står nå, mot en tidligere versjon (standard: siste versjon i GitHub; «Legg ut» bruker sist utlagte): før → etter */
+export function okonomi(base = 'HEAD') {
   const les = (tekst) => JSON.parse(tekst.slice(tekst.indexOf('export default ') + 15).trim().replace(/;$/, ''));
   let gammel, gStart = {};
   try {
-    gammel = les(execFileSync('git', ['show', 'HEAD:src/lib/leilighet-varer.js'], { cwd: ROT, encoding: 'utf8' }));
-    const m = execFileSync('git', ['show', 'HEAD:src/lib/leilighet.js'], { cwd: ROT, encoding: 'utf8' }).match(START_RX);
+    gammel = les(execFileSync('git', ['show', base + ':src/lib/leilighet-varer.js'], { cwd: ROT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+    const m = execFileSync('git', ['show', base + ':src/lib/leilighet.js'], { cwd: ROT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).match(START_RX);
     if (m) gStart = Object.fromEntries([...m[2].matchAll(/(\w+): (\d+)/g)].map((x) => [x[1], Number(x[2])]));
   } catch { return { endringer: [] }; }
   const ny = les(readFileSync(VARER, 'utf8')), d = kjerne(), ut = [];

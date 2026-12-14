@@ -62,6 +62,7 @@ img.skjerm{max-width:100%;max-height:520px;border:2px solid var(--blekk);border-
     <button class="nav" data-side="kat-plagg">Klær</button>
     <button class="nav" data-side="kat-dyr">Kjæledyr</button>
     <button class="nav" data-side="kat-rom">Rommet</button>
+    <button class="nav" data-side="leggut" style="margin-top:14px;border-color:var(--blekk);background:var(--oransje);color:#fff">Legg ut</button>
     <div class="smaa" style="margin-top:auto;padding:0 6px">Bare på din PC. Innboksen og ønskelista er de samme som i Admin på telefonen. Kortene og katalogen lagres i kodemappa og kommer ut når du sier ja til å legge ut.</div>
   </nav>
   <main id="hoved" aria-live="polite"></main>
@@ -552,11 +553,70 @@ async function bestill(s) {
   KT.bestill = false; tilstand.onsker = null; KT.ok = 'Lagt på ønskelista. Jeg tegner den og viser deg før den kommer i butikken.'; tegn();
 }
 
+// ---------- legg ut ----------
+// Viser hva som går ut siden sist, og legger det ut når eieren trykker (bygger og legger ut nettsiden og romverten,
+// og starter TestFlight hvis eieren krysser av). Selve arbeidet gjøres av leggut.mjs i det svarte vinduet.
+const LU = { status: null, jobb: null, tf: null, poll: 0 };
+async function hentLeggUt() {
+  LU.status = null; tegn();
+  const [s, j] = await Promise.all([api('legg-ut/status'), api('legg-ut/jobb')]);
+  if (s.feil) { tilstand.feil = s.melding; tegn(); return; }
+  tilstand.feil = ''; LU.status = s; LU.jobb = j && j.steg && j.steg.length ? j : null;
+  if (LU.tf === null) LU.tf = !!s.appEndret;
+  if (LU.jobb && !LU.jobb.ferdig) folgJobb();
+  tegn();
+}
+function folgJobb() {
+  clearInterval(LU.poll);
+  LU.poll = setInterval(async () => {
+    const j = await api('legg-ut/jobb');
+    if (!j.feil) LU.jobb = j;
+    if (LU.jobb && LU.jobb.ferdig) { clearInterval(LU.poll); const s = await api('legg-ut/status'); if (!s.feil) LU.status = s; }
+    if (tilstand.side === 'leggut') tegn();
+  }, 1500);
+}
+const tidNorsk = (iso) => new Date(iso).toLocaleString('nb-NO', { timeZone: 'Europe/Oslo', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+function tegnLeggUt() {
+  const s = LU.status;
+  if (!s) return tilstand.feil ? `<h1 class="d" style="margin:0;font-size:40px">Legg ut</h1><p class="feil">${esc(tilstand.feil)}</p>` : '<p class="smaa">Ser etter hva som er nytt …</p>';
+  const j = LU.jobb, gaar = j && !j.ferdig;
+  const IKON = { venter: '○', kjorer: '…', ok: '✓', feil: '✗', hoppet: '–' };
+  const jobbHtml = j ? `<section class="k" style="background:#fff;padding:16px;display:grid;gap:8px">
+      <b>${gaar ? 'Legger ut …' : j.feil ? 'Utleggingen stoppet' : 'Lagt ut'}${j.torr ? ' (prøve)' : ''}</b>
+      ${j.steg.map((t) => `<div style="display:flex;gap:10px;align-items:baseline;font-weight:700;opacity:${t.status === 'venter' || t.status === 'hoppet' ? '.5' : '1'}"><span style="width:18px;font-weight:900;color:${t.status === 'feil' ? 'var(--feil)' : 'inherit'}">${IKON[t.status]}</span><span>${esc(t.navn)}${t.tekst ? `<span class="smaa" style="display:block;white-space:pre-wrap;${t.status === 'feil' ? 'color:var(--feil);opacity:1' : ''}">${esc(t.tekst)}</span>` : ''}</span></div>`).join('')}
+      ${j.ferdig && !j.feil ? '<p style="margin:0;font-weight:800;background:var(--mint);border:2.5px solid var(--blekk);border-radius:10px;padding:10px 12px">Alt er lagt ut og svarer.</p>' : ''}
+      ${j.feil ? '<p class="feil" style="margin:0">Det som alt er lagt ut, blir stående. Si fra til Claude, så ser jeg på det.</p>' : ''}</section>` : '';
+  const kort = s.kort.length ? `<section class="k" style="background:#fff;padding:16px;display:grid;gap:8px"><b>Kort</b>${s.kort.map((k) => `<details><summary style="font-weight:700;cursor:pointer">${esc(k.lek)}: ${k.inn.length ? '+' + k.inn.length : ''}${k.inn.length && k.bort.length ? ', ' : ''}${k.bort.length ? '−' + k.bort.length : ''}</summary><div style="display:grid;gap:4px;margin:8px 0 0 14px">${k.inn.map((t) => `<span class="smaa" style="opacity:1">+ ${esc(t)}</span>`).join('')}${k.bort.map((t) => `<span class="smaa" style="color:var(--feil);opacity:1">− ${esc(t)}</span>`).join('')}</div></details>`).join('')}<span class="smaa">Et kort som er rettet, står som ett nytt (+) og ett borte (−).</span></section>` : '';
+  const oko = s.okonomi.length ? `<div class="oko"><b style="font-size:13px">Økonomien: før → etter</b>${s.okonomi.map((e) => `<span style="font-size:13px;font-weight:700">${esc(e.hva)}: ${esc(e.for)} → <b>${esc(e.etter)}</b></span>`).join('')}<span class="smaa">Serverprisene endres med en gang. Telefonene viser de nye prisene først når de har fått et nytt TestFlight-bygg.</span></div>` : '';
+  const kode = s.commits.length ? `<section class="k" style="background:#fff;padding:16px;display:grid;gap:6px"><b>Annet som går ut (${s.commits.length})</b>${s.commits.slice(0, 15).map((c) => `<span class="smaa" style="opacity:1">${esc(c.tekst)}</span>`).join('')}${s.commits.length > 15 ? `<span class="smaa">… og ${s.commits.length - 15} til</span>` : ''}</section>` : '';
+  const ulagret = s.egne.length ? `<span class="smaa" style="opacity:1">${s.egne.length} ${s.egne.length === 1 ? 'fil' : 'filer'} fra eierbordet er ikke lagret i GitHub ennå. Knappen lagrer dem først.</span>` : '';
+  const hindre = s.hindringer.length ? `<div class="k" style="background:#FFE3DA;padding:14px;box-shadow:none;display:grid;gap:6px"><b>Kan ikke legge ut nå</b>${s.hindringer.map((h) => `<span style="font-weight:700;font-size:14px">${esc(h)}</span>`).join('')}</div>` : '';
+  const kan = !s.hindringer.length && !gaar && (s.nytt || LU.tf);
+  return `<div class="topp"><h1 class="d" style="margin:0;font-size:40px">Legg ut</h1><span class="smaa" style="opacity:1">Sist lagt ut: ${esc(tidNorsk(s.sist.tid))}</span></div>
+    ${s.torr ? '<p class="k" style="margin:0;padding:10px 12px;background:var(--blaa);box-shadow:none;font-weight:800">Prøvemodus: ingenting legges ut.</p>' : ''}
+    ${jobbHtml}${hindre}
+    ${s.nytt ? '' : '<p class="smaa" style="margin:0;opacity:1">Ingenting nytt siden sist.</p>'}
+    ${kort}${oko}${kode}${ulagret}
+    <section class="k" style="background:#fff;padding:16px;display:grid;gap:10px">
+      <label style="display:flex;gap:10px;align-items:center;font-weight:800"><input type="checkbox" id="luTf"${LU.tf ? ' checked' : ''}${gaar ? ' disabled' : ''} style="width:22px;height:22px;accent-color:var(--blekk)">Bygg også ny TestFlight</label>
+      <span class="smaa">${s.appEndret ? 'Appen er endret siden siste TestFlight-bygg. Møbler, klær og rom når telefonene først med et nytt bygg.' : 'Appen er ikke endret siden siste TestFlight-bygg.'}</span>
+      <div><button class="knapp" style="background:var(--oransje);color:#fff;min-height:54px;font-size:18px;padding:0 28px" data-lu="start"${kan ? '' : ' disabled'}>${gaar ? 'Legger ut …' : 'Legg ut'}</button></div>
+      <span class="smaa">Nettsiden og romverten bygges og legges ut, og så sjekkes det at de svarer. Det tar noen minutter. La det svarte vinduet stå åpent så lenge.</span></section>`;
+}
+async function startLeggUt() {
+  const s = LU.status, tf = $('#luTf').checked;
+  const linjer = [s.kort.length && s.kort.length + ' leker med endrede kort', s.okonomi.length && s.okonomi.length + ' endringer i økonomien', s.commits.length && s.commits.length + ' andre endringer', tf && 'et nytt TestFlight-bygg'].filter(Boolean);
+  if (!confirm('Legge ut nå?\n\n' + (linjer.length ? linjer.map((l) => '• ' + l).join('\n') : '• bare et nytt TestFlight-bygg') + '\n\nDette går ut til alle med en gang.')) return;
+  const d = await api('legg-ut/start', { testflight: tf });
+  if (d.feil) { alert(d.melding || d.feil); return; }
+  LU.jobb = { steg: [], ferdig: false }; folgJobb(); tegn();
+}
+
 // ---------- felles ----------
 function tegn() {
   document.querySelectorAll('[data-side]').forEach((b) => b.setAttribute('aria-current', b.dataset.side === tilstand.side ? 'page' : 'false'));
   if (tilstand.innboks) $('#nye').textContent = tilstand.innboks.filter((f) => f.status === 'ny').length;
-  $('#hoved').innerHTML = tilstand.side === 'innboks' ? tegnInnboks() : tilstand.side === 'onsker' ? tegnOnsker() : tilstand.side.startsWith('kat-') ? tegnKatalog() : tegnKort();
+  $('#hoved').innerHTML = tilstand.side === 'innboks' ? tegnInnboks() : tilstand.side === 'onsker' ? tegnOnsker() : tilstand.side.startsWith('kat-') ? tegnKatalog() : tilstand.side === 'leggut' ? tegnLeggUt() : tegnKort();
   document.querySelectorAll('[data-h]').forEach((b) => { b.disabled = tilstand.sender; });
 }
 document.addEventListener('input', (e) => {
@@ -566,6 +626,7 @@ document.addEventListener('input', (e) => {
   $('#kortliste').innerHTML = tegnKortliste();
 });
 document.addEventListener('change', (e) => {
+  if (e.target.id === 'luTf') { LU.tf = e.target.checked; return tegn(); }
   if (e.target.dataset.nyf) { const f = e.target.value.toUpperCase(), l = KT.rom[e.target.dataset.nyf]; if (!l.includes(f)) l.push(f); return tegn(); }
   if (!e.target.matches('[data-form]')) return;
   lesSkjema();
@@ -579,7 +640,7 @@ document.addEventListener('change', (e) => {
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
-  if (b.dataset.side) { tilstand.side = b.dataset.side; tilstand.melding = ''; tegn(); if (tilstand.side === 'onsker' && !tilstand.onsker) hentOnsker(); if (tilstand.side === 'innboks' && !tilstand.innboks) hentInnboks(); if (tilstand.side === 'kort' && !K.leker) hentLeker(); if (tilstand.side.startsWith('kat-')) hentKatalog(tilstand.side.slice(4)); return; }
+  if (b.dataset.side) { tilstand.side = b.dataset.side; tilstand.melding = ''; tegn(); if (tilstand.side === 'onsker' && !tilstand.onsker) hentOnsker(); if (tilstand.side === 'innboks' && !tilstand.innboks) hentInnboks(); if (tilstand.side === 'kort' && !K.leker) hentLeker(); if (tilstand.side.startsWith('kat-')) hentKatalog(tilstand.side.slice(4)); if (tilstand.side === 'leggut') hentLeggUt(); return; }
   if (b.dataset.katv) { KT.valgt = b.dataset.katv; tilstand.melding = ''; KT.ok = ''; return tegn(); }
   if (b.dataset.katf !== undefined) { KT.filter = b.dataset.katf; document.querySelectorAll('[data-katf]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.katf === KT.filter)); $('#katliste').innerHTML = tegnKatListe(); return; }
   if (b.dataset.fjernf) { KT.rom[b.dataset.fjernf].splice(Number(b.dataset.i), 1); return tegn(); }
@@ -610,6 +671,7 @@ document.addEventListener('click', (e) => {
       return katLagre({ hva: 'rom', startpakke: KT.rom.startpakke }, 'Startpakken er lagret i kodemappa. Den kommer ut neste gang serveren legges ut.');
     }
   }
+  if (b.dataset.lu === 'start') return startLeggUt();
   if (b.dataset.inn) return leggInn(Number(b.dataset.inn));
   if (b.dataset.lek) { tilstand.melding = ''; K.fraInnboks = 0; return velgLek(b.dataset.lek); }
   if (b.dataset.kfilter !== undefined) { K.modus = b.dataset.kfilter; document.querySelectorAll('[data-kfilter]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.kfilter === K.modus)); $('#kortliste').innerHTML = tegnKortliste(); return; }

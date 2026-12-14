@@ -20,3 +20,4 @@ graphify-out/
 
 # Eierbordet: admin-nøkkelen ligger bare på eierens PC
 scripts/eierbord/.nokkel*
+scripts/eierbord/.utlagt.json

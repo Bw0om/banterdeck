@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { exec } from 'node:child_process';
 import * as kort from './kort.mjs';
 import * as katalog from './katalog.mjs';
+import * as leggut from './leggut.mjs';
 
 const her = dirname(fileURLToPath(import.meta.url));
 const lokal = process.argv.includes('--lokal');
@@ -55,6 +56,18 @@ const server = http.createServer(async (req, res) => {
     } catch (e) {
       svar = { feil: 'Noe gikk galt: ' + e.message };
     }
+    res.writeHead(svar.feil ? 400 : 200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+    return res.end(JSON.stringify(svar));
+  }
+  // «Legg ut»: hva som går ut, og selve utleggingen (kjører i bakgrunnen; siden spør etter framdriften)
+  const lu = url.pathname.match(/^\/api\/legg-ut\/(status|start|jobb)$/);
+  if (lu) {
+    let kropp = '';
+    for await (const bit of req) kropp += bit;
+    let svar;
+    try {
+      svar = lu[1] === 'status' ? leggut.status() : lu[1] === 'jobb' ? leggut.jobbStatus() : req.method === 'POST' ? leggut.start(JSON.parse(kropp || '{}'), NOKKEL) : { feil: 'Bruk POST.' };
+    } catch (e) { svar = { feil: 'Noe gikk galt: ' + e.message }; }
     res.writeHead(svar.feil ? 400 : 200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
     return res.end(JSON.stringify(svar));
   }
