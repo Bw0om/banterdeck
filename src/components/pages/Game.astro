@@ -26,6 +26,10 @@ const copyText = LS.kopier;
 const forslag = LS.forslag;
 // Samme gruppe først – en liste over alle 38 blir bare støy
 const others = LS.flere;
+// Leken på det andre språket: noen leker finnes bare på norsk, og da går språklenken til lekeoversikten
+const annetSprak: Lang = lang === 'no' ? 'en' : 'no';
+const annenLek = gamesFor(annetSprak).find((x) => x.slug === game.slug);
+const annen = annenLek ? gameHref(annenLek, (p) => path(annetSprak, p), annetSprak) : path(annetSprak, '/drinking-games');
 const bildeAv = (href: string) => lekebilde(gamesFor(lang).find((x) => gameHref(x, (p) => path(lang, p), lang) === href));
 const description = `${name} – ${lang === 'no' ? 'regler for drikkeleken' : 'drinking game rules'}. ${t(game.gear, lang)}. ${game.pl} ${L.players}.`;
 // Delingsbilde per lek (laget på forhånd i public/og/lek). Nye leker får standardbildet.
@@ -44,7 +48,7 @@ const jsonLd = JSON.stringify([{
   ],
 }]);
 ---
-<Base title={`${name} – ${lang === 'no' ? 'regler' : 'rules'}`} description={description} lang={lang} gate={true} bilde={bilde}>
+<Base title={`${name} – ${lang === 'no' ? 'regler' : 'rules'}`} description={description} lang={lang} gate={true} bilde={bilde} annen={annen} annenMangler={!annenLek}>
   <Fragment slot="head"><script type="application/ld+json" set:html={jsonLd} /></Fragment>
   <p class="crumb">
     <a href={path(lang, '/')}>{L.breadcrumbHome}</a> ›

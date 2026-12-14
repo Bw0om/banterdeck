@@ -22,17 +22,19 @@ import Alkoholfri from '../components/Alkoholfri.astro';
 import Verving from '../components/Verving.astro';
 import { ClientRouter } from 'astro:transitions';
 
-interface Props { title?: string; description?: string; lang?: Lang; gate?: boolean; noindex?: boolean; bilde?: string; }
+// annen: siden på det andre språket når den ikke heter det samme (f.eks. en lek som bare finnes på norsk → lekeoversikten).
+// annenMangler: det finnes ingen utgave på det andre språket, så søkemotorene ikke får en hreflang-lenke dit.
+interface Props { title?: string; description?: string; lang?: Lang; gate?: boolean; noindex?: boolean; bilde?: string; annen?: string; annenMangler?: boolean; }
 // Appen: sidene pakkes inn i app-pakken (scripts/bygg-app.mjs setter MV_APP=1). Inline-skriptene leser window.__MV_APP__.
 const APP = process.env.MV_APP === '1';
-const { title, description, lang = 'en', gate = false, noindex = false, bilde = '/og/mittvors.jpg' } = Astro.props;
+const { title, description, lang = 'en', gate = false, noindex = false, bilde = '/og/mittvors.jpg', annen, annenMangler = false } = Astro.props;
 // ?v=… tvinger Snap, Messenger og iMessage til å hente de nye delingsbildene i stedet for gamle kopier
 const bildeUrl = new URL(bilde, Astro.site); if (bildeUrl.pathname.startsWith('/og/')) bildeUrl.searchParams.set('v', '7');
 const L = ui(lang);
 const desc = description || L.tagline;
 const fullTitle = title ? `${title} – ${SITE_NAME}` : `${SITE_NAME} – ${L.tagline}`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
-const altPath = otherLangPath(lang, Astro.url.pathname);
+const altPath = annen || otherLangPath(lang, Astro.url.pathname);
 const enHref = new URL(lang === 'en' ? Astro.url.pathname : altPath, Astro.site);
 const noHref = new URL(lang === 'no' ? Astro.url.pathname : altPath, Astro.site);
 const current = Astro.url.pathname.replace(/\/$/, '') || '/';
@@ -115,8 +117,8 @@ const isCurrent = (href: string) => {
     </script>
   )}
   <link rel="canonical" href={canonical} />
-  <link rel="alternate" hreflang="en" href={enHref} />
-  <link rel="alternate" hreflang="no" href={noHref} />
+  {!(annenMangler && lang !== 'en') && <link rel="alternate" hreflang="en" href={enHref} />}
+  {!(annenMangler && lang !== 'no') && <link rel="alternate" hreflang="no" href={noHref} />}
   <link rel="alternate" hreflang="x-default" href={noHref} />
   <meta property="og:title" content={fullTitle} />
   <meta property="og:description" content={desc} />
