@@ -1,5 +1,7 @@
 import raw from '../data/content.json';
 import type { Lang } from './i18n';
+import { REGLER_MED } from './godkjente';
+import { romLenkeGodkjent } from './romlenke';
 
 export const sections: any[] = raw as any[];
 
@@ -22,12 +24,6 @@ export function itemsOf(g: any, lang: Lang = 'no'): any[] {
   return (g.items || []).filter((it: any) => visible(it, lang));
 }
 
-/** Ordboka – egen toppnivå-seksjon. */
-export const dictSection = sections.find((s) => s.id === 'ordbok');
-export function dictItemsFor(lang: Lang = 'no'): any[] {
-  return langGroups(dictSection, lang).flatMap((g: any) => itemsOf(g, lang));
-}
-export const dictItems: any[] = dictSection.groups.flatMap((g: any) => g.items);
 export const spill = sections.find((s) => s.id === 'spill');
 
 /** Tekst fra {no,sv,en}-objekter eller rene strenger, med norsk som reserve. */
@@ -58,9 +54,15 @@ export const games: any[] = spill.groups.flatMap((g: any) =>
   // slug i dataene vinner: da kan en lek få nytt navn uten at adressen (og lenkene til den) endres
   g.items.map((it: any) => ({ ...it, slug: it.slug || slugify(t(it.name)), group: g }))
 );
+/** Er leken med? Romlekene som er sluppet, og regelsidene i REGLER_MED (lib/godkjente.ts). */
+export function lekMed(slug: string): boolean { return romLenkeGodkjent(slug) || REGLER_MED.includes(slug); }
 /** Lekene som vises på dette språket (noen finnes bare på norsk). */
 export function gamesFor(lang: Lang = 'no'): any[] {
-  return games.filter((x) => visible(x, lang) && visible(x.group, lang));
+  return games.filter((x) => lekMed(x.slug) && visible(x, lang) && visible(x.group, lang));
+}
+/** Lekene som finnes i dataene, men ikke vises ennå: adressene deres sendes til lekeoversikten. */
+export function skjulteLeker(lang: Lang = 'no'): any[] {
+  return games.filter((x) => !lekMed(x.slug) && visible(x, lang) && visible(x.group, lang));
 }
 /** Egen side for en lek på dette språket, hvis den har det. href kan være felles eller per språk. */
 export function hrefFor(x: any, lang: Lang = 'no'): string {
@@ -89,7 +91,6 @@ export function countSection(s: any, lang: Lang = 'no'): number {
 
 export function totalsFor(lang: Lang = 'no') {
   return {
-    words: countSection(dictSection, lang),
     games: gamesFor(lang).length,
   };
 }
@@ -100,24 +101,5 @@ import situationsRaw from '../data/situations.json';
 export const situationThemes: any[] = situationsRaw as any[];
 export const allSituations: any[] = situationThemes.flatMap((th: any) => th.items.map((x: any) => ({ ...x, theme: th })));
 
-/** Stabil anker-id for en ordbokoppføring. */
-export function dictAnchor(word: string): string {
-  return 'd-' + slugify(word);
-}
-/* ---------------- Ordboka delt i to: Ord og Uttrykk ---------------- */
-export const DICT_VIEWS: Record<string, { grupper: string[]; sti: string }> = {
-  ord: { grupper: ['ord', 'gamle'], sti: '/ord' },
-  uttrykk: { grupper: ['uttrykk', 'ordtak'], sti: '/uttrykk' },
-};
-/** Gruppene som hører til én av de to visningene. */
-export function dictGroups(view: string, lang: Lang = 'no'): any[] {
-  const v = DICT_VIEWS[view];
-  return langGroups(dictSection, lang).filter((g: any) => v.grupper.includes(g.id));
-}
-export function dictCount(view: string, lang: Lang = 'no'): number {
-  return dictGroups(view, lang).reduce((n, g) => n + itemsOf(g, lang).length, 0);
-}
-/** Hvilken av sidene en oppføring hører hjemme på. */
-export function dictViewOf(groupId: string): string {
-  return DICT_VIEWS.uttrykk.grupper.includes(groupId) ? 'uttrykk' : 'ord';
-}
+/** Veiledningene («leker til vors» osv.) vises bare når minst tre av lekene i dem er med. */
+export function guideMed(g: any): boolean { return (g.valg || []).filter((v: any) => lekMed(v[0])).length >= 3; }

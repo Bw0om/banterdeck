@@ -178,7 +178,7 @@ export const UI = {
     dictSearch: 'Søk etter ord, uttrykk eller ordtak…',
     pickMode: 'Hva er du ute etter?',
     search: 'Søk',
-    searchPh: 'Søk i leker, ord og uttrykk…',
+    searchPh: 'Søk i leker…',
     searchHint: 'Skriv minst to bokstaver.',
     noResults: 'Ingen treff. Prøv et annet ord.',
     results: 'treff',

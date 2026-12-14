@@ -19,17 +19,14 @@ const L = ui(lang);
   if (window.__bdTools) { window.__bdTools.rebind(); return; }
   var data = null;
 
-  /* ---------- søk i leker og ordbok (se src/pages/content.json.ts) ---------- */
+  /* ---------- søk i leker (se src/pages/content.json.ts) ---------- */
   function getData() {
     if (data) return Promise.resolve(data);
     return fetch('/content.json').then(function (r) { return r.json(); }).then(function (j) { data = j[LANG] || []; return data; });
   }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
   function cardHTML(it) {
-    if (it.kind === 'game')
-      return '<article class="card"><p class="catlabel">' + esc(it.cat) + '</p><p class="word"><a href="' + esc(it.href) + '">' + esc(it.name) + '</a></p></article>';
-    return '<article class="card" data-copy="' + esc(it.word + ' – ' + it.def) + '" tabindex="0">' +
-      '<p class="catlabel">' + esc(it.cat) + '</p><p class="word">' + esc(it.word) + '</p><p class="def">' + esc(it.def) + '</p></article>';
+    return '<article class="card"><p class="catlabel">' + esc(it.cat) + '</p><p class="word"><a href="' + esc(it.href) + '">' + esc(it.name) + '</a></p></article>';
   }
 
   var so, si, sr, sn, timer;
@@ -53,7 +50,7 @@ const L = ui(lang);
       if (q.length < 2) { sr.innerHTML = ''; sn.textContent = T.hint; return; }
       getData().then(function (d) {
         var hits = d.filter(function (it) {
-          return (it.kind === 'game' ? it.name : it.word + ' ' + it.def).toLowerCase().indexOf(q) !== -1;
+          return String(it.name || '').toLowerCase().indexOf(q) !== -1;
         }).slice(0, 60);
         sn.textContent = hits.length ? hits.length + ' ' + T.results : T.none;
         sr.innerHTML = hits.map(cardHTML).join('');

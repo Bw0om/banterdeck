@@ -18,11 +18,12 @@ const BREDDE = 720;   // toppbildet på lekesiden er det største: 360 pt bredt 
 process.env.MV_APP = '1';
 // Vite leser TypeScript-filene (og import.meta.glob i illustrasjon.ts) akkurat som når nettsiden bygges
 const vite = await createServer({ root: ROT, configFile: false, appType: 'custom', logLevel: 'error', server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] } });
-let D, I, P;
+let D, I, P, G;
 try {
   D = await vite.ssrLoadModule('/src/lib/lekedata.ts');
   I = await vite.ssrLoadModule('/src/lib/illustrasjon.ts');
   P = await vite.ssrLoadModule('/src/lib/i18n.ts');
+  G = await vite.ssrLoadModule('/src/lib/godkjente.ts');
 } finally { await vite.close(); }
 
 /** «/illustrasjoner/lek/gris.svg» → «lek-gris», «/illustrasjoner/kort.svg» → «motiv-kort» */
@@ -35,17 +36,11 @@ function bildeFor(g) {
   return navn;
 }
 
-// Regelsidene som er med i appen (romlekene er alltid med). Alt annet er ute (se plans/leker-arkiv.md).
-const MED = new Set([
-  // «Uten rom» er tatt ut av appen (eier, 12. des 2026): lekene kommer tilbake én og én som romleker.
-  // Rygg mot rygg står under Regler som inspirasjon.
-  'rygg-mot-rygg',
-  // Regler: klassikerne
-  'beer-pong', 'flip-cup', 'rage-cage', 'flunkyball', 'chandelier', 'buffalo', 'mynt-i-glasset', 'thunderstruck',
-]);
+// Regelsidene som er med i appen er de samme som på nettsiden: REGLER_MED i src/lib/godkjente.ts (romlekene er alltid med).
+const MED = new Set(G.REGLER_MED);
 
 // Står under Regler i appen (som inspirasjon), selv om nettsiden har dem som telefonlek
-const BARE_REGLER = new Set(['rygg-mot-rygg']);
+const BARE_REGLER = new Set(G.BARE_REGLER);
 
 const ut = {};
 for (const lang of ['no', 'en']) {

@@ -1,7 +1,7 @@
 /**
  * Vorsbørsen – et aksjemarked på vennene dine som går hele kvelden.
  *
- * - Alle starter med 1000 vorskroner. Skjer det aksjen spør om, betaler hver aksje 100 kr.
+ * - Alle starter med 1000 børskroner. Skjer det aksjen spør om, betaler hver aksje 100 kr.
  * - Hvert utfall (hvert navn, eller ja/nei) er sin egen aksje: kursen starter på 10 kr og stiger for
  *   hvert kjøp (maks 95). Den som kjøper tidlig, tjener mest.
  * - Alle aksjene ligger ute fra start. Noen stenger for handel etter én, to eller tre timer, resten er åpne hele kvelden.
@@ -18,7 +18,7 @@ const T = (no: string, en: string): Tekst => ({ no, en });
 
 /** Den aksjen handler om, får en liten bonus når det skjer – så ingen tjener på å unngå det. */
 export const HOVEDROLLE = 30;
-/** Butikken: bruk vorskronene på hverandre. */
+/** Butikken: bruk børskronene på hverandre. */
 export const BUTIKK = { slurk: 80, slurkOkning: 25, immun: 150, poeng: 400, maksImmun: 2, maksSlurker: 5 };
 /** Prisene følger formuen i rommet: blir alle rike, blir butikken dyrere (aldri billigere enn grunnprisen). */
 function prisfaktor(data: any) {
@@ -497,7 +497,7 @@ export function startBors(data: any, fri: boolean, fokus = false, kat: string[] 
   b.kat = valgte.length && valgte.length < KATEGORIER.length ? valgte : null;
   b.pott = []; b.hand = {}; b.sett = {}; b.kastet = {}; b.bytt = {};
   fyllPott(b); delAlle(data);
-  melde(data, '📈 Vorsbørsen har åpnet! Alle har 1000 vorskroner – kjøp tidlig, det lønner seg.', '📈 The Pre-game Exchange is open! Everyone has 1,000 coins – buy early, it pays off.');
+  melde(data, '📈 Vorsbørsen har åpnet! Alle har 1000 børskroner – kjøp tidlig, det lønner seg.', '📈 The Pre-game Exchange is open! Everyone has 1,000 coins – buy early, it pays off.');
   return { ok: true };
 }
 function avsluttBors(data: any) {
@@ -705,7 +705,7 @@ function borsHandlingInne(data: any, meg: any, h: any, erVert: boolean): any {
       if (!sb.klare) return { feil: 'laast', melding: `Du må eie aksjen i ${LAAS_MIN} minutter før du kan selge – om ${sb.om} min.`, en: `You must hold the share for ${LAAS_MIN} minutes before selling – ${sb.om} min to go.` };
     }
     const kr = n > 0 ? kurs(a.qs[i]) : -salgskurs(a.qs[i]), honorar = n > 0 && a.av ? HONORAR : 0;
-    if (n > 0 && saldo(b, meg.id) < kr + honorar) return { feil: 'penger', melding: 'Du har ikke nok vorskroner.', en: 'You don’t have enough coins.' };
+    if (n > 0 && saldo(b, meg.id) < kr + honorar) return { feil: 'penger', melding: 'Du har ikke nok børskroner.', en: 'You don’t have enough coins.' };
     a.qs[i] += n; hold.n[a.utfall[i]] = har + n;
     if (n > 0) tl.push(Date.now()); else tl.splice(tl.findIndex((t) => t <= Date.now() - LAAS_MIN * 60000), 1);
     const hvaNo = a.type === 'hvem' ? navn(data, a.utfall[i]) : (a.utfall[i] === 'ja' ? 'Ja' : 'Nei'), hvaEn = a.type === 'hvem' ? hvaNo : (a.utfall[i] === 'ja' ? 'Yes' : 'No');
@@ -720,12 +720,12 @@ function borsHandlingInne(data: any, meg: any, h: any, erVert: boolean): any {
     if (!hand.includes(String(h.aksje))) return { feil: 'ugyldig', melding: 'Den aksjen er ikke på hånda di.', en: 'That share isn’t in your hand.' };
     const a = finn(b, h.aksje);
     if (a && a.hold[meg.id] && Object.values(a.hold[meg.id].n).some((x: any) => x > 0)) return { feil: 'ugyldig', melding: 'Du kan ikke bytte en aksje du eier.', en: 'You can’t swap a share you own.' };
-    // Et bytte koster alltid noe: vorskroner eller en slurk
+    // Et bytte koster alltid noe: børskroner eller en slurk
     if (h.med === 'slurk') {
       straffSlurker(data, meg.id, BYTT_SLURK);
       melde(data, `🔄 ${meg.navn} byttet en aksje – og tok en slurk for det 🍺`, `🔄 ${meg.navn} swapped a share – and took a sip for it 🍺`);
     } else {
-      if (saldo(b, meg.id) < BYTT_PRIS) return { feil: 'penger', melding: 'Du har ikke nok vorskroner – bytt med en slurk i stedet.', en: 'Not enough coins – swap for a sip instead.' };
+      if (saldo(b, meg.id) < BYTT_PRIS) return { feil: 'penger', melding: 'Du har ikke nok børskroner – bytt med en slurk i stedet.', en: 'Not enough coins – swap for a sip instead.' };
       flytt(b, meg.id, -BYTT_PRIS, 'Byttet en aksje', 'Swapped a share');
     }
     b.bytt = b.bytt || {}; b.bytt[meg.id] = (b.bytt[meg.id] || 0) + 1;
@@ -738,7 +738,7 @@ function borsHandlingInne(data: any, meg: any, h: any, erVert: boolean): any {
     const til = String(h.til || ''), kr = Math.round(Number(h.kr) || 0);
     if (!data.spillere.some((p: any) => p.id === til) || til === meg.id) return { feil: 'ugyldig', melding: 'Velg hvem du vil gi penger til.', en: 'Pick who to give money to.' };
     if (!(kr >= 10 && kr <= 1000)) return { feil: 'ugyldig', melding: 'Gi mellom 10 og 1000 kr.', en: 'Give between 10 and 1,000.' };
-    if (saldo(b, meg.id) < kr) return { feil: 'penger', melding: 'Du har ikke så mange vorskroner.', en: 'You don’t have that many coins.' };
+    if (saldo(b, meg.id) < kr) return { feil: 'penger', melding: 'Du har ikke så mange børskroner.', en: 'You don’t have that many coins.' };
     flytt(b, meg.id, -kr, 'Gave til ' + navn(data, til), 'Gift to ' + navn(data, til)); flytt(b, til, kr, 'Gave fra ' + meg.navn, 'Gift from ' + meg.navn);
     (b.overforinger = b.overforinger || []).push({ fra: meg.id, til, kr, t: Date.now() });
     return { ok: true };
@@ -752,7 +752,7 @@ function borsHandlingInne(data: any, meg: any, h: any, erVert: boolean): any {
       if (!til || til.id === meg.id) return { feil: 'ugyldig', melding: 'Velg hvem som skal drikke.', en: 'Pick who should drink.' };
       const kr = slurkPris(data, meg.id, n);
       b.slurkKjopt = b.slurkKjopt || {};
-      if (saldo(b, meg.id) < kr) return { feil: 'penger', melding: 'Du har ikke nok vorskroner.', en: 'You don’t have enough coins.' };
+      if (saldo(b, meg.id) < kr) return { feil: 'penger', melding: 'Du har ikke nok børskroner.', en: 'You don’t have enough coins.' };
       b.slurkKjopt[meg.id] = (b.slurkKjopt[meg.id] || 0) + n;
       flytt(b, meg.id, -kr, `Kjøpte ${n} ${n === 1 ? 'slurk' : 'slurker'} til ${til.navn}`, `Bought ${n} ${n === 1 ? 'sip' : 'sips'} for ${til.navn}`);
       if ((til.immun || 0) > 0) {
@@ -767,7 +767,7 @@ function borsHandlingInne(data: any, meg: any, h: any, erVert: boolean): any {
     if (vare === 'immun') {
       if ((p.immun || 0) >= BUTIKK.maksImmun) return { feil: 'maks', melding: `Du kan ha maks ${BUTIKK.maksImmun} immuniteter.`, en: `You can hold at most ${BUTIKK.maksImmun} immunities.` };
       const prisI = varePris(data, 'immun');
-      if (saldo(b, meg.id) < prisI) return { feil: 'penger', melding: 'Du har ikke nok vorskroner.', en: 'You don’t have enough coins.' };
+      if (saldo(b, meg.id) < prisI) return { feil: 'penger', melding: 'Du har ikke nok børskroner.', en: 'You don’t have enough coins.' };
       flytt(b, meg.id, -prisI, 'Kjøpte immunitet 🛡️', 'Bought immunity 🛡️');
       p.immun = (p.immun || 0) + 1;
       return { ok: true };
@@ -776,7 +776,7 @@ function borsHandlingInne(data: any, meg: any, h: any, erVert: boolean): any {
       b.poengKjopt = b.poengKjopt || {};
       if (b.poengKjopt[meg.id]) return { feil: 'maks', melding: 'Du har allerede kjøpt et kveldspoeng i kveld.', en: 'You’ve already bought a night point tonight.' };
       const prisP = varePris(data, 'poeng');
-      if (saldo(b, meg.id) < prisP) return { feil: 'penger', melding: 'Du har ikke nok vorskroner.', en: 'You don’t have enough coins.' };
+      if (saldo(b, meg.id) < prisP) return { feil: 'penger', melding: 'Du har ikke nok børskroner.', en: 'You don’t have enough coins.' };
       flytt(b, meg.id, -prisP, 'Kjøpte et kveldspoeng 🏅', 'Bought a night point 🏅');
       b.poengKjopt[meg.id] = true;
       const k = kveldData(data);
@@ -816,7 +816,7 @@ function borsHandlingInne(data: any, meg: any, h: any, erVert: boolean): any {
     if (b.noterte[meg.id]) return { feil: 'brukt', melding: 'Du har allerede notert en aksje i kveld.', en: 'You’ve already listed a share tonight.' };
     const tekst = rens(h.tekst, 100); if (tekst.length < 8) return { feil: 'kort', melding: 'Skriv hele spørsmålet (minst 8 tegn).', en: 'Write the whole question (at least 8 characters).' };
     const type = h.type === 'janei' ? 'janei' : 'hvem';
-    if (saldo(b, meg.id) < NOTERING) return { feil: 'penger', melding: 'Det koster 200 vorskroner å notere en aksje.', en: 'Listing a share costs 200 coins.' };
+    if (saldo(b, meg.id) < NOTERING) return { feil: 'penger', melding: 'Det koster 200 børskroner å notere en aksje.', en: 'Listing a share costs 200 coins.' };
     flytt(b, meg.id, -NOTERING, 'Noterte egen aksje', 'Listed your own share'); b.noterte[meg.id] = true;
     const a = lagAksje(data, type, tekst, meg.id);
     if (erVert) { a.status = 'apen'; EGNE.push({ tekst, type }); melde(data, `📈 ${meg.navn} har notert en ny aksje: ${tekst}`, `📈 ${meg.navn} listed a new share: ${tekst}`); }

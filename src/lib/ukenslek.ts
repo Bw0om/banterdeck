@@ -1,8 +1,10 @@
 // «Ukens lek»: én lek fremheves hver uke. Samme valg på forsiden og i fredagsvarselet.
+// Bare lekene som er med akkurat nå (lib/content.ts) – de andre kommer inn i rekka når de slippes.
+import { lekMed } from './content';
 export const UKENS_LEKER = [
   'ring-of-fire', 'regelfabrikken', 'bussruta', 'forraeder', 'drikke-bingo', 'pyramiden', 'veddelopet', 'president',
   'drikke-yatzy', 'tanken-bak-sangen', 'kategorier', 'gris', 'to-sannheter-og-en-logn', 'opus', 'over-eller-under', 'pekeleken',
-];
+].filter(lekMed);
 /** ISO-ukenummer som ett tall (år*100 + uke), regnet i norsk tid. */
 export function ukeNr(d = new Date()) {
   const o = new Date(d.toLocaleString('en-US', { timeZone: 'Europe/Oslo' }));

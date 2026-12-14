@@ -276,7 +276,7 @@ enum EntenEller: KortLek {
         if r?["uavgjort"]?.bool == true {
             dom = T("Uavgjort!", "A tie!") + " " + T("Skål, alle sammen.", "Cheers, everyone.")
         } else if let kj = r?["kjedelig"]?.tekst, !kj.isEmpty {
-            dom = T("Enstemmig.", "Unanimous.") + " " + T("For lett kort – ", "Too easy a card – ") + k.duNavn(kj) + T(" trakk det og drikker én.", " drew it and drinks one.")
+            dom = T("Enstemmig.", "Unanimous.") + " " + T("For lett kort – ", "Too easy a card – ") + (kj == k.meg ? T("du", "you") : k.navn(kj)) + T(" trakk det og drikker én.", " drew it and drinks one.")
         } else if !alene.isEmpty {
             if let med = r?["med"]?.tekst, !med.isEmpty { dom = k.duNavn(alene) + T(" fikk med seg ", " won over ") + k.duNavn(med) + ". " + k.duNavn(med) + T(" drikker én.", " drinks one.") }
             else { dom = k.duNavn(alene) + T(" sto alene.", " stood alone.") + " " + T("Drikker to.", "Drinks two.") }
@@ -287,6 +287,14 @@ enum EntenEller: KortLek {
             dom = navnene.joined(separator: T(" og ", " and ")) + hale + " " + T("Én slurk hver.", "One sip each.")
         } else {
             dom = T("Ingen valgte. Et stille rom.", "Nobody picked. A quiet room.")
+        }
+        // Den som ikke valgte side, drikker én (serveren gir slurken)
+        let mangler = k.ider(r?["mangler"])
+        if !mangler.isEmpty {
+            var navnene: [String] = []
+            for id in mangler { navnene.append(k.duNavn(id)) }
+            let flere: Bool = mangler.count > 1 || mangler.first == k.meg
+            dom += " " + navnene.joined(separator: T(" og ", " and ")) + T(" valgte ikke og drikker én.", flere ? " didn’t pick and drink one." : " didn’t pick and drinks one.")
         }
         ut.append(Blokk.tekst(dom, "dom"))
         ut.append(Blokk.videre(k, k.pos + 1 >= k.antall ? T("Til oppsummeringen", "To the recap") : T("Neste kort", "Next card")))

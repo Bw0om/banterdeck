@@ -271,8 +271,6 @@ html.i-spill .rom-kode{font-size:.92em}
 .prov-appen-leker .lekebilde{width:84px;flex:0 0 84px;border:2.5px solid var(--ink);border-radius:4px}
 .lek-flere-rad .lekebilde{border:2.5px solid var(--ink);border-radius:6px;margin-bottom:6px}
 .lek-banner .lekebilde{border:var(--strek) solid var(--ink);border-radius:8px;box-shadow:var(--skygge)}
-.topp3-bilde .lekebilde{transition:scale 400ms var(--fjaer)}
-@media (hover:hover) and (pointer:fine){.topp3-rad a:hover .topp3-bilde .lekebilde{scale:1.04}}
 .lk-kort:active,.lk-rad:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--hard)!important}
 
 [data-a],.a-b,.a-skum,.a-royk,.a-rotor,.a-nese,.a-tryne,.a-naal,.a-opp,.a-ned,.a-brikke,.a-play,.a-gnist,.a-flamme,.a-viser{transform-box:fill-box;transform-origin:50% 50%}
@@ -315,7 +313,7 @@ html.i-spill .rom-kode{font-size:.92em}
 @keyframes a-kork{0%,100%{transform:translateY(0) rotate(0)}40%{transform:translateY(-16px) rotate(25deg)}}
 @keyframes a-flyt{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 
-:is(.lk-kort,.lk-rad,.rom-lek,.rom-anbefalt-lek,.st-lek,.lek-banner,.topp3-rad a,.lek-flere-rad a,.prov-appen-leker a,.fn-lek):active{
+:is(.lk-kort,.lk-rad,.rom-lek,.rom-anbefalt-lek,.st-lek,.lek-banner,.lek-flere-rad a,.prov-appen-leker a,.fn-lek):active{
   [data-a]{animation:a-bob 900ms ease-in-out infinite}
   .a-gnist{animation:a-glimt 800ms ease-in-out infinite}
   .a-gnist:nth-of-type(2n){animation-delay:-400ms}
@@ -359,7 +357,7 @@ html.i-spill .rom-kode{font-size:.92em}
   .a-naal{animation:a-sving 900ms ease-in-out infinite}
 }
 @media (prefers-reduced-motion:reduce){
-  :is(.lk-kort,.lk-rad,.rom-lek,.rom-anbefalt-lek,.st-lek,.lek-banner,.topp3-rad a,.lek-flere-rad a,.prov-appen-leker a,.fn-lek):active :is([data-a],[class^="a-"],[class*=" a-"]){animation:none}
+  :is(.lk-kort,.lk-rad,.rom-lek,.rom-anbefalt-lek,.st-lek,.lek-banner,.lek-flere-rad a,.prov-appen-leker a,.fn-lek):active :is([data-a],[class^="a-"],[class*=" a-"]){animation:none}
 }
 
 /* =====================================================================

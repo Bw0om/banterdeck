@@ -4,10 +4,12 @@
 import Base from '../../layouts/Base.astro';
 import AdSlot from '../AdSlot.astro';
 import Icon from '../Icon.astro';
-import PopulaertNaa from '../PopulaertNaa.astro';
 import { ui, path, type Lang } from '../../lib/i18n';
 import { lekebilde } from '../../lib/illustrasjon';
 import { lekeliste, lekerTekst } from '../../lib/lekedata';
+import { guideMed } from '../../lib/content';
+import GUIDER from '../../data/guider.json';
+const GUIDE_NAVN: Record<string, string> = { vors: 'Vors', nachspiel: 'Nachspiel', bursdag: 'Bursdag', 'to-personer': 'For to', 'store-grupper': 'Store grupper' };
 const { lang = 'en' } = Astro.props as { lang?: Lang };
 const L = ui(lang);
 const no = lang === 'no';
@@ -32,7 +34,7 @@ const romSti = no ? '/no/rom' : '/room';
     <div class="lk-chips" role="group" aria-label={no ? 'Filtrer' : 'Filter'}>
       <button type="button" data-f="niva" data-v="" aria-pressed="true">{no ? 'Alle' : 'All'}</button>
       <button type="button" data-f="niva" data-v="rom" aria-pressed="false"><Icon name="telefon" size={16} />{no ? 'I appen' : 'In the app'}</button>
-      <button type="button" data-f="niva" data-v="app" aria-pressed="false"><Icon name="kort" size={16} />{no ? 'Telefonen hjelper' : 'Phone helps'}</button>
+      <button type="button" data-f="niva" data-v="app" aria-pressed="false" data-tom={app.length === 0 ? '' : undefined}><Icon name="kort" size={16} />{no ? 'Telefonen hjelper' : 'Phone helps'}</button>
       <button type="button" data-f="niva" data-v="regler" aria-pressed="false"><Icon name="ordbok" size={16} />{no ? 'Bare regler' : 'Just rules'}</button>
       <span class="lk-skille" aria-hidden="true"></span>
       <button type="button" data-f="pl" data-v="2" aria-pressed="false">{no ? 'For to' : 'For two'}</button>
@@ -62,10 +64,9 @@ const romSti = no ? '/no/rom' : '/room';
     </div>
   </section>
 
-  <PopulaertNaa lang={lang} />
   <AdSlot />
 
-  <section class="lk-seksjon" data-seksjon="app">
+  <section class="lk-seksjon" data-seksjon="app" data-tom={app.length === 0 ? '' : undefined}>
     <div class="lk-hode">
       <h2>{no ? 'Telefonen er kortstokken' : 'The phone is the deck'}</h2>
       <p class="small">{no ? 'Én telefon på bordet: kort, terninger, klokke eller spørsmål – dere trenger ikke noe annet.' : 'One phone on the table: cards, dice, timer or questions – you don’t need anything else.'}</p>
@@ -99,11 +100,7 @@ const romSti = no ? '/no/rom' : '/room';
   {no && (
     <p class="guidechips lk-anledning">
       <span class="small">Til anledningen:</span>
-      <a href="/no/leker/vors">Vors</a>
-      <a href="/no/leker/nachspiel">Nachspiel</a>
-      <a href="/no/leker/bursdag">Bursdag</a>
-      <a href="/no/leker/to-personer">For to</a>
-      <a href="/no/leker/store-grupper">Store grupper</a>
+      {Object.entries(GUIDER as any).filter(([, g]) => guideMed(g)).map(([id, g]: any) => <a href={`/no/leker/${id}`}>{GUIDE_NAVN[id] || g.tittel}</a>)}
       <a href="/no/suggest">Foreslå en lek</a>
     </p>
   )}
