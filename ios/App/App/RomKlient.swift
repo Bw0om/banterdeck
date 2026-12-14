@@ -368,7 +368,8 @@ final class RomKlient {
         r.setValue(lang, forHTTPHeaderField: "x-lang")
         if !lekerLang.isEmpty && lekerKode == kode { r.setValue(lekerLang, forHTTPHeaderField: "x-leker") }
         if metode == "GET", let m = meg { r.setValue(m.id, forHTTPHeaderField: "x-spiller"); r.setValue(m.pollett, forHTTPHeaderField: "x-pollett") }
-        if metode == "POST", let inn = innlogging, !inn.token.isEmpty, inn.sky == hosSky { r.setValue("Bearer " + inn.token, forHTTPHeaderField: "Authorization") }
+        // Nye rom lages på nettsiden, som deler innloggingen med romverten: verten tar med figuren og leiligheten sin
+        if metode == "POST", let inn = innlogging, !inn.token.isEmpty, inn.sky == hosSky || sti == "api/rom" { r.setValue("Bearer " + inn.token, forHTTPHeaderField: "Authorization") }
         else if metode == "POST", !hosSky, let t = token?(), !t.isEmpty { r.setValue("Bearer " + t, forHTTPHeaderField: "Authorization") }
         if let body { r.httpBody = try JSONSerialization.data(withJSONObject: body) }
         let data: Data, svar: URLResponse

@@ -283,6 +283,8 @@ final class RomStyring {
 
     func lag(navn: String, lang: String) async throws {
         overta(lang)
+        // Innloggingen må være klar før rommet lages: da tar verten med seg figuren og leiligheten sin inn i festen
+        await hentInnlogging()
         do {
             let t: RomTilstand = try await rom.lagRom(navn: navn)
             inne(t)
