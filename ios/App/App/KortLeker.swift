@@ -949,7 +949,9 @@ enum UkjentAvsender: KortLek {
             if riktige > 0 { ut.append(Blokk.dom(T("Avslørt – ", "Caught – ") + "\(riktige)" + T(" gjettet deg", " guessed you"))) }
             else { ut.append(Blokk.dom(T("Ingen gjettet deg – del ut 2", "Nobody guessed you – hand out 2"), stil: "tom")) }
         } else if mitt.isEmpty {
-            ut.append(Blokk.dom(T("Du gjettet ikke", "You didn’t guess")))
+            // Den som ikke gjettet, drikker én når noen andre gjettet (serveren gir slurken)
+            if stemmer.isEmpty { ut.append(Blokk.dom(T("Du gjettet ikke", "You didn’t guess"))) }
+            else { ut.append(Blokk.dom(T("Du gjettet ikke – drikk 1", "You didn’t guess – drink 1"), stil: "feig")) }
         } else if mitt == forfatter {
             ut.append(Blokk.dom(T("Riktig gjettet", "Right guess")))
         } else {
@@ -1071,7 +1073,11 @@ enum Skrona: KortLek {
                 notat = "✓ " + (vg.isEmpty ? T("ingen fant det", "nobody found it") : navnene(vg) + T(" fant det", " found it"))
             } else {
                 var eiere: [String] = []
-                for id in av { eiere.append(id == k.meg ? T("din", "your") : k.navn(id) + T("s", "’s")) }
+                for id in av {
+                    let n: String = k.navn(id)
+                    let slutt: Bool = n.lowercased().hasSuffix("s") || n.lowercased().hasSuffix("x") || n.lowercased().hasSuffix("z")
+                    eiere.append(id == k.meg ? T("din", "your") : T(slutt ? n + "’" : n + "s", n + "’s"))
+                }
                 notat = eiere.joined(separator: " + ") + T(" skrøne", " fib")
                 if !vg.isEmpty { notat += T(" – lurte ", " – fooled ") + navnene(vg) }
             }

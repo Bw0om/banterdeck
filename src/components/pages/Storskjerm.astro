@@ -1473,7 +1473,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
           : '<svg class="tvbf-strek' + (ny ? ' inn' : '') + '" style="--f:' + f + 'ms" viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><path d="M2 22 Q80 14 150 20 T298 16"/></svg>') : '';
         var marg = aapen && !sann && v.av && v.av.length ? '<span class="tvbf-marg' + (ny ? ' inn' : '') + '" style="--f:' + (f + 150) + 'ms">' + tvHode(d, v.av[0], '', '') + '</span>' : '';
         var notat = aapen ? '<span class="tvbf-penn ' + (sann ? 'gronn' : 'rod') + (ny ? ' inn' : '') + '" style="--f:' + (f + 250) + 'ms">' + (sann ? '✓ ' + (vg.length ? navnene(vg) + T(' fant det', ' found it') : T('ingen fant det', 'nobody found it'))
-          : (v.av || []).map(function (id) { return esc(navn(id)) + T('s', '’s'); }).join(' + ') + T(' skrøne', ' fib') + (vg.length ? T(' – lurte ', ' – fooled ') + navnene(vg) : '')) + '</span>' : '';
+          : (v.av || []).map(function (id) { var n = navn(id); return esc(T(/[sxz]$/i.test(n) ? n + '’' : n + 's', n + '’s')); }).join(' + ') + T(' skrøne', ' fib') + (vg.length ? T(' – lurte ', ' – fooled ') + navnene(vg) : '')) + '</span>' : '';
         return '<li class="' + (ny ? 'inn' : '') + '" style="--f:' + i * 70 + 'ms">' + marg + '<span class="tvbf-tekst">' + (i + 1) + '. ' + esc(v.t) + penn + '</span>' + notat + '</li>';
       }).join('') + '</ol>' + (aapen && m.fakta ? '<div class="tvbf-fakta"><b>' + T('Visste du at …', 'Did you know …') + '</b><p>' + esc(m.fakta) + '</p></div>' : '');
       var hint = aapen ? T('Lurt = drikk 1. Den som diktet opp, deler ut 1 per lurt. Neste oppslag kommer av seg selv.', 'Fooled = drink 1. Whoever made it up hands out 1 per person fooled. The next entry comes by itself.')

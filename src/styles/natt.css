@@ -827,7 +827,7 @@ html{-webkit-tap-highlight-color:transparent}
 .overlay.search,.overlay.search .cards,.mb-panel,.rof-full,.rom-tavle-innhold,.del-ark-innhold,.kv-stokk ul,.side,
 html[data-laast] .utvikling{overscroll-behavior:contain}
 /* Sidelengs rullerader: et sveip til enden skal ikke bli «tilbake» i nettleseren */
-.mobilenav,.lk-chips,.bs-faner,.gj-tabell-wrap,.salg-tabell-ramme{overscroll-behavior-x:contain}
+.mobilenav,.lk-chips,.bs-faner,.gj-tabell-wrap{overscroll-behavior-x:contain}
 /* Installert app (statuslinjen ligger oppå siden): en stripe bak klokke og batteri, så innhold
    ikke ruller rett under dem når toppfeltet gjemmer seg. Høyden er 0 i vanlig nettleser. */
 @media (display-mode:standalone) and (max-width:899px){

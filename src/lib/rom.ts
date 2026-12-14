@@ -4035,6 +4035,8 @@ function hsFasit(data: any) {
   const riktige = Object.keys(s.stemmer).filter((id) => s.stemmer[id] === forfatter);
   Object.keys(s.stemmer).forEach((id) => { if (s.stemmer[id] !== forfatter) giSlurker(data, id, 1); });
   if (!riktige.length && Object.keys(s.stemmer).length) giUtdeling(data, forfatter, 2);
+  // Den som ikke gjettet før klokka var ute, taper og drikker én (bare når noen faktisk gjettet)
+  if (Object.keys(s.stemmer).length) data.spillere.forEach((p: any) => { if (p.id !== forfatter && s.stemmer[p.id] == null) giSlurker(data, p.id, 1); });
   (s.logg = s.logg || []).push({ av: forfatter, t: s.svar[forfatter], lurte: Object.keys(s.stemmer).length - riktige.length });
   s.fase = 'fasit'; s.frist = null;
 }
