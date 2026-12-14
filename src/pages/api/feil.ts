@@ -2,7 +2,7 @@
 // 1) «Noe galt?»: lagres i vår egen database (tabellen innsendt), bare synlig for eieren.
 //    Ingen navn, e-post, romkode eller IP-adresse lagres.
 // 2) Automatisk feilfangst (auto: 1, fra components/FeilFangst.astro): tekniske feil fra nettleseren lagres
-//    anonymt i feilloggen (feillogg-supabase.sql) – se dem på /no/feillogg. Lagres: melding, fil og linje,
+//    anonymt i feilloggen (feillogg-supabase.sql) – se dem under Admin → Feillogg i appen. Lagres: melding, fil og linje,
 //    side uten ?-delen, grov nettlesertype og byggversjon. Aldri IP-adresse, hele nettleserstrengen,
 //    navn, romkode eller innhold.
 import type { APIRoute } from 'astro';

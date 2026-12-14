@@ -1421,29 +1421,6 @@ body:has(#rom) .toast{top:calc(env(safe-area-inset-top) + 70px);bottom:auto}
 .h2-rom.fortsett{border-color:var(--gold-t);box-shadow:0 0 0 2px rgb(var(--volt-rgb) / .25) inset}
 
 
-/* ---------- salg (admin) ---------- */
-.salg .stat-boks{margin-top:14px}
-.salg-tabell-ramme{overflow-x:auto;margin:10px -4px 0}
-.salg-tabell{width:100%;border-collapse:collapse;font-size:14px;font-family:var(--sans)}
-.salg-tabell th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--border2);white-space:nowrap}
-.salg-tabell td{padding:8px;border-bottom:1px solid var(--border);vertical-align:top;white-space:nowrap}
-.salg-kunde span{display:block;max-width:220px;overflow:hidden;text-overflow:ellipsis}
-.salg-kunde small{color:var(--faint);font-size:11px}
-.salg-st{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:700;background:rgb(var(--ink-rgb) / .08)}
-.salg-st.ok{background:rgb(var(--volt-rgb) / .18);color:var(--gold-t)}
-.salg-st.venter{background:rgb(var(--volt-rgb) / .18);color:var(--gold-t)}
-.salg-st.av{background:rgb(var(--glo-rgb) / .15);color:var(--accent-t)}
-.salg-st.ref{background:rgba(120,120,200,.18);color:#8a8ae0}
-.salg-vipps dl{display:grid;gap:8px;margin:8px 0 12px}
-.salg-vipps dl div{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:baseline}
-.salg-vipps dt{color:var(--muted);font-size:14px}
-.salg-vipps dd small{display:block;color:var(--faint);font-size:12px;margin-top:4px;word-break:break-all}
-@media (max-width:520px){.salg-vipps dl div{grid-template-columns:1fr;gap:2px}}
-.salg-sok{display:flex;gap:8px;margin-top:6px}
-.salg-sok input{flex:1;min-width:0}
-.salg-sok input{background:var(--bg2);border:1px solid var(--border2);border-radius:14px;padding:10px 14px;color:var(--ink);font:inherit;font-size:15px}
-.salg-vipps .dl-knapper{justify-content:flex-start}
-
 /* ---------- Gjengens lov ---------- */
 .lov-start{margin:16px 0;padding:18px;border-radius:22px;background:linear-gradient(135deg,rgb(var(--volt-rgb) / .16),rgb(var(--glo-rgb) / .12));border:1px solid rgb(var(--volt-rgb) / .4)}
 .lov-start h2{margin:2px 0 6px;font-size:24px}
@@ -1614,8 +1591,6 @@ body:has(#rom) .toast{top:calc(env(safe-area-inset-top) + 70px);bottom:auto}
 @keyframes bsPenger { 0% { opacity: 0; transform: translate(-50%, 20px) scale(.7); } 12% { opacity: 1; transform: translate(-50%, 0) scale(1.08); } 22% { transform: translate(-50%, 0) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -90px) scale(.95); } }
 @keyframes bsPengerRist { 0% { opacity: 0; transform: translate(-50%, 0) scale(.7); } 10% { opacity: 1; transform: translate(-50%, 0) scale(1.1); } 14% { transform: translate(calc(-50% - 8px), 0); } 18% { transform: translate(calc(-50% + 8px), 0); } 22% { transform: translate(calc(-50% - 5px), 0); } 26% { transform: translate(-50%, 0) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 70px); } }
 @media (prefers-reduced-motion: reduce) { .bs-penger, .bs-penger.ned.stor { animation: bsPengerRolig 2.5s linear forwards; } @keyframes bsPengerRolig { 0%, 80% { opacity: 1; } 100% { opacity: 0; } } }
-.aksjestat tr.dod td { opacity: .6; }
-.aksjestat .rom-mod { margin: .5rem 0; flex-wrap: wrap; }
 
 /* ---------- Gjengkveld ---------- */
 .gk-venter{margin:8px 0;display:grid;gap:8px}
