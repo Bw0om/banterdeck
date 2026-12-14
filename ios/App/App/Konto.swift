@@ -364,12 +364,37 @@ final class Utbedre {
         return deler.joined(separator: " · ")
     }
 
+    /// Det minste tilgjengelighetselementet med navn eller id som dekker punktet (SwiftUI-knapper og -tekster har sine egne)
+    private func element(ved p: CGPoint, i rot: UIView) -> (String, String) {
+        var beste: (id: String, navn: String, areal: CGFloat) = ("", "", .greatestFiniteMagnitude)
+        func gaa(_ o: NSObject, _ dybde: Int) {
+            guard dybde < 40 else { return }
+            if let v = o as? UIView, v.isHidden || v.alpha < 0.01 { return }
+            let r: CGRect = o.accessibilityFrame
+            if r.contains(p) {
+                let navn: String = o.accessibilityLabel ?? ""
+                let id: String = (o as? UIAccessibilityIdentification)?.accessibilityIdentifier ?? ""
+                let areal: CGFloat = r.width * r.height
+                if (!navn.isEmpty || !id.isEmpty) && areal < beste.areal { beste = (id, navn, areal) }
+            }
+            if let el = o.accessibilityElements as? [NSObject] {
+                for e in el { gaa(e, dybde + 1) }
+            } else {
+                let n: Int = o.accessibilityElementCount()
+                if n != NSNotFound && n > 0 {
+                    for i in 0..<min(n, 300) { if let e = o.accessibilityElement(at: i) as? NSObject { gaa(e, dybde + 1) } }
+                }
+            }
+            if let v = o as? UIView { for u in v.subviews { gaa(u, dybde + 1) } }
+        }
+        gaa(rot, 0)
+        return (beste.id, beste.navn)
+    }
+
     private func trykket(_ p: CGPoint) {
         guard let hoved = hovedVindu() else { return }
         // Hva som ligger der du trykket: tilgjengelighetsnavnet og -id-en, hvis det har noen
-        let el = hoved.accessibilityHitTest(p, with: nil)
-        let id: String = (el as? UIAccessibilityIdentification)?.accessibilityIdentifier ?? ""
-        let navn: String = (el as? NSObject)?.accessibilityLabel ?? ""
+        let (id, navn) = element(ved: p, i: hoved)
         // Skjermbildet, med en ring rundt stedet, i én skala (lite nok til å sendes)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
