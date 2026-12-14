@@ -1,21 +1,20 @@
-/Users/runner/work/banterdeck/banterdeck/ios/App/App/Konto.swift:370:24: error: no exact matches in call to instance method 'accessibilityHitTest'
-** BUILD FAILED **
+** BUILD SUCCEEDED **
 ----- siste linjer -----
-SwiftCompile normal arm64 /Users/runner/work/banterdeck/banterdeck/ios/App/App/PyramidenSkjerm.swift (in target 'App' from project 'App')
-    
 
-SwiftDriverJobDiscovery normal arm64 Emitting module for App (in target 'App' from project 'App')
+AppIntentsSSUTraining (in target 'App' from project 'App')
+2026-12-14 16:21:47.940 appintentsnltrainingprocessor[5550:19392] Parsing options for appintentsnltrainingprocessor
+2026-12-14 16:21:47.941 appintentsnltrainingprocessor[5550:19392] Starting AppIntents SSU YAML Generation
+2026-12-14 16:21:47.981 appintentsnltrainingprocessor[5550:19392] No AppShortcuts found - Skipping.
 
-SwiftDriver\ Compilation\ Requirements App normal arm64 com.apple.xcode.tools.swift.compiler (in target 'App' from project 'App')
+RegisterExecutionPolicyException /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
 
-** BUILD FAILED **
+Validate /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
 
+Touch /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
+    /usr/bin/touch -c /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app
 
-The following build commands failed:
-	SwiftCompile normal arm64 Compiling\ BussrutaSkjerm.swift,\ PresidentSkjerm.swift,\ GrisSkjerm.swift,\ TosannheterSkjerm.swift,\ SkrivDrikkSkjerm.swift,\ SluttSkjerm.swift,\ GjengSkjerm.swift,\ OverUnderSkjerm.swift,\ OpusSkjerm.swift,\ DealerSkjerm.swift,\ NyhetsrundenSkjerm.swift,\ QuizSkjerm.swift,\ Rekker.swift,\ KortLeker.swift,\ ReglerData.swift,\ LekeData.swift,\ Konto.swift,\ RomStyring.swift,\ Lyd.swift,\ EtasjeSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/BussrutaSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/PresidentSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/GrisSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/TosannheterSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/SkrivDrikkSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/SluttSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/GjengSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/OverUnderSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/OpusSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/DealerSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/NyhetsrundenSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/QuizSkjerm.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/Rekker.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/KortLeker.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/ReglerData.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/LekeData.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/Konto.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/RomStyring.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/Lyd.swift /Users/runner/work/banterdeck/banterdeck/ios/App/App/EtasjeSkjerm.swift (in target 'App' from project 'App')
-	SwiftCompile normal arm64 /Users/runner/work/banterdeck/banterdeck/ios/App/App/Konto.swift (in target 'App' from project 'App')
-	Building project App with scheme App and configuration Debug
-(3 failures)
+** BUILD SUCCEEDED **
+
 ----- skjemaer -----
     Targets:
         App
