@@ -338,6 +338,146 @@
    "svar": 3,
    "niva": 1,
    "info": "I samme kamp scoret han også «århundrets mål» etter en solotur fra egen banehalvdel."
+  },
+  {
+   "type": "sant",
+   "q": "En vanlig golfball har mer enn 300 groper.",
+   "svar": true,
+   "niva": 2,
+   "info": "De fleste golfballer har mellom 300 og 500 groper, som får ballen til å fly lenger."
+  },
+  {
+   "type": "sant",
+   "q": "Tour de France 2024 endte i Nice, ikke i Paris.",
+   "svar": true,
+   "niva": 3,
+   "info": "Paris var opptatt med OL, så for første gang endte rittet utenfor hovedstaden."
+  },
+  {
+   "type": "sant",
+   "q": "De første moderne olympiske lekene ble arrangert i Paris.",
+   "svar": false,
+   "niva": 2,
+   "info": "De første moderne lekene var i Athen i 1896. Paris fikk sine første i 1900."
+  },
+  {
+   "type": "sant",
+   "q": "Et basketballag har seks spillere på banen samtidig.",
+   "svar": false,
+   "niva": 1,
+   "info": "Det er fem på hvert lag – seks er det i volleyball og håndball."
+  },
+  {
+   "type": "tall",
+   "q": "Hvor høyt over gulvet henger en basketballkurv?",
+   "svar": 305,
+   "enhet": "cm",
+   "min": 250,
+   "max": 450,
+   "steg": 5,
+   "niva": 2,
+   "info": "Ringen henger nøyaktig ti fot, altså 3,05 meter, over gulvet."
+  },
+  {
+   "type": "tall",
+   "q": "Hvilket år arrangerte Oslo vinter-OL?",
+   "svar": 1952,
+   "enhet": "",
+   "min": 1924,
+   "max": 1994,
+   "steg": 1,
+   "niva": 2,
+   "info": "Lekene i 1952 var de første vinterlekene i Norden. Hjalmar Andersen tok tre gull på skøyter."
+  },
+  {
+   "type": "tall",
+   "q": "Hvor mange hull har en vanlig golfrunde?",
+   "svar": 18,
+   "enhet": "hull",
+   "min": 6,
+   "max": 36,
+   "steg": 1,
+   "niva": 1,
+   "info": "St Andrews i Skottland gikk ned fra 22 til 18 hull i 1764, og resten av golfverdenen fulgte etter."
+  },
+  {
+   "type": "rekke",
+   "q": "Hvilket vinter-OL kom først? Eldst øverst.",
+   "alt": [
+    "Oslo",
+    "Sarajevo",
+    "Lillehammer",
+    "Pyeongchang"
+   ],
+   "niva": 2,
+   "info": "Oslo var i 1952, Sarajevo i 1984, Lillehammer i 1994 og Pyeongchang i 2018."
+  },
+  {
+   "type": "rekke",
+   "q": "Hvilken bane er lengst? Lengst øverst.",
+   "alt": [
+    "Fotballbane",
+    "Håndballbane",
+    "Basketballbane",
+    "Badmintonbane"
+   ],
+   "niva": 1,
+   "info": "Fotball 100–110 m, håndball 40 m, basketball 28 m og badminton 13,4 m."
+  },
+  {
+   "type": "utenfor",
+   "q": "Hvilken gren hører ikke hjemme?",
+   "alt": [
+    "Langrenn",
+    "Slalåm",
+    "Skihopp",
+    "Kombinert"
+   ],
+   "svar": 1,
+   "niva": 2,
+   "info": "Slalåm er alpint – de tre andre er nordiske grener."
+  },
+  {
+   "type": "utenfor",
+   "q": "Hvem hører ikke hjemme?",
+   "alt": [
+    "Martin Ødegaard",
+    "Erling Braut Haaland",
+    "Casper Ruud",
+    "Alexander Sørloth"
+   ],
+   "svar": 2,
+   "niva": 1,
+   "info": "Casper Ruud spiller tennis – de tre andre er fotballspillere på landslaget."
+  },
+  {
+   "type": "utenfor",
+   "q": "Hvem hører ikke hjemme?",
+   "alt": [
+    "Ole Einar Bjørndalen",
+    "Bjørn Dæhlie",
+    "Marit Bjørgen",
+    "Therese Johaug"
+   ],
+   "svar": 0,
+   "niva": 1,
+   "info": "Bjørndalen er skiskytter – de tre andre er langrennsløpere."
+  },
+  {
+   "type": "fritt",
+   "q": "Hvilken by arrangerte sommer-OL i 2012?",
+   "svar": "London",
+   "godtas": [],
+   "niva": 1,
+   "info": "London ble den første byen som har arrangert sommer-OL tre ganger: 1908, 1948 og 2012."
+  },
+  {
+   "type": "fritt",
+   "q": "Hva heter tennisturneringen som spilles på gress i London hvert år?",
+   "svar": "Wimbledon",
+   "godtas": [],
+   "niva": 1,
+   "info": "Turneringen startet i 1877 og er den eldste av de fire Grand Slam-turneringene."
   }
  ]
 }

@@ -338,6 +338,153 @@
    "svar": 2,
    "niva": 3,
    "info": "Byen het Christiania/Kristiania i over 300 år etter kong Christian IV."
+  },
+  {
+   "type": "sant",
+   "q": "Napoleon var uvanlig lav for sin tid.",
+   "svar": false,
+   "niva": 2,
+   "info": "Han var rundt 1,69 meter – helt vanlig for en franskmann den gangen. Myten skyldes blant annet britisk propaganda."
+  },
+  {
+   "type": "sant",
+   "q": "Vikingene hadde horn på hjelmene.",
+   "svar": false,
+   "niva": 1,
+   "info": "Ingen vikinghjelm med horn er funnet. Hornene ble populære med kostymer til Wagner-operaer på 1800-tallet."
+  },
+  {
+   "type": "sant",
+   "q": "Universitetet i Oxford er eldre enn aztekerriket.",
+   "svar": true,
+   "niva": 3,
+   "info": "Det ble undervist i Oxford allerede i 1096, mens aztekernes hovedstad Tenochtitlan ble grunnlagt rundt 1325."
+  },
+  {
+   "type": "sant",
+   "q": "Kleopatra levde nærmere månelandingen i tid enn byggingen av den store pyramiden.",
+   "svar": true,
+   "niva": 2,
+   "info": "Pyramiden ble bygd rundt 2560 f.Kr., Kleopatra døde i år 30 f.Kr. – rundt 2 000 år før månelandingen i 1969."
+  },
+  {
+   "type": "tall",
+   "q": "Hvilket år nådde Roald Amundsen Sydpolen?",
+   "svar": 1911,
+   "enhet": "",
+   "min": 1850,
+   "max": 1960,
+   "steg": 1,
+   "niva": 2,
+   "info": "Amundsen og fire menn nådde polen 14. desember 1911, fem uker før Robert Scott."
+  },
+  {
+   "type": "tall",
+   "q": "Hvilket år ble Magna Carta utstedt i England?",
+   "svar": 1215,
+   "enhet": "",
+   "min": 1000,
+   "max": 1500,
+   "steg": 1,
+   "niva": 3,
+   "info": "Kong Johan uten Land ble tvunget av baronene til å godta at også kongen var underlagt loven."
+  },
+  {
+   "type": "tall",
+   "q": "Hvor mange ganger var Henrik VIII av England gift?",
+   "svar": 6,
+   "enhet": "ganger",
+   "min": 1,
+   "max": 15,
+   "steg": 1,
+   "niva": 1,
+   "info": "Huskeregelen er: skilt, halshugget, døde – skilt, halshugget, overlevde."
+  },
+  {
+   "type": "rekke",
+   "q": "Hva skjedde først? Eldst øverst.",
+   "alt": [
+    "Pyramiden i Giza bygges",
+    "Roma grunnlegges",
+    "Vikingtiden begynner",
+    "Columbus når Amerika"
+   ],
+   "niva": 1,
+   "info": "Pyramiden rundt 2560 f.Kr., Roma etter sagnet i 753 f.Kr., vikingtiden fra 793 og Columbus i 1492."
+  },
+  {
+   "type": "rekke",
+   "q": "Hvem levde først? Eldst øverst.",
+   "alt": [
+    "Julius Cæsar",
+    "Karl den store",
+    "Leonardo da Vinci",
+    "Napoleon"
+   ],
+   "niva": 2,
+   "info": "Cæsar døde i 44 f.Kr., Karl den store i 814, Leonardo i 1519 og Napoleon i 1821."
+  },
+  {
+   "type": "utenfor",
+   "q": "Hvem hører ikke hjemme? Tre var USA-presidenter.",
+   "alt": [
+    "Abraham Lincoln",
+    "Thomas Jefferson",
+    "Theodore Roosevelt",
+    "Benjamin Franklin"
+   ],
+   "svar": 3,
+   "niva": 2,
+   "info": "Benjamin Franklin var en av grunnleggerne, men aldri president. De tre andre var det."
+  },
+  {
+   "type": "utenfor",
+   "q": "Hvem hører ikke hjemme? Tre var norske konger.",
+   "alt": [
+    "Olav Tryggvason",
+    "Magnus Lagabøte",
+    "Håkon den gode",
+    "Snorre Sturlason"
+   ],
+   "svar": 3,
+   "niva": 2,
+   "info": "Snorre var islandsk sagaforfatter og skrev om kongene. De tre andre var selv konger av Norge."
+  },
+  {
+   "type": "utenfor",
+   "q": "Hva hører ikke hjemme? Tre var aksemakter i andre verdenskrig.",
+   "alt": [
+    "Tyskland",
+    "Italia",
+    "Japan",
+    "Spania"
+   ],
+   "svar": 3,
+   "niva": 2,
+   "info": "Spania under Franco holdt seg formelt utenfor krigen. Tyskland, Italia og Japan var aksemaktene."
+  },
+  {
+   "type": "fritt",
+   "q": "Hva het skipet som fraktet Amundsen til Antarktis på sydpolferden?",
+   "svar": "Fram",
+   "godtas": [
+    "Polarskipet Fram"
+   ],
+   "niva": 2,
+   "info": "Fram ble også brukt av Nansen og Sverdrup og står i dag på Frammuseet på Bygdøy."
+  },
+  {
+   "type": "fritt",
+   "q": "Hva kalles bildeskriften til de gamle egypterne?",
+   "svar": "Hieroglyfer",
+   "godtas": [
+    "Hieroglyf",
+    "Hieroglyfene",
+    "Hieroglyfskrift",
+    "Hieroglyphs"
+   ],
+   "niva": 1,
+   "info": "Skriften ble tolket av Champollion i 1822, takket være Rosettasteinen."
   }
  ]
 }

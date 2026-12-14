@@ -22,7 +22,7 @@ import { kveld, lekStartet, lekFerdig, velgVinner, kaarVinner, kveldVisning } fr
 import { MAKS_REGEL } from './lovbok';
 import { borsHandling, borsVisning, borsTilGjeng, settStart, nySpillerIBors, borsTilPluss, BUTIKK } from './bors';
 import { publiserteRunder, rundeId } from './nyhetsrunden';
-import { KATEGORIER, kategori } from './quiz';
+import { KATEGORIER, kategori, quizType, frittRett } from './quiz';
 
 const D: any = DECKS;
 const B: any = BINGO;
@@ -3443,12 +3443,21 @@ function nyeVisning(s: any, meg: any, data: any) {
    Den som har flest riktige i en kategori i kveld er kongen av den: bommer noen der, drikker de én ekstra for kongen.
    ===================================================================== */
 const QZ_LENGDE = 10, QZ_HAND = 5;
+// Klokka per spørsmålsform (drøy kategori får fem sekunder ekstra)
+const QZ_FRIST: Record<string, number> = { valg: 20, utenfor: 20, sant: 12, tall: 25, rekke: 30, fritt: 30 };
 function qzNavn(id: string) { const k = kategori(id); return k ? k.navn : id; }
+/** Kategoriene verten har valgt for kvelden (ingen valgt = alle). */
+function qzUtvalg(s: any): any[] {
+  const alle = KATEGORIER.filter((k) => k.sporsmal.length);
+  const v = Array.isArray(s.valgte) ? alle.filter((k) => s.valgte.includes(k.id)) : alle;
+  return v.length ? v : alle;
+}
 /** Fem kategorier til hånda: de med flest ubrukte spørsmål først, minst én drøy om den finnes, aldri samme som forrige. */
 function qzHand(data: any): string[] {
   const s = data.spill, brukt = data.qzBrukt || {};
   const igjen = (k: any) => k.sporsmal.length - (brukt[k.id] || []).length;
-  const alle = KATEGORIER.filter((k) => k.sporsmal.length).filter((k) => k.id !== s.kat || KATEGORIER.length <= QZ_HAND);
+  const utvalg = qzUtvalg(s);
+  const alle = utvalg.filter((k) => k.id !== s.kat || utvalg.length <= QZ_HAND);
   const vektet = stokk(alle.slice()).sort((a: any, b: any) => igjen(b) - igjen(a));
   const hand = vektet.slice(0, QZ_HAND).map((k: any) => k.id);
   const droy = vektet.find((k: any) => k.droy && !hand.includes(k.id));
@@ -3468,14 +3477,41 @@ function qzNyttSpm(data: any, katId: string) {
   const s = data.spill, k = kategori(katId); if (!k) return false;
   data.qzBrukt = data.qzBrukt || {};
   let brukt: number[] = data.qzBrukt[katId] || (data.qzBrukt[katId] = []);
-  if (brukt.length >= k.sporsmal.length) { brukt.length = 0; }
-  const ledige = k.sporsmal.map((_: any, i: number) => i).filter((i: number) => !brukt.includes(i));
-  const idx = ledige[tilfeldig(ledige.length)], q = k.sporsmal[idx];
+  // Blandet = alle formene; ellers bare fire alternativer
+  const lov = k.sporsmal.map((_: any, i: number) => i).filter((i: number) => s.blandet !== false || quizType(k.sporsmal[i]) === 'valg');
+  if (!lov.length) return false;
+  let ledige = lov.filter((i: number) => !brukt.includes(i));
+  if (!ledige.length) { brukt.length = 0; ledige = lov; }
+  const idx = ledige[tilfeldig(ledige.length)], q: any = k.sporsmal[idx], type = quizType(q);
   brukt.push(idx);
   s.kat = katId; s.hand = []; s.fase = 'spm'; s.svar = {}; s.sats = {}; s.resultat = {}; s.satsRes = {};
-  s.spm = { q: q.q, alt: stokk(q.alt.slice()), rett: q.alt[q.svar], info: q.info || '', droy: !!k.droy, niva: q.niva || 2 };
-  settFrist(s, k.droy ? FRIST.quizDroy : FRIST.quiz);
+  const spm: any = { type, q: q.q, info: q.info || '', droy: !!k.droy, niva: q.niva || 2 };
+  if (type === 'valg' || type === 'utenfor') { spm.alt = stokk(q.alt.slice()); spm.rett = q.alt[q.svar]; }
+  else if (type === 'sant') { spm.alt = ['sant', 'usant']; spm.rett = q.svar ? 'sant' : 'usant'; }
+  else if (type === 'tall') {
+    Object.assign(spm, { tall: Number(q.svar), enhet: q.enhet || '', min: Number(q.min), max: Number(q.max) });
+    spm.steg = Number(q.steg) > 0 ? Number(q.steg) : Math.max(1, Math.round((spm.max - spm.min) / 100));
+    spm.rett = String(spm.tall);
+  } else if (type === 'rekke') {
+    spm.rekke = q.alt.slice();
+    let a = stokk(q.alt.slice()), n = 0;
+    while (a.join('|') === spm.rekke.join('|') && n++ < 5) a = stokk(a);
+    spm.alt = a; spm.rett = spm.rekke.join(' → ');
+  } else { spm.rett = q.svar; spm.godtas = Array.isArray(q.godtas) ? q.godtas : []; }
+  s.spm = spm;
+  settFrist(s, (QZ_FRIST[type] || FRIST.quiz) + (k.droy ? 5 : 0));
   return true;
+}
+/** Hvor mange kort som står på feil plass i en rekkefølge. */
+function qzFeilPlass(svar: any, rekke: string[]): number {
+  if (!Array.isArray(svar)) return rekke.length;
+  return rekke.filter((x, i) => svar[i] !== x).length;
+}
+/** Teksten for fasiten i meldinger: «2469 m», «Sant», «A → B → C → D». */
+function qzFasitTekst(q: any, en = false): string {
+  if (q.type === 'tall') return q.tall.toLocaleString('nb-NO') + (q.enhet ? ' ' + q.enhet : '');
+  if (q.type === 'sant') return q.rett === 'sant' ? (en ? 'True' : 'Sant') : (en ? 'False' : 'Usant');
+  return q.rett;
 }
 function qzKonge(s: any, katId: string): string | null {
   const pk = (s.perKat || {})[katId] || {}; let best: string | null = null, n = 0, delt = false;
@@ -3492,14 +3528,28 @@ function qzAvslor(data: any) {
   s.perKat = s.perKat || {}; const pk = s.perKat[kat] || (s.perKat[kat] = {});
   const kongeFor = s.konger[kat] && data.spillere.some((p: any) => p.id === s.konger[kat]) ? s.konger[kat] : null;
   const drakk: string[] = [];
+  const type = q.type || 'valg', poeng = s.i === s.lengde - 1 ? 2 : 1;
+  // Nærmest tallet: nærmest får poeng, lengst unna (og den som ikke svarte) drikker, de i midten slipper
+  const avstander = type === 'tall' ? data.spillere.map((p: any) => s.svar[p.id]).filter((v: any) => typeof v === 'number').map((v: number) => Math.abs(v - q.tall)) : [];
+  const best = avstander.length ? Math.min(...avstander) : 0, verst = avstander.length ? Math.max(...avstander) : 0;
   data.spillere.forEach((p: any) => {
-    const rett = s.svar[p.id] != null && s.svar[p.id] === q.rett;
+    const v = s.svar[p.id];
+    let rett = false, slurker = droy ? 2 : 1;
+    if (type === 'tall') {
+      const a = typeof v === 'number' ? Math.abs(v - q.tall) : null;
+      rett = a !== null && a === best;
+      if (!rett && a !== null && (a < verst || verst === best)) { s.resultat[p.id] = 0; return; }
+    } else if (type === 'rekke') {
+      const feil = v == null ? q.rekke.length : qzFeilPlass(v, q.rekke);
+      rett = feil === 0; slurker = Math.min(3, feil) + (droy ? 1 : 0);
+    } else if (type === 'fritt') rett = v != null && frittRett(v, q.rett, q.godtas);
+    else rett = v != null && v === q.rett;
     if (rett) {
-      s.resultat[p.id] = 1; s.riktige[p.id] = (s.riktige[p.id] || 0) + 1; pk[p.id] = (pk[p.id] || 0) + 1; p.quiz = (p.quiz || 0) + 1;
+      s.resultat[p.id] = poeng; s.riktige[p.id] = (s.riktige[p.id] || 0) + poeng; pk[p.id] = (pk[p.id] || 0) + 1; p.quiz = (p.quiz || 0) + 1;
       giUtdeling(data, p.id, 1); if (droy) st.droyRett[p.id] = (st.droyRett[p.id] || 0) + 1;
     } else {
-      // Feil eller ikke svart: én slurk (drøy: to), og én ekstra for kongen av kategorien
-      const n = (droy ? 2 : 1) + (kongeFor && kongeFor !== p.id ? 1 : 0);
+      // Feil eller ikke svart: én slurk (drøy: to; rekkefølge: én per kort på feil plass, høyst tre), og én ekstra for kongen av kategorien
+      const n = slurker + (kongeFor && kongeFor !== p.id ? 1 : 0);
       s.resultat[p.id] = -n; giSlurker(data, p.id, n); drakk.push(p.id);
     }
   });
@@ -3513,8 +3563,8 @@ function qzAvslor(data: any) {
   s.nyKonge = nyKonge && nyKonge !== kongeFor ? nyKonge : null;
   if (nyKonge) s.konger[kat] = nyKonge;
   const antall = Object.values(s.resultat).filter((k: any) => k > 0).length;
-  melde(data, `Svaret er «${q.rett}» – ${antall} av ${data.spillere.length} hadde rett` + (s.nyKonge ? `. ${navnPaa(data, s.nyKonge)} er konge av ${qzNavn(kat)}!` : ''),
-    `The answer is “${q.rett}” – ${antall} of ${data.spillere.length} got it right` + (s.nyKonge ? `. ${navnPaa(data, s.nyKonge)} is king of ${qzNavn(kat)}!` : ''));
+  melde(data, `Svaret er «${qzFasitTekst(q)}» – ${antall} av ${data.spillere.length} ${type === 'tall' ? 'var nærmest' : 'hadde rett'}` + (s.nyKonge ? `. ${navnPaa(data, s.nyKonge)} er konge av ${qzNavn(kat)}!` : ''),
+    `The answer is “${qzFasitTekst(q, true)}” – ${antall} of ${data.spillere.length} ${type === 'tall' ? 'were closest' : 'got it right'}` + (s.nyKonge ? `. ${navnPaa(data, s.nyKonge)} is king of ${qzNavn(kat)}!` : ''));
 }
 function startQuiz(data: any, modus: string, ider: string[]): any {
   if (ider.length < 2) return feilL('for-faa', 'Kategorikongen trenger minst to spillere.', 'Category King needs at least two players.');
@@ -3524,7 +3574,9 @@ function startQuiz(data: any, modus: string, ider: string[]): any {
   data.spill = { type: 'quiz', lek: 'quiz', navn: EKSTRA_NAVN.quiz, modus: L(lengde + ' spørsmål', lengde + ' questions'), fase: 'klar', lengde, i: 0,
     trekker: forrige ? forrige.trekker : ider[ider.length - 1], hand: [], kat: null, spm: null, svar: {}, sats: {}, resultat: {}, satsRes: {}, riktige: {},
     perKat: forrige ? forrige.perKat || {} : {}, konger: forrige ? forrige.konger || {} : {}, nyKonge: null, stat: { satsTreff: {}, satsBom: {}, droyRett: {} },
-    runde: forrige ? (forrige.runde || 1) + 1 : 1, frist: null };
+    runde: forrige ? (forrige.runde || 1) + 1 : 1, frist: null,
+    // Kategoriene for kvelden og blandede former huskes til neste runde
+    valgte: forrige && Array.isArray(forrige.valgte) ? forrige.valgte : null, blandet: forrige ? forrige.blandet !== false : true };
   melde(data, `Nytt spill: Kategorikongen – ${lengde} spørsmål`, `New game: Category King – ${lengde} questions`);
   return { ok: true };
 }
@@ -3535,8 +3587,23 @@ function quizHandling(data: any, meg: any, h: any): any {
     if (s.fase === 'klar') { s.lengde = Math.max(3, Math.min(30, Number(h.antall) || QZ_LENGDE)); s.modus = L(s.lengde + ' spørsmål', s.lengde + ' questions'); }
     return { ok: true };
   }
+  if (h.handling === 'qz-kat' || h.handling === 'qz-alle' || h.handling === 'qz-blandet') {
+    if (!erVert) return feilL('bare-vert', 'Verten styrer runden.', 'The host runs the round.');
+    if (s.fase !== 'klar') return { ok: true };
+    const alle = KATEGORIER.filter((k) => k.sporsmal.length).map((k) => k.id);
+    if (h.handling === 'qz-blandet') s.blandet = !!h.paa;
+    else if (h.handling === 'qz-alle') s.valgte = h.paa ? null : [];
+    else {
+      const id = String(h.kat || ''); if (!alle.includes(id)) return { feil: 'ukjent' };
+      const v: string[] = Array.isArray(s.valgte) ? s.valgte.slice() : alle.slice();
+      s.valgte = v.includes(id) ? v.filter((x) => x !== id) : v.concat(id);
+      if (s.valgte.length === alle.length) s.valgte = null;
+    }
+    return { ok: true };
+  }
   if (h.handling === 'qz-start') {
     if (!erVert) return feilL('bare-vert', 'Verten styrer runden.', 'The host runs the round.');
+    if (s.fase === 'klar' && Array.isArray(s.valgte) && !s.valgte.length) return feilL('ingen-kat', 'Velg minst én kategori.', 'Pick at least one category.');
     if (s.fase === 'klar') { qzNyTrekk(data); melde(data, `${navnPaa(data, s.trekker)} trekker den første kategorien`, `${navnPaa(data, s.trekker)} draws the first category`); }
     return { ok: true };
   }
@@ -3551,7 +3618,14 @@ function quizHandling(data: any, meg: any, h: any): any {
   }
   if (h.handling === 'qz-svar') {
     if (s.fase !== 'spm') return feilL('for-sent', 'Svaret er allerede vist.', 'The answer has already been revealed.');
-    const v = rens(h.v, 120); if (!s.spm.alt.includes(v)) return { feil: 'ukjent' };
+    const q = s.spm, type = q.type || 'valg';
+    let v: any;
+    if (type === 'tall') { v = Number(h.v); if (!isFinite(v)) return { feil: 'ukjent' }; v = Math.max(q.min, Math.min(q.max, v)); }
+    else if (type === 'rekke') {
+      v = Array.isArray(h.v) ? h.v.map((x: any) => rens(x, 120)) : [];
+      if (v.length !== q.alt.length || q.alt.some((x: string) => !v.includes(x))) return { feil: 'ukjent' };
+    } else if (type === 'fritt') { v = rens(h.v, 60); if (!v) return { feil: 'ukjent' }; }
+    else { v = rens(h.v, 120); if (!q.alt.includes(v)) return { feil: 'ukjent' }; }
     s.svar[meg.id] = v;
     // Alle har svart: svaret vises etter et lite pust (satsingen kan fortsatt legges til da)
     if (data.spillere.every((p: any) => s.svar[p.id] != null)) sosPust(s);
@@ -3605,7 +3679,13 @@ function quizVisning(s: any, meg: any, data: any) {
     fase: s.fase, i: s.i, lengde: s.lengde, runde: s.runde || 1, vert: data.vert, frist: s.frist, naa: Date.now(), trekker: s.trekker || null,
     hand: s.fase === 'trekk' ? (s.hand || []).map((id: string) => { const k = kategori(id); return { id, navn: k ? k.navn : id, droy: !!(k && k.droy) }; }) : null,
     kat: kat ? { id: kat.id, navn: kat.navn, droy: kat.droy, konge: s.konger[kat.id] && data.spillere.some((p: any) => p.id === s.konger[kat.id]) ? s.konger[kat.id] : null } : null,
-    q: q && (s.fase === 'spm' || aapen) ? q.q : null, alt: q && (s.fase === 'spm' || aapen) ? q.alt : null, droy: !!(q && q.droy),
+    q: q && (s.fase === 'spm' || aapen) ? q.q : null, alt: q && (s.fase === 'spm' || aapen) ? q.alt || null : null, droy: !!(q && q.droy),
+    // Spørsmålsformen og det den trenger: glidebryter (enhet, min, max, steg), fasit som tall eller rekkefølge
+    spmType: q ? q.type || 'valg' : null, enhet: q && q.type === 'tall' ? q.enhet : '', min: q && q.type === 'tall' ? q.min : null, max: q && q.type === 'tall' ? q.max : null, steg: q && q.type === 'tall' ? q.steg : null,
+    fasitTall: aapen && q && q.type === 'tall' ? q.tall : null, fasitRekke: aapen && q && q.type === 'rekke' ? q.rekke : null,
+    dobbel: s.i === s.lengde - 1,
+    valgte: s.fase === 'klar' ? (Array.isArray(s.valgte) ? s.valgte : KATEGORIER.filter((k) => k.sporsmal.length).map((k) => k.id)) : null, blandet: s.blandet !== false,
+    kategorier: s.fase === 'klar' ? KATEGORIER.filter((k) => k.sporsmal.length).map((k) => ({ id: k.id, navn: k.navn, droy: k.droy })) : null,
     harSvart: Object.keys(s.svar || {}), mittSvar: meg ? s.svar[meg.id] ?? null : null,
     minSats: meg ? s.sats[meg.id] ?? null : null, satset: Object.keys(s.sats || {}),
     fasit: aapen && q ? q.rett : null, info: aapen && q ? q.info : null,

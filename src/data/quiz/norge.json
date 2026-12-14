@@ -338,6 +338,153 @@
    "svar": 3,
    "niva": 2,
    "info": "Senkingen ga kongen og regjeringen tid til å flykte fra Oslo før tyskerne kom."
+  },
+  {
+   "type": "sant",
+   "q": "Norge har flere innbyggere enn Danmark.",
+   "svar": false,
+   "niva": 2,
+   "info": "Usant. Danmark har rundt 6 millioner innbyggere, Norge rundt 5,5–5,6 millioner."
+  },
+  {
+   "type": "sant",
+   "q": "Oslo het en gang Christiania.",
+   "svar": true,
+   "niva": 1,
+   "info": "Sant. Byen het Christiania (senere Kristiania) fra 1624 og fikk navnet Oslo tilbake i 1925."
+  },
+  {
+   "type": "sant",
+   "q": "Nordmenn har stemt nei til EU-medlemskap i to folkeavstemninger.",
+   "svar": true,
+   "niva": 1,
+   "info": "Sant. Det ble nei både i 1972 og i 1994."
+  },
+  {
+   "type": "sant",
+   "q": "Galdhøpiggen er over 2500 meter høy.",
+   "svar": false,
+   "niva": 2,
+   "info": "Usant. Galdhøpiggen er 2469 meter over havet."
+  },
+  {
+   "type": "tall",
+   "q": "Hvilket år ble unionen med Sverige oppløst?",
+   "svar": 1905,
+   "enhet": "",
+   "min": 1880,
+   "max": 1940,
+   "steg": 1,
+   "niva": 1,
+   "info": "Stortinget erklærte unionen oppløst 7. juni 1905, og prins Carl ble kong Haakon VII."
+  },
+  {
+   "type": "tall",
+   "q": "Hvor mange kilometer lang er Lærdalstunnelen?",
+   "svar": 24.5,
+   "enhet": "km",
+   "min": 5,
+   "max": 50,
+   "steg": 0.5,
+   "niva": 3,
+   "info": "Tunnelen er 24,5 km og var verdens lengste vegtunnel da den åpnet i 2000."
+  },
+  {
+   "type": "tall",
+   "q": "Hvor mange fylker har Norge fra 2024?",
+   "svar": 15,
+   "enhet": "fylker",
+   "min": 5,
+   "max": 30,
+   "steg": 1,
+   "niva": 2,
+   "info": "Fra 1. januar 2024 ble flere sammenslåtte fylker delt igjen, og antallet gikk fra 11 til 15."
+  },
+  {
+   "type": "rekke",
+   "q": "Hvilken kommune har flest innbyggere? Flest øverst.",
+   "alt": [
+    "Oslo",
+    "Bergen",
+    "Trondheim",
+    "Stavanger"
+   ],
+   "niva": 1,
+   "info": "Oslo har over 700 000, Bergen rundt 290 000, Trondheim rundt 215 000 og Stavanger rundt 150 000."
+  },
+  {
+   "type": "rekke",
+   "q": "Hvem ble statsminister først? Tidligst øverst.",
+   "alt": [
+    "Gro Harlem Brundtland",
+    "Kjell Magne Bondevik",
+    "Jens Stoltenberg",
+    "Erna Solberg"
+   ],
+   "niva": 2,
+   "info": "Brundtland 1981, Bondevik 1997, Stoltenberg 2000 og Solberg 2013."
+  },
+  {
+   "type": "utenfor",
+   "q": "Hvilken øygruppe hører ikke hjemme?",
+   "alt": [
+    "Lofoten",
+    "Vesterålen",
+    "Åland",
+    "Svalbard"
+   ],
+   "svar": 2,
+   "niva": 1,
+   "info": "Åland hører til Finland. Lofoten, Vesterålen og Svalbard er norske."
+  },
+  {
+   "type": "utenfor",
+   "q": "Hvem hører ikke hjemme?",
+   "alt": [
+    "Henrik Ibsen",
+    "August Strindberg",
+    "Bjørnstjerne Bjørnson",
+    "Knut Hamsun"
+   ],
+   "svar": 1,
+   "niva": 2,
+   "info": "Strindberg var svensk. De tre andre er store norske forfattere."
+  },
+  {
+   "type": "utenfor",
+   "q": "Hvilket fjell hører ikke hjemme?",
+   "alt": [
+    "Galdhøpiggen",
+    "Glittertind",
+    "Snøhetta",
+    "Kebnekaise"
+   ],
+   "svar": 3,
+   "niva": 2,
+   "info": "Kebnekaise er Sveriges høyeste fjell. De tre andre ligger i Norge."
+  },
+  {
+   "type": "fritt",
+   "q": "Hva heter Norges nasjonalsang?",
+   "svar": "Ja, vi elsker",
+   "godtas": [
+    "Ja vi elsker",
+    "Ja, vi elsker dette landet",
+    "Ja vi elsker dette landet"
+   ],
+   "niva": 1,
+   "info": "Teksten er skrevet av Bjørnstjerne Bjørnson, og melodien av hans fetter Rikard Nordraak."
+  },
+  {
+   "type": "fritt",
+   "q": "I hvilken by ligger Nidarosdomen?",
+   "svar": "Trondheim",
+   "godtas": [
+    "Nidaros",
+    "Trondhjem"
+   ],
+   "niva": 1,
+   "info": "Domkirken er bygd over graven til Olav den hellige og er Nordens største middelalderbygning."
   }
  ]
 }

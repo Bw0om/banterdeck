@@ -4984,15 +4984,72 @@ export function startRom(LEKNAVN, LANG) {
     if (!s.konger || !s.konger.length) return '';
     return '<div class="qz-konger"><p class="nr-etikett">' + T('Kongene i kveld', 'Tonight’s kings') + '</p><ul>' + s.konger.map(function (k) { return '<li>👑 <b>' + esc(navn(k.id)) + '</b> <span>' + esc(k.navn) + ' · ' + k.n + T(' riktige', ' right') + '</span></li>'; }).join('') + '</ul></div>';
   }
+  /* Spørsmålsformene: fire alternativer, hvem hører ikke hjemme, sant/usant, nærmest tallet (tastaturet fra Nyhetsrunden),
+     sett i rekkefølge (flytt opp/ned) og skriv svaret (skrivefeltet fra Nyhetsrunden). */
+  var qzRekke = { k: '', v: [] };
+  function qzFormNavn(t) {
+    return { utenfor: T('Hvem hører ikke hjemme?', 'Odd one out'), sant: T('Sant eller usant', 'True or false'), tall: T('Nærmest vinner', 'Closest wins'), rekke: T('Sett i rekkefølge', 'Put in order'), fritt: T('Skriv svaret', 'Type the answer') }[t] || '';
+  }
+  function qzForm(s) {
+    var navn = qzFormNavn(s.spmType);
+    // Står formen allerede i spørsmålet («Hvem hører ikke hjemme?»), trengs ikke merket
+    if (navn && String(s.q || '').toLowerCase().indexOf(navn.toLowerCase().replace(/\?$/, '')) !== -1) navn = '';
+    return navn || s.dobbel ? '<p class="qz-form">' + (navn ? '<span>' + navn + '</span>' : '') + (s.dobbel ? '<span class="dobbel">' + T('Siste spørsmål · dobbelt poeng', 'Last question · double points') + '</span>' : '') + '</p>' : '';
+  }
+  function qzSantTekst(v) { return v === 'sant' ? T('Sant', 'True') : v === 'usant' ? T('Usant', 'False') : v; }
+  function qzSvarFelt(s) {
+    var mitt = s.mittSvar, alt = s.alt || [], t = s.spmType;
+    if (t === 'tall') return nrTastatur({ rid: 'qz' + s.runde, i: s.i, mittSvar: mitt, enhet: s.enhet });
+    if (t === 'fritt') return '<form class="nr-fritt" id="nrSkjema"><label for="nrInput">' + T('Svaret ditt', 'Your answer') + '</label><div><input id="nrInput" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="' + T('Skriv svaret ditt', 'Type your answer') + '" value="' + esc(mitt || '') + '">' +
+      '<button type="submit">' + (mitt ? T('Endre', 'Change') : T('Svar', 'Answer')) + '</button></div>' + (mitt ? '<small>' + T('Du svarte: ', 'You answered: ') + '<b>' + esc(mitt) + '</b></small>' : '') + '</form>';
+    if (t === 'rekke') {
+      var k = s.runde + ':' + s.i;
+      if (qzRekke.k !== k) qzRekke = { k: k, v: Array.isArray(mitt) ? mitt.slice() : alt.slice() };
+      var laast = Array.isArray(mitt) && mitt.join('|') === qzRekke.v.join('|');
+      return '<ol class="qz-rekke">' + qzRekke.v.map(function (a, i) {
+        return '<li><b>' + (i + 1) + '</b><span>' + esc(a) + '</span>' +
+          '<button type="button" data-g="qz-flytt" data-i="' + i + '" data-d="-1" aria-label="' + T('Flytt opp', 'Move up') + '"' + (i ? '' : ' disabled') + '>↑</button>' +
+          '<button type="button" data-g="qz-flytt" data-i="' + i + '" data-d="1" aria-label="' + T('Flytt ned', 'Move down') + '"' + (i < qzRekke.v.length - 1 ? '' : ' disabled') + '>↓</button></li>'; }).join('') + '</ol>' +
+        '<button type="button" class="nr-las" data-g="qz-rekke">' + (laast ? T('Låst inn', 'Locked in') : mitt ? T('Bytt til denne rekkefølgen', 'Change to this order') : T('Lås rekkefølgen', 'Lock the order')) + '</button>';
+    }
+    if (t === 'sant') return '<div class="qz-sant">' + ['sant', 'usant'].map(function (v) { return '<button type="button" class="' + v + '" data-g="qz-svar" data-v="' + v + '" aria-pressed="' + (mitt === v) + '">' + qzSantTekst(v) + '</button>'; }).join('') + '</div>';
+    return '<div class="nr-alt' + (t === 'utenfor' ? ' qz-utenfor' : '') + '">' + alt.map(function (a, i) { return '<button type="button" class="nr-a" data-g="qz-svar" data-v="' + esc(a) + '" aria-pressed="' + (mitt === a) + '"><i>' + 'ABCD'.charAt(i) + '</i><span>' + esc(a) + '</span></button>'; }).join('') + '</div>';
+  }
+  /** Fasiten for formene som ikke er knapper: tallet med hvem som var nærmest, rekkefølgen, eller det riktige ordet. */
+  function qzFasitFelt(s, inn) {
+    var t = s.spmType, sv = s.svarene || {}, res = s.resultat || {}, alle = tilstand.spillere || [];
+    if (t === 'tall') {
+      var liste = alle.filter(function (p) { return typeof sv[p.id] === 'number'; }).sort(function (a, b) { return Math.abs(sv[a.id] - s.fasitTall) - Math.abs(sv[b.id] - s.fasitTall); });
+      return '<div class="gy-stempel' + (inn ? ' inn' : '') + '">' + nrFormat(String(s.fasitTall)) + (s.enhet ? ' <small>' + esc(s.enhet) + '</small>' : '') + '</div>' +
+        '<ul class="nr-liste">' + liste.map(function (p) { var r = res[p.id]; return '<li class="' + (r > 0 ? 'rett' : r < 0 ? 'feil' : '') + '">' + nrHode(p.id) + '<span class="nr-navn">' + esc(p.navn) + '</span><b>' + nrFormat(String(sv[p.id])) + '</b></li>'; }).join('') + '</ul>';
+    }
+    if (t === 'rekke') {
+      var mitt = sv[tilstand.meg];
+      return '<ol class="qz-rekke fasit' + (inn ? ' inn' : '') + '">' + (s.fasitRekke || []).map(function (a, i) { var ok = Array.isArray(mitt) && mitt[i] === a; return '<li class="' + (Array.isArray(mitt) ? (ok ? 'rett' : 'feil') : '') + '"><b>' + (i + 1) + '</b><span>' + esc(a) + '</span></li>'; }).join('') + '</ol>';
+    }
+    if (t === 'fritt') {
+      return '<div class="nr-kort gy-sang"><span>' + T('Svaret', 'The answer') + '</span><b>' + esc(s.fasit) + '</b></div>' +
+        '<ul class="nr-liste">' + alle.filter(function (p) { return sv[p.id]; }).map(function (p) { var r = res[p.id]; return '<li class="' + (r > 0 ? 'rett' : 'feil') + '">' + nrHode(p.id) + '<span class="nr-navn">' + esc(p.navn) + '</span><b>' + esc(sv[p.id]) + '</b></li>'; }).join('') + '</ul>';
+    }
+    return '';
+  }
   function quizSpill(s) {
     var vert = erVert(), alle = tilstand.spillere || [], meg = tilstand.meg;
     if (s.fase === 'klar') {
-      var valg = [6, 10, 15];
+      var valg = [6, 10, 15], kats = s.kategorier || [], valgte = s.valgte || [], nValgt = valgte.length, farger = ['gul', 'mint', 'rosa', 'blaa'];
+      // Verten velger kategoriene for kvelden; de andre ser hvilke som er med
+      var katValg = vert
+        ? '<div class="qz-velg-topp"><p class="nr-etikett">' + nValgt + T(' av ', ' of ') + kats.length + T(' kategorier valgt', ' categories picked') + '</p>' +
+          '<button type="button" class="linkbtn" data-g="qz-alle" data-paa="' + (nValgt === kats.length ? '' : '1') + '">' + (nValgt === kats.length ? T('Fjern alle', 'Clear all') : T('Velg alle', 'Pick all')) + '</button></div>' +
+          '<div class="qz-katvalg">' + kats.map(function (k, i) { var paa = valgte.indexOf(k.id) !== -1; return '<button type="button" class="' + farger[i % 4] + '" data-g="qz-kat" data-kat="' + esc(k.id) + '" aria-pressed="' + paa + '"><span>' + esc(k.navn) + '</span>' + (k.droy ? '<i>' + T('Drøy', 'Spicy') + '</i>' : '') + '</button>'; }).join('') + '</div>' +
+          '<button type="button" class="qz-blandet" data-g="qz-blandet" data-paa="' + (s.blandet ? '' : '1') + '" aria-pressed="' + !!s.blandet + '"><span>' + T('Blandede spørsmålsformer', 'Mixed question types') + '</span><b>' + (s.blandet ? T('På', 'On') : T('Av', 'Off')) + '</b></button>'
+        : '<p class="nr-etikett">' + T('Kategorier i kveld', 'Tonight’s categories') + '</p><div class="qz-katliste">' + kats.filter(function (k) { return valgte.indexOf(k.id) !== -1; }).map(function (k) { return '<span>' + esc(k.navn) + '</span>'; }).join('') + '</div>';
       return qzTopp(s, T('Klar?', 'Ready?'), true, false) +
-        '<p class="nr-forside">' + T('Trekk kategori.<br>Svar. Sats.<br>Bli konge.', 'Draw a category.<br>Answer. Bet.<br>Become king.') + '</p>' +
+        (vert ? '<p class="qz-tilbake"><button type="button" class="btn ghost small" data-g="avslutt">' + T('← Alle leker', '← All games') + '</button></p>' : '') +
         '<div class="nr-folk nr-folk-h">' + alle.map(function (p, i) { return '<span style="--i:' + i + '">' + nrHode(p.id) + '</span>'; }).join('') + '</div>' +
+        katValg +
         (vert ? '<div class="nr-lengder">' + valg.map(function (n) { return '<button type="button" data-g="qz-lengde" data-n="' + n + '" aria-pressed="' + (s.lengde === n) + '"><b>' + n + '</b><small>' + (n <= 6 ? T('Kort', 'Short') : n <= 10 ? T('Vanlig', 'Usual') : T('Lang', 'Long')) + '</small></button>'; }).join('') + '</div>' +
-          '<button class="rom-stor-knapp" data-g="qz-start" type="button">' + T('Første kategori', 'First category') + '</button>'
+          '<button class="rom-stor-knapp" data-g="qz-start" type="button"' + (nValgt ? '' : ' disabled') + '>' + (nValgt ? T('Start quiz', 'Start quiz') : T('Velg minst én kategori', 'Pick at least one category')) + '</button>'
           : '<p class="nr-vent">' + T('Venter på at ', 'Waiting for ') + esc(navn(s.vert)) + T(' starter …', ' to start …') + '</p>') + qzKonger(s);
     }
     if (s.fase === 'ferdig') {
@@ -5018,22 +5075,22 @@ export function startRom(LEKNAVN, LANG) {
     var har = s.harSvart || [], alt = s.alt || [];
     if (s.fase === 'spm') {
       var mitt = s.mittSvar, mangler = alle.length - har.length;
-      return qzTopp(s, mitt ? T('Svart', 'Answered') : T('Svar!', 'Answer!'), !mitt, true) + qzKatChip(s) +
-        '<div class="nr-kort"><p>' + esc(s.q) + '</p></div>' +
-        '<div class="nr-alt">' + alt.map(function (a, i) { return '<button type="button" class="nr-a" data-g="qz-svar" data-v="' + esc(a) + '" aria-pressed="' + (mitt === a) + '"><i>' + 'ABCD'.charAt(i) + '</i><span>' + esc(a) + '</span></button>'; }).join('') + '</div>' +
+      return qzTopp(s, mitt != null ? T('Svart', 'Answered') : T('Svar!', 'Answer!'), mitt == null, true) + qzKatChip(s) + qzForm(s) +
+        '<div class="nr-kort"><p>' + esc(s.q) + '</p></div>' + qzSvarFelt(s) +
         qzSats(s, alle) +
         (vert ? '<button class="rom-stor-knapp nr-vis" data-g="qz-vis" type="button"' + (mangler > 0 ? ' data-vent="1"' : '') + '>' + (mangler > 0 ? T('Vis svaret nå', 'Show the answer now') + ' <small>(' + mangler + T(' mangler', ' missing') + ')</small>' : T('Vis svaret', 'Show the answer')) + '</button>' : '') +
         hodeBenk(alle, { oppe: har, status: har.length + T(' av ', ' of ') + alle.length + T(' har svart', ' answered') });
     }
     // Svaret er vist
     var nokkel = s.i + ':' + s.runde, inn = qzVist !== nokkel, res = s.resultat || {}, sv = s.svarene || {}, sats = s.sats || {}, satsRes = s.satsRes || {};
-    var alts = '<div class="nr-alt' + (inn ? ' inn' : '') + '">' + alt.map(function (a, i) {
+    var knapper = ['valg', 'utenfor', 'sant'].indexOf(s.spmType || 'valg') !== -1;
+    var alts = !knapper ? qzFasitFelt(s, inn) : '<div class="nr-alt' + (s.spmType === 'utenfor' ? ' qz-utenfor' : '') + (inn ? ' inn' : '') + '">' + alt.map(function (a, i) {
       var rett = a === s.fasit, minn = s.mittSvar === a, hvem = alle.filter(function (p) { return sv[p.id] === a; });
-      return '<div class="nr-a avslort' + (rett ? ' rett' : minn ? ' feil' : ' dempet') + '"><i>' + 'ABCD'.charAt(i) + '</i><span>' + esc(a) + '</span><span class="nr-hvem">' + hvem.map(function (p, j) { return '<span style="--i:' + (i * 2 + j) + '">' + nrHode(p.id, '', rett ? '' : 'flat') + '</span>'; }).join('') + '</span>' +
+      return '<div class="nr-a avslort' + (rett ? ' rett' : minn ? ' feil' : ' dempet') + '">' + (s.spmType === 'sant' ? '' : '<i>' + 'ABCD'.charAt(i) + '</i>') + '<span>' + esc(qzSantTekst(a)) + '</span><span class="nr-hvem">' + hvem.map(function (p, j) { return '<span style="--i:' + (i * 2 + j) + '">' + nrHode(p.id, '', rett ? '' : 'flat') + '</span>'; }).join('') + '</span>' +
         (rett || minn ? '<em class="nr-stempel' + (inn ? ' inn' : '') + '">' + (rett ? T('Riktig', 'Right') : T('Feil', 'Wrong')) + '</em>' : '') + '</div>'; }).join('') + '</div>';
-    var k2 = res[meg], megMed = alle.some(function (p) { return p.id === meg; });
-    var mittRes = !megMed ? '' : '<div class="rr-dom ' + (k2 > 0 ? 'enige' : 'feig') + (inn ? ' inn' : '') + '"><span>' + (k2 > 0 ? T('Riktig', 'Right') : sv[meg] ? T('Feil', 'Wrong') : T('Ikke svart', 'No answer')) + '</span><b>' +
-      (k2 > 0 ? T('Du deler ut 1', 'You hand out 1') : T('Du drikker ', 'You drink ') + Math.abs(k2 || 1)) + '</b>' + (k2 < -1 && s.kat && s.kat.konge && s.kat.konge !== meg ? '<small>' + (s.kat.droy ? T('Drøy kategori', 'Spicy category') + ' · ' : '') + T('én for kongen ', 'one for the king ') + esc(navn(s.kat.konge)) + '</small>' : s.kat && s.kat.droy && k2 < 0 ? '<small>' + T('Drøy kategori: dobbelt', 'Spicy category: double') + '</small>' : '') + '</div>';
+    var k2 = res[meg], megMed = alle.some(function (p) { return p.id === meg; }), tallSpm = s.spmType === 'tall';
+    var mittRes = !megMed ? '' : '<div class="rr-dom ' + (k2 > 0 ? 'enige' : 'feig') + (inn ? ' inn' : '') + '"><span>' + (k2 > 0 ? (tallSpm ? T('Nærmest', 'Closest') : T('Riktig', 'Right')) : k2 === 0 ? T('I midten', 'In the middle') : sv[meg] != null ? (tallSpm ? T('Lengst unna', 'Furthest off') : T('Feil', 'Wrong')) : T('Ikke svart', 'No answer')) + '</span><b>' +
+      (k2 > 0 ? T('Du deler ut 1', 'You hand out 1') + (k2 > 1 ? ' · ' + T('dobbelt poeng', 'double points') : '') : k2 === 0 ? T('Du slipper', 'You’re safe') : T('Du drikker ', 'You drink ') + Math.abs(k2 || 1)) + '</b>' + (k2 < -1 && s.kat && s.kat.konge && s.kat.konge !== meg ? '<small>' + (s.kat.droy ? T('Drøy kategori', 'Spicy category') + ' · ' : '') + T('én for kongen ', 'one for the king ') + esc(navn(s.kat.konge)) + '</small>' : s.kat && s.kat.droy && k2 < 0 ? '<small>' + T('Drøy kategori: dobbelt', 'Spicy category: double') + '</small>' : '') + '</div>';
     var satsLinjer = Object.keys(sats).filter(function (fra) { return satsRes[fra]; }).map(function (fra) {
       var treff = satsRes[fra] === 'treff';
       return '<li class="' + (treff ? 'rett' : 'feil') + '">' + nrHode(fra) + '<span class="nr-navn">' + esc(navn(fra)) + T(' satset på ', ' bet on ') + esc(qzNavnKort(sats[fra])) + '</span><b>' + (treff ? T('Treff – ', 'Hit – ') + esc(qzNavnKort(sats[fra])) + T(' drikker 2', ' drinks 2') : T('Bom – drikker 2 selv', 'Miss – drinks 2')) + '</b></li>'; });
@@ -5373,7 +5430,8 @@ export function startRom(LEKNAVN, LANG) {
   root.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-g="nr-tast"],[data-g="nr-las"]'); if (!b || !tilstand || !tilstand.spill) return;
     e.stopPropagation();
-    if (b.dataset.g === 'nr-las') { if (nrTall.v) gjorAlltid({ handling: 'nr-svar', v: nrTall.v }); return; }
+    // Kategorikongen bruker det samme tastaturet til «nærmest tallet»
+    if (b.dataset.g === 'nr-las') { if (nrTall.v) gjorAlltid(tilstand.spill.type === 'quiz' ? { handling: 'qz-svar', v: Number(nrTall.v) } : { handling: 'nr-svar', v: nrTall.v }); return; }
     var k = b.dataset.k;
     if (k === '⌫') nrTall.v = nrTall.v.slice(0, -1);
     else if (nrTall.v.length < 12) nrTall.v = (nrTall.v === '0' ? '' : nrTall.v) + k;
@@ -7373,7 +7431,10 @@ export function startRom(LEKNAVN, LANG) {
     });
     var nrS = document.getElementById('nrSkjema');
     if (nrS) nrS.addEventListener('submit', function (e) {
-      e.preventDefault(); var i = document.getElementById('nrInput'); gjorAlltid({ handling: 'nr-svar', v: i.value.trim() }); i.blur();
+      e.preventDefault(); var i = document.getElementById('nrInput'), v = i.value.trim();
+      // Kategorikongen bruker det samme skrivefeltet til «skriv svaret»
+      if (tilstand.spill && tilstand.spill.type === 'quiz') { if (!v) return i.focus(); gjorAlltid({ handling: 'qz-svar', v: v }); } else gjorAlltid({ handling: 'nr-svar', v: v });
+      i.blur();
     });
     var sosNy = document.getElementById('sosInput');
     if (sosNy && sosVerdi !== null) { sosNy.value = sosVerdi; if (sosFokus) sosNy.focus({ preventScroll: true }); }
@@ -7677,7 +7738,8 @@ export function startRom(LEKNAVN, LANG) {
   function farligTekst(g, b) {
     if (g === 'fjern') return T('Fjern?', 'Remove?');
     if (g === 'forlat') return tilstand && tilstand.venter === true ? '' : T('Trykk igjen for å gå ut', 'Tap again to leave');
-    if (g === 'avslutt') return T('Trykk igjen – avslutt leken', 'Tap again – end the game');
+    // Før første spørsmål er ingenting spilt: tilbake til lekene uten å trykke to ganger
+    if (g === 'avslutt') return tilstand && tilstand.spill && tilstand.spill.fase === 'klar' ? '' : T('Trykk igjen – avslutt leken', 'Tap again – end the game');
     if (g === 'nytt-brett') return T('Nytt brett? Trykk igjen', 'New board? Tap again');
     if (g === 'nullstill') return T('Trykk igjen – nullstill tavla', 'Tap again – reset the scores');
     if (g === 'avslutt-kvelden') return T('Trykk igjen – avslutt kvelden', 'Tap again – end the night');
@@ -7879,6 +7941,14 @@ export function startRom(LEKNAVN, LANG) {
     if (g === 'qz-sats') return gjor({ handling: 'qz-sats', paa: b.dataset.paa });
     if (g === 'qz-trekk') { spillLyd('kortsnu'); return gjor({ handling: 'qz-trekk', kat: b.dataset.kat || '' }); }
     if (g === 'qz-lengde') return gjor({ handling: 'qz-lengde', antall: Number(b.dataset.n) });
+    if (g === 'qz-kat') return gjor({ handling: 'qz-kat', kat: b.dataset.kat });
+    if (g === 'qz-alle' || g === 'qz-blandet') return gjor({ handling: g, paa: !!b.dataset.paa });
+    if (g === 'qz-flytt') {
+      var fi = Number(b.dataset.i), ti = fi + Number(b.dataset.d), rv = qzRekke.v;
+      if (ti < 0 || ti >= rv.length) return;
+      var tmp = rv[fi]; rv[fi] = rv[ti]; rv[ti] = tmp; vibrer(6); return tegn();
+    }
+    if (g === 'qz-rekke') return gjorAlltid({ handling: 'qz-svar', v: qzRekke.v.slice() });
     if (g === 'qz-start' || g === 'qz-vis' || g === 'qz-neste') return gjor({ handling: g });
     if (g === 'nr-svar') return gjorAlltid({ handling: 'nr-svar', v: b.dataset.v });
     if (g === 'nr-flipp') return gjor({ handling: 'nr-flipp', hvem: b.dataset.id });

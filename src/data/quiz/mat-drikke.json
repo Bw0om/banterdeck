@@ -32,6 +32,17 @@
     { "q": "Hvilket år kom Kvikk Lunsj i butikkene?", "alt": ["1922", "1937", "1951", "1965"], "svar": 1, "niva": 3, "info": "Freia lanserte sjokoladen i 1937, to år etter at Kit Kat kom i England." },
     { "q": "Hvilken drue lages Barolo av?", "alt": ["Sangiovese", "Barbera", "Montepulciano", "Nebbiolo"], "svar": 3, "niva": 3, "info": "Barolo kommer fra Piemonte og kalles ofte «vinenes konge, kongenes vin»." },
     { "q": "Hva er «the angel's share» i whiskyproduksjon?", "alt": ["Den første, beste tappingen", "Spriten som fordamper fra fatet", "Andelen som går til skatt", "Restene i bunnen av fatet"], "svar": 1, "niva": 3, "info": "Rundt to prosent av innholdet fordamper hvert år – på et 20 år gammelt fat er mye borte." },
-    { "q": "Hva betyr «sous vide»?", "alt": ["Under vakuum", "Over damp", "Lav varme", "I vannbad"], "svar": 0, "niva": 3, "info": "Maten pakkes i vakuumpose og kokes lenge i vann med nøyaktig temperatur." }
+    { "q": "Hva betyr «sous vide»?", "alt": ["Under vakuum", "Over damp", "Lav varme", "I vannbad"], "svar": 0, "niva": 3, "info": "Maten pakkes i vakuumpose og kokes lenge i vann med nøyaktig temperatur." },
+    { "type": "sant", "q": "Botanisk sett er jordbær bær.", "svar": false, "niva": 2, "info": "Usant. Jordbæret er en skinnfrukt – de små «frøene» utenpå er de egentlige fruktene." },
+    { "type": "sant", "q": "Den grønne wasabien på billig sushi er som regel ekte wasabi.", "svar": false, "niva": 2, "info": "Usant. Den er oftest pepperrot, sennep og grønn farge – ekte wasabirot er dyr og sjelden." },
+    { "type": "tall", "q": "Hvilket år ble Coca-Cola laget?", "svar": 1886, "enhet": "", "min": 1840, "max": 1920, "steg": 1, "niva": 2, "info": "Apotekeren John Pemberton laget den i Atlanta i 1886 og solgte den som medisin." },
+    { "type": "tall", "q": "Hvor mange kilokalorier gir ett gram fett?", "svar": 9, "enhet": "kcal", "min": 0, "max": 20, "steg": 1, "niva": 2, "info": "Fett gir 9 kcal per gram – mer enn dobbelt så mye som karbohydrater og protein (4 kcal)." },
+    { "type": "rekke", "q": "Hvilken chili er sterkest? Sterkest øverst.", "alt": ["Carolina Reaper", "Habanero", "Jalapeño", "Paprika"], "niva": 2, "info": "Carolina Reaper ca. 1,6 mill. Scoville, habanero 100 000–350 000, jalapeño 2 500–8 000, paprika 0." },
+    { "type": "rekke", "q": "Hva har høyest alkoholprosent? Høyest øverst.", "alt": ["Vodka", "Portvin", "Rødvin", "Pils"], "niva": 1, "info": "Vodka ca. 40 %, portvin ca. 20 %, rødvin ca. 13 % og pils ca. 4,5 %." },
+    { "type": "utenfor", "q": "Hva hører ikke hjemme?", "alt": ["Risotto", "Penne", "Fusilli", "Farfalle"], "svar": 0, "niva": 1, "info": "Risotto er en risrett. Penne, fusilli og farfalle er pastatyper." },
+    { "type": "utenfor", "q": "Hvilken drink hører ikke hjemme?", "alt": ["Mojito", "Daiquiri", "Margarita", "Piña colada"], "svar": 2, "niva": 2, "info": "Margarita lages med tequila. Mojito, daiquiri og piña colada har alle rom som base." },
+    { "type": "utenfor", "q": "Hvilken ost hører ikke hjemme?", "alt": ["Pecorino", "Roquefort", "Taleggio", "Gorgonzola"], "svar": 1, "niva": 2, "info": "Roquefort er fransk blåmuggost. De tre andre er italienske." },
+    { "type": "fritt", "q": "Hvilken grønnsak gir suppen borsjtsj den røde fargen?", "svar": "Rødbete", "godtas": ["Rødbeter", "Beter", "Rødbet"], "niva": 2, "info": "Borsjtsj er rødbetesuppe fra Øst-Europa, ofte servert med en klatt rømme." },
+    { "type": "fritt", "q": "Hva heter den japanske «risvinen»?", "svar": "Sake", "godtas": ["Saké", "Nihonshu"], "niva": 1, "info": "Sake brygges av ris, vann, gjær og koji-sopp – og er egentlig nærmere øl enn vin." }
   ]
 }
