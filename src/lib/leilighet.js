@@ -55,7 +55,7 @@ export function lagre(rad, inn, titler) {
   if (inn.rev != null && tall(inn.rev) !== (rad.eid.rev || 0)) return { feil: 'utdatert' };
   const eid = JSON.parse(JSON.stringify(rad.eid));
   let pris = 0;
-  const kjop = (p) => { if (!p) return 'ugyldig'; if (p[1] === 2) return 'laast'; pris += p[0]; return ''; };
+  const kjop = (p) => { if (!p) return 'ugyldig'; if (p[1] >= 2) return 'laast'; pris += p[0]; return ''; };
 
   // Rommet: størrelsen, og møblene som står ute. Det som ikke står ute, ligger i Sekken – den regner serveren ut selv.
   const nx = tall(inn.rom.nx), ny = tall(inn.rom.ny);
@@ -92,7 +92,7 @@ export function lagre(rad, inn, titler) {
   }
   for (const slot of SLOTTER) {
     const id = slot + ':' + paa(inn.fig, slot), p = VARER.plagg[id];
-    if (!p || ((p[0] > 0 || p[1] === 2) && !eid.plagg.includes(id))) return { feil: 'ugyldig' };
+    if (!p || ((p[0] > 0 || p[1] >= 2) && !eid.plagg.includes(id))) return { feil: 'ugyldig' };
   }
 
   // Dansetrinn og kjæledyr

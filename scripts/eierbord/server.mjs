@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { exec } from 'node:child_process';
 import * as kort from './kort.mjs';
+import * as katalog from './katalog.mjs';
 
 const her = dirname(fileURLToPath(import.meta.url));
 const lokal = process.argv.includes('--lokal');
@@ -36,18 +37,21 @@ const server = http.createServer(async (req, res) => {
     return res.end(readFileSync(join(her, 'index.html')));
   }
   if (req.headers['x-eierbord'] !== '1') { res.writeHead(403); return res.end(); }
-  // Kortene: leses og skrives rett i kodemappa på denne maskinen
-  const k = url.pathname.match(/^\/api\/kort\/(leker|lek|lagre|slett)$/);
+  // Kortene og katalogen: leses og skrives rett i kodemappa på denne maskinen
+  const k = url.pathname.match(/^\/api\/(kort|katalog)\/(leker|lek|lagre|slett|liste|okonomi)$/);
   if (k) {
     let kropp = '';
     for await (const bit of req) kropp += bit;
     let svar;
     try {
       const b = req.method === 'POST' ? JSON.parse(kropp || '{}') : {};
-      if (k[1] === 'leker') svar = kort.leker();
-      else if (k[1] === 'lek') svar = kort.lek(url.searchParams.get('id') || '');
+      const [, del, hva] = k;
+      if (del === 'katalog') svar = hva === 'liste' ? katalog.liste(url.searchParams.get('hva') || '') : hva === 'okonomi' ? katalog.okonomi() : hva === 'lagre' && req.method === 'POST' ? katalog.lagre(b) : { feil: 'Ukjent.' };
+      else if (hva === 'leker') svar = kort.leker();
+      else if (hva === 'lek') svar = kort.lek(url.searchParams.get('id') || '');
       else if (req.method !== 'POST') svar = { feil: 'Bruk POST.' };
-      else svar = k[1] === 'lagre' ? kort.lagre(b) : kort.slett(b);
+      else if (hva === 'lagre' || hva === 'slett') svar = hva === 'lagre' ? kort.lagre(b) : kort.slett(b);
+      else svar = { feil: 'Ukjent.' };
     } catch (e) {
       svar = { feil: 'Noe gikk galt: ' + e.message };
     }

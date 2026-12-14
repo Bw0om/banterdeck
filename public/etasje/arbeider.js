@@ -935,6 +935,8 @@ const TYPEAV = {}; Object.entries(TYPEKART).forEach(([t, ids]) => ids.split(' ')
 const typeAv = (k) => k.vegg ? 'vegg' : k.flis ? 'gulv' : TYPEAV[k.id] || 'pynt';
 // Priser etter hvor ettertraktet tingen ventes å bli (en vanlig kveld gir rundt 130 vorskroner)
 Object.entries({ kiosk: 1500, trone: 2000, basseng: 1800, boblebad: 1400, dj: 800, jukeboks: 700, arkade: 800, flygel: 1600, kiste: 2500, gullbar: 1500, gris: 1200, akvarium: 700, koi: 1100, bjorn: 900, slot: 1200, flamingo: 300, peis: 450, seng: 300, gaming: 450, biljard: 900, rustning: 1000, perser: 600, katt: 700, totem: 600, papegoye: 800, tv: 250, bar: 450, popcorn: 350, chester: 550, sofa: 150, bord: 50, tiki: 500, palme: 200, champ: 350, safe: 500, foss: 900, speil: 250, neonv: 400, elg: 450, basket: 180, sakura: 400 }).forEach(([id, p]) => { const k = kat[id] || vkat[id]; if (k && k.sj < 2) k.pris = p; });
+// Skjult fra butikken (eierbordet): tingen kan ikke kjøpes lenger, men den som har den, beholder den. sj 3 = skjult. Står etter prisene, så prisen gjelder også mens tingen er skjult.
+[].forEach((id) => { const k = kat[id] || vkat[id]; if (k && k.sj < 2) k.sj = 3; });
 
 
 // --- Grunnleggerpakken: gull i Mittvors-stil, bare for dem som var med fra starten ---
@@ -1432,7 +1434,9 @@ function visProve() {
   const sum = l.reduce((n, [, k]) => n + k.pris, 0);
   el.hidden = false; el.innerHTML = `<span>På prøve: ${l.length} ${l.length === 1 ? 'ting' : 'ting'} for ${sum} vorskroner. Ingenting er kjøpt ennå.</span><button data-p="alt">Kjøp alt</button><button data-p="bort">Fjern prøvene</button>`;
 }
-const utvPris = (c) => 200 + 100 * (c.utv || 0);
+// Pris for å gjøre rommet én rute større: første utvidelse, og hvor mye dyrere hver neste blir (eierbordet endrer dette)
+const UTVID = [200, 100];
+const utvPris = (c) => UTVID[0] + UTVID[1] * (c.utv || 0);
 function maal() { const c = ROM[naa]; ox = 40 + c.ny * 32; oy = H + 34; svg.setAttribute('viewBox', `0 0 ${(c.nx + c.ny) * 32 + 80} ${oy + (c.nx + c.ny) * 16 + 30}`); }
 function utvid(akse) {
   const c = ROM[naa], p = utvPris(c);
@@ -1713,7 +1717,7 @@ function visButikk() {
   document.getElementById('faner').innerHTML = TEMA.map(([id, n]) => `<button class="modus${fane === id && !sokT ? ' pa' : ''}" data-fane="${id}">${n}${id === 'sekk' ? ' (' + Object.values(sekk).reduce((a, b) => a + b, 0) + ')' : ''}</button>`).join('');
   const visEl = document.getElementById('vis'), vk = valgtVare && (kat[valgtVare] || vkat[valgtVare]);
   if (vk) { const fakta = [vk.vegg ? `Henger på veggen, ${vk.w} ${vk.w === 1 ? 'rute' : 'ruter'} bred` : `${vk.w} × ${vk.d} ruter`, (TEMA.find(([id]) => id === typeAv(vk)) || [0, 'Pynt'])[1], 'stil: ' + (STIL.find(([id]) => id && id === vk.tema) || [0, 'blandet'])[1].toLowerCase()]; if (vk.stup) fakta.push('kan stupes fra'); if (vk.yoga) fakta.push('yoga når du står på den'); if (vk.bruk) fakta.push(vk.bruk.startsWith('drikk:') ? `gir deg ${TINGNAVN[vk.bruk.slice(6)]} i hånda` : 'kan brukes'); if (vk.sete) fakta.push(vk.ligg ? 'kan ligges på' : vk.bad ? 'kan bades i' : 'kan sittes på'); if (vk.flat || vk.flis) fakta.push('ligger på gulvet'); if (vk.tele) fakta.push('kan reises med'); if (vk.sj === 1) fakta.push('sjelden'); if (vk.sj === 2) fakta.push(`fra ${slipp(vk)}`, `opplag på ${opplagAv(vk)}`, 'kommer aldri tilbake');
-    visEl.hidden = false; visEl.innerHTML = `${mini(vk)}<div><h3>${vk.navn}</h3><p>${fakta.concat(vk.kunvann ? ['må ligge i vann'] : vk.vedvann ? ['må stå inntil vann'] : []).join(' · ')}<br>Du har ${harAnt(vk.id)}, og ${sekk[vk.id] || 0} av dem ligger i Sekken.</p>${vk.sj === 2 ? '' : `<button data-h="kjop">Kjøp til Sekken for ${vk.pris} vorskroner</button> <small>Omtrent ${Math.max(1, Math.round(vk.pris / 130))} ${vk.pris < 195 ? 'kveld' : 'kvelder'} med spilling.</small>`}</div>`; } else visEl.hidden = true;
+    visEl.hidden = false; visEl.innerHTML = `${mini(vk)}<div><h3>${vk.navn}</h3><p>${fakta.concat(vk.kunvann ? ['må ligge i vann'] : vk.vedvann ? ['må stå inntil vann'] : []).join(' · ')}<br>Du har ${harAnt(vk.id)}, og ${sekk[vk.id] || 0} av dem ligger i Sekken.</p>${vk.sj >= 2 ? '' : `<button data-h="kjop">Kjøp til Sekken for ${vk.pris} vorskroner</button> <small>Omtrent ${Math.max(1, Math.round(vk.pris / 130))} ${vk.pris < 195 ? 'kveld' : 'kvelder'} med spilling.</small>`}</div>`; } else visEl.hidden = true;
   if (fane === 'rom') {
     const c = ROM[naa], g0 = c.gulvF || c.gulv[0], sw = (liste, naaF, hva) => liste.map((f) => `<button class="farge${naaF === f ? ' pa' : ''}" style="background:${f}" data-rf="${hva}" data-x="${f}" aria-label="${hva} ${f}"></button>`).join('') + `<label class="egen"><input type="color" data-rc="${hva}" value="${naaF}">Egen farge</label>`;
     const ch = (liste, naaM, hva) => liste.map(([id, n]) => `<button class="chip${naaM === id ? ' pa' : ''}" data-rm="${hva}" data-x="${id}">${n}</button>`).join('');
@@ -1765,7 +1769,7 @@ document.getElementById('valgt').addEventListener('click', (e) => {
   if (h.dataset.h === 'ferdig') valgtTing = -1;
   beregn(); visValgt();
 });
-function kjopSekk() { const k = kat[valgtVare] || vkat[valgtVare]; if (!k || k.sj === 2) return; if (saldo < k.pris) return status('Du har ikke nok vorskroner.'); saldo -= k.pris; lyd('kjop'); sekk[k.id] = (sekk[k.id] || 0) + 1; visSaldo(); visButikk(); visProfil(); status(`${k.navn} er kjøpt og ligger i Sekken. Du kan sette den ut når du vil.`); }
+function kjopSekk() { const k = kat[valgtVare] || vkat[valgtVare]; if (!k || k.sj >= 2) return; if (saldo < k.pris) return status('Du har ikke nok vorskroner.'); saldo -= k.pris; lyd('kjop'); sekk[k.id] = (sekk[k.id] || 0) + 1; visSaldo(); visButikk(); visProfil(); status(`${k.navn} er kjøpt og ligger i Sekken. Du kan sette den ut når du vil.`); }
 document.getElementById('prove').addEventListener('click', (e) => {
   const k = e.target.closest('button'), c = ROM[naa]; if (!k) return; const l = proveListe(c);
   if (k.dataset.p === 'alt') { const sum = l.reduce((n, [, v]) => n + v.pris, 0); if (saldo < sum) return status(`Du mangler ${sum - saldo} vorskroner for å kjøpe alt. Kjøp tingene én og én, eller fjern noe.`); saldo -= sum; lyd('kjop'); l.forEach(([m]) => { delete m.prove; m.min = 1; }); visSaldo(); status(`Kjøpt: ${l.length} ting for ${sum} vorskroner. De er dine for alltid.`); }

@@ -34,6 +34,18 @@ main{flex:999 1 560px;min-width:0;padding:28px 32px;display:flex;flex-direction:
 .kolonner{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:14px;min-width:920px}
 textarea,input[type=text]{width:100%;border:2.5px solid var(--blekk);border-radius:10px;padding:10px 12px;font:700 15px Archivo,sans-serif;background:var(--krem);color:var(--blekk)}
 @media (max-width:700px){nav{max-width:none;border-right:0;border-bottom:3px solid var(--blekk)}main{padding:20px 16px}}
+.katrute{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;flex:1 1 420px;min-width:0;align-content:start}
+.vare{border:2.5px solid var(--blekk);border-radius:12px;background:#fff;padding:8px;display:flex;flex-direction:column;gap:4px;font-size:13px;text-align:left}
+.vare[aria-pressed=true]{box-shadow:4px 4px 0 var(--blekk);background:var(--gul)}
+.vare.borte{opacity:.55}
+.vbilde{height:92px;display:flex;align-items:center;justify-content:center;background:var(--krem);border-radius:8px}.vbilde svg{max-height:84px;max-width:100%}
+.merke{font-size:10px;font-weight:900;border:2px solid var(--blekk);border-radius:999px;padding:1px 6px;white-space:nowrap}
+.stort{height:170px;display:flex;align-items:center;justify-content:center;background:var(--krem);border-radius:10px;border:2px solid var(--blekk)}.stort svg{max-height:150px;max-width:90%}
+.oko{border:2.5px dashed var(--oransje);border-radius:12px;padding:10px;background:#FFF3EC;display:grid;gap:8px}
+select.felt,input.felt{width:100%;border:2.5px solid var(--blekk);border-radius:10px;padding:8px 10px;font:700 14px Archivo,sans-serif;background:var(--krem);color:var(--blekk)}
+.lbl{font-weight:800;font-size:12px;display:grid;gap:5px}
+.farge{width:40px;height:40px;border-radius:10px;border:2.5px solid var(--blekk);position:relative;padding:0}
+.farge b{position:absolute;top:-8px;right:-8px;background:#fff;border:2px solid var(--blekk);border-radius:50%;width:20px;height:20px;font-size:11px;line-height:15px}
 img.skjerm{max-width:100%;max-height:520px;border:2px solid var(--blekk);border-radius:12px;display:block}
 </style>
 </head>
@@ -44,7 +56,13 @@ img.skjerm{max-width:100%;max-height:520px;border:2px solid var(--blekk);border-
     <button class="nav" data-side="innboks">Innboks <span id="nye" class="chip" style="background:var(--blekk);color:var(--krem)">…</span></button>
     <button class="nav" data-side="onsker">Ønskeliste</button>
     <button class="nav" data-side="kort">Kortene</button>
-    <div class="smaa" style="margin-top:auto;padding:0 6px">Bare på din PC. Innboksen og ønskelista er de samme som i Admin på telefonen. Kortene lagres i kodemappa og kommer ut når du sier ja til å legge ut.</div>
+    <div style="margin:12px 6px 2px;font-size:11px;font-weight:900;opacity:.55;text-transform:uppercase;letter-spacing:.05em">Katalogen</div>
+    <button class="nav" data-side="kat-mobler">Møbler</button>
+    <button class="nav" data-side="kat-vegg">På veggen</button>
+    <button class="nav" data-side="kat-plagg">Klær</button>
+    <button class="nav" data-side="kat-dyr">Kjæledyr</button>
+    <button class="nav" data-side="kat-rom">Rommet</button>
+    <div class="smaa" style="margin-top:auto;padding:0 6px">Bare på din PC. Innboksen og ønskelista er de samme som i Admin på telefonen. Kortene og katalogen lagres i kodemappa og kommer ut når du sier ja til å legge ut.</div>
   </nav>
   <main id="hoved" aria-live="polite"></main>
 </div>
@@ -394,19 +412,161 @@ async function leggInn(nr) {
   tegn();
 }
 
+// ---------- katalogen ----------
+// Møbler, ting på veggen, klær, kjæledyr og rommet, slik appen har dem (bildene tegnes av appens egen kjerne).
+// Lagring skriver i kodemappa og bygger appens kjerne og serverprisene på nytt. Ingenting gis til noen.
+const KT = { hva: '', data: null, sok: '', filter: '', valgt: null, ok: '', okonomi: [], bestill: false, rom: null };
+const KT_TITTEL = { mobler: 'Møbler', vegg: 'På veggen', plagg: 'Klær', dyr: 'Kjæledyr', rom: 'Rommet' };
+const SJNAVN = ['Vanlig', 'Sjelden', 'Kan ikke kjøpes'];
+const tKey = (t) => (t.slot ? t.slot + ':' : '') + t.id;
+async function hentKatalog(hva) {
+  if (KT.hva !== hva) { KT.hva = hva; KT.data = null; KT.sok = ''; KT.filter = hva === 'plagg' ? 'haar' : ''; KT.valgt = null; KT.ok = ''; KT.bestill = false; }
+  tegn();
+  const [d, o] = await Promise.all([api('katalog/liste?hva=' + hva), api('katalog/okonomi')]);
+  if (KT.hva !== hva) return;
+  if (d.feil) { tilstand.feil = d.melding; KT.data = null; } else { tilstand.feil = ''; KT.data = d; KT.rom = hva === 'rom' ? JSON.parse(JSON.stringify(d)) : null; }
+  KT.okonomi = o.endringer || [];
+  tegn();
+}
+function katSynlige() {
+  const s = KT.sok.trim().toLowerCase(), f = KT.filter;
+  return (KT.data.ting || []).filter((t) => {
+    if (s && !t.navn.toLowerCase().includes(s) && !t.id.includes(s)) return false;
+    if (KT.hva === 'plagg') return !f || t.slot === f;
+    if (!f) return true;
+    if (f === '_ny') return t.ny; if (f === '_sj') return t.sj === 1; if (f === '_laast') return t.sj === 2; if (f === '_skjult') return t.skjult;
+    return t.hylle === f;
+  });
+}
+function katMerker(t) {
+  return (KT.hva === 'dyr' ? (t.unik ? '<span class="merke" style="background:var(--rosa)">Unikt</span>' : '') :
+    (t.sj === 1 ? '<span class="merke" style="background:var(--blaa)">Sjelden</span>' : t.sj === 2 ? '<span class="merke" style="background:var(--rosa)">Kan ikke kjøpes</span>' : '')) +
+    (t.ny ? '<span class="merke" style="background:var(--mint)">Ny</span>' : '') + (t.skjult ? '<span class="merke">Skjult</span>' : '');
+}
+function tegnKatListe() {
+  const l = katSynlige();
+  return l.map((t) => `<button class="vare${t.skjult ? ' borte' : ''}" data-katv="${esc(tKey(t))}" aria-pressed="${KT.valgt === tKey(t)}">
+    <span class="vbilde">${t.svg}</span><b>${esc(t.navn)}</b>
+    <span style="display:flex;gap:4px;flex-wrap:wrap;align-items:center"><span style="font-weight:900;font-size:12px">${t.sj === 2 || t.unik ? '—' : t.pris ? t.pris + ' kr' : 'Gratis'}</span>${katMerker(t)}</span></button>`).join('')
+    || '<div class="k smaa" style="padding:24px;box-shadow:none;border-style:dashed;text-align:center;grid-column:1/-1">Ingenting her.</div>';
+}
+function velg(navn, liste, verdi, av) {
+  return `<label class="lbl">${navn}<select class="felt" name="${av}">${liste.map(([v, n]) => `<option value="${esc(v)}"${v === verdi ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+}
+function tegnKatDetalj() {
+  const t = (KT.data.ting || []).find((x) => tKey(x) === KT.valgt);
+  if (!t) return `<aside class="k" style="flex:0 1 330px;background:#fff;padding:18px"><p class="smaa" style="margin:0">Velg en ting for å se og rette den.</p></aside>`;
+  const mob = KT.hva === 'mobler' || KT.hva === 'vegg', laast = !!t.laast;
+  const hyller = (KT.data.hyller || []).concat([['pynt', 'Pynt og statuer']]).filter((h, i, a) => a.findIndex((x) => x[0] === h[0]) === i);
+  const stiler = (KT.data.stiler || []).some((s) => s[0] === t.stil) ? KT.data.stiler : (KT.data.stiler || []).concat([[t.stil, t.stil]]);
+  return `<form id="katSkjema" class="k" style="flex:0 1 340px;min-width:280px;background:#fff;padding:16px;display:flex;flex-direction:column;gap:11px;position:sticky;top:20px">
+    <div class="stort">${t.svg}</div>
+    <label class="lbl">Navn i ${KT.hva === 'plagg' ? 'garderoben' : 'butikken'}<input class="felt" name="navn" maxlength="40" value="${esc(t.navn)}"></label>
+    ${mob ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${t.hylleLaast ? `<label class="lbl">Hylle i butikken<input class="felt" disabled value="${esc(t.hylle === 'vegg' ? 'På veggen' : 'Gulv')}"></label>` : velg('Hylle i butikken', hyller, t.hylle, 'hylle')}${velg('Stil', stiler, t.stil, 'stil')}</div>
+      <label style="display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:13px">Vis under «Nyheter»<input type="checkbox" name="ny"${t.ny ? ' checked' : ''} style="width:22px;height:22px;accent-color:var(--blekk)"></label>
+      <label style="display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:13px">Skjul fra butikken<input type="checkbox" name="skjult"${t.skjult ? ' checked' : ''}${laast && !t.skjult ? ' disabled' : ''} style="width:22px;height:22px;accent-color:var(--blekk)"></label>` : ''}
+    <div class="oko"><b style="font-size:12px">${KT.hva === 'dyr' ? 'Pris' : 'Pris og sjeldenhet'} · endrer økonomien</b>
+      <div style="display:grid;grid-template-columns:${KT.hva === 'dyr' ? '1fr' : '1fr 1fr'};gap:8px"><label class="lbl">Pris (vorskroner)<input class="felt" name="pris" inputmode="numeric" value="${t.pris}"${laast ? ' disabled' : ''}></label>
+      ${KT.hva === 'dyr' ? '' : velg('Sjeldenhet', (laast ? SJNAVN : SJNAVN.slice(0, 2)).map((n, i) => [String(i), n]), String(t.sj), 'sj').replace('<select', laast ? '<select disabled' : '<select')}</div>
+      <span class="smaa" style="opacity:.85">${laast ? esc(t.laast) : 'Vises som før → etter og går ut først når du sier ja. Den som allerede eier tingen, beholder den.'}</span></div>
+    ${tilstand.melding ? `<p class="feil" style="margin:0">${esc(tilstand.melding)}</p>` : ''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="knapp" style="background:var(--mint)"${tilstand.sender ? ' disabled' : ''}>${tilstand.sender ? 'Bygger appen …' : 'Lagre'}</button><button type="button" class="knapp" style="box-shadow:none;background:var(--krem)" data-kat="variant">Be om en variant</button></div>
+    <span class="smaa">Selve tegningen endres ikke her. Vil du ha en annen farge eller form, havner det på ønskelista til meg.</span></form>`;
+}
+function tegnBestill() {
+  if (!KT.bestill) return '';
+  return `<form id="bestillSkjema" class="k" style="background:#fff;padding:16px;display:grid;gap:10px;max-width:560px">
+    <div class="d" style="font-size:18px">Bestill ny ting</div>
+    ${velg('Hva slags', [['møbel', 'Møbel'], ['ting på veggen', 'Ting på veggen'], ['plagg', 'Plagg'], ['kjæledyr', 'Kjæledyr']], { mobler: 'møbel', vegg: 'ting på veggen', plagg: 'plagg', dyr: 'kjæledyr' }[KT.hva], 'type')}
+    <label class="lbl">Beskriv den<textarea name="tekst" rows="2" maxlength="220" required></textarea></label>
+    <label class="lbl">Lik denne (valgfritt)<input class="felt" name="lik" maxlength="40" value="${esc(((KT.data.ting || []).find((x) => tKey(x) === KT.valgt) || {}).navn || '')}"></label>
+    <div style="display:flex;gap:10px"><button class="knapp" style="background:var(--gul)">Legg på ønskelista</button><button type="button" class="knapp" style="box-shadow:none;background:var(--krem)" data-kat="lukk">Avbryt</button></div>
+    <span class="smaa">Jeg tegner tingen og viser den for deg før den legges i butikken.</span></form>`;
+}
+function tegnRom() {
+  const r = KT.rom, d = KT.data, navn = Object.fromEntries(d.mobler);
+  const farger = (hva) => r[hva].map((f, i) => `<button type="button" class="farge" style="background:${f}" data-fjernf="${hva}" data-i="${i}" aria-label="Ta bort ${f}" title="Trykk for å ta bort"><b>×</b></button>`).join('') +
+    `<label class="farge" style="display:flex;align-items:center;justify-content:center;background:#fff;border-style:dashed;cursor:pointer;font-weight:900" title="Legg til en farge">+<input type="color" data-nyf="${hva}" style="position:absolute;opacity:0;width:0;height:0"></label>`;
+  const endretF = JSON.stringify([r.vegg_f, r.gulv_f]) !== JSON.stringify([d.vegg_f, d.gulv_f]);
+  return `<div class="k" style="background:#fff;padding:16px;display:grid;gap:10px"><b>Veggfarger alle kan velge (${r.vegg_f.length})</b><div style="display:flex;gap:8px;flex-wrap:wrap">${farger('vegg_f')}</div>
+      <b>Gulvfarger (${r.gulv_f.length})</b><div style="display:flex;gap:8px;flex-wrap:wrap">${farger('gulv_f')}</div>
+      <span class="smaa">Trykk på en farge for å ta den bort, eller + for å legge til. Rommene som allerede bruker en farge, beholder den.</span>
+      <div><button class="knapp" style="background:var(--mint)" data-kat="lagreFarger"${endretF && !tilstand.sender ? '' : ' disabled'}>Lagre fargene</button></div></div>
+    <div class="k" style="background:#fff;padding:16px;display:grid;gap:10px"><b>Størrelse</b>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px"><label class="lbl">Alle starter med<input class="felt" disabled value="${d.start} × ${d.start} ruter"></label><label class="lbl">Største rom<input class="felt" disabled value="${d.maks} × ${d.maks} ruter"></label>
+      <div class="oko"><b style="font-size:12px">Pris for én rute til · økonomi</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><label class="lbl">Første<input class="felt" id="utv0" inputmode="numeric" value="${r.utvid[0]}"></label><label class="lbl">+ for hver neste<input class="felt" id="utv1" inputmode="numeric" value="${r.utvid[1]}"></label></div></div></div>
+      <span class="smaa">Start- og maksstørrelsen står også i appens skjermer, så de endrer jeg i koden hvis du vil ha dem annerledes.</span>
+      <div><button class="knapp" style="background:var(--mint)" data-kat="lagreUtvid"${tilstand.sender ? ' disabled' : ''}>Lagre prisen</button></div></div>
+    <div class="k" style="background:#fff;padding:16px;display:grid;gap:10px"><b>Startpakken for nye kontoer</b>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${Object.entries(r.startpakke).map(([k, n]) => `<button type="button" class="chip" style="min-height:34px" data-fjerns="${k}" title="Trykk for å ta bort">${esc(navn[k] || k)}${n > 1 ? ' × ' + n : ''} ×</button>`).join('')}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select class="felt" id="nyStart" style="width:auto">${d.mobler.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select><button type="button" class="chip" style="min-height:36px" data-kat="leggStart">+ Legg til</button></div>
+      <div class="oko"><span class="smaa" style="opacity:.85">Dette får nye kontoer gratis. Det endrer økonomien, og det kommer ut når serveren legges ut (det ligger ikke i appen).</span></div>
+      <div><button class="knapp" style="background:var(--mint)" data-kat="lagreStart"${JSON.stringify(r.startpakke) !== JSON.stringify(d.startpakke) && !tilstand.sender ? '' : ' disabled'}>Lagre startpakken</button></div></div>`;
+}
+function tegnKatalog() {
+  const tittel = KT_TITTEL[KT.hva];
+  if (!KT.data) return tilstand.feil ? `<h1 class="d" style="margin:0;font-size:40px">${tittel}</h1><p class="feil">${esc(tilstand.feil)}</p>` : '<p class="smaa">Henter katalogen …</p>';
+  const oko = KT.okonomi.length ? `<div class="oko"><b style="font-size:13px">Endringer i økonomien som ikke er lagt ut (mot siste versjon i GitHub)</b>${KT.okonomi.map((e) => `<span style="font-size:13px;font-weight:700">${esc(e.hva)}: ${esc(e.for)} → <b>${esc(e.etter)}</b></span>`).join('')}<span class="smaa">Møbler, klær og rom kommer ut med neste TestFlight-bygg, og serverprisene legges ut samme dag. Startpakken følger serveren.</span></div>` : '';
+  const okMld = KT.ok ? `<p style="margin:0;font-weight:800;background:var(--mint);border:2.5px solid var(--blekk);border-radius:10px;padding:10px 12px">${esc(KT.ok)}</p>` : '';
+  if (KT.hva === 'rom') return `<h1 class="d" style="margin:0;font-size:40px">Rommet</h1>${okMld}${tilstand.melding ? `<p class="feil" style="margin:0">${esc(tilstand.melding)}</p>` : ''}${oko}${tegnRom()}`;
+  const l = KT.data.ting;
+  let filtre = [];
+  if (KT.hva === 'plagg') filtre = KT.data.slotter.map(([s, n]) => [s, n + ' · ' + l.filter((t) => t.slot === s).length]);
+  else if (KT.hva !== 'dyr') {
+    filtre = [['', 'Alle · ' + l.length]];
+    if (KT.hva === 'mobler') for (const [h, n] of (KT.data.hyller || []).concat([['pynt', 'Pynt og statuer'], ['gulv', 'Gulv']])) { const a = l.filter((t) => t.hylle === h).length; if (a && !filtre.some((f) => f[0] === h)) filtre.push([h, n + ' · ' + a]); }
+    for (const [f, n, fn] of [['_ny', 'Nyheter', (t) => t.ny], ['_sj', 'Sjeldne', (t) => t.sj === 1], ['_laast', 'Kan ikke kjøpes', (t) => t.sj === 2], ['_skjult', 'Skjult fra butikken', (t) => t.skjult]]) filtre.push([f, n + ' · ' + l.filter(fn).length]);
+  }
+  return `<div class="topp"><h1 class="d" style="margin:0;font-size:40px">${tittel}</h1><button class="knapp" style="background:var(--oransje)" data-kat="bestill">+ Bestill ny ting</button></div>
+    ${okMld}${oko}${tegnBestill()}
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><input type="text" id="katSok" placeholder="Søk" value="${esc(KT.sok)}" style="flex:1 1 200px;width:auto" aria-label="Søk i katalogen">
+    <div style="display:flex;flex-wrap:wrap;gap:6px" role="group" aria-label="Filter">${filtre.map(([v, n]) => `<button class="chip" style="min-height:34px" data-katf="${v}" aria-pressed="${KT.filter === v}">${esc(n)}</button>`).join('')}</div></div>
+    <div style="display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap"><div class="katrute" id="katliste">${tegnKatListe()}</div>${tegnKatDetalj()}</div>`;
+}
+async function katLagre(kropp, melding) {
+  if (tilstand.sender) return;
+  tilstand.sender = true; tilstand.melding = ''; KT.ok = ''; tegn();
+  const d = await api('katalog/lagre', kropp);
+  tilstand.sender = false;
+  if (d.feil) { tilstand.melding = d.melding; return tegn(); }
+  await hentKatalog(KT.hva);
+  KT.ok = melding; tegn();
+}
+function lagreTing(s) {
+  const t = KT.data.ting.find((x) => tKey(x) === KT.valgt);
+  const v = (n) => (s.elements[n] ? s.elements[n].value : undefined), c = (n) => !!(s.elements[n] && s.elements[n].checked);
+  const b = { hva: KT.hva, id: t.id, slot: t.slot, navn: v('navn').trim(), stil: v('stil'), hylle: v('hylle'), ny: c('ny') ? 1 : 0, skjult: c('skjult') ? 1 : 0, pris: Number(v('pris')), sj: v('sj') === undefined ? t.sj : Number(v('sj')) };
+  const SJ = ['vanlig', 'sjelden', 'kan ikke kjøpes'], oko = [];
+  if (!t.laast && b.pris !== t.pris) oko.push(`Pris: ${t.pris} → ${b.pris} vorskroner`);
+  if (!t.laast && KT.hva !== 'dyr' && b.sj !== t.sj) oko.push(`Sjeldenhet: ${SJ[t.sj]} → ${SJ[b.sj]}`);
+  if ((KT.hva === 'mobler' || KT.hva === 'vegg') && !!b.skjult !== !!t.skjult) oko.push(b.skjult ? 'Skjules fra butikken: kan ikke kjøpes lenger' : 'Tilbake i butikken: kan kjøpes igjen');
+  if (oko.length && !confirm(`Dette endrer økonomien for «${t.navn}»:\n\n${oko.join('\n')}\n\nLagre i kodemappa? Det går ikke ut før du sier ja.`)) return;
+  katLagre(b, 'Lagret i kodemappa. Appen er bygget på nytt med endringen, og serverprisene stemmer med butikken. Kommer ut med neste TestFlight-bygg.');
+}
+async function bestill(s) {
+  const tekst = s.tekst.value.trim();
+  if (tekst.length < 3) return;
+  const lik = s.lik.value.trim();
+  const d = await api('onsker', { handling: 'ny', tekst: ('Ny ' + s.type.value + ': ' + tekst + (lik ? ' (lik ' + lik + ')' : '')).slice(0, 300), hvor: 'Katalog' });
+  if (d.feil) { tilstand.melding = d.melding; return tegn(); }
+  KT.bestill = false; tilstand.onsker = null; KT.ok = 'Lagt på ønskelista. Jeg tegner den og viser deg før den kommer i butikken.'; tegn();
+}
+
 // ---------- felles ----------
 function tegn() {
   document.querySelectorAll('[data-side]').forEach((b) => b.setAttribute('aria-current', b.dataset.side === tilstand.side ? 'page' : 'false'));
   if (tilstand.innboks) $('#nye').textContent = tilstand.innboks.filter((f) => f.status === 'ny').length;
-  $('#hoved').innerHTML = tilstand.side === 'innboks' ? tegnInnboks() : tilstand.side === 'onsker' ? tegnOnsker() : tegnKort();
+  $('#hoved').innerHTML = tilstand.side === 'innboks' ? tegnInnboks() : tilstand.side === 'onsker' ? tegnOnsker() : tilstand.side.startsWith('kat-') ? tegnKatalog() : tegnKort();
   document.querySelectorAll('[data-h]').forEach((b) => { b.disabled = tilstand.sender; });
 }
 document.addEventListener('input', (e) => {
+  if (e.target.id === 'katSok') { KT.sok = e.target.value; $('#katliste').innerHTML = tegnKatListe(); return; }
   if (e.target.id !== 'kortSok') return;
   K.sok = e.target.value;
   $('#kortliste').innerHTML = tegnKortliste();
 });
 document.addEventListener('change', (e) => {
+  if (e.target.dataset.nyf) { const f = e.target.value.toUpperCase(), l = KT.rom[e.target.dataset.nyf]; if (!l.includes(f)) l.push(f); return tegn(); }
   if (!e.target.matches('[data-form]')) return;
   lesSkjema();
   const u = K.utkast;
@@ -419,7 +579,37 @@ document.addEventListener('change', (e) => {
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
-  if (b.dataset.side) { tilstand.side = b.dataset.side; tilstand.melding = ''; tegn(); if (tilstand.side === 'onsker' && !tilstand.onsker) hentOnsker(); if (tilstand.side === 'innboks' && !tilstand.innboks) hentInnboks(); if (tilstand.side === 'kort' && !K.leker) hentLeker(); return; }
+  if (b.dataset.side) { tilstand.side = b.dataset.side; tilstand.melding = ''; tegn(); if (tilstand.side === 'onsker' && !tilstand.onsker) hentOnsker(); if (tilstand.side === 'innboks' && !tilstand.innboks) hentInnboks(); if (tilstand.side === 'kort' && !K.leker) hentLeker(); if (tilstand.side.startsWith('kat-')) hentKatalog(tilstand.side.slice(4)); return; }
+  if (b.dataset.katv) { KT.valgt = b.dataset.katv; tilstand.melding = ''; KT.ok = ''; return tegn(); }
+  if (b.dataset.katf !== undefined) { KT.filter = b.dataset.katf; document.querySelectorAll('[data-katf]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.katf === KT.filter)); $('#katliste').innerHTML = tegnKatListe(); return; }
+  if (b.dataset.fjernf) { KT.rom[b.dataset.fjernf].splice(Number(b.dataset.i), 1); return tegn(); }
+  if (b.dataset.fjerns) { delete KT.rom.startpakke[b.dataset.fjerns]; return tegn(); }
+  if (b.dataset.kat) {
+    const h = b.dataset.kat;
+    if (h === 'bestill') { KT.bestill = true; tegn(); $('#bestillSkjema').tekst.focus(); return; }
+    if (h === 'lukk') { KT.bestill = false; return tegn(); }
+    if (h === 'variant') {
+      const t = KT.data.ting.find((x) => tKey(x) === KT.valgt);
+      const hva = prompt('Hva skal være annerledes med «' + t.navn + '»?');
+      if (hva && hva.trim()) api('onsker', { handling: 'ny', tekst: ('Variant av ' + t.navn + ': ' + hva.trim()).slice(0, 300), hvor: 'Katalog' }).then((d) => { if (d.feil) tilstand.melding = d.melding; else { KT.ok = 'Lagt på ønskelista.'; tilstand.onsker = null; } tegn(); });
+      return;
+    }
+    if (h === 'lagreFarger') {
+      return katLagre({ hva: 'rom', vegg_f: KT.rom.vegg_f, gulv_f: KT.rom.gulv_f }, 'Fargene er lagret i kodemappa, og appen er bygget på nytt. Kommer ut med neste TestFlight-bygg.');
+    }
+    if (h === 'lagreUtvid') {
+      const u = [Number($('#utv0').value), Number($('#utv1').value)];
+      if (u.join() === KT.data.utvid.join()) return;
+      if (!confirm(`Dette endrer økonomien:\n\nStørre rom: ${KT.data.utvid[0]} + ${KT.data.utvid[1]} for hver neste → ${u[0]} + ${u[1]} for hver neste\n\nLagre i kodemappa? Det går ikke ut før du sier ja.`)) return;
+      return katLagre({ hva: 'rom', utvid: u }, 'Prisen er lagret i kodemappa, og appen og serverprisene er bygget på nytt. Kommer ut med neste TestFlight-bygg.');
+    }
+    if (h === 'leggStart') { const k = $('#nyStart').value; KT.rom.startpakke[k] = Math.min(5, (KT.rom.startpakke[k] || 0) + 1); return tegn(); }
+    if (h === 'lagreStart') {
+      const navn = Object.fromEntries(KT.data.mobler), sp = (o) => Object.entries(o).map(([k, n]) => (navn[k] || k) + (n > 1 ? ' × ' + n : '')).join(', ') || 'ingenting';
+      if (!confirm(`Dette endrer økonomien:\n\nStartpakken: ${sp(KT.data.startpakke)} → ${sp(KT.rom.startpakke)}\n\nLagre i kodemappa? Det går ikke ut før du sier ja.`)) return;
+      return katLagre({ hva: 'rom', startpakke: KT.rom.startpakke }, 'Startpakken er lagret i kodemappa. Den kommer ut neste gang serveren legges ut.');
+    }
+  }
   if (b.dataset.inn) return leggInn(Number(b.dataset.inn));
   if (b.dataset.lek) { tilstand.melding = ''; K.fraInnboks = 0; return velgLek(b.dataset.lek); }
   if (b.dataset.kfilter !== undefined) { K.modus = b.dataset.kfilter; document.querySelectorAll('[data-kfilter]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.kfilter === K.modus)); $('#kortliste').innerHTML = tegnKortliste(); return; }
@@ -456,6 +646,8 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('submit', (e) => {
   if (e.target.id === 'kortSkjema') { e.preventDefault(); lagreKort(); return; }
+  if (e.target.id === 'katSkjema') { e.preventDefault(); lagreTing(e.target); return; }
+  if (e.target.id === 'bestillSkjema') { e.preventDefault(); bestill(e.target); return; }
   if (e.target.id !== 'nyttSkjema') return;
   e.preventDefault();
   const s = e.target;
