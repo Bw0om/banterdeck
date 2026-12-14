@@ -768,6 +768,8 @@ function lbVidere(s: any, data: any) {   // klokka er ute (eller alle er ferdige
   if (b.fase === 'gjett') {
     const eier = b.rekkefolge[b.nr], rett: string[] = [], feil: string[] = [];
     Object.keys(b.gjett).forEach((id) => { if (!data.spillere.some((p: any) => p.id === id)) return; (b.gjett[id] === eier ? rett : feil).push(id); });
+    // Den som ikke gjettet før klokka var ute, har bommet og drikker én (bare når noen faktisk gjettet)
+    if (rett.length || feil.length) data.spillere.forEach((p: any) => { if (p.id !== eier && !b.gjett[p.id]) feil.push(p.id); });
     feil.forEach((id) => giSlurker(data, id, 1));
     b.svar = { eier, rett, feil, gjett: { ...b.gjett } };
     b.logg.push({ eier, tekst: b.later[eier] });

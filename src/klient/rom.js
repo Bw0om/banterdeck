@@ -3046,7 +3046,7 @@ export function startRom(LEKNAVN, LANG) {
     var topp = jaTopp(rof ? 'Ring of Fire · ' + (rim ? T('rim', 'rhyme') : T('kategori', 'category')) : T('Kategorier · kort ', 'Categories · card ') + (s.pos + 1) + T(' av ', ' of ') + s.antall, chip, b.fase === 'gaar' && !har, false);
     var kortTekst = !rof ? (s.kort && s.kort.t) || '' : b.ord || (rim ? T('Ordet dere ble enige om', 'The word you agreed on') : T('Kategorien dere ble enige om', 'The category you agreed on'));
     var kort = '<div class="pk-kort kb-kort"><span class="pk-pre">' + (rof && rim ? T('Rim på', 'Rhymes with') : T('Kategori', 'Category')) + '</span><p>' + esc(kortTekst) + '</p></div>';
-    var protest = (b.protest || []).length ? '<p class="kb-protest">' + T('Sagt før!', 'Said before!') + ' <span>' + b.protest.map(function (id) { return esc(id === jeg ? T('du', 'you') : navn(id)); }).join(', ') + '</span></p>' : '';
+    var protest = (b.protest || []).length ? '<p class="kb-protest">' + T('Sagt før!', 'Said before!') + ' <span>' + b.protest.map(function (id) { return esc(id === jeg ? T('Du', 'You') : navn(id)); }).join(', ') + '</span></p>' : '';
     var benk = hodeBenk(alle, { oppe: true, stirr: b.holder, bombe: { id: b.holder, fart: kbFart(b), bom: b.fase === 'bom', start: b.start, smell: b.smell }, oi: b.fase === 'bom' ? [b.holder] : [], flat: false, status: b.svar ? b.svar + T(' svar', ' answers') : '' });
     if (b.fase === 'gaar') {
       var midt = har

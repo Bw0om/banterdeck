@@ -583,7 +583,7 @@ enum Kategorier: KortLek {
         var sagt: [String: Any]? = nil
         if !protest.isEmpty {
             var navnene: [String] = []
-            for id in protest { navnene.append(id == jeg ? T("du", "you") : k.navn(id)) }
+            for id in protest { navnene.append(id == jeg ? T("Du", "You") : k.navn(id)) }
             sagt = Blokk.tekst(T("Sagt før!", "Said before!") + " " + navnene.joined(separator: ", "), "merk")
         }
         if har {
