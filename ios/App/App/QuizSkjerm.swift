@@ -9,22 +9,41 @@ import WebKit
 struct QzHode: Identifiable { let id: String; let navn: String; let png: String; let oppe: Bool }
 struct QzLengde: Identifiable { let id: Int; let tekst: String; let valgt: Bool }
 struct QzKortet: Identifiable { let id: String; let navn: String; let droy: Bool }
-struct QzAlt: Identifiable { let id: Int; let bokstav: String; let tekst: String; let valgt: Bool; let rett: Bool; let feil: Bool; let hoder: [QzHode]; let stempel: String }
+struct QzAlt: Identifiable { let id: Int; let bokstav: String; let tekst: String; let valgt: Bool; let rett: Bool; let feil: Bool; let hoder: [QzHode]; let stempel: String; var v: String = "" }
 struct QzKonge: Identifiable { let id: String; let navn: String; let kat: String; let n: Int }
 struct QzPall: Identifiable { let id: String; let navn: String; let png: String; let n: Int; let plass: Int }
 struct QzKaaring: Identifiable { let id: Int; let tittel: String; let tekst: String }
 struct QzSatsing: Identifiable { let id: String; let png: String; let treff: Bool; let tekst: String; let under: String }
 struct QzKat { let navn: String, droy: Bool, droyTekst: String, konge: String }
-struct QzKlar { let forside: String, hoder: [QzHode], lengder: [QzLengde], start: String, vent: String }
+struct QzKatValg: Identifiable { let id: String; let navn: String; let droy: Bool; let valgt: Bool; let farge: Int }
+struct QzKlar {
+    let forside: String, hoder: [QzHode], lengder: [QzLengde], start: String, vent: String
+    /// Kategorivelgeren (verten): alle kategoriene, hvor mange som er valgt, «Velg alle», blandede former og veien tilbake til lekene
+    var kategorier: [QzKatValg] = [], antall = "", alleTekst = "", alleSkalPaa = true, blandet = true, blandetTekst = "", paaTekst = "", tilbake = "", iKveld: [String] = [], iKveldEtikett = ""
+}
+/// «Nærmest vinner»: glidebryteren med grensene, steget og det du har låst
+struct QzTallValg { let min: Double, max: Double, steg: Double, enhet: String, mitt: Double?, las: String, bytt: String, last: String, lokale: String
+    func format(_ v: Double) -> String { let f = NumberFormatter(); f.numberStyle = .decimal; f.locale = Locale(identifier: lokale); f.maximumFractionDigits = 1; return f.string(from: NSNumber(value: v)) ?? "\(v)" }
+}
+struct QzRad: Identifiable { let id: String; let png: String; let navn: String; let verdi: String; let stil: Int }   // stil 1 rett, 0 i midten, -1 drikker
+struct QzRekkeRad: Identifiable { let id: Int; let tekst: String; let stil: Int }
 struct QzTrekk { let min: Bool, chip: String, tekst: String, hand: [QzKortet], droyTag: String, forAndre: String }
 struct QzSats { let etikett: String, valgt: String, hjelp: String, folk: [QzHode] }
-struct QzSpm { let chip: String, mitt: String, alt: [QzAlt], sats: QzSats, vis: String, folk: [QzHode], status: String }
+struct QzSpm {
+    let chip: String, mitt: String, alt: [QzAlt], sats: QzSats, vis: String, folk: [QzHode], status: String
+    /// Formen (valg, utenfor, sant, tall, rekke, fritt), merkene over spørsmålet og det formen trenger
+    var type = "valg", form = "", dobbel = "", svart = false, tall: QzTallValg? = nil, rekke: [String] = [], mittRekke: [String] = [], rekkeLas = "", rekkeBytt = "", rekkeLast = "", fritt = "", frittKnapp = ""
+}
 struct QzMitt { let rett: Bool, over: String, tittel: String, under: String }
-struct QzSvar { let chip: String, info: String, alt: [QzAlt], mitt: QzMitt?, nyKonge: String, satsinger: [QzSatsing], neste: String }
+struct QzSvar {
+    let chip: String, info: String, alt: [QzAlt], mitt: QzMitt?, nyKonge: String, satsinger: [QzSatsing], neste: String
+    /// Fasiten for formene som ikke er knapper: tallet eller ordet med alles svar, eller den riktige rekkefølgen
+    var type = "valg", fasitTekst = "", fasitEtikett = "", liste: [QzRad] = [], rekke: [QzRekkeRad] = []
+}
 struct QzFerdig { let tittel: String, pall: [QzPall], kaaringer: [QzKaaring], rest: [QzPall] }
 
 struct QzData {
-    var fase = "", i = 0, lengde = 0, vert = false, naa: Double = 0, frist: Double = 0, tittel = "Kategorikongen", under = "", q = ""
+    var fase = "", i = 0, runde = 0, lengde = 0, vert = false, naa: Double = 0, frist: Double = 0, tittel = "Kategorikongen", under = "", q = ""
     var kat: QzKat? = nil, klar: QzKlar? = nil, trekk: QzTrekk? = nil, spm: QzSpm? = nil, svar: QzSvar? = nil, ferdig: QzFerdig? = nil
     var konger: [QzKonge] = [], kongerEtikett = "", stua = "Stua", mer = "Mer"
 
@@ -106,10 +125,29 @@ struct QzData {
 
         if f == "klar" {
             let naaLengde = lengde
-            klar = QzKlar(forside: T("Trekk kategori.\nSvar. Sats.\nBli konge.", "Draw a category.\nAnswer. Bet.\nBecome king."), hoder: alle.map { fjes($0) },
+            let valgte = tekster(s["valgte"])
+            let kats = (s["kategorier"]?.liste ?? []).enumerated().map { j, k in
+                QzKatValg(id: k["id"]?.tekst ?? "", navn: k["navn"]?.tekst ?? "", droy: k["droy"]?.bool ?? false, valgt: valgte.contains(k["id"]?.tekst ?? ""), farge: j % 4)
+            }
+            let nValgt = kats.filter(\.valgt).count
+            var k = QzKlar(forside: T("Trekk kategori.\nSvar. Sats.\nBli konge.", "Draw a category.\nAnswer. Bet.\nBecome king."), hoder: alle.map { fjes($0) },
                           lengder: vert ? [6, 10, 15].map { n in QzLengde(id: n, tekst: n <= 6 ? T("Kort", "Short") : n <= 10 ? T("Vanlig", "Usual") : T("Lang", "Long"), valgt: naaLengde == n) } : [],
-                          start: vert ? T("Første kategori", "First category") : "",
+                          start: vert ? (nValgt > 0 || kats.isEmpty ? T("Start quiz", "Start quiz") : T("Velg minst én kategori", "Pick at least one category")) : "",
                           vent: vert ? "" : T("Venter på at ", "Waiting for ") + navn(s["vert"]?.tekst) + T(" starter …", " to start …"))
+            if vert {
+                k.kategorier = kats
+                k.antall = "\(nValgt)" + T(" av ", " of ") + "\(kats.count)" + T(" kategorier valgt", " categories picked")
+                k.alleSkalPaa = nValgt < kats.count
+                k.alleTekst = k.alleSkalPaa ? T("Velg alle", "Pick all") : T("Fjern alle", "Clear all")
+                k.blandet = s["blandet"]?.bool ?? true
+                k.blandetTekst = T("Blandede spørsmålsformer", "Mixed question types")
+                k.paaTekst = k.blandet ? T("På", "On") : T("Av", "Off")
+                k.tilbake = T("Alle leker", "All games")
+            } else {
+                k.iKveld = kats.filter(\.valgt).map(\.navn)
+                k.iKveldEtikett = T("Kategorier i kveld", "Tonight’s categories")
+            }
+            klar = k
             return
         }
         if f == "ferdig" {
@@ -141,23 +179,52 @@ struct QzData {
             return
         }
         let har = tekster(s["harSvart"]), alts = tekster(s["alt"]), mitt = s["mittSvar"]?.tekst
+        let mittV = s["mittSvar"].flatMap { $0 == .null ? nil : $0 }
+        let type = s["spmType"]?.tekst ?? "valg"
+        runde = tall(s["runde"])
         q = s["q"]?.tekst ?? ""
+        func santTekst(_ v: String) -> String { v == "sant" ? T("Sant", "True") : v == "usant" ? T("Usant", "False") : v }
+        let lokale = en ? "en-GB" : "nb-NO"
+        func tallTekst(_ v: Double) -> String { let nf = NumberFormatter(); nf.numberStyle = .decimal; nf.locale = Locale(identifier: lokale); nf.maximumFractionDigits = 1; return nf.string(from: NSNumber(value: v)) ?? "\(v)" }
+        let enhet = s["enhet"]?.tekst ?? ""
         let bokstaver = Array("ABCD")
         func bokstav(_ i: Int) -> String { i < bokstaver.count ? String(bokstaver[i]) : "" }
         if f == "spm" {
             frist = s["frist"]?.tall ?? 0
             let mangler = alle.count - har.count
-            spm = QzSpm(chip: mitt != nil ? T("Svart", "Answered") : T("Svar!", "Answer!"), mitt: mitt ?? "",
-                        alt: alts.enumerated().map { i, a in QzAlt(id: i, bokstav: bokstav(i), tekst: a, valgt: mitt == a, rett: false, feil: false, hoder: [], stempel: "") },
+            var sp = QzSpm(chip: mittV != nil ? T("Svart", "Answered") : T("Svar!", "Answer!"), mitt: mitt ?? "",
+                        alt: alts.enumerated().map { i, a in QzAlt(id: i, bokstav: type == "sant" ? "" : bokstav(i), tekst: santTekst(a), valgt: mitt == a, rett: false, feil: false, hoder: [], stempel: "", v: a) },
                         sats: QzSats(etikett: T("Sats 2 slurker på at én bommer", "Bet 2 sips that someone misses"), valgt: s["minSats"]?.tekst ?? "",
                                      hjelp: T("Treff: hen drikker 2. Bom: du drikker 2.", "Hit: they drink 2. Miss: you drink 2."), folk: alle.filter { $0 != meg }.map { fjes($0) }),
                         vis: vert ? (mangler > 0 ? T("Vis svaret nå", "Show the answer now") + " (\(mangler)" + T(" mangler", " missing") + ")" : T("Vis svaret", "Show the answer")) : "",
                         folk: alle.map { fjes($0, oppe: har.contains($0)) }, status: "\(har.count)" + T(" av ", " of ") + "\(alle.count)" + T(" har svart", " answered"))
+            sp.type = type
+            sp.svart = mittV != nil
+            let former = ["utenfor": T("Hvem hører ikke hjemme?", "Odd one out"), "sant": T("Sant eller usant", "True or false"), "tall": T("Nærmest vinner", "Closest wins"), "rekke": T("Sett i rekkefølge", "Put in order"), "fritt": T("Skriv svaret", "Type the answer")]
+            let form = former[type] ?? ""
+            // Står formen allerede i spørsmålet, trengs ikke merket
+            sp.form = !form.isEmpty && q.lowercased().contains(form.lowercased().replacingOccurrences(of: "?", with: "")) ? "" : form
+            sp.dobbel = s["dobbel"]?.bool == true ? T("Siste spørsmål · dobbelt poeng", "Last question · double points") : ""
+            if type == "tall" {
+                let mn = s["min"]?.tall ?? 0, mx = s["max"]?.tall ?? 100
+                sp.tall = QzTallValg(min: mn, max: max(mx, mn + 1), steg: max(s["steg"]?.tall ?? 1, 0.001), enhet: enhet, mitt: mittV?.tall,
+                                     las: T("Lås svaret", "Lock the answer"), bytt: T("Bytt til dette", "Change to this"), last: T("Låst inn", "Locked in"), lokale: lokale)
+            }
+            if type == "rekke" {
+                sp.rekke = alts; sp.mittRekke = tekster(mittV)
+                sp.rekkeLas = T("Lås rekkefølgen", "Lock the order"); sp.rekkeBytt = T("Bytt til denne rekkefølgen", "Change to this order"); sp.rekkeLast = T("Låst inn", "Locked in")
+            }
+            if type == "fritt" {
+                sp.fritt = mitt ?? ""
+                sp.frittKnapp = mitt != nil ? T("Endre svaret", "Change the answer") : T("Skriv svaret ditt", "Type your answer")
+            }
+            spm = sp
             return
         }
         // Svaret er vist
         let res = (s["resultat"]?.objekt ?? [:]).compactMapValues(\.tall)
-        let sv = (s["svarene"]?.objekt ?? [:]).compactMapValues(\.tekst)
+        let svAlle = s["svarene"]?.objekt ?? [:]
+        let sv = svAlle.compactMapValues(\.tekst)
         let sats = (s["sats"]?.objekt ?? [:]).compactMapValues(\.tekst)
         let satsRes = (s["satsRes"]?.objekt ?? [:]).compactMapValues(\.tekst)
         let fasit = s["fasit"]?.tekst
@@ -168,14 +235,16 @@ struct QzData {
             var underTekst = ""
             if let k = k2, k < -1, let konge = katKonge, konge != meg { underTekst = (katDroy ? T("Drøy kategori", "Spicy category") + " · " : "") + T("én for kongen ", "one for the king ") + navn(konge) }
             else if katDroy, let k = k2, k < 0 { underTekst = T("Drøy kategori: dobbelt", "Spicy category: double") }
-            mittRes = QzMitt(rett: rett, over: rett ? T("Riktig", "Right") : sv[meg] != nil ? T("Feil", "Wrong") : T("Ikke svart", "No answer"),
-                             tittel: rett ? T("Du deler ut 1", "You hand out 1") : T("Du drikker ", "You drink ") + "\(abs(k2 == 0 ? 1 : (k2 ?? 1)))", under: underTekst)
+            let svarte = svAlle[meg] != nil && svAlle[meg] != .null, tallSpm = type == "tall", midten = k2 == 0
+            mittRes = QzMitt(rett: rett || midten,
+                             over: rett ? (tallSpm ? T("Nærmest", "Closest") : T("Riktig", "Right")) : midten ? T("I midten", "In the middle") : svarte ? (tallSpm ? T("Lengst unna", "Furthest off") : T("Feil", "Wrong")) : T("Ikke svart", "No answer"),
+                             tittel: rett ? T("Du deler ut 1", "You hand out 1") + ((k2 ?? 0) > 1 ? " · " + T("dobbelt poeng", "double points") : "") : midten ? T("Du slipper", "You’re safe") : T("Du drikker ", "You drink ") + "\(abs(k2 ?? 1))", under: underTekst)
         }
         let nyKonge = s["nyKonge"]?.tekst
-        svar = QzSvar(chip: T("Svaret", "The answer"), info: s["info"]?.tekst ?? "",
+        var svarData = QzSvar(chip: T("Svaret", "The answer"), info: s["info"]?.tekst ?? "",
                       alt: alts.enumerated().map { i, a in
                           let rett = a == fasit, minn = mitt == a
-                          return QzAlt(id: i, bokstav: bokstav(i), tekst: a, valgt: false, rett: rett, feil: !rett && minn,
+                          return QzAlt(id: i, bokstav: type == "sant" ? "" : bokstav(i), tekst: santTekst(a), valgt: false, rett: rett, feil: !rett && minn,
                                        hoder: alle.filter { sv[$0] == a }.map { fjes($0, rett ? "" : "flat") }, stempel: rett ? T("Riktig", "Right") : minn ? T("Feil", "Wrong") : "")
                       },
                       mitt: mittRes,
@@ -187,6 +256,24 @@ struct QzData {
                                            under: treff ? T("Treff – ", "Hit – ") + navnKort(paa) + T(" drikker 2", " drinks 2") : T("Bom – drikker 2 selv", "Miss – drinks 2"))
                       },
                       neste: i + 1 < lengde ? T("Neste kategori", "Next category") : T("Se hvem som vant", "See who won"))
+        svarData.type = type
+        func stil(_ id: String) -> Int { let k = res[id] ?? -1; return k > 0 ? 1 : k == 0 ? 0 : -1 }
+        if type == "tall", let ft = s["fasitTall"]?.tall {
+            svarData.fasitEtikett = T("Svaret", "The answer")
+            svarData.fasitTekst = tallTekst(ft) + (enhet.isEmpty ? "" : " " + enhet)
+            let gjett: [(String, Double)] = alle.compactMap { id in svAlle[id]?.tall.map { (id, $0) } }
+            svarData.liste = gjett.sorted { abs($0.1 - ft) < abs($1.1 - ft) }
+                .map { x in QzRad(id: x.0, png: figurPng(hoder, x.0, uttrykk: stil(x.0) < 0 ? "flat" : ""), navn: x.0 == meg ? T("Du", "You") : navn(x.0), verdi: tallTekst(x.1) + (enhet.isEmpty ? "" : " " + enhet), stil: stil(x.0)) }
+        } else if type == "rekke" {
+            let mine = tekster(svAlle[meg])
+            svarData.fasitEtikett = T("Riktig rekkefølge", "The right order")
+            svarData.rekke = tekster(s["fasitRekke"]).enumerated().map { j, a in QzRekkeRad(id: j, tekst: a, stil: mine.isEmpty ? 0 : (j < mine.count && mine[j] == a ? 1 : -1)) }
+        } else if type == "fritt" {
+            svarData.fasitEtikett = T("Svaret", "The answer")
+            svarData.fasitTekst = fasit ?? ""
+            svarData.liste = alle.filter { sv[$0] != nil }.map { id in QzRad(id: id, png: figurPng(hoder, id, uttrykk: stil(id) < 0 ? "flat" : ""), navn: id == meg ? T("Du", "You") : navn(id), verdi: sv[id] ?? "", stil: stil(id)) }
+        }
+        svar = svarData
     }
 }
 
@@ -254,6 +341,28 @@ final class QzModell: HarFigurer {
         if kobling.direkte { kobling.lyd("kortsnu") }   // nettsiden spiller lyden selv når den sender
         send(["handling": "qz-trekk", "kat": kat], ellers: "qz-trekk", ["kat": kat], tung: !kat.isEmpty, las: true)
     }
+    /// «Nærmest vinner» og «sett i rekkefølge»: tallet eller rekkefølgen rett til rommet
+    func svarTall(_ v: Double) { send(["handling": "qz-svar", "v": v], ellers: "nr-las", [:], tung: false, las: false) }
+    func svarRekke(_ v: [String]) { send(["handling": "qz-svar", "v": v], ellers: "qz-rekke", [:], tung: false, las: false) }
+    /// Kategorivelgeren: én kategori av/på, alle av/på, blandede former av/på
+    func velgKat(_ id: String) { send(["handling": "qz-kat", "kat": id], ellers: "qz-kat", ["kat": id], tung: false, las: false) }
+    func alle(_ paa: Bool) { send(["handling": "qz-alle", "paa": paa], ellers: "qz-alle", ["paa": paa ? "1" : ""], tung: false, las: false) }
+    func blandet(_ paa: Bool) { send(["handling": "qz-blandet", "paa": paa], ellers: "qz-blandet", ["paa": paa ? "1" : ""], tung: false, las: false) }
+    /// «Skriv svaret»: iPhonens dialog, og svaret rett til rommet. Uten plass i rommet: nettsidens skjema.
+    func skriv(_ mitt: String) {
+        Haptikk.trykk()
+        if kobling.direkte {
+            let en: Bool = kobling.rom.lang == "en"
+            let felt = SkriveDialog.Felt(navn: "v", plass: en ? "Type your answer" : "Skriv svaret ditt", maks: 60, verdi: mitt)
+            SkriveDialog.vis(tittel: en ? "Your answer" : "Svaret ditt", felter: [felt], knapp: "Send", avbryt: en ? "Cancel" : "Avbryt") { [weak self] svar in
+                let v: String = String((svar["v"] ?? "").prefix(60)).trimmingCharacters(in: .whitespaces)
+                guard let self, !v.isEmpty else { return }
+                self.send(["handling": "qz-svar", "v": v], ellers: "", [:], tung: false, las: false)
+            }
+            return
+        }
+        nett?.evaluateJavaScript("window.__mvLek && window.__mvLek.skjema('nrSkjema')", completionHandler: nil)
+    }
     func lengde(_ n: Int) { send(["handling": "qz-lengde", "antall": n], ellers: "qz-lengde", ["n": String(n)], tung: false, las: false) }
     /// Vertens knapper: qz-start, qz-vis, qz-neste
     func steg(_ g: String) { send(["handling": g], ellers: g, [:], tung: false, las: true) }
@@ -293,7 +402,7 @@ struct QuizSkjerm: View {
                             if let k = d.klar { klar(d, k) }
                             else if let f = d.ferdig { ferdig(d, f) }
                             else if let t = d.trekk { trekk(d, t) }
-                            else if let sp = d.spm { chipRad(sp.chip, gul: sp.mitt.isEmpty); katChip(d); sporsmal(d); svarer(d, sp) }
+                            else if let sp = d.spm { chipRad(sp.chip, gul: !sp.svart); katChip(d); formChip(sp.form, sp.dobbel); sporsmal(d); svarer(d, sp) }
                             else if let sv = d.svar { chipRad(sv.chip, gul: false); katChip(d); sporsmal(d, liten: true); avslort(d, sv) }
                         }
                         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
@@ -367,8 +476,26 @@ struct QuizSkjerm: View {
     // MARK: Klar – forsiden med folka og lengden
     private func klar(_ d: QzData, _ k: QzKlar) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(k.forside).font(.archivo(34, vekt: 900)).tracking(-0.5).lineSpacing(-2).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
+            if !k.tilbake.isEmpty {
+                Button(action: { m.trykk("avslutt") }) {
+                    HStack(spacing: 6) { Image(systemName: "chevron.left").font(.system(size: 13, weight: .heavy)); Text(k.tilbake.uppercased()).font(.archivo(14, vekt: 900)) }
+                        .foregroundColor(blekk).padding(.horizontal, 14).frame(minHeight: 44)
+                        .background(Capsule().fill(kortFarge)).overlay(Capsule().stroke(blekk, lineWidth: 2.5))
+                        .background(Capsule().fill(blekk).offset(x: 3, y: 3))
+                }.buttonStyle(TastTrykk()).accessibilityIdentifier("qz-tilbake")
+            }
+            if k.kategorier.isEmpty { Text(k.forside).font(.archivo(34, vekt: 900)).tracking(-0.5).lineSpacing(-2).fixedSize(horizontal: false, vertical: true).padding(.top, 6) }
             Hodestabel(antall: k.hoder.count, maks: 6, storrelse: 52) { i in hode(k.hoder[i].png, 52) }
+            if !k.kategorier.isEmpty { katVelger(k) }
+            if !k.iKveld.isEmpty {
+                etikett(k.iKveldEtikett)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 6)], alignment: .leading, spacing: 6) {
+                    ForEach(k.iKveld, id: \.self) { n in
+                        Text(n).font(.archivo(13, vekt: 800)).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 10).frame(height: 30)
+                            .overlay(Capsule().stroke(blekk, lineWidth: 2))
+                    }
+                }
+            }
             if !k.lengder.isEmpty {
                 HStack(spacing: 8) {
                     ForEach(k.lengder) { l in
@@ -381,9 +508,48 @@ struct QuizSkjerm: View {
                     }
                 }
             }
-            if !k.start.isEmpty { storKnapp(k.start) { m.steg("qz-start") } }
+            if !k.start.isEmpty { storKnapp(k.start) { m.steg("qz-start") }.disabled(!k.kategorier.isEmpty && !k.kategorier.contains(where: \.valgt)) }
             else if !k.vent.isEmpty { vent(k.vent) }
             konger(d)
+        }
+    }
+
+    /// Kategorivelgeren: to kolonner med kategoriene (fargede er med i kveld), «Velg alle» og blandede former
+    private func katVelger(_ k: QzKlar) -> some View {
+        let farger: [Color] = [gul, mint, rosa, blaa]
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(k.antall).font(.archivo(14, vekt: 800))
+                Spacer()
+                Button(action: { m.alle(k.alleSkalPaa) }) { Text(k.alleTekst).font(.archivo(14, vekt: 800)).underline().foregroundColor(blekk).frame(minHeight: 44) }.buttonStyle(.plain)
+            }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                ForEach(k.kategorier) { c in
+                    Button(action: { m.velgKat(c.id) }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: c.valgt ? "checkmark.square.fill" : "square").font(.system(size: 16, weight: .bold))
+                            Text(c.navn).font(.archivo(14, vekt: 800)).lineLimit(1).minimumScaleFactor(0.7)
+                            Spacer(minLength: 0)
+                            if c.droy { Text("DRØY").font(.archivo(9, vekt: 900)).foregroundColor(lys).padding(.horizontal, 4).padding(.vertical, 2).background(RoundedRectangle(cornerRadius: 4).fill(morkBlekk)) }
+                        }
+                        .foregroundColor(c.valgt ? morkBlekk : blekk).padding(.horizontal, 10).frame(height: 46)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(c.valgt ? farger[c.farge] : Color.clear))
+                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(style: StrokeStyle(lineWidth: 2.5, dash: c.valgt ? [] : [5, 4])).foregroundColor(blekk))
+                        .background(RoundedRectangle(cornerRadius: 8).fill(c.valgt ? blekk : Color.clear).offset(x: 3, y: 3))
+                        .opacity(c.valgt ? 1 : 0.7)
+                    }.buttonStyle(TastTrykk()).accessibilityAddTraits(c.valgt ? .isSelected : [])
+                }
+            }
+            Button(action: { m.blandet(!k.blandet) }) {
+                HStack {
+                    Text(k.blandetTekst).font(.archivo(14, vekt: 700))
+                    Spacer()
+                    Text(k.paaTekst.uppercased()).font(.archivo(12, vekt: 900)).foregroundColor(k.blandet ? morkBlekk : blekk).padding(.horizontal, 10).frame(height: 26)
+                        .background(Capsule().fill(k.blandet ? mint : Color.clear)).overlay(Capsule().stroke(blekk, lineWidth: 2))
+                }
+                .foregroundColor(blekk).padding(.horizontal, 12).frame(minHeight: 46)
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [5, 4])).foregroundColor(blekk))
+            }.buttonStyle(.plain).accessibilityAddTraits(k.blandet ? .isSelected : [])
         }
     }
 
@@ -439,21 +605,57 @@ struct QuizSkjerm: View {
     }
 
     // MARK: Svare – A–D, satsingen og benken
+    /// Merkene for formen og dobbelt poeng, litt på skrå
+    @ViewBuilder private func formChip(_ form: String, _ dobbel: String) -> some View {
+        if !form.isEmpty || !dobbel.isEmpty {
+            HStack(spacing: 6) {
+                ForEach([form, dobbel].filter { !$0.isEmpty }, id: \.self) { t in
+                    Text(t.uppercased()).font(.archivo(12, vekt: 900)).foregroundColor(morkBlekk).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 10).frame(height: 26)
+                        .background(Capsule().fill(t == dobbel ? oransje : gul)).overlay(Capsule().stroke(morkBlekk, lineWidth: 2))
+                        .rotationEffect(.degrees(t == dobbel ? 2 : -2))
+                }
+            }
+        }
+    }
     private func svarer(_ d: QzData, _ sp: QzSpm) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            alternativer(sp.alt, apne: true)
+            switch sp.type {
+            case "tall": if let t = sp.tall { QzTallVelger(t: t) { m.svarTall($0) }.id("qz-tall-\(d.runde)-\(d.i)") }
+            case "rekke": QzRekkeVelger(start: sp.mittRekke.isEmpty ? sp.rekke : sp.mittRekke, mitt: sp.mittRekke, las: sp.rekkeLas, bytt: sp.rekkeBytt, last: sp.rekkeLast) { m.svarRekke($0) }.id("qz-rekke-\(d.runde)-\(d.i)")
+            case "fritt":
+                storKnapp(sp.frittKnapp, farge: kortFarge) { m.skriv(sp.fritt) }
+                if !sp.fritt.isEmpty { Text("«" + sp.fritt + "»").font(.archivo(18, vekt: 900)).frame(maxWidth: .infinity) }
+            case "sant": santKnapper(sp.alt)
+            default: alternativer(sp.alt, apne: true)
+            }
             satsBoks(sp.sats)
             if !sp.vis.isEmpty { storKnapp(sp.vis) { m.steg("qz-vis") } }
             benk(sp.folk, sp.status)
+        }
+    }
+    private func santKnapper(_ alt: [QzAlt]) -> some View {
+        HStack(spacing: 12) {
+            ForEach(alt) { a in
+                Button(action: { m.svar(a.v) }) {
+                    VStack(spacing: 8) {
+                        Image(systemName: a.v == "sant" ? "checkmark" : "xmark").font(.system(size: 30, weight: .black))
+                        Text(a.tekst.uppercased()).font(.archivo(24, vekt: 900))
+                    }
+                    .foregroundColor(morkBlekk).frame(maxWidth: .infinity).frame(height: 130)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(a.v == "sant" ? mint : rosa))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(morkBlekk, lineWidth: a.valgt ? 5 : 3))
+                    .background(RoundedRectangle(cornerRadius: 12).fill(morkBlekk).offset(x: a.valgt ? 1 : 4, y: a.valgt ? 1 : 4))
+                }.buttonStyle(TastTrykk()).accessibilityAddTraits(a.valgt ? .isSelected : [])
+            }
         }
     }
     private func alternativer(_ alt: [QzAlt], apne: Bool) -> some View {
         VStack(spacing: 8) {
             ForEach(alt) { a in
                 let farge: Color = apne ? (a.valgt ? gul : kortFarge) : a.rett ? mint : a.feil ? oransje : kortFarge
-                Button(action: { if apne { m.svar(a.tekst) } }) {
+                Button(action: { if apne { m.svar(a.v.isEmpty ? a.tekst : a.v) } }) {
                     HStack(alignment: .center, spacing: 10) {
-                        Text(a.bokstav).font(.archivo(15, vekt: 900)).foregroundColor(lys).frame(width: 30, height: 30).background(RoundedRectangle(cornerRadius: 5).fill(morkBlekk))
+                        if !a.bokstav.isEmpty { Text(a.bokstav).font(.archivo(15, vekt: 900)).foregroundColor(lys).frame(width: 30, height: 30).background(RoundedRectangle(cornerRadius: 5).fill(morkBlekk)) }
                         Text(a.tekst).font(.archivo(16, vekt: 800)).foregroundColor((apne ? a.valgt : a.rett || a.feil) ? morkBlekk : blekk).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 4)
                         if !apne && !a.hoder.isEmpty {
@@ -516,7 +718,7 @@ struct QuizSkjerm: View {
     // MARK: Svaret er vist – fasit, ditt resultat, ny konge og satsingene
     private func avslort(_ d: QzData, _ sv: QzSvar) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            alternativer(sv.alt, apne: false)
+            if sv.type == "tall" || sv.type == "rekke" || sv.type == "fritt" { fasitBoks(sv) } else { alternativer(sv.alt, apne: false) }
             if !sv.info.isEmpty { Text(sv.info).font(.archivo(14, vekt: 600)).opacity(0.7).fixedSize(horizontal: false, vertical: true) }
             if let mitt = sv.mitt {
                 VStack(alignment: .leading, spacing: 2) {
@@ -553,6 +755,38 @@ struct QuizSkjerm: View {
                 }
             }
             storKnapp(sv.neste) { m.steg("qz-neste") }
+        }
+    }
+
+    /// Fasiten for tall, rekkefølge og fritt svar: det riktige svaret stort, og alles svar under (nærmest øverst)
+    private func fasitBoks(_ sv: QzSvar) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            etikett(sv.fasitEtikett)
+            if !sv.fasitTekst.isEmpty {
+                Text(sv.fasitTekst).font(.archivo(34, vekt: 900)).foregroundColor(morkBlekk).lineLimit(2).minimumScaleFactor(0.5)
+                    .padding(.horizontal, 14).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(gul)).overlay(RoundedRectangle(cornerRadius: 12).stroke(morkBlekk, lineWidth: 3))
+                    .background(RoundedRectangle(cornerRadius: 12).fill(morkBlekk).offset(x: 4, y: 4))
+            }
+            ForEach(sv.rekke) { r in
+                HStack(spacing: 10) {
+                    Text("\(r.id + 1)").font(.archivo(14, vekt: 900)).foregroundColor(lys).frame(width: 28, height: 28).background(Circle().fill(morkBlekk))
+                    Text(r.tekst).font(.archivo(16, vekt: 800)).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                .foregroundColor(r.stil == 0 ? blekk : morkBlekk).padding(.horizontal, 10).frame(minHeight: 48)
+                .background(RoundedRectangle(cornerRadius: 8).fill(r.stil > 0 ? mint : r.stil < 0 ? oransje : kortFarge)).overlay(RoundedRectangle(cornerRadius: 8).stroke(blekk, lineWidth: 2.5))
+            }
+            ForEach(sv.liste) { r in
+                HStack(spacing: 10) {
+                    hode(r.png, 34, flat: r.stil < 0)
+                    Text(r.navn).font(.archivo(14, vekt: 800)).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(r.verdi).font(.archivo(15, vekt: 900)).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .foregroundColor(r.stil == 0 ? blekk : morkBlekk).padding(.horizontal, 10).frame(minHeight: 46)
+                .background(RoundedRectangle(cornerRadius: 8).fill(r.stil > 0 ? mint : r.stil < 0 ? oransje : kortFarge)).overlay(RoundedRectangle(cornerRadius: 8).stroke(blekk.opacity(0.6), lineWidth: 2))
+            }
         }
     }
 
@@ -598,6 +832,87 @@ struct QuizSkjerm: View {
             }
             konger(d)
             BlokkListe(m: m.blokker).padding(.top, 6)
+        }
+    }
+}
+
+/// «Nærmest vinner»: glidebryter med −/+ ett steg, tallet stort, og «Lås svaret». Tilstanden nullstilles per spørsmål (id i QuizSkjerm).
+private struct QzTallVelger: View {
+    let t: QzTallValg
+    let send: (Double) -> Void
+    @State private var v: Double
+    init(t: QzTallValg, send: @escaping (Double) -> Void) {
+        self.t = t; self.send = send
+        let midt = t.min + ((t.max - t.min) / 2 / t.steg).rounded() * t.steg
+        _v = State(initialValue: t.mitt ?? midt)
+    }
+    private func flytt(_ d: Double) { Haptikk.trykk(.light); v = Swift.min(t.max, Swift.max(t.min, v + d)) }
+    private func knapp(_ tegn: String, _ d: Double) -> some View {
+        Button(action: { flytt(d) }) {
+            Text(tegn + t.format(abs(d))).font(.archivo(17, vekt: 900)).frame(minWidth: 72, minHeight: 44)
+                .background(Capsule().fill(Tema.lys)).overlay(Capsule().stroke(Tema.morkBlekk, lineWidth: 2.5))
+        }.buttonStyle(TastTrykk()).accessibilityLabel(d > 0 ? "Pluss" : "Minus")
+    }
+    var body: some View {
+        let laast = t.mitt == v
+        VStack(spacing: 14) {
+            Text(t.format(v) + (t.enhet.isEmpty ? "" : " " + t.enhet)).font(.archivo(46, vekt: 900)).lineLimit(1).minimumScaleFactor(0.5)
+                .accessibilityIdentifier("qz-tall-verdi")
+            Slider(value: $v, in: t.min...t.max, step: t.steg).tint(Tema.oransje).accessibilityValue(t.format(v))
+            HStack { Text(t.format(t.min)); Spacer(); Text(t.format(t.max)) }.font(.archivo(12, vekt: 700)).opacity(0.75)
+            HStack(spacing: 12) { knapp("−", -t.steg); knapp("+", t.steg) }
+            Button(action: { Haptikk.trykk(.medium); send(v) }) {
+                Text((laast ? t.last : t.mitt != nil ? t.bytt : t.las).uppercased()).font(.archivo(18, vekt: 900)).frame(maxWidth: .infinity).frame(minHeight: 54)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(laast ? Tema.mint : Tema.oransje)).overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 3))
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Tema.morkBlekk).offset(x: 3, y: 3))
+            }.buttonStyle(TastTrykk()).accessibilityIdentifier("qz-tall-las")
+        }
+        .foregroundColor(Tema.morkBlekk).padding(16)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Tema.gul)).overlay(RoundedRectangle(cornerRadius: 16).stroke(Tema.morkBlekk, lineWidth: 3))
+        .background(RoundedRectangle(cornerRadius: 16).fill(Tema.morkBlekk).offset(x: 4, y: 4))
+    }
+}
+
+/// «Sett i rekkefølge»: fire kort med ↑/↓, og «Lås rekkefølgen». Tilstanden nullstilles per spørsmål (id i QuizSkjerm).
+private struct QzRekkeVelger: View {
+    let mitt: [String], las: String, bytt: String, last: String
+    let send: ([String]) -> Void
+    @State private var rekke: [String]
+    init(start: [String], mitt: [String], las: String, bytt: String, last: String, send: @escaping ([String]) -> Void) {
+        self.mitt = mitt; self.las = las; self.bytt = bytt; self.last = last; self.send = send
+        _rekke = State(initialValue: start)
+    }
+    private func flytt(_ i: Int, _ d: Int) {
+        let j = i + d; guard j >= 0, j < rekke.count else { return }
+        Haptikk.trykk(.light)
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { rekke.swapAt(i, j) }
+    }
+    private func pil(_ navn: String, _ av: Bool, _ handling: @escaping () -> Void) -> some View {
+        Button(action: handling) {
+            Image(systemName: navn).font(.system(size: 16, weight: .black)).foregroundColor(Tema.morkBlekk).frame(width: 44, height: 40)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Tema.gul)).overlay(RoundedRectangle(cornerRadius: 8).stroke(Tema.morkBlekk, lineWidth: 2.5))
+        }.buttonStyle(TastTrykk()).disabled(av).opacity(av ? 0.3 : 1)
+    }
+    var body: some View {
+        let laast = !mitt.isEmpty && mitt == rekke
+        VStack(spacing: 8) {
+            ForEach(Array(rekke.enumerated()), id: \.element) { i, a in
+                HStack(spacing: 10) {
+                    Text("\(i + 1)").font(.archivo(14, vekt: 900)).foregroundColor(Tema.lys).frame(width: 28, height: 28).background(Circle().fill(Tema.morkBlekk))
+                    Text(a).font(.archivo(16, vekt: 800)).foregroundColor(Tema.blekk).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    pil("arrow.up", i == 0) { flytt(i, -1) }.accessibilityLabel("Opp")
+                    pil("arrow.down", i == rekke.count - 1) { flytt(i, 1) }.accessibilityLabel("Ned")
+                }
+                .padding(.leading, 10).padding(.trailing, 8).frame(minHeight: 54)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Tema.kort)).overlay(RoundedRectangle(cornerRadius: 10).stroke(Tema.blekk, lineWidth: 2.5))
+                .background(RoundedRectangle(cornerRadius: 10).fill(Tema.blekk).offset(x: 3, y: 3))
+            }
+            Button(action: { Haptikk.trykk(.medium); send(rekke) }) {
+                Text((laast ? last : mitt.isEmpty ? las : bytt).uppercased()).font(.archivo(18, vekt: 900)).foregroundColor(Tema.morkBlekk).frame(maxWidth: .infinity).frame(minHeight: 54)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(laast ? Tema.mint : Tema.oransje)).overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 3))
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Tema.morkBlekk).offset(x: 3, y: 3))
+            }.buttonStyle(TastTrykk()).padding(.top, 4).accessibilityIdentifier("qz-rekke-las")
         }
     }
 }
