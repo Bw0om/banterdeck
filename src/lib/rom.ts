@@ -579,7 +579,9 @@ function avgjorEe(data: any) {
   const ider = data.spillere.map((p: any) => p.id);
   const a = ider.filter((id: string) => e.svar[id] === 'a'), b = ider.filter((id: string) => e.svar[id] === 'b');
   const stemte = a.length + b.length;
-  const r: any = { a, b, mindretall: [], alene: null, kjedelig: null, uavgjort: false, med: null, drakk: false };
+  const r: any = { a, b, mindretall: [], alene: null, kjedelig: null, uavgjort: false, med: null, drakk: false, mangler: [] };
+  // Den som ikke valgte side, taper og drikker én (bare når noen faktisk valgte – et rom der ingen gjorde noe, straffes ikke)
+  if (stemte) { r.mangler = ider.filter((id: string) => !e.svar[id]); r.mangler.forEach((id: string) => giSlurker(data, id, 1)); }
   if (stemte >= 2 && (!a.length || !b.length)) {
     // Alle valgte det samme: den som trakk kortet drikker én for et for lett kort
     if (s.trakk && ider.includes(s.trakk)) { r.kjedelig = s.trakk; giSlurker(data, s.trakk, 1); }

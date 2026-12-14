@@ -2891,10 +2891,12 @@ export function startRom(LEKNAVN, LANG) {
     // Avslørt
     var dom;
     if (r.uavgjort) dom = '<b>' + T('Uavgjort!', 'A tie!') + '</b> ' + T('Skål, alle sammen.', 'Cheers, everyone.');
-    else if (r.kjedelig) dom = '<b>' + T('Enstemmig.', 'Unanimous.') + '</b> ' + T('For lett kort – ', 'Too easy a card – ') + navnA(r.kjedelig) + T(' trakk det og drikker én.', ' drew it and drinks one.');
+    else if (r.kjedelig) dom = '<b>' + T('Enstemmig.', 'Unanimous.') + '</b> ' + T('For lett kort – ', 'Too easy a card – ') + (r.kjedelig === t.meg ? T('du', 'you') : esc(navn(r.kjedelig))) + T(' trakk det og drikker én.', ' drew it and drinks one.');
     else if (r.alene) dom = r.med ? '<b>' + navnA(r.alene) + T(' fikk med seg ', ' won over ') + navnA(r.med) + '.</b> ' + navnA(r.med) + T(' drikker én.', ' drinks one.') : '<b>' + navnA(r.alene) + T(' sto alene.', ' stood alone.') + '</b> ' + T('Drikker to.', 'Drinks two.');
     else if (r.mindretall.length) dom = '<b>' + r.mindretall.map(navnA).join(T(' og ', ' and ')) + T(' er i mindretall.', r.mindretall.length === 1 ? ' is in the minority.' : ' are in the minority.') + '</b> ' + T('Én slurk hver.', 'One sip each.');
     else dom = T('Ingen valgte. Et stille rom.', 'Nobody picked. A quiet room.');
+    var mangler = r.mangler || [];
+    if (mangler.length) dom += ' ' + mangler.map(navnA).join(T(' og ', ' and ')) + T(' valgte ikke og drikker én.', mangler.length === 1 && mangler[0] !== t.meg ? ' didn’t pick and drinks one.' : ' didn’t pick and drink one.');
     return topp + sider + '<p class="ja-dom' + (inn ? ' inn' : '') + '" style="--n:0">' + dom + '</p>' + videre + eeBenk(s, e, alle, r);
   }
   /* ---------- Rygg mot rygg: to peker i hemmelighet, alle andre gjetter ----------

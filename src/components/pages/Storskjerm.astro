@@ -676,7 +676,8 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
       o = o || {}; var r = o.sider || null, n = alle.length, oi = o.oi || [];
       if (!n) return '';
       var plass = o.par ? tvRrPlasser(alle, o.par) : o.duo ? tvDuoPlasser(alle, o.duo) : o.stol && r ? tvStolSider(alle, o.stol, r) : o.stol ? tvStolPlasser(alle, o.stol) : tvEePlasser(alle, r), w = n <= 6 ? 7.5 : n <= 10 ? 6 : 4.8;
-      var stil = '--w:' + w + 'vw' + (r && r.fa ? ';--fa:' + r.fa : '') + (r && r.fb ? ';--fb:' + r.fb : '');
+      // Navnelappen kan være bredere enn hodet når det er god plass (få spillere), så «Marius» ikke blir «Mari…»
+      var stil = '--w:' + w + 'vw;--nw:' + (n <= 6 ? w * 1.5 : n <= 10 ? w * 1.15 : w).toFixed(2) + 'vw' + (r && r.fa ? ';--fa:' + r.fa : '') + (r && r.fb ? ';--fb:' + r.fb : '');
       setTimeout(tvBenkTikk, 0);
       var bombe = o.bombe && plass[o.bombe.id] != null ? tvKbBombe(plass[o.bombe.id], o.bombe) : '';
       return '<div class="tvee-benk' + (r ? ' delt' : '') + (o.par ? ' rygg' + (o.par.snudd ? ' snudd' : '') : '') + (o.stol ? ' stolen' : '') + (o.duo ? ' duo' : '') + (o.takt ? ' takt' : '') + '" data-stirr="' + (o.stirr || '') + '" style="' + stil + '">' +
@@ -734,13 +735,14 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
       } else if (e.fase === 'forsvar') {
         var valgA = r.a.indexOf(r.alene) !== -1;
         bunn = '<div class="tvja-ulv tvee-alene' + (inn ? ' inn' : '') + '"><div><span>' + T('Alene om ', 'Alone on ') + '«' + esc(valgA ? e.a : e.b) + '»</span><b>' + esc(navn(r.alene)) + '</b><em>' + T('Forsvar valget!', 'Defend the pick!') + '</em>' +
-          '<p>' + T('20 sekunder. Får hen med seg én, drikker den personen. Ellers drikker hen to.', '20 seconds. Win one person over and that person drinks. Otherwise drink two.') + '</p></div></div>';
+          '<p>' + T('20 sekunder. Får ', '20 seconds. If ') + esc(navn(r.alene)) + T(' med seg én, drikker den personen. Ellers drikker ', ' wins one person over, that person drinks. Otherwise ') + esc(navn(r.alene)) + T(' to.', ' drinks two.') + '</p></div></div>';
       } else {
         var dom = r.uavgjort ? T('Uavgjort! Skål, alle sammen.', 'A tie! Cheers, everyone.')
           : r.kjedelig ? T('Enstemmig. For lett kort – ', 'Unanimous. Too easy a card – ') + esc(navn(r.kjedelig)) + T(' trakk det og drikker én.', ' drew it and drinks one.')
           : r.alene ? (r.med ? esc(navn(r.alene)) + T(' fikk med seg ', ' won over ') + esc(navn(r.med)) + T(', som drikker én.', ', who drinks one.') : esc(navn(r.alene)) + T(' sto alene og drikker to.', ' stood alone and drinks two.'))
           : r.mindretall.length ? r.mindretall.map(function (id) { return esc(navn(id)); }).join(T(' og ', ' and ')) + T(' er i mindretall – én slurk hver.', r.mindretall.length === 1 ? ' is in the minority – one sip.' : ' are in the minority – one sip each.')
           : T('Ingen valgte.', 'Nobody picked.');
+        if ((r.mangler || []).length) dom += ' ' + r.mangler.map(function (id) { return esc(navn(id)); }).join(T(' og ', ' and ')) + T(' valgte ikke og drikker én.', r.mangler.length === 1 ? ' didn’t pick and drinks one.' : ' didn’t pick and drink one.');
         bunn = '<p class="tvja-dom' + (inn ? ' inn' : '') + '" style="--n:0">' + dom + '</p>';
       }
       var benk = tvBenk(d, alle, r ? { oppe: true, sider: { a: r.a, b: r.b }, oi: r.alene ? [r.alene] : [], stirr: r.alene, flat: true } : { oppe: svart });
@@ -2546,13 +2548,13 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
     @media (prefers-reduced-motion:reduce){.tvee-benk.rygg .tvee-hode .mv-hode{transition:none}}
     .med-benk.delt-benk .tvnr-hoved{padding-bottom:15.5vw}
     .med-benk.delt-benk .tvja-ulv b{font-size:clamp(40px,4.4vw,80px)}
-    .tvee-sider{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2.6vw;margin-top:1vh}
+    .tvee-sider{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6.4vw;margin-top:1vh}
     .tvee-side{display:flex;flex-direction:column;gap:1.2vh;padding:2.2vh 2vw;color:#16120F;border:5px solid #16120F;border-radius:12px;box-shadow:10px 10px 0 #FFD23F}
     .tvee-side.a{background:#FF5B1F}.tvee-side.b{background:#63E2A8}
     .tvee-topp span{font-size:1.2em;font-weight:900;text-transform:uppercase;letter-spacing:.06em}
     .tvee-side b{font-family:var(--display);font-size:clamp(26px,2.9vw,52px);font-weight:900;font-stretch:78%;line-height:1.04}
     .tvee-folk{display:flex;flex-wrap:wrap;gap:.4em;font-size:1.3em;min-height:1.6em}
-    .tvee-eller{position:absolute;left:50%;top:50%;z-index:2;transform:translate(-50%,-50%) rotate(-4deg);padding:.3em .7em;font-style:normal;font-size:1.6em;font-weight:900;text-transform:uppercase;color:#FFF8EE;background:#16120F;border:4px solid #FFF8EE}
+    .tvee-eller{position:absolute;left:50%;top:50%;z-index:2;transform:translate(-50%,-50%) rotate(-4deg);padding:.25em .45em;font-style:normal;font-size:1.05em;font-weight:900;text-transform:uppercase;color:#FFF8EE;background:#16120F;border:4px solid #FFF8EE}
     .tvee-sider.inn .tvee-side{animation:tvjaInn .5s cubic-bezier(.23,1,.32,1) both}
     .tvee-sider.inn .tvee-side.b{animation-delay:90ms}
     .tvee-alene{margin-top:1vh;align-items:center}
@@ -2571,7 +2573,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
     .tvee-hev.oppe{transform:translateY(0)}
     .tvee-hode.alene .tvee-hev{animation:tveeOi 520ms cubic-bezier(.23,1,.32,1) both}
     @keyframes tveeOi{0%{transform:translateY(0)}35%{transform:translateY(-1vw) rotate(-5deg)}100%{transform:translateY(0) rotate(0)}}
-    .tvee-navn{padding:.1em .6em;font-size:.95em;font-weight:900;color:#D9D2C7;background:#2A292E;border:2px dashed #D9D2C7;border-radius:999px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+    .tvee-navn{padding:.1em .6em;font-size:.95em;font-weight:900;color:#D9D2C7;background:#2A292E;border:2px dashed #D9D2C7;border-radius:999px;white-space:nowrap;max-width:var(--nw,100%);flex-shrink:0;overflow:hidden;text-overflow:ellipsis}
     .tvee-navn.har{color:#16120F;background:#63E2A8;border:2px solid #16120F}
     .tvee-hode.alene .tvee-navn{background:#FFD23F}
     .mv-hode{display:block;width:100%;height:auto;overflow:visible}
