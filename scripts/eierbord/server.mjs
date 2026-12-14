@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { exec } from 'node:child_process';
 import * as kort from './kort.mjs';
 import * as katalog from './katalog.mjs';
+import * as leker from './leker.mjs';
 import * as leggut from './leggut.mjs';
 
 const her = dirname(fileURLToPath(import.meta.url));
@@ -59,6 +60,18 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(svar.feil ? 400 : 200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
     return res.end(JSON.stringify(svar));
   }
+  // Lekene: hvilke romleker alle kan starte (lagres i kodemappa, går ut med «Legg ut»)
+  const lk = url.pathname.match(/^\/api\/leker\/(liste|lagre)$/);
+  if (lk) {
+    let kropp = '';
+    for await (const bit of req) kropp += bit;
+    let svar;
+    try {
+      svar = lk[1] === 'liste' ? await leker.liste(leggut.lesLogg().sha) : req.method === 'POST' ? await leker.lagre(JSON.parse(kropp || '{}')) : { feil: 'Bruk POST.' };
+    } catch (e) { svar = { feil: 'Noe gikk galt: ' + e.message }; }
+    res.writeHead(svar.feil ? 400 : 200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+    return res.end(JSON.stringify(svar));
+  }
   // «Legg ut»: hva som går ut, og selve utleggingen (kjører i bakgrunnen; siden spør etter framdriften)
   const lu = url.pathname.match(/^\/api\/legg-ut\/(status|start|jobb)$/);
   if (lu) {
@@ -66,6 +79,7 @@ const server = http.createServer(async (req, res) => {
     for await (const bit of req) kropp += bit;
     let svar;
     try {
+      if (lu[1] === 'status') await leker.liste().catch(() => null); // så lekene får navn i oversikten
       svar = lu[1] === 'status' ? leggut.status() : lu[1] === 'jobb' ? leggut.jobbStatus() : req.method === 'POST' ? leggut.start(JSON.parse(kropp || '{}'), NOKKEL) : { feil: 'Bruk POST.' };
     } catch (e) { svar = { feil: 'Noe gikk galt: ' + e.message }; }
     res.writeHead(svar.feil ? 400 : 200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });

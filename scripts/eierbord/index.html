@@ -46,6 +46,9 @@ select.felt,input.felt{width:100%;border:2.5px solid var(--blekk);border-radius:
 .lbl{font-weight:800;font-size:12px;display:grid;gap:5px}
 .farge{width:40px;height:40px;border-radius:10px;border:2.5px solid var(--blekk);position:relative;padding:0}
 .farge b{position:absolute;top:-8px;right:-8px;background:#fff;border:2px solid var(--blekk);border-radius:50%;width:20px;height:20px;font-size:11px;line-height:15px}
+.bryter{width:52px;height:30px;border-radius:999px;border:2.5px solid var(--blekk);background:var(--krem2);position:relative;flex:none;padding:0}
+.bryter::after{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:var(--blekk);transition:left .15s}
+.bryter[aria-checked=true]{background:var(--mint)}.bryter[aria-checked=true]::after{left:26px}
 img.skjerm{max-width:100%;max-height:520px;border:2px solid var(--blekk);border-radius:12px;display:block}
 </style>
 </head>
@@ -56,6 +59,7 @@ img.skjerm{max-width:100%;max-height:520px;border:2px solid var(--blekk);border-
     <button class="nav" data-side="innboks">Innboks <span id="nye" class="chip" style="background:var(--blekk);color:var(--krem)">…</span></button>
     <button class="nav" data-side="onsker">Ønskeliste</button>
     <button class="nav" data-side="kort">Kortene</button>
+    <button class="nav" data-side="leker">Lekene</button>
     <div style="margin:12px 6px 2px;font-size:11px;font-weight:900;opacity:.55;text-transform:uppercase;letter-spacing:.05em">Katalogen</div>
     <button class="nav" data-side="kat-mobler">Møbler</button>
     <button class="nav" data-side="kat-vegg">På veggen</button>
@@ -63,7 +67,7 @@ img.skjerm{max-width:100%;max-height:520px;border:2px solid var(--blekk);border-
     <button class="nav" data-side="kat-dyr">Kjæledyr</button>
     <button class="nav" data-side="kat-rom">Rommet</button>
     <button class="nav" data-side="leggut" style="margin-top:14px;border-color:var(--blekk);background:var(--oransje);color:#fff">Legg ut</button>
-    <div class="smaa" style="margin-top:auto;padding:0 6px">Bare på din PC. Innboksen og ønskelista er de samme som i Admin på telefonen. Kortene og katalogen lagres i kodemappa og kommer ut når du sier ja til å legge ut.</div>
+    <div class="smaa" style="margin-top:auto;padding:0 6px">Bare på din PC. Innboksen og ønskelista er de samme som i Admin på telefonen. Kortene, lekene og katalogen lagres i kodemappa og kommer ut når du sier ja til å legge ut.</div>
   </nav>
   <main id="hoved" aria-live="polite"></main>
 </div>
@@ -553,6 +557,48 @@ async function bestill(s) {
   KT.bestill = false; tilstand.onsker = null; KT.ok = 'Lagt på ønskelista. Jeg tegner den og viser deg før den kommer i butikken.'; tegn();
 }
 
+// ---------- lekene ----------
+// Hvilke romleker alle kan starte. Bryteren lagrer i kodemappa (src/lib/godkjente.ts); det går ut med «Legg ut».
+const LK = { data: null, sender: '' };
+async function hentLekene() {
+  const d = await api('leker/liste');
+  if (d.feil) { tilstand.feil = d.melding; LK.data = null; } else { tilstand.feil = ''; LK.data = d; }
+  tegn();
+}
+function lekRad(l) {
+  const ikkeUte = l.pa !== l.ute;
+  return `<div class="k" style="background:${l.pa ? '#fff' : 'var(--krem)'};box-shadow:${l.pa ? '3px 3px 0 var(--blekk)' : 'none'};padding:12px 14px;display:flex;gap:14px;align-items:center">
+    <div style="flex:1;min-width:0;display:grid;gap:3px">
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b style="font-size:16px">${esc(l.navn)}</b>${l.pluss ? '<span class="merke" style="background:var(--gul)">Pluss</span>' : ''}${ikkeUte ? `<span class="merke" style="background:var(--blaa)">${l.pa ? 'Slippes' : 'Tas bort'} ved neste «Legg ut»</span>` : ''}</div>
+      ${l.om ? `<span class="smaa">${esc(l.om)}</span>` : ''}
+    </div>
+    <button class="bryter" role="switch" aria-checked="${l.pa}" aria-label="${esc(l.navn)}: ${l.pa ? 'alle kan spille' : 'bare testere'}" data-lekpa="${esc(l.id)}"${LK.sender ? ' disabled' : ''}></button>
+  </div>`;
+}
+function tegnLekene() {
+  const top = '<div class="topp"><h1 class="d" style="margin:0;font-size:40px">Lekene</h1></div>';
+  if (!LK.data) return top + (tilstand.feil ? `<p class="feil">${esc(tilstand.feil)}</p>` : '<p class="smaa">Henter lekene …</p>');
+  const l = LK.data.leker, vanlige = l.filter((x) => !x.pakke), pakker = l.filter((x) => x.pakke);
+  const endret = l.filter((x) => x.pa !== x.ute).length;
+  const gruppe = (tittel, xs, tekst) => xs.length ? `<section style="display:grid;gap:8px"><h2 style="margin:6px 0 0;font-size:18px">${tittel} (${xs.length})</h2>${tekst ? `<span class="smaa">${tekst}</span>` : ''}${xs.map(lekRad).join('')}</section>` : '';
+  return top + `<p class="smaa" style="margin:0;opacity:1;max-width:640px">Slå på en lek, så kan alle starte den i rommet. Avslått lek ser bare du og testerne, med «Test»-merke. Endringen lagres her på PC-en og når alle først når du trykker «Legg ut». Det trengs ikke noe TestFlight-bygg.</p>
+    ${endret ? `<p class="k" style="margin:0;padding:10px 12px;background:var(--blaa);box-shadow:none;font-weight:800">${endret} ${endret === 1 ? 'endring' : 'endringer'} venter på «Legg ut».</p>` : ''}
+    ${tilstand.melding ? `<p class="feil" style="margin:0">${esc(tilstand.melding)}</p>` : ''}
+    ${gruppe('Alle kan spille', vanlige.filter((x) => x.pa), '')}
+    ${gruppe('Bare testere', vanlige.filter((x) => !x.pa), 'Prøv dem på telefonen først. Slå på når du er fornøyd.')}
+    ${gruppe('Kortpakker', pakker, 'Ekstra kortstokker for Pluss.')}`;
+}
+async function byttLek(id) {
+  const l = LK.data.leker.find((x) => x.id === id);
+  if (!l) return;
+  if (l.pa && !confirm(`Ta bort «${l.navn}»? Etter neste «Legg ut» kan bare testere starte den.`)) return;
+  LK.sender = id; tilstand.melding = ''; tegn();
+  const d = await api('leker/lagre', { id, pa: !l.pa });
+  LK.sender = '';
+  if (d.feil) { tilstand.melding = d.melding || d.feil; return tegn(); }
+  l.pa = !l.pa; LU.status = null; tegn();
+}
+
 // ---------- legg ut ----------
 // Viser hva som går ut siden sist, og legger det ut når eieren trykker (bygger og legger ut nettsiden og romverten,
 // og starter TestFlight hvis eieren krysser av). Selve arbeidet gjøres av leggut.mjs i det svarte vinduet.
@@ -587,6 +633,7 @@ function tegnLeggUt() {
       ${j.ferdig && !j.feil ? '<p style="margin:0;font-weight:800;background:var(--mint);border:2.5px solid var(--blekk);border-radius:10px;padding:10px 12px">Alt er lagt ut og svarer.</p>' : ''}
       ${j.feil ? '<p class="feil" style="margin:0">Det som alt er lagt ut, blir stående. Si fra til Claude, så ser jeg på det.</p>' : ''}</section>` : '';
   const kort = s.kort.length ? `<section class="k" style="background:#fff;padding:16px;display:grid;gap:8px"><b>Kort</b>${s.kort.map((k) => `<details><summary style="font-weight:700;cursor:pointer">${esc(k.lek)}: ${k.inn.length ? '+' + k.inn.length : ''}${k.inn.length && k.bort.length ? ', ' : ''}${k.bort.length ? '−' + k.bort.length : ''}</summary><div style="display:grid;gap:4px;margin:8px 0 0 14px">${k.inn.map((t) => `<span class="smaa" style="opacity:1">+ ${esc(t)}</span>`).join('')}${k.bort.map((t) => `<span class="smaa" style="color:var(--feil);opacity:1">− ${esc(t)}</span>`).join('')}</div></details>`).join('')}<span class="smaa">Et kort som er rettet, står som ett nytt (+) og ett borte (−).</span></section>` : '';
+  const lekHtml = s.leker && s.leker.length ? `<section class="k" style="background:#fff;padding:16px;display:grid;gap:6px"><b>Lekene</b>${s.leker.map((l) => `<span style="font-weight:700">${l.pa ? 'Slippes: ' : 'Tas bort: '}${esc(l.navn)}</span>`).join('')}<span class="smaa">Slippes = alle kan starte leken i rommet.</span></section>` : '';
   const oko = s.okonomi.length ? `<div class="oko"><b style="font-size:13px">Økonomien: før → etter</b>${s.okonomi.map((e) => `<span style="font-size:13px;font-weight:700">${esc(e.hva)}: ${esc(e.for)} → <b>${esc(e.etter)}</b></span>`).join('')}<span class="smaa">Serverprisene endres med en gang. Telefonene viser de nye prisene først når de har fått et nytt TestFlight-bygg.</span></div>` : '';
   const kode = s.commits.length ? `<section class="k" style="background:#fff;padding:16px;display:grid;gap:6px"><b>Annet som går ut (${s.commits.length})</b>${s.commits.slice(0, 15).map((c) => `<span class="smaa" style="opacity:1">${esc(c.tekst)}</span>`).join('')}${s.commits.length > 15 ? `<span class="smaa">… og ${s.commits.length - 15} til</span>` : ''}</section>` : '';
   const ulagret = s.egne.length ? `<span class="smaa" style="opacity:1">${s.egne.length} ${s.egne.length === 1 ? 'fil' : 'filer'} fra eierbordet er ikke lagret i GitHub ennå. Knappen lagrer dem først.</span>` : '';
@@ -596,7 +643,7 @@ function tegnLeggUt() {
     ${s.torr ? '<p class="k" style="margin:0;padding:10px 12px;background:var(--blaa);box-shadow:none;font-weight:800">Prøvemodus: ingenting legges ut.</p>' : ''}
     ${jobbHtml}${hindre}
     ${s.nytt ? '' : '<p class="smaa" style="margin:0;opacity:1">Ingenting nytt siden sist.</p>'}
-    ${kort}${oko}${kode}${ulagret}
+    ${kort}${lekHtml}${oko}${kode}${ulagret}
     <section class="k" style="background:#fff;padding:16px;display:grid;gap:10px">
       <label style="display:flex;gap:10px;align-items:center;font-weight:800"><input type="checkbox" id="luTf"${LU.tf ? ' checked' : ''}${gaar ? ' disabled' : ''} style="width:22px;height:22px;accent-color:var(--blekk)">Bygg også ny TestFlight</label>
       <span class="smaa">${s.appEndret ? 'Appen er endret siden siste TestFlight-bygg. Møbler, klær og rom når telefonene først med et nytt bygg.' : 'Appen er ikke endret siden siste TestFlight-bygg.'}</span>
@@ -605,7 +652,7 @@ function tegnLeggUt() {
 }
 async function startLeggUt() {
   const s = LU.status, tf = $('#luTf').checked;
-  const linjer = [s.kort.length && s.kort.length + ' leker med endrede kort', s.okonomi.length && s.okonomi.length + ' endringer i økonomien', s.commits.length && s.commits.length + ' andre endringer', tf && 'et nytt TestFlight-bygg'].filter(Boolean);
+  const linjer = [s.kort.length && s.kort.length + ' leker med endrede kort', s.leker && s.leker.length && s.leker.map((l) => (l.pa ? 'slipper ' : 'tar bort ') + l.navn).join(', '), s.okonomi.length && s.okonomi.length + ' endringer i økonomien', s.commits.length && s.commits.length + ' andre endringer', tf && 'et nytt TestFlight-bygg'].filter(Boolean);
   if (!confirm('Legge ut nå?\n\n' + (linjer.length ? linjer.map((l) => '• ' + l).join('\n') : '• bare et nytt TestFlight-bygg') + '\n\nDette går ut til alle med en gang.')) return;
   const d = await api('legg-ut/start', { testflight: tf });
   if (d.feil) { alert(d.melding || d.feil); return; }
@@ -616,7 +663,7 @@ async function startLeggUt() {
 function tegn() {
   document.querySelectorAll('[data-side]').forEach((b) => b.setAttribute('aria-current', b.dataset.side === tilstand.side ? 'page' : 'false'));
   if (tilstand.innboks) $('#nye').textContent = tilstand.innboks.filter((f) => f.status === 'ny').length;
-  $('#hoved').innerHTML = tilstand.side === 'innboks' ? tegnInnboks() : tilstand.side === 'onsker' ? tegnOnsker() : tilstand.side.startsWith('kat-') ? tegnKatalog() : tilstand.side === 'leggut' ? tegnLeggUt() : tegnKort();
+  $('#hoved').innerHTML = tilstand.side === 'innboks' ? tegnInnboks() : tilstand.side === 'onsker' ? tegnOnsker() : tilstand.side.startsWith('kat-') ? tegnKatalog() : tilstand.side === 'leggut' ? tegnLeggUt() : tilstand.side === 'leker' ? tegnLekene() : tegnKort();
   document.querySelectorAll('[data-h]').forEach((b) => { b.disabled = tilstand.sender; });
 }
 document.addEventListener('input', (e) => {
@@ -640,7 +687,8 @@ document.addEventListener('change', (e) => {
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
-  if (b.dataset.side) { tilstand.side = b.dataset.side; tilstand.melding = ''; tegn(); if (tilstand.side === 'onsker' && !tilstand.onsker) hentOnsker(); if (tilstand.side === 'innboks' && !tilstand.innboks) hentInnboks(); if (tilstand.side === 'kort' && !K.leker) hentLeker(); if (tilstand.side.startsWith('kat-')) hentKatalog(tilstand.side.slice(4)); if (tilstand.side === 'leggut') hentLeggUt(); return; }
+  if (b.dataset.side) { tilstand.side = b.dataset.side; tilstand.melding = ''; tegn(); if (tilstand.side === 'onsker' && !tilstand.onsker) hentOnsker(); if (tilstand.side === 'innboks' && !tilstand.innboks) hentInnboks(); if (tilstand.side === 'kort' && !K.leker) hentLeker(); if (tilstand.side.startsWith('kat-')) hentKatalog(tilstand.side.slice(4)); if (tilstand.side === 'leggut') hentLeggUt(); if (tilstand.side === 'leker') hentLekene(); return; }
+  if (b.dataset.lekpa) return byttLek(b.dataset.lekpa);
   if (b.dataset.katv) { KT.valgt = b.dataset.katv; tilstand.melding = ''; KT.ok = ''; return tegn(); }
   if (b.dataset.katf !== undefined) { KT.filter = b.dataset.katf; document.querySelectorAll('[data-katf]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.katf === KT.filter)); $('#katliste').innerHTML = tegnKatListe(); return; }
   if (b.dataset.fjernf) { KT.rom[b.dataset.fjernf].splice(Number(b.dataset.i), 1); return tegn(); }

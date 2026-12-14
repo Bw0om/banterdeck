@@ -1,7 +1,7 @@
 // «Legg ut» i eierbordet: viser hva som går ut, og legger det ut når eieren trykker (trykket er eierens ja).
 // Gjør det samme som Claude gjør for hånd: lagrer endringene i GitHub (main), bygger og legger ut nettsiden
 // (mittvors-nett) og romverten (mittvors-rom), sjekker at de svarer, og starter et TestFlight-bygg hvis eieren krysser av.
-// Stopper før noe skjer hvis arbeidsmappa har annet enn kort og katalog som ikke er lagret, hvis vi ikke står på main,
+// Stopper før noe skjer hvis arbeidsmappa har annet enn kort, katalog og leker som ikke er lagret, hvis vi ikke står på main,
 // eller hvis det er en ny databaseendring (den legger Claude ut for hånd).
 // EIERBORD_TORRKJOR=1 eller --lokal: alt kjøres som en prøve (ingen git, ingen bygging, ingenting legges ut).
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as kort from './kort.mjs';
 import * as katalog from './katalog.mjs';
+import * as leker from './leker.mjs';
 
 const her = dirname(fileURLToPath(import.meta.url));
 const ROT = join(her, '..', '..');
@@ -17,9 +18,9 @@ const LOGG = join(her, '.utlagt.json');
 const TORR = process.env.EIERBORD_TORRKJOR === '1' || process.argv.includes('--lokal');
 // Sist utlagt før knappen fantes: 7be4841b (begge workers, 14. des), siste TestFlight-bygg: e1cec1f1 (14. des 13.14)
 const START_LOGG = { sha: '7be4841b', tid: '2026-12-14T15:57:00Z', testflightSha: 'e1cec1f1' };
-// Filene eierbordet selv skriver (kortene og katalogen). Bare disse lagres i GitHub av knappen.
+// Filene eierbordet selv skriver (kortene, katalogen og lekene). Bare disse lagres i GitHub av knappen.
 const EGNE = [/^src\/data\/decks(\.en)?\.json$/, /^src\/data\/quiz\/[\w-]+\.json$/, /^scripts\/etasje\/prototype\.html$/, /^ios\/App\/App\/Etasje\/motor\.js$/,
-  /^public\/etasje\/arbeider\.js$/, /^src\/lib\/(etasje-versjon|figur-ny|leilighet-varer|leilighet)\.js$/];
+  /^public\/etasje\/arbeider\.js$/, /^src\/lib\/(etasje-versjon|figur-ny|leilighet-varer|leilighet)\.js$/, /^src\/lib\/godkjente\.ts$/];
 
 const git = (...a) => execFileSync('git', a, { cwd: ROT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const gitOk = (...a) => { try { return git(...a); } catch { return null; } };
@@ -71,6 +72,13 @@ function kortEndringer(base) {
   return ut;
 }
 
+/** Lekene som er sluppet eller tatt bort siden `base` */
+function lekEndringer(base) {
+  const for_ = leker.godkjenteVed(base) || [], na = leker.godkjente();
+  return [...na.filter((id) => !for_.includes(id)).map((id) => ({ navn: leker.navn(id), pa: true })),
+    ...for_.filter((id) => !na.includes(id)).map((id) => ({ navn: leker.navn(id), pa: false }))];
+}
+
 /** Hva som går ut hvis eieren trykker nå */
 export function status() {
   const logg = lesLogg(), gren = git('branch', '--show-current');
@@ -88,7 +96,7 @@ export function status() {
   if (migrasjoner.length) hindringer.push('Det er en ny databaseendring (' + [...new Set(migrasjoner)].join(', ') + '). Den legger Claude ut for hånd først.');
   return {
     sist: logg, gren, bak, foran, egne, hindringer, torr: TORR,
-    kort: kortEndringer(logg.sha), okonomi: katalog.okonomi(logg.sha).endringer, commits, appEndret,
+    kort: kortEndringer(logg.sha), leker: lekEndringer(logg.sha), okonomi: katalog.okonomi(logg.sha).endringer, commits, appEndret,
     nytt: !!(egne.length || commits.length || foran),
   };
 }
@@ -144,7 +152,7 @@ async function kjorJobb(s, testflight, nokkel) {
       if (!egne.length && !s.foran && !TORR) return 'hoppet';
       if (egne.length) {
         await maa('git add -- ' + egne.map((f) => `"${f}"`).join(' '));
-        await maa(`git commit -q -m "Eierbordet: kort og katalog lagt ut ${naa()}"`);
+        await maa(`git commit -q -m "Eierbordet: kort, katalog og leker lagt ut ${naa()}"`);
       }
       await maa('git push -q origin main');
       return egne.length ? egne.length + ' filer lagret' : '';
