@@ -262,7 +262,9 @@ export function startRom(LEKNAVN, LANG) {
      ringen røk og drikk. Lydene som ikke har en fil ennå (nedtelling, lunte, bombe), lages fortsatt som toner under. */
   var LYDFIL = { tikk: 'hjul', grip: 'trykk', pek: 'trykk', tur: 'tur', pop: 'kort', svar: 'kort', ding: 'kort', knus: 'knus', bom: 'bombe', slurk: 'slurk',
     naa: 'naa', fanfare: 'fanfare', womp: 'womp', lunte: 'lunte', vann: 'vann', skaal: 'skaal', forsent: 'forsent', terning: 'terning', kortsnu: 'kortsnu', kortlegg: 'kortlegg',
-    dundun: 'dundun', bytt: 'bytt', kaching: 'kaching', mynt: 'mynt', sprekk: 'sprekk', blink: 'blink', lykketall: 'lykketall' };
+    dundun: 'dundun', bytt: 'bytt', kaching: 'kaching', mynt: 'mynt', sprekk: 'sprekk', blink: 'blink', lykketall: 'lykketall',
+    // Kategorikongen: spørsmålet kommer, du låste svaret, fasit, ny konge (rolige tre- og filtlyder)
+    qzspm: 'spm', qzlaast: 'laast', qzfasit: 'fasit', qzkonge: 'konge' };
   var lydFiler = {}, lydSist = {}, lunteStopp = null;
   function lydFil(navn) {
     if (!lydFiler[navn]) { var a = new Audio('/lyd/' + navn + '.mp3'); a.preload = 'auto'; a.volume = navn === 'hjul' || navn === 'trykk' ? 0.45 : 0.6; lydFiler[navn] = a; }
@@ -497,7 +499,16 @@ export function startRom(LEKNAVN, LANG) {
     if (varVenter && d.meg) { toast(T('Du er sluppet inn! 🎉', 'You’re in! 🎉')); spillLyd('tur'); }
     var naaTur = erMinTur(d); if (naaTur && !varMinTur && tilstand) spillLyd('tur'); varMinTur = naaTur;
     var fase = d.spill ? d.spill.type + ':' + (d.spill.fase || '') + ':' + (d.spill.i || 0) : '';
-    if (tilstand && d.spill && /nyhetsrunden:svar|quiz:svar|forraeder:avslort|tosannheter:avslort/.test(fase) && fase !== sisteFase) spillLyd(d.spill.type === 'quiz' && d.spill.nyKonge ? 'fanfare' : 'svar');
+    if (tilstand && d.spill && /nyhetsrunden:svar|forraeder:avslort|tosannheter:avslort/.test(fase) && fase !== sisteFase) spillLyd('svar');
+    // Kategorikongen: felles øyeblikk (spørsmålet kommer, fasit, ny konge) spilles på TV-en, eller på vertens telefon uten TV –
+    // ikke på alle telefonene i kor. «Låst» spilles bare på din egen telefon og er lik for alle svar, så den røper ingenting.
+    // I appen spiller den native skjermen lydene selv.
+    if (tilstand && d.spill && d.spill.type === 'quiz' && !harSkall()) {
+      var qzFelles = d.vert === d.meg && !d.skjermPin;
+      if (fase !== sisteFase && qzFelles && d.spill.fase === 'spm') spillLyd('qzspm');
+      if (fase !== sisteFase && qzFelles && d.spill.fase === 'svar') spillLyd(d.spill.nyKonge ? 'qzkonge' : 'qzfasit');
+      if (d.spill.fase === 'spm' && fase === sisteFase && d.spill.mittSvar != null && tilstand.spill && tilstand.spill.mittSvar == null) spillLyd('qzlaast');
+    }
     sisteFase = fase;
     if (d.versjon) versjon = d.versjon;
     // Lekelista sendes bare når telefonen ikke har den (første gang, eller nytt språk)
@@ -1029,8 +1040,9 @@ export function startRom(LEKNAVN, LANG) {
     ['nodt-eller-sannhet', 'leser', T('Nødt eller sannhet', 'Truth or dare'), T('Den i stolen velger – gjør det, eller drikk.', 'Whoever is in the chair picks – do it, or drink.'), 'kort'],
     ['kategorier', 'rundt', T('Kategorier', 'Categories'), T('Telefonen er bomba. Si et ord og gi den videre før den smeller.', 'The phone is the bomb. Say a word and pass it on before it blows.'), 'bombe'],
     ['ring-of-fire', 'rundt', T('Ring of Fire', 'Ring of Fire'), T('Trekk ditt eget kort, les regelen og gi telefonen videre.', 'Draw your own card, read the rule and pass the phone on.'), 'kort'],
+    ['quiz', 'leser', T('Kategorikongen', 'Category King'), T('Velg kategori, les spørsmålet høyt, tell ned – alle svarer samtidig.', 'Pick a category, read the question out, count down – everyone answers at once.'), 'krone'],
   ];
-  var EN_IKON = { kort: 'M6 3h12v18h-12zM9 8h6M9 12h6', pek: 'M12 21v-9M8 12l4-9 4 9', bombe: 'M11 21a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM15 8l3-3M18 5h2' };
+  var EN_IKON = { kort: 'M6 3h12v18h-12zM9 8h6M9 12h6', pek: 'M12 21v-9M8 12l4-9 4 9', bombe: 'M11 21a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM15 8l3-3M18 5h2', krone: 'M4 18h16M5 15l-1-8 5 4 3-6 3 6 5-4-1 8z' };
   /** Lekene på én telefon som er sluppet: serveren sender bare dem i lekelista (testere får alle). Ingen = ingen «Bare min telefon». */
   function enLekerNaa() { var ider = ((tilstand && tilstand.leker) || []).map(function (l) { return l.id; }); return EN_LEKER.filter(function (l) { return ider.indexOf(l[0]) !== -1; }); }
   /** Anbefalte leker: de faste først, så de som er sluppet, så det alltid er noe å foreslå. */
@@ -1136,6 +1148,16 @@ export function startRom(LEKNAVN, LANG) {
         em: siste ? T('Trykk for å avslutte', 'Tap to finish') : T('Les regelen høyt – gi telefonen til ', 'Read the rule out – pass the phone to ') + neste + T(', som trykker for neste kort', ', who taps for the next card') };
       return Promise.resolve(d);
     }
+    if (s.lek === 'quiz' && s.qz) {
+      var qd = enQz(s), q = s.qz, tf0 = enTell.k === nk ? enTell.fase : 'klar';
+      d.chip = qd.chip;
+      d.qz = { fase: q.fase, hand: q.hand || [], trekk: qd.trekk, tilfeldig: T('Tilfeldig kategori', 'Random category'), kat: q.kat, les: qd.les, q: q.q || '', alt: q.alt || [], nr: q.nr || 0,
+        hvordan: qd.hvordan, fasitEtikett: T('Riktig svar', 'Right answer'), fasit: qd.fasit, info: q.info || '', drikk: qd.drikk, visFasit: T('Vis fasit', 'Show the answer') };
+      d.tell = { fase: tf0, tall: enTell.k === nk ? enTell.tall : 3, knapp: T('Les høyt, så tell ned', 'Read it out, then count down'), si: qd.si, regel: qd.hvordan };
+      d.klar = q.fase === 'fasit';
+      d.neste = qd.neste;
+      return Promise.resolve(d);
+    }
     // Lese-lekene: kortet, så 3 – 2 – 1
     if (s.lek === 'enten-eller' && s.a) d.ee = { enten: T('Enten', 'Either'), a: s.a, eller: T('Eller', 'Or'), b: s.b };
     else d.lest = { k: k.k ? k.k : s.lek === 'samme' ? T('Tenk som flokken', 'Think like the herd') : '', t: t };
@@ -1145,6 +1167,22 @@ export function startRom(LEKNAVN, LANG) {
     d.klar = !tell || tf === 'sagt';
     d.neste = T('Neste kort – ', 'Next card – ') + navn(s.neste) + T(' leser', ' reads');
     return Promise.resolve(d);
+  }
+  /** Kategorikongen i sofaen: tekstene både nettsiden og den native skjermen bruker. */
+  function enQz(s) {
+    var q = s.qz || {}, t = q.type, droy = !!(q.kat && q.kat.droy);
+    return {
+      tittel: T('Kategorikongen · én telefon', 'Category King · one phone'),
+      chip: T('Spørsmål ', 'Question ') + (s.pos + 1) + T(' av ', ' of ') + s.antall + ' · ' + navn(s.leser) + T(' leser', ' reads'),
+      trekk: navn(s.leser) + T(' velger kategori for alle. Ett kort er drøyt – feil der koster 2.', ' picks a category for everyone. One card is spicy – wrong there costs 2.'),
+      les: T('Les høyt', 'Read it out'),
+      hvordan: t === 'valg' ? T('Svar med fingrene: 1 – 4', 'Answer with your fingers: 1 – 4') : t === 'sant' ? T('Tommel opp = sant, ned = usant', 'Thumb up = true, down = false')
+        : t === 'tall' ? T('Alle roper et tall', 'Everyone shouts a number') : T('Alle roper svaret', 'Everyone shouts the answer'),
+      si: t === 'valg' || t === 'sant' ? T('Vis nå!', 'Show now!') : T('Si det!', 'Say it!'),
+      fasit: (q.nr ? q.nr + ' · ' : '') + (q.fasit || ''),
+      drikk: t === 'tall' ? T('Lengst unna drikker ', 'Farthest off drinks ') + (droy ? 2 : 1) + T('.', '.') : T('Bommet du? Ta ', 'Missed? Take ') + (droy ? 2 : 1) + T(droy ? ' slurker.' : ' slurk.', droy ? ' sips.' : ' sip.'),
+      neste: s.pos + 1 >= s.antall ? T('Se slutten', 'See the end') : T('Neste spørsmål – ', 'Next question – ') + navn(s.neste) + T(' leser', ' reads'),
+    };
   }
   function enSpill(s) { return '<div class="en-flate">' + enSpillInnhold(s) + '</div>'; }
   function enSpillInnhold(s) {
@@ -1184,6 +1222,28 @@ export function startRom(LEKNAVN, LANG) {
           '<span class="en-rof-hj"><b>' + esc(k.v || '') + '</b><i>' + esc(k.s || '') + '</i></span>' +
           '<span class="en-rof-midt"><b>' + esc(siste ? T('Fjerde konge!', 'Fourth king!') : k.regel || '') + '</b><span>' + esc(siste ? enNavn(s.leser).replace(/^./, function (c) { return c.toUpperCase(); }) + T(' drikker opp koppen.', ' finishes the cup.') : k.tekst || '') + '</span></span>' +
           '<em>' + (siste ? T('Trykk for å avslutte', 'Tap to finish') : T('Les regelen høyt – gi telefonen til ', 'Read the rule out – pass the phone to ') + neste + T(', som trykker for neste kort', ', who taps for the next card')) + '</em></span></button>';
+    }
+    // ---- Kategorikongen: velg kategori, les høyt, 3 – 2 – 1, fasit
+    if (s.lek === 'quiz' && s.qz) {
+      if (enTell.k !== nk) { enTell.t.forEach(clearTimeout); enTell = { k: nk, fase: 'klar', tall: 3, t: [] }; }
+      var qd = enQz(s), q = s.qz;
+      topp = jaTopp(esc(qd.tittel), esc(qd.chip), true, false);
+      if (q.fase === 'trekk') {
+        var hand = q.hand || [];
+        return topp + '<p class="qz-trekk-tekst">' + esc(qd.trekk) + '</p><div class="qz-hand min">' + hand.map(function (kk, i) { return qzKort(kk, i, hand.length, true).replace('data-g="qz-trekk"', 'data-g="en-qz-kat"'); }).join('') + '</div>' +
+          '<p class="ja-vis"><button type="button" class="linkbtn" data-g="en-qz-kat">' + T('Tilfeldig kategori', 'Random category') + '</button></p>';
+      }
+      var kat = qzKatChip({ kat: q.kat });
+      var spmHtml = '<div class="en-lest"><small>' + esc(qd.les) + '</small><b style="font-size:' + str(q.q || '', 30, 20) + 'px">' + esc(q.q || '') + '</b></div>' +
+        (q.alt ? '<div class="nr-alt en-qz-alt">' + q.alt.map(function (a, i) { return '<div class="nr-a' + (q.nr === i + 1 ? ' rett' : '') + '"><i>' + (i + 1) + '</i><span>' + esc(a) + '</span></div>'; }).join('') + '</div>' : '');
+      if (q.fase === 'fasit') {
+        return topp + kat + spmHtml + '<div class="en-qz-fasit"><small>' + T('Riktig svar', 'Right answer') + '</small><b>' + esc(qd.fasit) + '</b>' + (q.info ? '<span>' + esc(q.info) + '</span>' : '') + '</div>' +
+          '<p class="en-regel">' + esc(qd.drikk) + '</p><button type="button" class="rom-stor-knapp en-neste" data-g="en-neste">' + esc(qd.neste) + '</button>';
+      }
+      var qmidt = enTell.fase === 'klar' ? '<p class="en-regel">' + esc(qd.hvordan) + '</p><button type="button" class="en-tell" data-g="en-tell">' + T('Les høyt,', 'Read it out,') + '<br>' + T('så tell ned', 'then count down') + '</button>'
+        : enTell.fase === 'teller' ? '<b class="en-tall t' + enTell.tall + '" aria-live="assertive">' + enTell.tall + '</b>' : '<b class="en-si">' + esc(qd.si) + '</b>';
+      return topp + kat + spmHtml + '<div class="en-midt">' + qmidt + '</div>' +
+        '<button type="button" class="rom-stor-knapp en-neste' + (enTell.fase === 'sagt' ? '' : ' svak') + '" data-g="en-qz-fasit">' + T('Vis fasit', 'Show the answer') + '</button>';
     }
     // ---- Lese-spillene: kortet, så 3 – 2 – 1
     if (enTell.k !== nk) { enTell.t.forEach(clearTimeout); enTell = { k: nk, fase: 'klar', tall: 3, t: [] }; }
@@ -8010,6 +8070,8 @@ export function startRom(LEKNAVN, LANG) {
     if (g === 'en-bombe-send') { enBombe.holder++; return tegn(); }
     if (g === 'en-bom-neste') { enBombe.fase = 'klar'; return gjor({ handling: 'en-neste', har: [b.dataset.paa], n: 2 }); }
     if (g === 'en-neste') { enTell.t.forEach(clearTimeout); return gjor({ handling: 'en-neste' }); }
+    if (g === 'en-qz-kat') { spillLyd('kortsnu'); return gjor({ handling: 'en-qz-kat', kat: b.dataset.kat || '' }); }
+    if (g === 'en-qz-fasit') { enTell.t.forEach(clearTimeout); spillLyd('qzfasit'); return gjor({ handling: 'en-qz-fasit' }); }
     if (g === 'ou-gjett') return gjor({ handling: 'gjett', paa: b.dataset.paa });
     if (g === 'ou-hopp') return gjor({ handling: 'ou-hopp' });
     if (g === 'vl-vedd') return gjorAlltid({ handling: 'vedd', farge: b.dataset.farge, slurker: vlSats });

@@ -12,10 +12,26 @@ struct EnRof { let v: String, s: String, rod: Bool, regel: String, tekst: String
 struct EnEe { let enten: String, a: String, eller: String, b: String }
 struct EnLest { let k: String, t: String }
 struct EnTell { let fase: String, tall: Int, knapp: String, si: String, regel: String }
+/// Kategorikongen i sofaen: kategorikortene, spørsmålet som leses høyt og fasiten (enQz i rom.js)
+struct EnQzKort: Identifiable { let id: String, navn: String, droy: Bool }
+struct EnQz {
+    let fase: String, hand: [EnQzKort], trekk: String, tilfeldig: String, katNavn: String, katDroy: Bool, les: String, q: String, alt: [String], nr: Int
+    let hvordan: String, fasitEtikett: String, fasit: String, info: String, drikk: String, visFasit: String
+    init(_ x: [String: Any]) {
+        func s(_ k: String) -> String { x[k] as? String ?? "" }
+        fase = s("fase"); trekk = s("trekk"); tilfeldig = s("tilfeldig"); les = s("les"); q = s("q"); hvordan = s("hvordan")
+        fasitEtikett = s("fasitEtikett"); fasit = s("fasit"); info = s("info"); drikk = s("drikk"); visFasit = s("visFasit")
+        nr = (x["nr"] as? NSNumber)?.intValue ?? 0
+        alt = x["alt"] as? [String] ?? []
+        hand = (x["hand"] as? [[String: Any]] ?? []).map { EnQzKort(id: $0["id"] as? String ?? "", navn: $0["navn"] as? String ?? "", droy: $0["droy"] as? Bool ?? false) }
+        let kat = x["kat"] as? [String: Any]
+        katNavn = kat?["navn"] as? String ?? ""; katDroy = kat?["droy"] as? Bool ?? false
+    }
+}
 
 struct EnData {
     let lek: String, pos: Int, runde: Int, ferdig: Bool, naa: Double, rundt: Bool, tittel: String, chip: String, gul: Bool
-    let regel: String, kat: EnKat?, bombe: EnBombe?, kopp: EnKopp?, rof: EnRof?, ee: EnEe?, lest: EnLest?, tell: EnTell?, klar: Bool, neste: String
+    let regel: String, kat: EnKat?, bombe: EnBombe?, kopp: EnKopp?, rof: EnRof?, ee: EnEe?, lest: EnLest?, tell: EnTell?, qz: EnQz?, klar: Bool, neste: String
     let slutt: [[String: Any]], stua: String, mer: String
     init(_ d: [String: Any]) {
         func s(_ k: String) -> String { d[k] as? String ?? "" }
@@ -32,6 +48,7 @@ struct EnData {
         if let x = d["rof"] as? [String: Any] { rof = EnRof(v: x["v"] as? String ?? "", s: x["s"] as? String ?? "", rod: x["rod"] as? Bool ?? false, regel: x["regel"] as? String ?? "", tekst: x["tekst"] as? String ?? "", em: x["em"] as? String ?? "") } else { rof = nil }
         if let x = d["ee"] as? [String: Any] { ee = EnEe(enten: x["enten"] as? String ?? "", a: x["a"] as? String ?? "", eller: x["eller"] as? String ?? "", b: x["b"] as? String ?? "") } else { ee = nil }
         if let x = d["lest"] as? [String: Any] { lest = EnLest(k: x["k"] as? String ?? "", t: x["t"] as? String ?? "") } else { lest = nil }
+        if let x = d["qz"] as? [String: Any] { qz = EnQz(x) } else { qz = nil }
         if let x = d["tell"] as? [String: Any] { tell = EnTell(fase: x["fase"] as? String ?? "klar", tall: (x["tall"] as? NSNumber)?.intValue ?? 3, knapp: x["knapp"] as? String ?? "", si: x["si"] as? String ?? "", regel: x["regel"] as? String ?? "") } else { tell = nil }
         slutt = d["slutt"] as? [[String: Any]] ?? []
         stua = s("stua").isEmpty ? "Stua" : s("stua"); mer = s("mer").isEmpty ? "Mer" : s("mer")
@@ -56,6 +73,7 @@ extension EnData {
         case "nodt-eller-sannhet": return (false, en ? "Truth or dare" : "Nødt eller sannhet")
         case "kategorier": return (true, en ? "Categories" : "Kategorier")
         case "ring-of-fire": return (true, "Ring of Fire")
+        case "quiz": return (false, en ? "Category King" : "Kategorikongen")
         default: return nil
         }
     }
@@ -167,6 +185,48 @@ extension EnData {
             return d
         }
         d["chip"] = chip
+
+        // Kategorikongen: velg kategori, les høyt, 3 – 2 – 1, fasit (enQz i rom.js)
+        if lek == "quiz", let q = s["qz"], q.objekt != nil {
+            let fase: String = q["fase"]?.tekst ?? "trekk", type: String = q["type"]?.tekst ?? ""
+            let droy: Bool = q["kat"]?["droy"]?.bool ?? false
+            let pos = Int(s["pos"]?.tall ?? 0), antall = Int(s["antall"]?.tall ?? 0)
+            d["chip"] = T("Spørsmål ", "Question ") + "\(pos + 1)" + T(" av ", " of ") + "\(antall) · " + navn(leser) + T(" leser", " reads")
+            var x: [String: Any] = [:]
+            x["fase"] = fase
+            var hand: [[String: Any]] = []
+            for k in q["hand"]?.liste ?? [] { hand.append(["id": k["id"]?.tekst ?? "", "navn": k["navn"]?.tekst ?? "", "droy": k["droy"]?.bool ?? false]) }
+            x["hand"] = hand
+            x["trekk"] = navn(leser) + T(" velger kategori for alle. Ett kort er drøyt – feil der koster 2.", " picks a category for everyone. One card is spicy – wrong there costs 2.")
+            x["tilfeldig"] = T("Tilfeldig kategori", "Random category")
+            if let kat = q["kat"], kat.objekt != nil { x["kat"] = ["navn": kat["navn"]?.tekst ?? "", "droy": droy] }
+            x["les"] = T("Les høyt", "Read it out"); x["q"] = q["q"]?.tekst ?? ""
+            x["alt"] = (q["alt"]?.liste ?? []).compactMap { $0.tekst }
+            let nr = Int(q["nr"]?.tall ?? 0)
+            x["nr"] = NSNumber(value: nr)
+            let hvordan: String = type == "valg" ? T("Svar med fingrene: 1 – 4", "Answer with your fingers: 1 – 4") : type == "sant" ? T("Tommel opp = sant, ned = usant", "Thumb up = true, down = false")
+                : type == "tall" ? T("Alle roper et tall", "Everyone shouts a number") : T("Alle roper svaret", "Everyone shouts the answer")
+            x["hvordan"] = hvordan
+            x["fasitEtikett"] = T("Riktig svar", "Right answer")
+            x["fasit"] = (nr > 0 ? "\(nr) · " : "") + (q["fasit"]?.tekst ?? "")
+            x["info"] = q["info"]?.tekst ?? ""
+            let n = droy ? 2 : 1
+            x["drikk"] = type == "tall" ? T("Lengst unna drikker \(n).", "Farthest off drinks \(n).") : T("Bommet du? Ta \(n) " + (n > 1 ? "slurker." : "slurk."), "Missed? Take \(n) " + (n > 1 ? "sips." : "sip."))
+            x["visFasit"] = T("Vis fasit", "Show the answer")
+            d["qz"] = x
+            if fase == "spm" {
+                let tf: String = lokal.tellK == nk ? lokal.tellFase : "klar"
+                var tell: [String: Any] = [:]
+                tell["fase"] = tf; tell["tall"] = NSNumber(value: lokal.tellK == nk ? lokal.tellTall : 3)
+                tell["knapp"] = T("Les høyt, så tell ned", "Read it out, then count down")
+                tell["si"] = type == "valg" || type == "sant" ? T("Vis nå!", "Show now!") : T("Si det!", "Say it!")
+                tell["regel"] = hvordan
+                d["tell"] = tell
+            }
+            d["klar"] = fase == "fasit"
+            d["neste"] = pos + 1 >= antall ? T("Se slutten", "See the end") : T("Neste spørsmål – ", "Next question – ") + navn(neste) + T(" leser", " reads")
+            return d
+        }
 
         if lek == "ring-of-fire" {
             let siste: Bool = (k?["konge"]?.bool ?? false) && konger >= 4
@@ -319,6 +379,14 @@ final class EnModell {
             if let paa = attrs["paa"], !paa.isEmpty { handling["har"] = [paa]; handling["n"] = 2 }
             let h = handling
             Task { _ = await kobling.gjor(h, ellers: g, attrs) }
+        } else if g == "en-qz-kat" || g == "en-qz-fasit" {
+            // Kategorikongen: kategorikortet snus, eller fasiten vises (felles øyeblikk – telefonen ligger midt på bordet)
+            tellTask?.cancel(); tellTask = nil
+            lyd(g == "en-qz-kat" ? "kortsnu" : "qzfasit")
+            var handling: [String: Any] = ["handling": g]
+            if g == "en-qz-kat" { handling["kat"] = attrs["kat"] ?? "" }
+            let h = handling
+            Task { _ = await kobling.gjor(h, ellers: g, attrs) }
         } else if g == "en-neste" {
             tellTask?.cancel(); tellTask = nil
             let handling: [String: Any] = ["handling": "en-neste"]
@@ -347,6 +415,7 @@ struct SofaSkjerm: View {
                             if d.ferdig { ferdig(d) }
                             else if let b = d.bombe, let kat = d.kat { kategorier(d, kat, b) }
                             else if let r = d.rof, let kopp = d.kopp { ring(d, r, kopp) }
+                            else if let q = d.qz { quiz(d, q) }
                             else { leser(d) }
                         }
                         .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 24)
@@ -391,6 +460,12 @@ struct SofaSkjerm: View {
             }
             .id("kort-\(d.runde)-\(d.pos)")
             .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
+            tellBlokk(d)
+            storKnapp(d.neste, svak: !d.klar) { m.trykk("en-neste") }
+        }
+    }
+    /// 3 – 2 – 1 og ropet (lese-lekene og Kategorikongen)
+    private func tellBlokk(_ d: EnData) -> some View {
             ZStack {
                 if let t = d.tell {
                     if t.fase == "klar" {
@@ -414,8 +489,79 @@ struct SofaSkjerm: View {
             }
             .animation(roligere ? nil : .spring(response: 0.35, dampingFraction: 0.7), value: d.tell?.fase)
             .animation(roligere ? nil : .spring(response: 0.3, dampingFraction: 0.6), value: d.tell?.tall)
-            storKnapp(d.neste, svak: !d.klar) { m.trykk("en-neste") }
+    }
+
+    // MARK: Kategorikongen – velg kategori, les høyt, 3–2–1, fasit
+    private func quiz(_ d: EnData, _ q: EnQz) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if q.fase == "trekk" {
+                Text(q.trekk).font(.archivo(15, vekt: 700)).fixedSize(horizontal: false, vertical: true)
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                    ForEach(Array(q.hand.enumerated()), id: \.element.id) { i, k in
+                        Button(action: { m.trykk("en-qz-kat", ["kat": k.id]) }) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(k.navn).font(.archivo(18, vekt: 900)).foregroundColor(morkBlekk).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 0)
+                                if k.droy { Text("Drøy · feil = 2").font(.archivo(11, vekt: 900)).foregroundColor(morkBlekk).opacity(0.75) }
+                            }
+                            .padding(12).frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
+                            .background(RoundedRectangle(cornerRadius: 14).fill(k.droy ? rosa : [Tema.blaa, mint, gul, kortFarge][i % 4]))
+                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(morkBlekk, lineWidth: 3))
+                            .background(RoundedRectangle(cornerRadius: 14).fill(morkBlekk).offset(x: 4, y: 4))
+                        }
+                        .buttonStyle(TastTrykk())
+                        .accessibilityLabel(k.navn + (k.droy ? ", drøy" : ""))
+                    }
+                }
+                storKnapp(q.tilfeldig, farge: kortFarge) { m.trykk("en-qz-kat") }
+            } else {
+                if !q.katNavn.isEmpty {
+                    Text(q.katNavn + (q.katDroy ? " · drøy" : "")).font(.archivo(13, vekt: 900)).foregroundColor(morkBlekk)
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(Capsule().fill(q.katDroy ? rosa : mint)).overlay(Capsule().stroke(morkBlekk, lineWidth: 2.5))
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(q.les.uppercased()).font(.archivo(11, vekt: 900)).opacity(0.6)
+                    Text(q.q).font(.archivo(q.q.count > 90 ? 21 : 26, vekt: 900)).fixedSize(horizontal: false, vertical: true).lineSpacing(1)
+                }
+                .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 18).fill(kortFarge)).overlay(RoundedRectangle(cornerRadius: 18).stroke(blekk, lineWidth: 3))
+                .background(RoundedRectangle(cornerRadius: 18).fill(blekk).offset(x: 5, y: 5))
+                .id("qz-\(d.runde)-\(d.pos)")
+                .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+                if !q.alt.isEmpty {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                        ForEach(Array(q.alt.enumerated()), id: \.offset) { i, a in
+                            HStack(spacing: 8) {
+                                Text("\(i + 1)").font(.archivo(13, vekt: 900)).foregroundColor(lys).frame(width: 26, height: 26).background(Circle().fill(morkBlekk))
+                                Text(a).font(.archivo(15, vekt: 800)).foregroundColor(morkBlekk).fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(10).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(q.nr == i + 1 ? mint : Color.white))
+                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(morkBlekk, lineWidth: 2.5))
+                        }
+                    }
+                }
+                if q.fase == "fasit" {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(q.fasitEtikett.uppercased()).font(.archivo(11, vekt: 900)).foregroundColor(morkBlekk).opacity(0.7)
+                        Text(q.fasit).font(.archivo(30, vekt: 900)).foregroundColor(morkBlekk).fixedSize(horizontal: false, vertical: true)
+                        if !q.info.isEmpty { Text(q.info).font(.archivo(14, vekt: 600)).foregroundColor(morkBlekk).fixedSize(horizontal: false, vertical: true) }
+                    }
+                    .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 16).fill(mint)).overlay(RoundedRectangle(cornerRadius: 16).stroke(morkBlekk, lineWidth: 3))
+                    .background(RoundedRectangle(cornerRadius: 16).fill(morkBlekk).offset(x: 4, y: 4))
+                    .transition(.scale(scale: 0.9).combined(with: .opacity))
+                    Text(q.drikk).font(.archivo(16, vekt: 800)).fixedSize(horizontal: false, vertical: true)
+                    storKnapp(d.neste) { m.trykk("en-neste") }
+                } else {
+                    tellBlokk(d)
+                    storKnapp(q.visFasit, svak: d.tell?.fase != "sagt") { m.trykk("en-qz-fasit") }
+                }
+            }
         }
+        .animation(roligere ? nil : .spring(response: 0.4, dampingFraction: 0.8), value: q.fase)
     }
     private func side(_ etikett: String, _ tekst: String, _ farge: Color) -> some View {
         VStack(alignment: .leading, spacing: 4) {

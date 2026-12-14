@@ -295,6 +295,9 @@ final class QzModell: HarFigurer {
     private let hvaNaa = HvaNaa("quiz", igjen: ("Spill igjen", "Play again"), under: ("Nye kategorier – kongene beholder kronene", "New categories – the kings keep their crowns"))
     /// Klokka er ute (trekk og spørsmål): sier fra til rommet selv
     private let fristVakt = RomVakt()
+    /// Lydene: fasen sist gang («spm:3»), og om jeg hadde svart da
+    @ObservationIgnored private var lydFase = ""
+    @ObservationIgnored private var lydSvart = false
     init() { kobling.endret = { [weak self] in self?.bygg() }; hvaNaa.blokker = blokker }
 
     func sett(_ dict: [String: Any]) {
@@ -322,12 +325,29 @@ final class QzModell: HarFigurer {
             if t.naa > 0 && t.naa != avvikFra { avvikFra = t.naa; avvik = t.naa - Date().timeIntervalSince1970 * 1000 }
             let fase: String = t.spill?["fase"]?.tekst ?? ""
             fristVakt.frist(fase == "trekk" || fase == "spm" ? (t.spill?["frist"]?.tall ?? 0) : 0, avvik: avvik)
+            spillLyd(t, fase)
             ny = QzData(rom: t, hoder: kobling.hoder)
         } else if !sist.isEmpty {
             ny = QzData(sist)
             if ny.naa > 0 { avvik = ny.naa - Date().timeIntervalSince1970 * 1000 }
         } else { return }
         withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { d = ny }
+    }
+
+    /// Felles øyeblikk (spørsmålet kommer, fasit, ny konge) høres fra TV-en, eller fra vertens telefon uten TV – aldri fra
+    /// alle telefonene i kor. «Låst» høres bare på din egen telefon, og er lik for alle svar, så den røper ingenting.
+    private func spillLyd(_ t: RomTilstand, _ fase: String) {
+        let noekkel = fase + ":" + String(Int(t.spill?["i"]?.tall ?? 0))
+        let svart: Bool = { if let v = t.spill?["mittSvar"] { return v != .null } else { return false } }()
+        defer { lydFase = noekkel; lydSvart = svart }
+        guard !lydFase.isEmpty else { return }   // første gang: ingen lyd for det som alt var
+        let felles: Bool = t.vert == t.meg && (t.raa["skjermPin"]?.tekst ?? "").isEmpty
+        if noekkel != lydFase {
+            if felles && fase == "spm" { kobling.lyd("qzspm") }
+            if felles && fase == "svar" { kobling.lyd(t.spill?["nyKonge"]?.tekst != nil ? "qzkonge" : "qzfasit") }
+        } else if fase == "spm" && svart && !lydSvart {
+            kobling.lyd("qzlaast")
+        }
     }
 
     func igjen(_ frist: Double) -> Int { max(0, Int(ceil((frist - 1500 - (Date().timeIntervalSince1970 * 1000 + avvik)) / 1000))) }

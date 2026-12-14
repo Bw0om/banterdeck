@@ -283,7 +283,7 @@ function offentligTekst(s: any, data: any) {
     if (s.type === 'samme') return { tekst: s.oppgave, svart: Object.keys(s.svar || {}).length };
     if (s.type === 'tosannheter') return { tekst: null, hvem: s.aktiv || null, valg: s.pastander || null };
     if (s.type === 'regelfabrikken') return s.fase === 'trekk' && s.rekke[s.pos] ? { tekst: rfKortObj(s.rekke[s.pos]).t } : null;
-    if (s.type === 'en') { const v = enVisning(s, data, 'no'); return v.kort ? { tekst: v.kort.t, hvem: v.leser } : null; }
+    if (s.type === 'en') { const v = enVisning(s, data, 'no'); return v.kort ? { tekst: v.kort.t, hvem: v.leser } : v.qz && v.qz.q ? { tekst: v.qz.q, hvem: v.leser } : null; }
     if (s.type === 'quiz') {
       const k = s.kat ? kategori(s.kat) : null, q = s.spm, aapen = s.fase === 'svar';
       if (s.fase === 'trekk') return { tekst: `${navnPaa(data, s.trekker)} trekker kategori …`, nr: s.i + 1, antall: s.lengde };
@@ -439,9 +439,11 @@ const SVAR_LEKER = ['jeg-har-aldri'];
 const KORT_LENGDE = 30;
 /** Leker som spilles på én telefon (verten + sofaen). */
 // Lese-spill (leses høyt, verten teller ned) og sende-rundt-spill (Kategorier, Ring of Fire). Ingen trykker for andre.
-const EN_LEKER = ['jeg-har-aldri', 'pekeleken', 'nodt-eller-sannhet', 'enten-eller', 'samme', 'kategorier', 'ring-of-fire'];
+const EN_LEKER = ['jeg-har-aldri', 'pekeleken', 'nodt-eller-sannhet', 'enten-eller', 'samme', 'kategorier', 'ring-of-fire', 'quiz'];
 const EN_SAMME = 10;
-function enRekke(lek: string) {
+function enRekke(lek: string, lengde = 0) {
+  // Kategorikongen i sofaen: én plass per spørsmål – spørsmålet trekkes først når kategorien er valgt
+  if (lek === 'quiz') return Array.from({ length: [6, 10, 15].includes(lengde) ? lengde : QZ_LENGDE }, () => ({ t: '' }));
   if (lek === 'samme') return stokk(sosListe('samme')).slice(0, EN_SAMME).map((t: any) => ({ t }));
   if (lek === 'ring-of-fire') return kortstokkFor(lek, '*');
   if (lek === 'enten-eller') return kortstokkFor(lek, '*').filter((k: any) => eeDel(k.t)).slice(0, KORT_LENGDE);
@@ -457,6 +459,7 @@ function enVisning(s: any, data: any, lang: string) {
   const ut: any = { lek: s.lek, pos: s.pos, antall: s.rekke.length, ferdig: !!s.ferdig, runde: s.runde || 1, konger: s.konger || 0,
     kort: k && !s.ferdig ? { t: tr(k.t, lang), k: k.k ? tr(k.k, lang) : null } : null, leser: lesere[s.pos % lesere.length], neste: lesere[(s.pos + 1) % lesere.length], lesere };
   if (k && !s.ferdig && s.lek === 'enten-eller') { const d = eeDel(k.t); if (d) { ut.a = tr(d.a, lang); ut.b = tr(d.b, lang); } }
+  if (!s.ferdig && s.lek === 'quiz') { ut.kort = null; ut.qz = qzSofaVisning(s, lang); }
   if (k && !s.ferdig && s.lek === 'ring-of-fire') {
     const vk: any = visKort({ lek: 'ring-of-fire', rekke: s.rekke, pos: s.pos, konger: s.konger || 0, tur: null }, data);
     ut.kort = { v: tr(vk.v, lang), s: vk.s, rod: !!vk.rod, regel: tr(vk.regel, lang), tekst: tr(vk.tekst, lang), konge: k.v === 'K' };
@@ -1302,7 +1305,7 @@ function handlingInne(data: any, meg: any, h: any) {
     const l = (Array.isArray(h.liste) ? h.liste : []).map((x: any) => String(x || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60)).filter(Boolean).slice(0, 12);
     data.hjulListe = l.length >= 2 ? l : null; return { ok: true };
   }
-  const ekstra = ['start', 'avslutt', 'fjern', 'nullstill', 'slurk', 'reager', 'send', 'velg-annen', 'avslutt-kvelden', 'fortsett-kvelden', 'pluss-aktiver', 'alkoholfri', 'gjeng', 'gjeng-meg', 'kv-vinner', 'lov-valg', 'slipp-inn', 'avvis-inn', 'del-ut', 'stua-flytt', 'leil-gaa', 'stua-tema', 'stua-ekstra', 'stua-stil', 'stua-ut', 'min-pynt', 'sofa-ny', 'sofa-fjern', 'en-start', 'en-neste'].includes(h.handling) ? null : ekstraHandling(data, meg, h);
+  const ekstra = ['start', 'avslutt', 'fjern', 'nullstill', 'slurk', 'reager', 'send', 'velg-annen', 'avslutt-kvelden', 'fortsett-kvelden', 'pluss-aktiver', 'alkoholfri', 'gjeng', 'gjeng-meg', 'kv-vinner', 'lov-valg', 'slipp-inn', 'avvis-inn', 'del-ut', 'stua-flytt', 'leil-gaa', 'stua-tema', 'stua-ekstra', 'stua-stil', 'stua-ut', 'min-pynt', 'sofa-ny', 'sofa-fjern', 'en-start', 'en-neste', 'en-qz-kat', 'en-qz-fasit'].includes(h.handling) ? null : ekstraHandling(data, meg, h);
   if (ekstra) return ekstra;
   switch (h.handling) {
     case 'start': {
@@ -1520,9 +1523,10 @@ function handlingInne(data: any, meg: any, h: any) {
       if (!EN_LEKER.includes(lek)) return { feil: 'ukjent-lek' };
       if (h._tester) data.tester = true;
       if (!data.tester && !romLekGodkjent(lek)) return feilL('ikke-klar', 'Denne leken er ikke klar ennå.', 'This game isn’t ready yet.');
-      const rekke = enRekke(lek);
+      const rekke = enRekke(lek, Number(h.lengde) || 0);
       if (!rekke.length) return { feil: 'tom' };
       data.spill = { type: 'en', lek, navn: lekNavnL(lek), rekke, pos: 0, ferdig: false, runde: 1, konger: rekke[0] && rekke[0].v === 'K' ? 1 : 0 };
+      if (lek === 'quiz') qzSofaTrekk(data);
       melde(data, `Nytt spill: ${tr(data.spill.navn, 'no')}`, `New game: ${tr(data.spill.navn, 'en')}`);
       return { ok: true };
     }
@@ -1538,9 +1542,28 @@ function handlingInne(data: any, meg: any, h: any) {
       if (s.lek === 'kategorier' && har.length) stuaHendelse(data, 'bom', har);
       // Ring of Fire: fjerde konge avslutter leken
       if (s.lek === 'ring-of-fire' && (s.konger || 0) >= 4) { s.ferdig = true; return { ok: true }; }
+      // Kategorikongen: neste spørsmål først når fasiten er vist
+      if (s.lek === 'quiz' && s.qfase !== 'fasit') return { ok: true };
       s.pos++;
       if (s.pos >= s.rekke.length) s.ferdig = true;
+      else if (s.lek === 'quiz') qzSofaTrekk(data);
       else if (s.lek === 'ring-of-fire' && s.rekke[s.pos].v === 'K') s.konger = (s.konger || 0) + 1;
+      return { ok: true };
+    }
+    case 'en-qz-kat': {
+      // Kategorikongen i sofaen: den som leser, velger kategori (tom = tilfeldig fra hånda)
+      if (!erVert) return { feil: 'bare-vert' };
+      if (!s || s.type !== 'en' || s.lek !== 'quiz' || s.ferdig || s.qfase !== 'trekk') return { ok: true };
+      const hand: string[] = s.hand || [];
+      const kat = hand.includes(String(h.kat || '')) ? String(h.kat) : hand[tilfeldig(hand.length)];
+      const spm = kat && qzPlukk(data, kat, (t) => QZ_SOFA.includes(t));
+      if (!spm) return { feil: 'tom' };
+      Object.assign(s, { kat, spm, hand: [], qfase: 'spm' });
+      return { ok: true };
+    }
+    case 'en-qz-fasit': {
+      if (!erVert) return { feil: 'bare-vert' };
+      if (s && s.type === 'en' && s.lek === 'quiz' && s.qfase === 'spm') s.qfase = 'fasit';
       return { ok: true };
     }
     case 'leil-gaa': {
@@ -2103,8 +2126,9 @@ function handlingInne(data: any, meg: any, h: any) {
       if (s.type === 'forraeder' && s.fase === 'avslort') { if ((s.runde || 0) >= (s.antall || data.spillere.length)) { s.fase = 'ferdig'; s.frist = null; } else nyForraederRunde(s, data); }
       if (s.type === 'en' && s.ferdig) {
         if (!erVert) return feilL('bare-vert', 'Verten bestemmer hva som skjer nå.', 'The host decides what happens next.');
-        const rekke = enRekke(s.lek);
+        const rekke = enRekke(s.lek, s.rekke.length);
         Object.assign(s, { rekke, pos: 0, ferdig: false, runde: (s.runde || 1) + 1, konger: rekke[0] && rekke[0].v === 'K' ? 1 : 0 });
+        if (s.lek === 'quiz') qzSofaTrekk(data);
       }
       if (s.type === 'bingo' && s.ferdig) {
         // Spill igjen: nye brett til alle (teller i kvelden)
@@ -3472,19 +3496,17 @@ function qzNyTrekk(data: any) {
   s.hand = qzHand(data); s.kat = null; s.spm = null; s.svar = {}; s.sats = {}; s.resultat = {}; s.satsRes = {};
   s.fase = 'trekk'; settFrist(s, FRIST.quizTrekk);
 }
-/** Et spørsmål rommet ikke har hatt ennå fra kategorien; er alle brukt, begynner den på nytt. */
-function qzNyttSpm(data: any, katId: string) {
-  const s = data.spill, k = kategori(katId); if (!k) return false;
+/** Et spørsmål rommet ikke har hatt ennå fra kategorien, blant formene `lov` slipper gjennom; er alle brukt, begynner den på nytt. */
+function qzPlukk(data: any, katId: string, lovType: (t: string) => boolean) {
+  const k = kategori(katId); if (!k) return null;
   data.qzBrukt = data.qzBrukt || {};
-  let brukt: number[] = data.qzBrukt[katId] || (data.qzBrukt[katId] = []);
-  // Blandet = alle formene; ellers bare fire alternativer
-  const lov = k.sporsmal.map((_: any, i: number) => i).filter((i: number) => s.blandet !== false || quizType(k.sporsmal[i]) === 'valg');
-  if (!lov.length) return false;
+  const brukt: number[] = data.qzBrukt[katId] || (data.qzBrukt[katId] = []);
+  const lov = k.sporsmal.map((_: any, i: number) => i).filter((i: number) => lovType(quizType(k.sporsmal[i])));
+  if (!lov.length) return null;
   let ledige = lov.filter((i: number) => !brukt.includes(i));
   if (!ledige.length) { brukt.length = 0; ledige = lov; }
   const idx = ledige[tilfeldig(ledige.length)], q: any = k.sporsmal[idx], type = quizType(q);
   brukt.push(idx);
-  s.kat = katId; s.hand = []; s.fase = 'spm'; s.svar = {}; s.sats = {}; s.resultat = {}; s.satsRes = {};
   const spm: any = { type, q: q.q, info: q.info || '', droy: !!k.droy, niva: q.niva || 2 };
   if (type === 'valg' || type === 'utenfor') { spm.alt = stokk(q.alt.slice()); spm.rett = q.alt[q.svar]; }
   else if (type === 'sant') { spm.alt = ['sant', 'usant']; spm.rett = q.svar ? 'sant' : 'usant'; }
@@ -3498,9 +3520,38 @@ function qzNyttSpm(data: any, katId: string) {
     while (a.join('|') === spm.rekke.join('|') && n++ < 5) a = stokk(a);
     spm.alt = a; spm.rett = spm.rekke.join(' → ');
   } else { spm.rett = q.svar; spm.godtas = Array.isArray(q.godtas) ? q.godtas : []; }
+  return spm;
+}
+function qzNyttSpm(data: any, katId: string) {
+  const s = data.spill;
+  // Blandet = alle formene; ellers bare fire alternativer
+  const spm = qzPlukk(data, katId, (t) => s.blandet !== false || t === 'valg');
+  if (!spm) return false;
+  s.kat = katId; s.hand = []; s.fase = 'spm'; s.svar = {}; s.sats = {}; s.resultat = {}; s.satsRes = {};
   s.spm = spm;
-  settFrist(s, (QZ_FRIST[type] || FRIST.quiz) + (k.droy ? 5 : 0));
+  settFrist(s, (QZ_FRIST[spm.type] || FRIST.quiz) + (spm.droy ? 5 : 0));
   return true;
+}
+/* Kategorikongen i sofaen (én telefon): den som leser, velger kategori og leser spørsmålet høyt, telefonen teller ned,
+   og alle svarer samtidig – med fingrene (1–4), tommelen (sant/usant) eller høyt (tall, fritt svar). Ingen poeng, konger
+   eller veddemål: telefonen vet ikke hvem som svarte hva, og verten dømmer ikke de andre. Rekkefølge og «hvem passer ikke»
+   er vanskelige å svare på høyt samtidig, så de er bare med i rommet. */
+const QZ_SOFA = ['valg', 'sant', 'tall', 'fritt'];
+function qzSofaTrekk(data: any) {
+  const s = data.spill;
+  Object.assign(s, { qfase: 'trekk', spm: null, hand: qzHand(data) });
+  s.kat = null;
+}
+function qzSofaVisning(s: any, lang: string) {
+  const q = s.spm, kat = s.kat ? kategori(s.kat) : null, aapen = s.qfase === 'fasit';
+  return {
+    fase: s.qfase || 'trekk',
+    hand: s.qfase === 'trekk' ? (s.hand || []).map((id: string) => { const k = kategori(id); return { id, navn: k ? k.navn : id, droy: !!(k && k.droy) }; }) : null,
+    kat: kat ? { id: kat.id, navn: kat.navn, droy: kat.droy } : null,
+    q: q ? q.q : null, type: q ? q.type : null, alt: q && q.type === 'valg' ? q.alt : null, enhet: q && q.type === 'tall' ? q.enhet : '',
+    fasit: aapen && q ? qzFasitTekst(q, lang === 'en') : null, info: aapen && q ? q.info || '' : null,
+    nr: aapen && q && q.type === 'valg' ? q.alt.indexOf(q.rett) + 1 : null,
+  };
 }
 /** Hvor mange kort som står på feil plass i en rekkefølge. */
 function qzFeilPlass(svar: any, rekke: string[]): number {
@@ -3509,7 +3560,8 @@ function qzFeilPlass(svar: any, rekke: string[]): number {
 }
 /** Teksten for fasiten i meldinger: «2469 m», «Sant», «A → B → C → D». */
 function qzFasitTekst(q: any, en = false): string {
-  if (q.type === 'tall') return q.tall.toLocaleString('nb-NO') + (q.enhet ? ' ' + q.enhet : '');
+  // Firesifrede tall (årstall) uten mellomrom: «2001», men «12 500»
+  if (q.type === 'tall') return (Math.abs(q.tall) >= 10000 ? q.tall.toLocaleString('nb-NO') : String(q.tall)) + (q.enhet ? ' ' + q.enhet : '');
   if (q.type === 'sant') return q.rett === 'sant' ? (en ? 'True' : 'Sant') : (en ? 'False' : 'Usant');
   return q.rett;
 }

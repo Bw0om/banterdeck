@@ -2093,6 +2093,14 @@ button.vl-bane:active{transform:translate(2px,2px)}
 .en-kat{margin:10px 0 4px;padding:14px 16px;background:#FFFFFF;border:3px solid #16120F;border-radius:14px;box-shadow:4px 4px 0 #16120F;display:flex;flex-direction:column;gap:4px}
 .en-kat small{font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.06em;color:#4A3F37}
 .en-kat b{font-family:var(--display);font-size:26px;font-weight:900;font-stretch:80%;line-height:1.05}
+/* Kategorikongen i sofaen: alternativene leses høyt (ikke knapper), fasiten i mint */
+.en-qz-alt{margin:8px 0 0}
+.en-qz-alt .nr-a{cursor:default}
+.en-qz-alt .nr-a.rett{background:var(--mint,#63E2A8)}
+.en-qz-fasit{margin:10px 0 4px;padding:14px 16px;background:var(--mint,#63E2A8);border:3px solid #16120F;border-radius:14px;box-shadow:4px 4px 0 #16120F;display:flex;flex-direction:column;gap:4px}
+.en-qz-fasit small{font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.06em}
+.en-qz-fasit b{font-family:var(--display);font-size:30px;font-weight:900;font-stretch:80%;line-height:1.05}
+.en-qz-fasit span{font-size:14px;font-weight:600}
 .en-bombe{display:flex;flex-direction:column;align-items:center;gap:8px;margin:8px 0 12px;text-align:center}
 .en-bombe svg{width:200px;height:200px;transform-origin:96px 124px}
 .en-bombe.gaar svg{animation:enTikk var(--d,1s) ease-in-out infinite}
