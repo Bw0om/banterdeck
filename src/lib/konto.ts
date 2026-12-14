@@ -135,8 +135,16 @@ export function erAdminKonto(u: any) {
   return adminEposter().includes(String(u.email || '').toLowerCase()) && !!(u.email_confirmed_at || u.confirmed_at);
 }
 
-/** Innlogget admin-konto (ADMIN_BRUKERE eller ADMIN_EPOSTER), ellers null. */
+/** Eierbordet på eierens PC har ingen innlogging: den sender x-admin-nokkel med den hemmelige ADMIN_NOKKEL. */
+export function harAdminNokkel(request: Request) {
+  const env: any = (typeof process !== 'undefined' && process.env) || {};
+  const n = String(env.ADMIN_NOKKEL || '');
+  return n.length >= 32 && request.headers.get('x-admin-nokkel') === n;
+}
+
+/** Innlogget admin-konto (ADMIN_BRUKERE eller ADMIN_EPOSTER), ellers null. Eierbordet med ADMIN_NOKKEL gjelder også. */
 export async function adminBruker(request: Request) {
+  if (harAdminNokkel(request)) return { id: 'eierbordet' } as any;
   const u = await innloggetBruker(request);
   return erAdminKonto(u) ? u : null;
 }

@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eierbordet</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
+<style>
+:root{--krem:#FFF8EE;--krem2:#FFF1DC;--blekk:#16120F;--gul:#FFD23F;--mint:#63E2A8;--rosa:#FF9CC2;--blaa:#7CC6FE;--oransje:#FF5B1F;--feil:#A3220A}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--krem);color:var(--blekk);font-family:Archivo,system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--oransje);outline-offset:2px}
+.d{font-weight:900;font-stretch:115%;text-transform:uppercase;letter-spacing:-.01em;line-height:1}
+.ramme{min-height:100vh;display:flex;flex-wrap:wrap;align-items:stretch}
+nav{flex:1 1 220px;max-width:260px;min-width:200px;padding:28px 16px;border-right:3px solid var(--blekk);display:flex;flex-direction:column;gap:6px;background:var(--krem2)}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 14px;min-height:46px;border-radius:10px;font-weight:800;font-size:15px;border:2.5px solid transparent;background:none;text-align:left;width:100%}
+.nav[aria-current=page]{background:var(--gul);border-color:var(--blekk)}
+.nav[disabled]{opacity:.5;cursor:default}
+main{flex:999 1 560px;min-width:0;padding:28px 32px;display:flex;flex-direction:column;gap:18px}
+.k{border:3px solid var(--blekk);box-shadow:3px 3px 0 var(--blekk);border-radius:12px}
+.chip{border:2.5px solid var(--blekk);border-radius:999px;padding:4px 10px;font-weight:800;font-size:12px;background:var(--krem);white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--blekk);color:var(--krem)}
+.knapp{border:3px solid var(--blekk);box-shadow:3px 3px 0 var(--blekk);border-radius:12px;padding:0 16px;min-height:46px;font-weight:900;font-size:15px;background:#fff}
+.knapp:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--blekk)}
+.knapp[disabled]{opacity:.5}
+.topp{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.rad{width:100%;padding:12px 14px;display:flex;flex-direction:column;gap:8px;align-items:stretch;background:var(--krem);box-shadow:none;text-align:left}
+.rad[aria-pressed=true]{background:#fff;box-shadow:4px 4px 0 var(--blekk)}
+.rad.ferdig{opacity:.55}
+.smaa{font-size:13px;font-weight:600;opacity:.75;line-height:1.45}
+.feil{color:var(--feil);font-weight:800}
+.kolonner{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:14px;min-width:920px}
+textarea,input[type=text]{width:100%;border:2.5px solid var(--blekk);border-radius:10px;padding:10px 12px;font:700 15px Archivo,sans-serif;background:var(--krem);color:var(--blekk)}
+@media (max-width:700px){nav{max-width:none;border-right:0;border-bottom:3px solid var(--blekk)}main{padding:20px 16px}}
+img.skjerm{max-width:100%;max-height:520px;border:2px solid var(--blekk);border-radius:12px;display:block}
+</style>
+</head>
+<body>
+<div class="ramme">
+  <nav aria-label="Eierbordet">
+    <div class="d" style="font-size:24px;padding:0 6px 18px">Eierbordet</div>
+    <button class="nav" data-side="innboks">Innboks <span id="nye" class="chip" style="background:var(--blekk);color:var(--krem)">…</span></button>
+    <button class="nav" data-side="onsker">Ønskeliste</button>
+    <button class="nav" disabled title="Kommer i neste steg">Kortene <span style="font-size:11px;font-weight:700">kommer</span></button>
+    <div class="smaa" style="margin-top:auto;padding:0 6px">Bare på din PC. Innboksen og ønskelista er de samme som i Admin på telefonen.</div>
+  </nav>
+  <main id="hoved" aria-live="polite"></main>
+</div>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const tilstand = { side: 'innboks', innboks: null, onsker: null, filter: 'ny', valgt: 0, feil: '', melding: '', sender: false };
+
+async function api(sti, kropp) {
+  try {
+    const r = await fetch('/api/' + sti, kropp ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(kropp) } : {});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return { feil: d.feil || 'server', melding: d.melding || 'Noe gikk galt. Prøv igjen.' };
+    return d;
+  } catch { return { feil: 'nett', melding: 'Fikk ikke kontakt med eierbordet. Kjører vinduet fortsatt?' }; }
+}
+
+// ---------- innboksen ----------
+const TYPE = { utbedre: ['Min lapp', 'var(--rosa)'], feil: ['Noe galt?', 'var(--gul)'], kort: ['Kortforslag', 'var(--blaa)'], lek: ['Ny lek', 'var(--mint)'] };
+const STATUS = { ny: 'Ny', tatt: 'Tatt med', ordnet: 'Ordnet', onske: 'På ønskelista', avvist: 'Avvist' };
+const FILTRE = [['ny', 'Nye'], ['utbedre', 'Mine lapper'], ['feil', 'Noe galt?'], ['kort', 'Kortforslag'], ['lek', 'Nye leker'], ['ferdig', 'Ferdig'], ['avvist', 'Avvist']];
+function passer(f, filter) {
+  if (filter === 'ny') return f.status === 'ny';
+  if (filter === 'ferdig') return ['tatt', 'ordnet', 'onske'].includes(f.status);
+  if (filter === 'avvist') return f.status === 'avvist';
+  return f.status === 'ny' && f.type === filter;
+}
+function siden(iso) {
+  const s = (Date.now() - Date.parse(iso)) / 1000;
+  if (!(s >= 0)) return '';
+  if (s < 3600) return Math.max(1, Math.round(s / 60)) + ' min siden';
+  if (s < 86400) return Math.round(s / 3600) + ' t siden';
+  const dager = Math.round(s / 86400);
+  return dager === 1 ? 'i går' : dager + ' dager siden';
+}
+function hvor(f) {
+  if (f.type === 'utbedre') return [f.skjerm, f.ting && f.ting.navn, f.versjon].filter(Boolean).join(' · ');
+  if (f.type === 'feil') { const k = f.kontekst || {}; return [k.lek, k.fase, k.nettleser, k.versjon].filter(Boolean).join(' · '); }
+  if (f.type === 'kort') return f.lek;
+  if (f.type === 'lek') return [f.pl && f.pl + ' spillere', f.utstyr].filter(Boolean).join(' · ');
+  return '';
+}
+const tittel = (f) => f.type === 'lek' ? f.navn : f.tekst;
+
+async function hentInnboks() {
+  const d = await api('forslag');
+  if (d.feil) { tilstand.feil = d.melding; tilstand.innboks = null; }
+  else {
+    tilstand.feil = '';
+    tilstand.innboks = [...(d.utbedre || []), ...(d.forslag || []), ...(d.meldt || [])].sort((a, b) => b.nr - a.nr);
+    if (!tilstand.innboks.some((f) => f.nr === tilstand.valgt)) tilstand.valgt = (tilstand.innboks.find((f) => passer(f, tilstand.filter)) || {}).nr || 0;
+  }
+  tegn();
+}
+async function handling(nr, h, tekst) {
+  if (tilstand.sender) return;
+  tilstand.sender = true; tilstand.melding = ''; tegn();
+  const d = await api('forslag', { nr, handling: h, ...(tekst ? { tekst } : {}) });
+  tilstand.sender = false;
+  if (d.feil) tilstand.melding = d.melding;
+  else {
+    tilstand.innboks = tilstand.innboks.map((f) => f.nr === nr ? { ...d.forslag, bilde: f.bilde } : f);
+    if (h === 'onske') tilstand.onsker = null;   // ønskelista hentes på nytt neste gang
+  }
+  tegn();
+}
+const bilder = {};
+async function hentBilde(nr) {
+  if (bilder[nr] !== undefined) return;
+  bilder[nr] = '';
+  const d = await api('bilde?nr=' + nr);
+  bilder[nr] = d.bilde || null;
+  tegn();
+}
+
+function tegnInnboks() {
+  const l = tilstand.innboks;
+  if (!l) return tilstand.feil ? `<h1 class="d" style="margin:0;font-size:40px">Innboks</h1><p class="feil">${esc(tilstand.feil)}</p><div><button class="knapp" data-g="hent">Prøv igjen</button></div>` : '<p class="smaa">Henter innboksen …</p>';
+  const vis = l.filter((f) => passer(f, tilstand.filter));
+  const v = l.find((f) => f.nr === tilstand.valgt) || vis[0];
+  if (v && v.bilde) hentBilde(v.nr);
+  const filtre = FILTRE.map(([id, n]) => `<button class="chip" style="min-height:36px" data-filter="${id}" aria-pressed="${tilstand.filter === id}">${n} · ${l.filter((f) => passer(f, id)).length}</button>`).join('');
+  const rader = vis.map((f) => {
+    const [tn, tf] = TYPE[f.type] || [f.type, 'var(--krem)'];
+    return `<button class="k rad${f.status !== 'ny' ? ' ferdig' : ''}" data-velg="${f.nr}" aria-pressed="${v && v.nr === f.nr}">
+      <span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="chip" style="background:${tf}">${tn}</span>
+      <span style="font-size:12px;font-weight:700;opacity:.7">${esc([hvor(f), siden(f.nar)].filter(Boolean).join(' · '))}</span>
+      <span style="margin-left:auto;font-size:12px;font-weight:800">${STATUS[f.status] || f.status}</span></span>
+      <span style="font-size:15px;font-weight:700;line-height:1.35">${esc(tittel(f))}</span></button>`;
+  }).join('') || '<div class="k smaa" style="padding:24px;box-shadow:none;border-style:dashed;text-align:center">Ingenting her.</div>';
+  let detalj = '';
+  if (v) {
+    const [tn, tf] = TYPE[v.type] || [v.type, 'var(--krem)'];
+    const knapper = v.status !== 'ny'
+      ? `<button class="knapp" data-h="angre">Flytt tilbake til nye</button>`
+      : `<button class="knapp" style="background:var(--gul)" data-h="onske">Til ønskelista</button>` +
+        (v.type === 'feil' || v.type === 'utbedre' ? `<button class="knapp" style="background:var(--mint)" data-h="ordnet">Merk ordnet</button>`
+          : `<button class="knapp" style="background:var(--mint)" data-h="ta-med">${v.type === 'kort' ? 'Godta kortet' : 'Ta med'}</button>` + (v.type === 'kort' ? `<button class="knapp" data-h="rett">Rett på teksten</button>` : '')) +
+        `<button class="knapp" style="background:var(--krem);box-shadow:none" data-h="avvis">Avvis</button>`;
+    const b = bilder[v.nr];
+    detalj = `<section class="k" aria-label="Valgt" style="flex:1 1 360px;min-width:0;background:#fff;padding:20px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="chip" style="background:${tf}">${tn}</span><span class="smaa">${esc([hvor(v), siden(v.nar), v.fra && 'fra ' + v.fra].filter(Boolean).join(' · '))}</span></div>
+      ${v.type === 'lek' ? `<div class="d" style="font-size:24px">${esc(v.navn)}</div><div style="white-space:pre-wrap;font-weight:600;line-height:1.5">${esc(v.regler)}</div>` : `<p style="margin:0;font-size:20px;font-weight:800;line-height:1.3;white-space:pre-wrap">${esc(v.tekst)}</p>`}
+      ${v.bilde ? (b ? `<img class="skjerm" src="${esc(b)}" alt="Skjermbildet fra telefonen, med en ring rundt det du trykket på">` : b === null ? '<p class="smaa">Fant ikke skjermbildet.</p>' : '<p class="smaa">Henter skjermbildet …</p>') : ''}
+      <div style="font-size:13px;font-weight:800">Status: ${STATUS[v.status] || v.status}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px">${knapper}</div>
+      ${tilstand.melding ? `<p class="feil" style="margin:0">${esc(tilstand.melding)}</p>` : ''}
+    </section>`;
+  }
+  return `<div class="topp"><h1 class="d" style="margin:0;font-size:40px">Innboks</h1><div style="display:flex;flex-wrap:wrap;gap:8px" role="group" aria-label="Filter">${filtre}</div></div>
+    <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start"><div style="flex:1 1 380px;min-width:0;display:flex;flex-direction:column;gap:10px">${rader}</div>${detalj}</div>`;
+}
+
+// ---------- ønskelista ----------
+const STEG = [['ide', 'Idé', 'var(--krem)'], ['planlagt', 'Planlagt', 'var(--blaa)'], ['bygget', 'Bygget', 'var(--gul)'], ['ute', 'Lagt ut', 'var(--mint)']];
+const PRI = { hoy: ['Høy', 'var(--oransje)'], middels: ['Middels', 'var(--gul)'], lav: ['Lav', 'var(--krem)'] };
+const NESTE_PRI = { hoy: 'middels', middels: 'lav', lav: 'hoy' };
+async function hentOnsker() {
+  const d = await api('onsker');
+  if (d.feil) { tilstand.feil = d.melding; tilstand.onsker = null; } else { tilstand.feil = ''; tilstand.onsker = d.onsker || []; }
+  tegn();
+}
+async function onske(kropp) {
+  if (tilstand.sender) return;
+  tilstand.sender = true; tilstand.melding = ''; tegn();
+  const d = await api('onsker', kropp);
+  tilstand.sender = false;
+  if (d.feil) tilstand.melding = d.melding;
+  else if (kropp.handling === 'slett') tilstand.onsker = tilstand.onsker.filter((o) => o.nr !== kropp.nr);
+  else if (d.onske) {
+    const i = tilstand.onsker.findIndex((o) => o.nr === d.onske.nr);
+    if (i >= 0) tilstand.onsker[i] = d.onske; else tilstand.onsker.push(d.onske);
+  }
+  tegn();
+}
+function tegnOnsker() {
+  const l = tilstand.onsker;
+  if (!l) return tilstand.feil ? `<h1 class="d" style="margin:0;font-size:40px">Ønskeliste</h1><p class="feil">${esc(tilstand.feil)}</p><div><button class="knapp" data-g="hent">Prøv igjen</button></div>` : '<p class="smaa">Henter ønskelista …</p>';
+  const kol = STEG.map(([id, navn, farge], i) => {
+    const her = l.filter((o) => o.steg === id).sort((a, b) => ['hoy', 'middels', 'lav'].indexOf(a.pri) - ['hoy', 'middels', 'lav'].indexOf(b.pri) || a.nr - b.nr);
+    const kort = her.map((o) => `<div class="k" style="background:#fff;padding:12px;display:flex;flex-direction:column;gap:8px;box-shadow:2px 2px 0 var(--blekk)">
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="chip" style="background:${PRI[o.pri][1]}" data-pri="${o.nr}" title="Trykk for å bytte prioritet">${PRI[o.pri][0]}</button>${o.hvor ? `<span class="chip">${esc(o.hvor)}</span>` : ''}${o.fra ? '<span class="chip" title="Kom fra innboksen">fra innboksen</span>' : ''}</div>
+      <div style="font-size:14px;font-weight:800;line-height:1.3;white-space:pre-wrap">${esc(o.tekst)}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        ${i > 0 ? `<button class="chip" style="min-height:32px" data-flytt="${o.nr}" data-til="${STEG[i - 1][0]}" aria-label="Flytt tilbake til ${STEG[i - 1][1]}">←</button>` : ''}
+        <button class="chip" style="min-height:32px" data-rett="${o.nr}">Rett</button>
+        <button class="chip" style="min-height:32px" data-slett="${o.nr}">Fjern</button>
+        ${i < 3 ? `<button class="chip" style="min-height:32px;min-width:44px;margin-left:auto;background:var(--gul);font-size:14px" data-flytt="${o.nr}" data-til="${STEG[i + 1][0]}" aria-label="Flytt til ${STEG[i + 1][1]}">→</button>` : ''}
+      </div></div>`).join('');
+    return `<section aria-label="${navn}" style="display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:3px solid var(--blekk);border-radius:10px;background:${farge}"><span class="d" style="font-size:16px">${navn}</span><span style="font-weight:900">${her.length}</span></div>${kort}</section>`;
+  }).join('');
+  return `<div class="topp"><h1 class="d" style="margin:0;font-size:40px">Ønskeliste</h1><button class="knapp" style="background:var(--oransje)" data-g="nytt">+ Nytt ønske</button></div>
+    <form id="nyttSkjema" hidden class="k" style="background:#fff;padding:16px;display:grid;gap:10px;max-width:640px">
+      <label style="font-weight:800;font-size:13px;display:grid;gap:6px">Ønsket<textarea name="tekst" rows="2" maxlength="300" required></textarea></label>
+      <label style="font-weight:800;font-size:13px;display:grid;gap:6px">Hvor i appen (valgfritt)<input type="text" name="hvor" maxlength="40"></label>
+      <div style="display:flex;gap:10px"><button class="knapp" style="background:var(--mint)">Lagre</button><button type="button" class="knapp" style="box-shadow:none;background:var(--krem)" data-g="lukk">Avbryt</button></div>
+    </form>
+    ${tilstand.melding ? `<p class="feil" style="margin:0">${esc(tilstand.melding)}</p>` : ''}
+    <div class="smaa">Pila flytter et ønske ett steg videre. Høy prioritet ligger øverst i hver kolonne.</div>
+    <div style="overflow-x:auto;padding-bottom:6px"><div class="kolonner">${kol}</div></div>`;
+}
+
+// ---------- felles ----------
+function tegn() {
+  document.querySelectorAll('[data-side]').forEach((b) => b.setAttribute('aria-current', b.dataset.side === tilstand.side ? 'page' : 'false'));
+  if (tilstand.innboks) $('#nye').textContent = tilstand.innboks.filter((f) => f.status === 'ny').length;
+  $('#hoved').innerHTML = tilstand.side === 'innboks' ? tegnInnboks() : tegnOnsker();
+  document.querySelectorAll('[data-h]').forEach((b) => { b.disabled = tilstand.sender; });
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  if (b.dataset.side) { tilstand.side = b.dataset.side; tilstand.melding = ''; tegn(); if (tilstand.side === 'onsker' && !tilstand.onsker) hentOnsker(); if (tilstand.side === 'innboks' && !tilstand.innboks) hentInnboks(); return; }
+  if (b.dataset.filter) { tilstand.filter = b.dataset.filter; const f = (tilstand.innboks || []).find((x) => passer(x, tilstand.filter)); tilstand.valgt = f ? f.nr : 0; tilstand.melding = ''; return tegn(); }
+  if (b.dataset.velg) { tilstand.valgt = Number(b.dataset.velg); tilstand.melding = ''; return tegn(); }
+  if (b.dataset.h) {
+    const nr = tilstand.valgt || ((tilstand.innboks || []).find((x) => passer(x, tilstand.filter)) || {}).nr;
+    if (!nr) return;
+    if (b.dataset.h === 'rett') {
+      const f = tilstand.innboks.find((x) => x.nr === nr);
+      const ny = prompt('Teksten på kortet', f.tekst);
+      if (ny && ny.trim() && ny.trim() !== f.tekst) handling(nr, 'rett', ny.trim());
+      return;
+    }
+    return handling(nr, b.dataset.h);
+  }
+  if (b.dataset.g === 'hent') return tilstand.side === 'innboks' ? hentInnboks() : hentOnsker();
+  if (b.dataset.g === 'nytt') { const s = $('#nyttSkjema'); s.hidden = false; s.tekst.focus(); return; }
+  if (b.dataset.g === 'lukk') { $('#nyttSkjema').hidden = true; return; }
+  if (b.dataset.pri) { const o = tilstand.onsker.find((x) => x.nr === Number(b.dataset.pri)); return onske({ handling: 'endre', nr: o.nr, pri: NESTE_PRI[o.pri] }); }
+  if (b.dataset.flytt) return onske({ handling: 'endre', nr: Number(b.dataset.flytt), steg: b.dataset.til });
+  if (b.dataset.rett) {
+    const o = tilstand.onsker.find((x) => x.nr === Number(b.dataset.rett));
+    const ny = prompt('Ønsket', o.tekst);
+    if (ny && ny.trim() && ny.trim() !== o.tekst) onske({ handling: 'endre', nr: o.nr, tekst: ny.trim() });
+    return;
+  }
+  if (b.dataset.slett) { const o = tilstand.onsker.find((x) => x.nr === Number(b.dataset.slett)); if (confirm('Fjerne «' + o.tekst + '»?')) onske({ handling: 'slett', nr: o.nr }); }
+});
+document.addEventListener('submit', (e) => {
+  if (e.target.id !== 'nyttSkjema') return;
+  e.preventDefault();
+  const s = e.target;
+  const tekst = s.tekst.value.trim();
+  if (tekst.length < 2) return;
+  onske({ handling: 'ny', tekst, hvor: s.hvor.value.trim() });
+});
+// Innboksen holder seg fersk mens siden står åpen
+setInterval(() => { if (!document.hidden && tilstand.side === 'innboks' && !tilstand.sender) hentInnboks(); }, 60000);
+tegn();
+hentInnboks();
+</script>
+</body>
+</html>

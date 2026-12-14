@@ -58,6 +58,8 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         visning(0)
         // Appen eier rommet selv (RomStyring.swift): den sier hvilken skjerm Spill-fanen skal vise
         RomStyring.delt.vis = { [weak self] hva, d in self?.romSkjerm(hva, d) }
+        // Eierens «Trykk og utbedre»-knapp: spør serveren om kontoen er admin med en gang appen starter
+        Task { await Konto.delt.sjekkAdmin() }
     }
 
     override var childForStatusBarStyle: UIViewController? { visninger[selectedIndex] }
