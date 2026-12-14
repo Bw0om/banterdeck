@@ -2662,6 +2662,44 @@ button.vl-bane:active{transform:translate(2px,2px)}
 .qz-konger li{display:flex;align-items:baseline;gap:6px;font-size:14px}
 .qz-konger li span{color:var(--muted);font-size:13px}
 .qz-kaaringer{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:14px}
+/* Kategorikongen: kategorivelgeren og de nye spørsmålsformene */
+.qz-tilbake{margin:0 0 10px}
+.qz-velg-topp{display:flex;justify-content:space-between;align-items:center;margin:4px 0 8px}
+.qz-velg-topp .nr-etikett{margin:0}
+.qz-katvalg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 10px}
+.qz-katvalg button{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:46px;padding:6px 10px;font:800 14px/1.15 var(--sans);text-align:left;color:var(--ink);background:transparent;border:var(--strek) dashed var(--ink);border-radius:6px;cursor:pointer;opacity:.7}
+.qz-katvalg button[aria-pressed="true"]{opacity:1;border-style:solid;color:var(--blekk);box-shadow:var(--skygge-liten)}
+.qz-katvalg button.gul[aria-pressed="true"]{background:var(--gul)}
+.qz-katvalg button.mint[aria-pressed="true"]{background:var(--mint)}
+.qz-katvalg button.rosa[aria-pressed="true"]{background:var(--rosa)}
+.qz-katvalg button.blaa[aria-pressed="true"]{background:#7CC6FE}
+.qz-katvalg i{flex:none;font-style:normal;font-size:10px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;background:var(--blekk);color:#FFF8EE;border-radius:4px;padding:2px 5px}
+.qz-blandet{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;margin:0 0 12px;padding:8px 12px;font:700 14px var(--sans);color:var(--ink);background:transparent;border:2px dashed var(--ink);border-radius:6px;cursor:pointer}
+.qz-blandet b{font:900 12px var(--display);text-transform:uppercase;padding:3px 10px;border:2px solid var(--ink);border-radius:999px}
+.qz-blandet[aria-pressed="true"] b{background:var(--mint);color:var(--blekk)}
+.qz-katliste{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.qz-katliste span{font-size:13px;font-weight:800;padding:4px 10px;border:2px solid var(--ink);border-radius:999px}
+.qz-form{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.qz-form span{font:900 12px var(--display);font-stretch:90%;text-transform:uppercase;letter-spacing:.03em;padding:4px 10px;background:var(--gul);color:var(--blekk);border:2px solid var(--blekk);border-radius:999px;transform:rotate(-2deg)}
+.qz-form .dobbel{background:var(--oransje);transform:rotate(2deg)}
+.qz-utenfor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.qz-utenfor .nr-a{min-height:92px;flex-direction:column;justify-content:center;text-align:center;gap:6px}
+.qz-utenfor .nr-a>span:nth-of-type(1){flex:none}
+.qz-sant{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 12px}
+.qz-sant button{min-height:120px;font:900 26px var(--display);font-stretch:90%;text-transform:uppercase;color:var(--blekk);border:var(--strek) solid var(--blekk);border-radius:8px;box-shadow:4px 4px 0 var(--hard);cursor:pointer;transition:transform 90ms ease-out,box-shadow 90ms ease-out}
+.qz-sant .sant{background:var(--mint)}
+.qz-sant .usant{background:var(--rosa)}
+.qz-sant button[aria-pressed="true"]{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--hard);outline:4px solid var(--ink);outline-offset:2px}
+.qz-sant button:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--hard)}
+.qz-rekke{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:8px}
+.qz-rekke li{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 8px 6px 10px;background:var(--card);color:var(--ink);border:var(--strek) solid var(--ink);border-radius:6px;box-shadow:var(--skygge-liten);font-weight:800;font-size:16px}
+.qz-rekke li>b{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--blekk);color:#FFF8EE;font-size:14px}
+.qz-rekke li>span{flex:1;min-width:0}
+.qz-rekke button{flex:none;width:44px;height:40px;font:900 18px var(--sans);color:var(--blekk);background:var(--gul);border:2.5px solid var(--blekk);border-radius:6px;cursor:pointer}
+.qz-rekke button:disabled{opacity:.3;cursor:default}
+.qz-rekke.fasit li.rett{background:var(--mint);color:var(--blekk)}
+.qz-rekke.fasit li.feil{background:var(--oransje);color:var(--blekk)}
+.qz-rekke.fasit.inn li{animation:qzKort 420ms var(--fjaer) both}
 @media (prefers-reduced-motion: reduce){.qz-hand .qz-kort,.qz-nykonge.inn{animation:none}}
 
 /* Leiligheten (samme kjerne som i appen): festen i lobbyen og gjestens startleilighet på forsiden */

@@ -32,6 +32,19 @@
     { "q": "Hva kalte pressen paret Brad Pitt og Angelina Jolie?", "alt": ["Bradjolie", "Pittjolie", "Brangelina", "Angebrad"], "svar": 2, "niva": 1, "info": "De møttes under innspillingen av «Mr. & Mrs. Smith» og skilte seg i 2016." },
     { "q": "Hvilket stoff ble Therese Johaug utestengt for etter dopingsaken i 2016?", "alt": ["Nandrolon", "Clostebol", "Testosteron", "EPO"], "svar": 1, "niva": 2, "info": "Stoffet kom fra en leppekrem mot solbrenthet, men hun fikk likevel 18 måneders utestengelse." },
     { "q": "Hva er Jan Thomas sitt opprinnelige yrke?", "alt": ["Kokk", "Designer", "Fotograf", "Frisør"], "svar": 3, "niva": 1, "info": "Han fikk nasjonalt gjennombrudd som stylist i «Norske Talenter» og «Idol»-juryen." },
-    { "q": "Hvilken norsk skuespiller er Fredrik Skavlan gift med?", "alt": ["Ane Dahl Torp", "Pia Tjelta", "Maria Bonnevie", "Ingrid Bolsø Berdal"], "svar": 2, "niva": 3, "info": "Paret giftet seg i Stockholm i 2017 og har holdt forholdet veldig privat." }
+    { "q": "Hvilken norsk skuespiller er Fredrik Skavlan gift med?", "alt": ["Ane Dahl Torp", "Pia Tjelta", "Maria Bonnevie", "Ingrid Bolsø Berdal"], "svar": 2, "niva": 3, "info": "Paret giftet seg i Stockholm i 2017 og har holdt forholdet veldig privat." },
+    { "type": "sant", "q": "Kong Harald har seilt i OL for Norge.", "svar": true, "niva": 2, "info": "Sant. Han seilte i tre OL: Tokyo 1964, Mexico by 1968 og München 1972." },
+    { "type": "sant", "q": "Elon Musk er født i Canada.", "svar": false, "niva": 1, "info": "Usant. Musk er født i Pretoria i Sør-Afrika i 1971, men studerte en periode i Canada." },
+    { "type": "sant", "q": "Kronprinsesse Mette-Marit er født i Bergen.", "svar": false, "niva": 2, "info": "Usant. Hun er født i Kristiansand i 1973 og vokste opp der." },
+    { "type": "sant", "q": "Dwayne «The Rock» Johnson var proffbryter før han ble filmstjerne.", "svar": true, "niva": 1, "info": "Sant. Han ble verdensstjerne i WWE på slutten av 90-tallet før Hollywood tok over." },
+    { "type": "tall", "q": "Hvilket år ble kong Harald født?", "svar": 1937, "enhet": "", "min": 1920, "max": 1960, "steg": 1, "niva": 2, "info": "Kong Harald ble født 21. februar 1937 på Skaugum – den første prinsen født i Norge på 567 år." },
+    { "type": "tall", "q": "Hvor mange Grand Slam-titler i single vant Roger Federer?", "svar": 20, "enhet": "titler", "min": 5, "max": 40, "steg": 1, "niva": 2, "info": "Federer vant 20, blant dem rekordmange åtte Wimbledon-titler, før han la opp i 2022." },
+    { "type": "tall", "q": "Hvor mange OL-gull vant svømmeren Michael Phelps totalt?", "svar": 23, "enhet": "gull", "min": 10, "max": 40, "steg": 1, "niva": 2, "info": "Phelps vant 23 gull og 28 medaljer totalt – flest av alle i OL-historien." },
+    { "type": "rekke", "q": "Hvem er eldst? Eldst øverst.", "alt": ["Kong Harald", "Madonna", "Beyoncé", "Taylor Swift"], "niva": 2, "info": "Kong Harald født 1937, Madonna 1958, Beyoncé 1981 og Taylor Swift 1989." },
+    { "type": "rekke", "q": "Hvem vant Ballon d'Or først? Tidligst øverst.", "alt": ["Zinedine Zidane", "Ronaldinho", "Lionel Messi", "Luka Modrić"], "niva": 3, "info": "Zidane 1998, Ronaldinho 2005, Messi 2009 (sin første) og Modrić 2018." },
+    { "type": "utenfor", "q": "Hvem er ikke født med Kardashian som etternavn?", "alt": ["Kim", "Khloé", "Kendall", "Kourtney"], "svar": 2, "niva": 1, "info": "Kendall er født Jenner – halvsøster av Kim, Khloé og Kourtney Kardashian." },
+    { "type": "utenfor", "q": "Hvem hører ikke hjemme?", "alt": ["Ingrid Alexandra", "Estelle", "Sverre Magnus", "Leah Isadora"], "svar": 1, "niva": 2, "info": "Estelle er svensk prinsesse. De tre andre er barnebarna til kong Harald." },
+    { "type": "fritt", "q": "Hva heter dronningen av Norge?", "svar": "Sonja", "godtas": ["Dronning Sonja"], "niva": 1, "info": "Sonja Haraldsen giftet seg med kronprins Harald i 1968 og ble dronning i 1991." },
+    { "type": "fritt", "q": "Hvilket artistnavn bruker Robyn Fenty fra Barbados?", "svar": "Rihanna", "godtas": ["Rihanna Fenty"], "niva": 2, "info": "Rihanna er mellomnavnet hennes – fullt navn er Robyn Rihanna Fenty." }
   ]
 }

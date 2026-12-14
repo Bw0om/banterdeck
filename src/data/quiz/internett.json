@@ -32,6 +32,20 @@
     { "q": "Hvem tegnet Pepe the Frog?", "alt": ["Matt Furie", "Matt Groening", "Scott Adams", "Randall Munroe"], "svar": 0, "niva": 3, "info": "Pepe debuterte i tegneserien «Boy's Club» i 2005, lenge før han ble meme." },
     { "q": "Hvilket land kommer stockfotoet «Distracted Boyfriend» fra?", "alt": ["Italia", "Brasil", "USA", "Spania"], "svar": 3, "niva": 3, "info": "Fotografen Antonio Guillem tok bildet i Girona i 2015 og visste ikke hva en meme var." },
     { "q": "Hva het Google før det fikk navnet Google?", "alt": ["BackRub", "PageRank", "WebCrawler", "Archie"], "svar": 0, "niva": 3, "info": "Navnet kom av at søkemotoren analyserte «back links» – lenker som peker tilbake til en side." },
-    { "q": "Hvilket land ble Tetris laget i?", "alt": ["Japan", "USA", "Sovjetunionen", "Ungarn"], "svar": 2, "niva": 3, "info": "Aleksej Pazjitnov laget spillet i Moskva i 1984 og fikk ikke royalties før etter Sovjets fall." }
+    { "q": "Hvilket land ble Tetris laget i?", "alt": ["Japan", "USA", "Sovjetunionen", "Ungarn"], "svar": 2, "niva": 3, "info": "Aleksej Pazjitnov laget spillet i Moskva i 1984 og fikk ikke royalties før etter Sovjets fall." },
+    { "type": "sant", "q": "Emojien 😂 ble kåret til «årets ord» av Oxford Dictionaries i 2015.", "svar": true, "niva": 2, "info": "Sant! «Face with Tears of Joy» var mest brukt det året – første gang et bilde vant." },
+    { "type": "sant", "q": "Instagram var bare tilgjengelig for iPhone da appen ble lansert.", "svar": true, "niva": 2, "info": "Sant. Appen kom i oktober 2010, og Android-brukerne måtte vente til april 2012." },
+    { "type": "sant", "q": "Den første e-posten ble sendt etter at World Wide Web ble oppfunnet.", "svar": false, "niva": 1, "info": "Usant. Ray Tomlinson sendte den første e-posten i 1971 – nettet kom først i 1989." },
+    { "type": "sant", "q": "Pac-Man ble laget i USA.", "svar": false, "niva": 1, "info": "Usant. Pac-Man ble laget av japanske Namco og kom i 1980." },
+    { "type": "tall", "q": "Hvilket år ble Wikipedia lansert?", "svar": 2001, "enhet": "", "min": 1993, "max": 2012, "steg": 1, "niva": 2, "info": "Wikipedia gikk på lufta 15. januar 2001, startet av Jimmy Wales og Larry Sanger." },
+    { "type": "tall", "q": "Hvor mange spillere kan være med i én vanlig runde Fortnite Battle Royale?", "svar": 100, "enhet": "spillere", "min": 20, "max": 200, "steg": 10, "niva": 1, "info": "100 spillere hopper ut av battle bus-en – og bare én står igjen." },
+    { "type": "tall", "q": "Hvilket år ble YouTube grunnlagt?", "svar": 2005, "enhet": "", "min": 1997, "max": 2015, "steg": 1, "niva": 2, "info": "YouTube ble grunnlagt i 2005 og kjøpt av Google for 1,65 milliarder dollar året etter." },
+    { "type": "rekke", "q": "Hva ble lansert først? Eldst øverst.", "alt": ["Napster", "YouTube", "Instagram", "TikTok"], "niva": 2, "info": "Napster 1999, YouTube 2005, Instagram 2010 og TikTok 2016 (som Douyin i Kina)." },
+    { "type": "rekke", "q": "Hvilket spill kom først? Eldst øverst.", "alt": ["Super Mario Bros.", "De første Pokémon-spillene", "World of Warcraft", "Fortnite"], "niva": 2, "info": "Super Mario Bros. 1985, Pokémon Red/Green 1996, World of Warcraft 2004 og Fortnite 2017." },
+    { "type": "utenfor", "q": "Hvem hører ikke hjemme?", "alt": ["Mario", "Sonic", "Link", "Donkey Kong"], "svar": 1, "niva": 1, "info": "Sonic er Segas maskot. Mario, Link og Donkey Kong er alle Nintendo-figurer." },
+    { "type": "utenfor", "q": "Hvilken app hører ikke hjemme?", "alt": ["Instagram", "WhatsApp", "Facebook", "Snapchat"], "svar": 3, "niva": 1, "info": "Snapchat eies av Snap Inc. De tre andre eies av Meta, Mark Zuckerbergs selskap." },
+    { "type": "utenfor", "q": "Hvilket meme hører ikke hjemme?", "alt": ["Doge", "Grumpy Cat", "Nyan Cat", "Keyboard Cat"], "svar": 0, "niva": 2, "info": "Doge er en hund. De tre andre er kjente katte-memer." },
+    { "type": "fritt", "q": "Hva er etternavnet til mannen som startet Facebook?", "svar": "Zuckerberg", "godtas": ["Mark Zuckerberg"], "niva": 1, "info": "Mark Zuckerberg startet Facebook fra studenthybelen på Harvard i 2004." },
+    { "type": "fritt", "q": "Hva heter den gule, elektriske Pokémonen som er Ashs beste venn?", "svar": "Pikachu", "godtas": [], "niva": 1, "info": "Navnet kommer fra japansk «pika» (gnistlyd) og «chu» (pipelyden til en mus)." }
   ]
 }

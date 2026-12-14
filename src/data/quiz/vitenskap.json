@@ -32,6 +32,20 @@
     { "q": "Hvem oppdaget grunnstoffene polonium og radium og vant Nobelprisen to ganger?", "alt": ["Marie Curie", "Lise Meitner", "Rosalind Franklin", "Dorothy Hodgkin"], "svar": 0, "niva": 2, "info": "Notatbøkene hennes er fortsatt så radioaktive at de oppbevares i blykasser." },
     { "q": "Hva kalles kraften som gjør at vann samler seg i dråper?", "alt": ["Friksjon", "Overflatespenning", "Tyngdekraft", "Magnetisme"], "svar": 1, "niva": 2, "info": "Det er den samme kraften som lar insekter gå på vannet." },
     { "q": "Hvilket grunnstoff gjør bananer bitte litt radioaktive?", "alt": ["Kalium", "Kalsium", "Karbon", "Kobolt"], "svar": 0, "niva": 3, "info": "Isotopen kalium-40 finnes naturlig i alle bananer – helt ufarlig." },
-    { "q": "Hva kalles et stoff som setter fart på en kjemisk reaksjon uten selv å bli brukt opp?", "alt": ["Katalysator", "Reagens", "Løsemiddel", "Inhibitor"], "svar": 0, "niva": 2, "info": "Enzymene i kroppen er biologiske katalysatorer, også de som bryter ned alkohol." }
+    { "q": "Hva kalles et stoff som setter fart på en kjemisk reaksjon uten selv å bli brukt opp?", "alt": ["Katalysator", "Reagens", "Løsemiddel", "Inhibitor"], "svar": 0, "niva": 2, "info": "Enzymene i kroppen er biologiske katalysatorer, også de som bryter ned alkohol." },
+    { "type": "sant", "q": "Bananer er bær.", "svar": true, "niva": 2, "info": "Botanisk sett er bananen et bær – det er ikke jordbæret." },
+    { "type": "sant", "q": "Lynet slår aldri ned to ganger på samme sted.", "svar": false, "niva": 1, "info": "Høye bygninger treffes igjen og igjen – Empire State Building får rundt 20–25 nedslag i året." },
+    { "type": "sant", "q": "Helt rent vann leder strøm bedre enn vanlig springvann.", "svar": false, "niva": 2, "info": "Det er saltene og mineralene i vannet som leder strøm – helt rent vann er en dårlig leder." },
+    { "type": "sant", "q": "Flytende oksygen er blått.", "svar": true, "niva": 3, "info": "Flytende oksygen har en lyseblå farge og er dessuten magnetisk." },
+    { "type": "tall", "q": "Hvilket år oppdaget Alexander Fleming penicillin?", "svar": 1928, "enhet": "", "min": 1880, "max": 1950, "steg": 1, "niva": 2, "info": "Han oppdaget det ved et uhell da mugg hadde vokst i en bakterieskål mens han var på ferie." },
+    { "type": "tall", "q": "Hvor mange kilometer i sekundet går lyset i vakuum?", "svar": 299792, "enhet": "km/s", "min": 50000, "max": 600000, "steg": 10000, "niva": 3, "info": "Lyshastigheten er 299 792 km/s – nok til å gå rundt jorda over sju ganger på ett sekund." },
+    { "type": "tall", "q": "Hvilket atomnummer har karbon?", "svar": 6, "enhet": "", "min": 1, "max": 20, "steg": 1, "niva": 2, "info": "Karbon har seks protoner og er grunnlaget for alt kjent liv." },
+    { "type": "rekke", "q": "Hvilken oppfinnelse kom først? Eldst øverst.", "alt": ["Gutenbergs trykkpresse", "Dampmaskinen", "Telefonen", "World Wide Web"], "niva": 1, "info": "Trykkpressen kom rundt 1450, Newcomens dampmaskin i 1712, telefonen i 1876 og nettet i 1989." },
+    { "type": "rekke", "q": "Hvilket grunnstoff har lettest atomer? Lettest øverst.", "alt": ["Hydrogen", "Helium", "Karbon", "Jern"], "niva": 2, "info": "Atommasse: hydrogen 1, helium 4, karbon 12 og jern 56." },
+    { "type": "utenfor", "q": "Hvilket grunnstoff hører ikke hjemme?", "alt": ["Helium", "Neon", "Nitrogen", "Argon"], "svar": 2, "niva": 2, "info": "Nitrogen er ikke en edelgass – det er de tre andre." },
+    { "type": "utenfor", "q": "Hvilket dyr hører ikke hjemme?", "alt": ["Hval", "Hai", "Delfin", "Flaggermus"], "svar": 1, "niva": 1, "info": "Haien er en fisk – de tre andre er pattedyr." },
+    { "type": "utenfor", "q": "Hvem hører ikke hjemme?", "alt": ["Albert Einstein", "Niels Bohr", "Charles Darwin", "Marie Curie"], "svar": 2, "niva": 2, "info": "Darwin døde i 1882, før Nobelprisen fantes – de tre andre vant den." },
+    { "type": "fritt", "q": "Hva er det kjemiske symbolet for jern?", "svar": "Fe", "godtas": [], "niva": 2, "info": "Fe kommer fra det latinske ordet for jern, «ferrum»." },
+    { "type": "fritt", "q": "Hvilket organ lager insulin?", "svar": "bukspyttkjertelen", "godtas": ["bukspyttkjertel", "pankreas"], "niva": 2, "info": "Insulin lages i de langerhanske øyene i bukspyttkjertelen og styrer blodsukkeret." }
   ]
 }

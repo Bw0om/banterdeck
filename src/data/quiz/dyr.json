@@ -32,6 +32,20 @@
     { "q": "Hvor mange armer har en sjøstjerne vanligvis?", "alt": ["Fire", "Fem", "Seks", "Åtte"], "svar": 1, "niva": 1, "info": "Mister den en arm, vokser det ganske enkelt ut en ny." },
     { "q": "Hvilket dyr er tamhundens stamfar?", "alt": ["Sjakal", "Rev", "Ulv", "Hyene"], "svar": 2, "niva": 1, "info": "Hunden ble temmet for over 15 000 år siden, lenge før mennesket begynte med jordbruk." },
     { "q": "Hvilken norsk hekkefugl trekker hvert år helt til Antarktis?", "alt": ["Rødnebbterne", "Gråmåke", "Lundefugl", "Tjeld"], "svar": 0, "niva": 3, "info": "Den ser mer dagslys enn noe annet dyr, siden den følger sommeren rundt kloden." },
-    { "q": "Hvilket insekt danser for å fortelle de andre hvor maten er?", "alt": ["Maur", "Veps", "Honningbie", "Sommerfugl"], "svar": 2, "niva": 2, "info": "Vaggedansen ble tolket av Karl von Frisch, som fikk Nobelprisen for det i 1973." }
+    { "q": "Hvilket insekt danser for å fortelle de andre hvor maten er?", "alt": ["Maur", "Veps", "Honningbie", "Sommerfugl"], "svar": 2, "niva": 2, "info": "Vaggedansen ble tolket av Karl von Frisch, som fikk Nobelprisen for det i 1973." },
+    { "type": "sant", "q": "Blekkspruten har tre hjerter.", "svar": true, "niva": 2, "info": "To hjerter pumper blod gjennom gjellene, og ett pumper det videre rundt i kroppen." },
+    { "type": "sant", "q": "Bæsjen til wombaten er kubeformet.", "svar": true, "niva": 2, "info": "Det australske pungdyret lager firkantede lorter og bruker dem til å merke reviret." },
+    { "type": "sant", "q": "Gullfisk har en hukommelse på bare tre sekunder.", "svar": false, "niva": 1, "info": "En myte. Gullfisk kan huske ting i flere måneder og kan trenes til å reagere på lyder." },
+    { "type": "sant", "q": "Strutsen stikker hodet i sanden når den er redd.", "svar": false, "niva": 1, "info": "En myte. Strutsen legger seg flat eller løper – den kommer opp i over 60 km/t." },
+    { "type": "tall", "q": "Hvor mange tenner har en voksen hund?", "svar": 42, "enhet": "tenner", "min": 20, "max": 80, "steg": 1, "niva": 2, "info": "En voksen hund har 42 tenner – ti flere enn et voksent menneske." },
+    { "type": "tall", "q": "Hvor mange bein har en hummer, klørne medregnet?", "svar": 10, "enhet": "bein", "min": 4, "max": 24, "steg": 1, "niva": 2, "info": "Hummeren er et tifotkreps: fem par bein, der det første paret er klørne." },
+    { "type": "tall", "q": "Hvor mange bjørnearter finnes i verden i dag?", "svar": 8, "enhet": "arter", "min": 1, "max": 20, "steg": 1, "niva": 3, "info": "Brunbjørn, isbjørn, amerikansk svartbjørn, kragebjørn, leppebjørn, malaybjørn, brillebjørn og kjempepanda." },
+    { "type": "rekke", "q": "Hvilket dyr er tyngst? Tyngst øverst.", "alt": ["Afrikansk elefant", "Flodhest", "Isbjørn", "Ulv"], "niva": 1, "info": "Elefanten kan veie rundt 6 tonn, flodhesten 1,5–3 tonn, isbjørnhannen 400–600 kilo og ulven 30–50 kilo." },
+    { "type": "rekke", "q": "Hvilket dyr lever lengst? Lengst levetid øverst.", "alt": ["Grønlandshval", "Elefant", "Hest", "Hamster"], "niva": 1, "info": "Grønlandshvalen kan bli over 200 år, elefanten 60–70, hesten 25–30 og hamsteren bare 2–3 år." },
+    { "type": "utenfor", "q": "Hvem hører ikke hjemme? Tre er pattedyr.", "alt": ["Delfin", "Flaggermus", "Sel", "Pingvin"], "svar": 3, "niva": 1, "info": "Pingvinen er en fugl. Delfin, flaggermus og sel er pattedyr som dier ungene sine." },
+    { "type": "utenfor", "q": "Hvem hører ikke hjemme? Tre er insekter.", "alt": ["Maur", "Veps", "Marihøne", "Flått"], "svar": 3, "niva": 2, "info": "Flåtten har åtte bein og er et edderkoppdyr. Maur, veps og marihøne er insekter med seks bein." },
+    { "type": "utenfor", "q": "Hvem hører ikke hjemme? Tre er pungdyr.", "alt": ["Kenguru", "Koala", "Tasmansk djevel", "Vaskebjørn"], "svar": 3, "niva": 2, "info": "Vaskebjørnen er et vanlig rovpattedyr fra Amerika. De tre andre bærer ungene i pung." },
+    { "type": "fritt", "q": "Hva kalles en hunnhest?", "svar": "Hoppe", "godtas": ["Hoppa", "Merr", "Merra"], "niva": 1, "info": "Hannen kalles hingst (eller vallak hvis den er kastrert), og ungen kalles føll." },
+    { "type": "fritt", "q": "Hvilket pattedyr har andenebb og legger egg?", "svar": "Nebbdyr", "godtas": ["Nebbdyret", "Platypus"], "niva": 2, "info": "Nebbdyret fra Australia er et av svært få pattedyr som legger egg – og hannen har giftsporer." }
   ]
 }

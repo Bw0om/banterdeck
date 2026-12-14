@@ -338,6 +338,153 @@
    "svar": 0,
    "niva": 2,
    "info": "Effekten ble beskrevet av to psykologer i 1999 – og forklarer mange vorsdiskusjoner."
+  },
+  {
+   "type": "sant",
+   "q": "Vi bruker bare 10 prosent av hjernen.",
+   "svar": false,
+   "niva": 1,
+   "info": "Usant. Hjerneskanning viser at vi bruker hele hjernen, bare ikke alle deler samtidig."
+  },
+  {
+   "type": "sant",
+   "q": "Blodet i årene er blått før det får oksygen.",
+   "svar": false,
+   "niva": 1,
+   "info": "Usant. Blodet er alltid rødt – årene ser blå ut fordi huden filtrerer lyset."
+  },
+  {
+   "type": "sant",
+   "q": "Neglene vokser raskere på fingrene enn på tærne.",
+   "svar": true,
+   "niva": 2,
+   "info": "Sant. Fingerneglene vokser omtrent dobbelt så fort som tåneglene."
+  },
+  {
+   "type": "sant",
+   "q": "Du er litt høyere om morgenen enn om kvelden.",
+   "svar": true,
+   "niva": 2,
+   "info": "Sant. Skivene i ryggen presses sammen i løpet av dagen – forskjellen er rundt én centimeter."
+  },
+  {
+   "type": "tall",
+   "q": "Hvor mange tenner har en voksen med alle visdomstennene?",
+   "svar": 32,
+   "enhet": "tenner",
+   "min": 10,
+   "max": 50,
+   "steg": 1,
+   "niva": 1,
+   "info": "Et fullt voksent tannsett har 32 tenner, hvorav fire er visdomstenner."
+  },
+  {
+   "type": "tall",
+   "q": "Hvor mange knokler er det i én hånd, med håndleddet?",
+   "svar": 27,
+   "enhet": "knokler",
+   "min": 10,
+   "max": 50,
+   "steg": 1,
+   "niva": 3,
+   "info": "8 i håndleddet, 5 i mellomhånden og 14 i fingrene – til sammen 27."
+  },
+  {
+   "type": "tall",
+   "q": "Hvor mange nakkevirvler har et menneske?",
+   "svar": 7,
+   "enhet": "virvler",
+   "min": 1,
+   "max": 20,
+   "steg": 1,
+   "niva": 2,
+   "info": "Sju – akkurat like mange som en sjiraff, bare mye mindre."
+  },
+  {
+   "type": "rekke",
+   "q": "Hvilket organ er tyngst? Tyngst øverst.",
+   "alt": [
+    "Leveren",
+    "Hjertet",
+    "Én nyre",
+    "Skjoldbruskkjertelen"
+   ],
+   "niva": 3,
+   "info": "Leveren ca. 1,5 kg, hjertet ca. 300 g, en nyre ca. 150 g og skjoldbruskkjertelen ca. 20 g."
+  },
+  {
+   "type": "rekke",
+   "q": "Hva er lengst hos en voksen? Lengst øverst.",
+   "alt": [
+    "Tynntarmen",
+    "Tykktarmen",
+    "Lårbeinet",
+    "Spiserøret"
+   ],
+   "niva": 2,
+   "info": "Tynntarmen 6–7 m, tykktarmen ca. 1,5 m, lårbeinet ca. 45–50 cm og spiserøret ca. 25 cm."
+  },
+  {
+   "type": "utenfor",
+   "q": "Hva hører ikke hjemme?",
+   "alt": [
+    "Hammeren",
+    "Ambolten",
+    "Stigbøylen",
+    "Kragebeinet"
+   ],
+   "svar": 3,
+   "niva": 2,
+   "info": "Kragebeinet sitter ved skulderen. De tre andre er de små knoklene i mellomøret."
+  },
+  {
+   "type": "utenfor",
+   "q": "Hva hører ikke hjemme?",
+   "alt": [
+    "Kollagen",
+    "Insulin",
+    "Adrenalin",
+    "Melatonin"
+   ],
+   "svar": 0,
+   "niva": 2,
+   "info": "Kollagen er et byggeprotein i hud og sener. De tre andre er hormoner."
+  },
+  {
+   "type": "utenfor",
+   "q": "Hva hører ikke hjemme?",
+   "alt": [
+    "Biceps",
+    "Triceps",
+    "Femur",
+    "Quadriceps"
+   ],
+   "svar": 2,
+   "niva": 2,
+   "info": "Femur er lårbeinet. Biceps, triceps og quadriceps er muskler."
+  },
+  {
+   "type": "fritt",
+   "q": "Hva er kroppens største organ?",
+   "svar": "Huden",
+   "godtas": [
+    "Hud",
+    "Skinnet"
+   ],
+   "niva": 1,
+   "info": "Huden veier flere kilo og dekker nesten to kvadratmeter hos en voksen."
+  },
+  {
+   "type": "fritt",
+   "q": "Hva heter stoffet i de røde blodcellene som frakter oksygen?",
+   "svar": "Hemoglobin",
+   "godtas": [
+    "Hemoglobinet",
+    "Haemoglobin",
+    "Blodfargestoff"
+   ],
+   "niva": 2,
+   "info": "Hemoglobin inneholder jern, og det er det som gjør blodet rødt."
   }
  ]
 }

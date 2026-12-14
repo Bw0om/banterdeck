@@ -1808,6 +1808,62 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
         : '<p class="tvnr-teller">' + har.length + ' / ' + alle.length + T(' har svart', ' answered') + '</p>';
       return '<div class="tv-scene tvnr"><div class="tvnr-hoved">' + avis + '<h1 class="tv-sporsmal' + (aapen ? ' tvnr-liten' : '') + '">' + esc(n.q || '') + '</h1>' + midt + svart + '</div></div>';
     }
+    /* Kategorikongen på TV-en: samme oppsett som Nyhetsrunden. Kortene på hånda vises ikke (de er trekkerens),
+       men spørsmålet, svarene etterpå, tallinja for «nærmest vinner» og rekkefølgen gjør det. */
+    var tvQzVist = '';
+    function qzSant(v) { return v === 'sant' ? T('Sant', 'True') : v === 'usant' ? T('Usant', 'False') : v; }
+    function qzScene(d, q) {
+      var alle = d.spillere || [], vk = q.runde + ':' + q.i + ':' + q.fase, inn = vk !== tvQzVist; tvQzVist = vk;
+      var dato = q.fase === 'klar' || q.fase === 'ferdig' ? q.lengde + T(' spørsmål', ' questions') : (q.i + 1) + ' / ' + q.lengde;
+      var stilling = q.fase === 'klar' ? '' : '<ol class="tvnr-stilling" aria-label="' + T('Stillingen', 'Standings') + '">' + (q.tavle || []).slice(0, 4).map(function (x) {
+        return '<li>' + esc(x.navn) + ' <b>' + x.riktige + '</b></li>'; }).join('') + '</ol>';
+      var avis = '<div class="tvnr-avis"><div><b>Kategorikongen</b><span>' + dato + '</span></div>' + stilling + '</div>';
+      var folk = '<div class="tvnr-folk">' + alle.map(function (p) { return tvHode(d, p.id); }).join('') + '</div>';
+      if (q.fase === 'klar') {
+        var kats = (q.kategorier || []).filter(function (k) { return (q.valgte || []).indexOf(k.id) !== -1; });
+        return '<div class="tv-scene tvnr"><div class="tvnr-hoved">' + avis + '<h1 class="tv-sporsmal tvnr-forside">' + T('Trekk kategori. Svar. Sats. Bli konge.', 'Draw a category. Answer. Bet. Become king.') + '</h1>' + folk +
+          '<div class="tv-chips">' + kats.map(function (k) { return '<span>' + esc(k.navn) + '</span>'; }).join('') + '</div></div></div>';
+      }
+      if (q.fase === 'ferdig') {
+        var l = q.tavle || [], plass = [l[1], l[0], l[2]], hoyde = [0.66, 1, 0.48];
+        var pall = '<div class="tvnr-pall' + (inn ? ' inn' : '') + '">' + plass.map(function (x, i) {
+          if (!x) return '<div></div>';
+          return '<div class="tvnr-pall-plass' + (i === 1 ? ' forst' : '') + '" style="--h:' + hoyde[i] + ';--i:' + [1, 2, 0][i] + '">' +
+            (i === 1 ? '<svg class="tvnr-krone" viewBox="0 0 40 26" aria-hidden="true"><path d="M3 23l3-19 8 8 6-11 6 11 8-8 3 19z"/></svg>' : '') +
+            tvHode(d, x.id, 'stor') + '<b>' + esc(x.navn) + '</b><div class="tvnr-blokk"><span>' + x.riktige + '</span></div></div>';
+        }).join('') + '</div>';
+        var tittel = l[0] && l[0].riktige ? T('Kveldens quizmester: ', 'Quiz master of the night: ') + '<em>' + esc(l[0].navn) + '</em>' : T('Ingen fikk noe riktig', 'Nobody got anything right');
+        return '<div class="tv-scene tvnr"><div class="tvnr-hoved">' + avis + '<div class="tvnr-slutt"><h1 class="tv-sporsmal">' + tittel + '</h1>' + pall + '</div></div></div>';
+      }
+      if (q.fase === 'trekk') return '<div class="tv-scene tvnr"><div class="tvnr-hoved">' + avis + '<h1 class="tv-sporsmal tvnr-forside">' + esc(navn(q.trekker)) + T(' trekker kategori …', ' is drawing a category …') + '</h1>' + folk + '</div></div>';
+      var aapen = q.fase === 'svar', sv = q.svarene || {}, res = q.resultat || {}, har = q.harSvart || [], t = q.spmType || 'valg', midt = '';
+      var formNavn = { utenfor: T('Hvem hører ikke hjemme?', 'Odd one out'), sant: T('Sant eller usant', 'True or false'), tall: T('Nærmest vinner', 'Closest wins'), rekke: T('Sett i rekkefølge', 'Put in order'), fritt: T('Skriv svaret', 'Type the answer') }[t] || '';
+      if (formNavn && String(q.q || '').toLowerCase().indexOf(formNavn.toLowerCase().replace(/\?$/, '')) !== -1) formNavn = '';
+      var merker = '<div class="tv-chips">' + (q.kat ? '<span>' + esc(q.kat.navn) + (q.kat.droy ? ' · ' + T('drøy', 'spicy') : '') + '</span>' : '') + (formNavn ? '<span>' + formNavn + '</span>' : '') + (q.dobbel ? '<span>' + T('Dobbelt poeng', 'Double points') + '</span>' : '') + '</div>';
+      if (q.alt && (t === 'valg' || t === 'utenfor' || t === 'sant' || (t === 'rekke' && !aapen))) midt = '<div class="tvnr-alt' + (t === 'sant' ? ' to' : '') + (inn ? ' inn' : '') + '">' + q.alt.map(function (a, i) {
+        var rett = aapen && a === q.fasit, hvem = aapen ? alle.filter(function (p) { return sv[p.id] === a; }) : [];
+        return '<div class="tvnr-a' + (aapen ? (rett ? ' rett' : ' dempet') : '') + '">' + (t === 'sant' || t === 'rekke' ? '' : '<i>' + 'ABCD'.charAt(i) + '</i>') + '<span>' + esc(qzSant(a)) + '</span><span class="tvnr-hvem">' +
+          hvem.map(function (p, j) { return '<span style="--i:' + (i * 2 + j) + '">' + tvHode(d, p.id, '', rett ? '' : 'flat') + '</span>'; }).join('') + '</span>' +
+          (rett ? '<em>' + T('Riktig', 'Right') + '</em>' : '') + '</div>'; }).join('') + '</div>';
+      else if (aapen && t === 'tall') {
+        var gjett = alle.filter(function (p) { return typeof sv[p.id] === 'number'; }).map(function (p) { return { id: p.id, v: sv[p.id] }; }), r2 = {};
+        Object.keys(res).forEach(function (id) { r2[id] = res[id] > 0 ? 2 : res[id]; });
+        midt = '<p class="tv-fasit">' + T('Svaret: ', 'The answer: ') + '<b>' + nrTall(q.fasitTall) + (q.enhet ? ' ' + esc(q.enhet) : '') + '</b></p>' + tvNrLinje(d, { tall: { fasit: q.fasitTall, gjett: gjett }, resultat: r2 }, inn);
+      } else if (aapen && t === 'rekke') {
+        midt = '<div class="tvnr-alt' + (inn ? ' inn' : '') + '">' + (q.fasitRekke || []).map(function (a, i) {
+          var hvem = alle.filter(function (p) { return Array.isArray(sv[p.id]) && sv[p.id][i] === a; });
+          return '<div class="tvnr-a rett"><i>' + (i + 1) + '</i><span>' + esc(a) + '</span><span class="tvnr-hvem">' + hvem.map(function (p, j) { return '<span style="--i:' + (i * 2 + j) + '">' + tvHode(d, p.id) + '</span>'; }).join('') + '</span></div>'; }).join('') + '</div>';
+      } else if (aapen) {
+        var liste = alle.slice().sort(function (a, b) { return (res[b.id] || -9) - (res[a.id] || -9); });
+        midt = '<p class="tv-fasit">' + T('Svaret: ', 'The answer: ') + '<b>' + esc(q.fasit) + '</b></p><ul class="tvnr-liste">' + liste.map(function (p) {
+          var k = res[p.id];
+          return '<li class="' + (k > 0 ? 'rett' : 'feil') + '">' + tvHode(d, p.id, '', k < 0 ? 'flat' : '') + '<span>' + (sv[p.id] ? esc(sv[p.id]) : '–') + '</span><b>' + (k > 0 ? T('Riktig', 'Right') : T('Drikk', 'Drink')) + '</b></li>'; }).join('') + '</ul>';
+      }
+      var konge = aapen && q.nyKonge ? '<p class="tvnr-info">👑 ' + esc(navn(q.nyKonge)) + T(' er ny konge av ', ' is the new king of ') + esc(q.kat ? q.kat.navn : '') + '</p>' : '';
+      var svart = aapen ? (q.info ? '<p class="tvnr-info">' + esc(q.info) + '</p>' : '') + konge
+        : '<p class="tvnr-teller">' + har.length + ' / ' + alle.length + T(' har svart', ' answered') + '</p>';
+      return '<div class="tv-scene tvnr"><div class="tvnr-hoved">' + avis + merker + '<h1 class="tv-sporsmal' + (aapen ? ' tvnr-liten' : '') + '">' + esc(q.q || '') + '</h1>' + midt + svart + '</div></div>';
+    }
     function scene(d) {
       var s = d.spill;
       tvGyLyd(s && s.type === 'gjettaret' && !d.ferdig ? s.gy : null);
@@ -1824,6 +1880,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
       }
       var topp = '<p class="tv-etikett">' + esc(s.navn) + '</p>';
       if (s.type === 'nyhetsrunden' && s.nr) return tvMedBenk(nrScene(d, s.nr), s.nr.fase === 'spm' ? tvBenk(d, d.spillere || [], { oppe: s.nr.harSvart || [] }) : '');
+      if (s.type === 'quiz' && s.qz) return tvMedBenk(qzScene(d, s.qz), s.qz.fase === 'spm' ? tvBenk(d, d.spillere || [], { oppe: s.qz.harSvart || [] }) : '');
       if (s.type === 'kort' && s.ferdig && s.lek === 'ring-of-fire') return rofSluttScene(d, s);
       if (s.type === 'kort' && s.lek === 'ring-of-fire') {
         // Bomba (9/10), alarmen (tommel/himmel) og fossefallet tar hele scenen mens de pågår; resultatet står en liten stund før ringen er tilbake
