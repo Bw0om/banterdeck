@@ -2444,6 +2444,8 @@ export function startRom(LEKNAVN, LANG) {
     if (!s || b.some(function (x) { return x.type === 'topp'; })) return b;
     return [{ type: 'topp', tekst: s.navn || '', chip: s.antall ? (s.pos + 1) + ' / ' + s.antall : '', gul: false, frist: 0 }].concat(b);
   }
+  /** Eieform av et navn: «Idas», men «Marius’» når navnet ender på s, x eller z (engelsk: «Marius’s»). */
+  function eieform(n) { n = String(n || ''); return T(/[sxz]$/i.test(n) ? n + '’' : n + 's', n + '’s'); }
   /* Skrivefeltene i lekene (skrøne, låt, ord, påstander …) bruker iPhonens egen dialog i appen: tastaturet dekker aldri feltet.
      Når et felt får fokus, beskrives skjemaet for skallet; svaret fylles inn her og skjemaet sendes som om du trykket selv. */
   root.addEventListener('focusin', function (e) { beskrivSkjema(e.target); });
@@ -5635,7 +5637,7 @@ export function startRom(LEKNAVN, LANG) {
       }
       var st = s.stemmer || {}, ider = Object.keys(st), riktige = ider.filter(function (id) { return st[id] === s.forfatter; }), mitt = st[meg], erMin = s.forfatter === meg;
       var dom = erMin ? (riktige.length ? ['', T('Avslørt – ', 'Caught – ') + riktige.length + T(' gjettet deg', ' guessed you')] : ['gul', T('Ingen gjettet deg – del ut 2', 'Nobody guessed you – hand out 2')])
-        : !mitt ? ['', T('Du gjettet ikke', 'You didn’t guess')] : mitt === s.forfatter ? ['rett', T('Riktig gjettet', 'Right guess')] : ['feil', T('Feil – drikk 1', 'Wrong – drink 1')];
+        : !mitt ? (ider.length ? ['feil', T('Du gjettet ikke – drikk 1', 'You didn’t guess – drink 1')] : ['', T('Du gjettet ikke', 'You didn’t guess')]) : mitt === s.forfatter ? ['rett', T('Riktig gjettet', 'Right guess')] : ['feil', T('Feil – drikk 1', 'Wrong – drink 1')];
       ut += '<div class="hs-dom ' + dom[0] + (inn ? ' inn' : '') + '"><b>' + dom[1] + '</b></div>' +
         '<ul class="hs-gjett' + (inn ? ' inn' : '') + '">' + ider.map(function (id, i) {
           var r = st[id] === s.forfatter;
@@ -5698,7 +5700,7 @@ export function startRom(LEKNAVN, LANG) {
       var marg = aapen && !sann && v.av && v.av.length ? '<span class="bf-marg' + (ny ? ' inn' : '') + '" style="--f:' + (f + 150) + 'ms">' + nrHode(v.av[0], '', '') + '</span>' : '';
       var notat = aapen ? '<span class="bf-penn ' + (sann ? 'gronn' : 'rod') + (ny ? ' inn' : '') + '" style="--f:' + (f + 250) + 'ms">' +
         (sann ? '✓ ' + (vg.length ? navnene(vg) + T(' fant det', ' found it') : T('ingen fant det', 'nobody found it'))
-          : (v.av || []).map(function (id) { return id === meg ? T('din', 'your') : esc(navn(id)) + T('s', '’s'); }).join(' + ') + T(' skrøne', ' fib') + (vg.length ? T(' – lurte ', ' – fooled ') + navnene(vg) : '')) + '</span>' : '';
+          : (v.av || []).map(function (id) { return id === meg ? T('din', 'your') : esc(eieform(navn(id))); }).join(' + ') + T(' skrøne', ' fib') + (vg.length ? T(' – lurte ', ' – fooled ') + navnene(vg) : '')) + '</span>' : '';
       var knapp = !aapen && !v.min ? '<button type="button" data-g="bf-stem" data-i="' + i + '" aria-pressed="' + valgt + '">' + tekst + '</button>' : '<div class="' + (v.min && !aapen ? 'egen' : '') + '">' + tekst + penn + '</div>';
       return '<li class="' + (ny ? 'inn' : '') + '" style="--f:' + i * 60 + 'ms">' + marg + knapp + notat + '</li>';
     }).join('') + '</ol>';
