@@ -1,218 +1,362 @@
-// Lager bildene til drikkelekene (240x126 SVG) i stua-stilen (se DESIGN.md):
-// klistremerker med tykk svart strek, flate farger og hard skygge, satt sammen til en liten scene per lek
-// på et fargefelt. Bygger på de samme klistremerkene som rommet bruker (src/lib/klistremerker.js),
-// pluss noen ekstra former som bare scenene trenger. Ingen tekst: bildene vises som <img>.
+﻿// Lager bildene til drikkelekene (480x252 SVG, vises i 240x126-forhold): små scener med de ekte figurene fra
+// leiligheten. Figurene tegnes av appens egen kjerne (ios/App/App/Etasje/motor.js), så hår, klær, strek og
+// skygge er de samme som i rommet. Scenen er tett på: figurene står bak et bord i forgrunnen, beskåret ved knærne.
+// Ingen tekst (bildene vises også som <img> og PNG, der skriften ikke finnes).
+// «Hold inne»-bevegelsene i stua.css styres av data-a på delene (kopp, kort, terning …) – alltid på en indre
+// <g> uten transform, så CSS-animasjonen ikke overstyrer plasseringen.
 //
-// Kjør fra prosjektmappa:  node scripts/lag-lekebilder.mjs
-import { writeFileSync, mkdirSync } from 'node:fs';
+// Kjør fra prosjektmappa:  node scripts/lag-lekebilder.mjs   (og så node scripts/bygg-leker.mjs for appens PNG-er)
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MERKER } from '../src/lib/klistremerker.js';
+import vm from 'node:vm';
 
 const ROT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const UT_LEK = join(ROT, 'public', 'illustrasjoner', 'lek');
 const UT_MOTIV = join(ROT, 'public', 'illustrasjoner');
 mkdirSync(UT_LEK, { recursive: true });
 
-const B = '#16120F', S = `stroke="${B}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"`;
-const O = '#FF5B1F', G = '#FFD23F', M = '#63E2A8', R = '#FF9CC2', P = '#FFF8EE', H = '#F2B98B', BL = '#7CC6FE', RD = '#E2363B';
-const FELT = ['#63E2A8', '#FF9CC2', '#7CC6FE', '#FFF8EE', '#FFB98A', '#C7B8FF'];
+/* ---------- kjernen: figurene ---------- */
+const ctx = vm.createContext({ console, APPDEMO: 1 });
+vm.runInContext(readFileSync(join(ROT, 'ios', 'App', 'App', 'Etasje', 'motor.js'), 'utf8'), ctx, { filename: 'motor.js' });
+const K = (x) => vm.runInContext(x, ctx);
+const F = K('F'), B = K('B'), HVIT = K('HVIT');
+const mork = (h, k = .72) => K(`mork(${JSON.stringify(h)}, ${k})`);
+const st = (w = 2.3) => `stroke="${B}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
+const tone = (d, o = .16) => `<path d="${d}" fill="${B}" opacity="${o}"/>`;
 
-/* ---------- ekstra klistremerker til scenene (64 x 64) ---------- */
-const kort = (pip, flate = P) => `<rect x="14" y="5" width="36" height="54" rx="5" fill="${flate}" ${S}/>${pip}`;
-const hjertePip = (c = O) => `<path d="M32 46c-10-6-14-11-14-16a7 7 0 0 1 14-3 7 7 0 0 1 14 3c0 5-4 10-14 16z" fill="${c}" ${S}/><path d="M20 14c-2-1-3-2-3-3a1.8 1.8 0 0 1 3-1 1.8 1.8 0 0 1 3 1c0 1-1 2-3 3z" fill="${c}"/>`;
-const sparPip = `<path d="M32 17c-10 8-15 13-15 19a7 7 0 0 0 12 5l-3 8h12l-3-8a7 7 0 0 0 12-5c0-6-5-11-15-19z" fill="${B}"/><path d="M20 10l3 4h-6z" fill="${B}"/>`;
-const ruterPip = `<path d="M32 16l12 16-12 16-12-16z" fill="${O}" ${S}/><path d="M20 9l3 4-3 4-3-4z" fill="${O}"/>`;
-const kloverPip = `<g fill="${B}"><circle cx="32" cy="23" r="7"/><circle cx="24" cy="34" r="7"/><circle cx="40" cy="34" r="7"/><path d="M29 34h6l2 14H27z"/><circle cx="20" cy="12" r="2.6"/></g>`;
-const kronePip = `<path d="M20 40l-2-18 8 7 6-10 6 10 8-7-2 18z" fill="${O}" ${S}/>`;
-const terningSvg = (n, flate = P, prikk = B) => {
-  const p = { 1: [[32, 32]], 2: [[21, 21], [43, 43]], 3: [[21, 21], [32, 32], [43, 43]], 4: [[21, 21], [43, 21], [21, 43], [43, 43]],
-    5: [[21, 21], [43, 21], [32, 32], [21, 43], [43, 43]], 6: [[21, 19], [43, 19], [21, 32], [43, 32], [21, 45], [43, 45]] }[n];
-  return `<rect x="8" y="8" width="48" height="48" rx="9" fill="${flate}" ${S}/>` + p.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.4" fill="${prikk}"/>`).join('');
+// Folkene: hver med sitt eget utseende, så ingen to bilder ser like ut. Plagg settes som i garderoben.
+const P = {
+  ida: { hud: '#F2C6A0', haar: { t: 'lang', f: '#E8B84A' }, over: { t: 'kjole', f: F.rust }, under: { t: 'shorts', f: F.sort }, sko: { t: 'sko', f: F.sort }, vipper: 1 },
+  marius: { hud: '#C68E62', haar: { t: 'kort', f: F.sort }, over: { t: 'skjorte', f: F.bla }, under: { t: 'bukse', f: F.sort }, sko: { t: 'stovler', f: F.brun }, skjegg: 'full' },
+  sara: { hud: '#8A5A3A', haar: { t: 'bolle', f: F.sort }, over: { t: 'topp', f: F.gul }, under: { t: 'skjort', f: F.rosa }, sko: { t: 'sko', f: HVIT }, briller: 'briller' },
+  emil: { hud: '#E9B58E', haar: { t: 'kort', f: F.brun }, over: { t: 'tee', f: HVIT }, under: { t: 'shorts', f: F.graa }, sko: { t: 'sko', f: HVIT } },
+  nora: { hud: '#E9B58E', haar: { t: 'hestehale', f: '#B5651D' }, over: { t: 'hette', f: F.mint }, under: { t: 'bukse', f: F.jeans }, sko: { t: 'sko', f: HVIT }, vipper: 1 },
+  jonas: { hud: '#F2C6A0', haar: { t: 'krus', f: '#E8B84A' }, over: { t: 'hawaii', f: F.rosa }, under: { t: 'shorts', f: F.sort }, sko: { t: 'sko', f: HVIT } },
+  aksel: { hud: '#5A3A26', haar: { t: 'kortkrus', f: F.sort }, over: { t: 'polo', f: F.gronn }, under: { t: 'bukse', f: F.jeans }, sko: { t: 'sko', f: HVIT }, skjegg: 'stubb' },
+  live: { hud: '#F7D7BD', haar: { t: 'bob', f: '#FF9CC2' }, over: { t: 'strikk', f: F.marine }, under: { t: 'skjort', f: F.sort }, sko: { t: 'sko', f: F.sort }, vipper: 1 },
+  tobias: { hud: '#C68E62', haar: { t: 'side', f: '#7A4A2A' }, over: { t: 'jakke', f: F.rust }, under: { t: 'bukse', f: F.sort }, sko: { t: 'sko', f: HVIT }, skjegg: 'bart' },
+  mia: { hud: '#F2C6A0', haar: { t: 'fletter', f: '#B5651D' }, over: { t: 'singlet', f: F.rosa }, under: { t: 'bukse', f: F.jeans }, sko: { t: 'sko', f: HVIT }, vipper: 1 },
 };
-const person = (skjorte, har, hud = H) => `<path d="M8 62c0-15 11-24 24-24s24 9 24 24z" fill="${skjorte}" ${S}/><circle cx="32" cy="23" r="14" fill="${hud}" ${S}/>` +
-  `<path d="M18 21a14 14 0 0 1 28 0q-7-5-14-3t-14 3z" fill="${har}" ${S}/><circle cx="27" cy="25" r="2.2" fill="${B}"/><circle cx="37" cy="25" r="2.2" fill="${B}"/><path d="M27 31q5 4 10 0" fill="none" ${S}/>`;
-const ansikt = (flate, munn, oyne) => `<circle cx="32" cy="32" r="25" fill="${flate}" ${S}/>` + (oyne || `<circle cx="24" cy="27" r="3.2" fill="${B}"/><circle cx="40" cy="27" r="3.2" fill="${B}"/>`) + munn;
-const E = {
-  kortH: kort(hjertePip()), kortS: kort(sparPip), kortR: kort(ruterPip), kortK: kort(kloverPip), kortKrone: kort(kronePip, G),
-  kortBak: `<rect x="14" y="5" width="36" height="54" rx="5" fill="${O}" ${S}/><rect x="20" y="11" width="24" height="42" rx="2" fill="none" stroke="${P}" stroke-width="3"/><path d="M32 20l7 12-7 12-7-12z" fill="${G}" ${S}/>`,
-  kortGronn: kort('', M), kortGul: kort('', G), kortBla: kort('', BL), kortOransje: kort('', O),
-  terning1: terningSvg(1, O, P), terning2: terningSvg(2), terning4: terningSvg(4), terning5: terningSvg(5), terning6: terningSvg(6), terning6O: terningSvg(6, O, P),
-  kopp: `<rect x="9" y="8" width="46" height="8" rx="2" fill="${P}" ${S}/><path d="M12 16h40l-6 42H18z" fill="${O}" ${S}/><path d="M14 34h36" ${S}/><path d="M20 22l2 26" stroke="${P}" stroke-width="3" stroke-linecap="round" opacity=".7"/>`,
-  koppMint: `<rect x="9" y="8" width="46" height="8" rx="2" fill="${P}" ${S}/><path d="M12 16h40l-6 42H18z" fill="${M}" ${S}/><path d="M14 34h36" ${S}/>`,
-  koppSnudd: `<path d="M18 6h28l6 42H12z" fill="${O}" ${S}/><rect x="9" y="48" width="46" height="8" rx="2" fill="${P}" ${S}/><path d="M14 28h36" ${S}/>`,
-  ol: `<path d="M44 26h5a7 7 0 0 1 7 7v8a7 7 0 0 1-7 7h-5" fill="none" stroke="${B}" stroke-width="5"/><path d="M12 20h32v34a5 5 0 0 1-5 5H17a5 5 0 0 1-5-5z" fill="${G}" ${S}/>` +
-    `<path class="a-skum" d="M9 22c-2-8 5-13 11-11 2-5 12-6 15-1 6-3 13 1 11 10z" fill="${P}" ${S}/><circle class="a-b a-b1" cx="21" cy="38" r="2" fill="${P}"/><circle class="a-b a-b2" cx="31" cy="46" r="2" fill="${P}"/><circle class="a-b a-b3" cx="26" cy="30" r="1.6" fill="${P}"/>`,
-  shot: `<path d="M18 18h28l-4 36H22z" fill="${P}" ${S}/><path d="M20 32h24l-2.5 20h-19z" fill="${G}"/><path d="M18 18h28l-4 36H22z" fill="none" ${S}/>`,
-  flaske: `<rect x="26" y="2" width="12" height="7" rx="1.5" fill="${O}" ${S}/><path d="M27 9h10v9c7 4 10 9 10 16v22a4 4 0 0 1-4 4H21a4 4 0 0 1-4-4V34c0-7 3-12 10-16z" fill="${M}" ${S}/><rect x="17" y="34" width="30" height="14" fill="${P}" ${S}/><path d="M24 41h16" stroke="${O}" stroke-width="3.5" stroke-linecap="round"/>`,
-  flaskeLigg: `<g transform="rotate(-90 32 32)"><rect x="26" y="2" width="12" height="7" rx="1.5" fill="${O}" ${S}/><path d="M27 9h10v9c7 4 10 9 10 16v22a4 4 0 0 1-4 4H21a4 4 0 0 1-4-4V34c0-7 3-12 10-16z" fill="${M}" ${S}/><rect x="17" y="34" width="30" height="14" fill="${P}" ${S}/></g>`,
-  telefon: `<rect x="15" y="3" width="34" height="58" rx="7" fill="${B}" ${S}/><rect x="19" y="11" width="26" height="40" rx="2" fill="${BL}"/><path d="M23 18h14M23 25h18M23 32h10" stroke="${P}" stroke-width="3.5" stroke-linecap="round"/><rect x="28" y="54" width="8" height="2.5" rx="1" fill="${P}"/>`,
-  telefonO: `<rect x="15" y="3" width="34" height="58" rx="7" fill="${B}" ${S}/><rect x="19" y="11" width="26" height="40" rx="2" fill="${O}"/><path d="M27 24q0-6 5-6t5 5q0 4-5 5v3" fill="none" stroke="${P}" stroke-width="3.5" stroke-linecap="round"/><circle cx="32" cy="40" r="2.2" fill="${P}"/>`,
-  boble: `<path d="M6 8h52v34H28l-14 14V42H6z" fill="${P}" ${S}/>`,
-  bobleG: `<path d="M6 8h52v34H28l-14 14V42H6z" fill="${G}" ${S}/>`,
-  bobleO: `<path d="M58 8H6v34h30l14 14V42h8z" fill="${O}" ${S}/>`,
-  bobleM: `<path d="M58 8H6v34h30l14 14V42h8z" fill="${M}" ${S}/>`,
-  spm: `<path d="M21 24q0-13 11-13t11 11q0 8-11 11v5" fill="none" stroke="${B}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 24q0-13 11-13t11 11q0 8-11 11v5" fill="none" stroke="${O}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="51" r="5.5" fill="${O}" ${S}/>`,
-  utrop: `<path d="M32 12v24" stroke="${B}" stroke-width="13" stroke-linecap="round"/><path d="M32 12v24" stroke="${O}" stroke-width="6.5" stroke-linecap="round"/><circle cx="32" cy="51" r="5.5" fill="${O}" ${S}/>`,
-  hake: `<rect x="6" y="10" width="52" height="44" rx="5" fill="${M}" ${S}/><path d="M19 32l9 9 18-18" fill="none" stroke="${B}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`,
-  kryss: `<rect x="6" y="10" width="52" height="44" rx="5" fill="${RD}" ${S}/><path d="M22 22l20 20M42 22L22 42" stroke="${P}" stroke-width="6" stroke-linecap="round"/>`,
-  stjerne: `<path d="M32 5l8 17 18 2-13 12 4 18-17-9-17 9 4-18L6 24l18-2z" fill="${G}" ${S}/>`,
-  stjerneO: `<path d="M32 5l8 17 18 2-13 12 4 18-17-9-17 9 4-18L6 24l18-2z" fill="${O}" ${S}/>`,
-  personO: person(O, '#7A4A2A'), personM: person(M, G), personR: person(R, B), personB: person(BL, O, '#C98D63'),
-  smil: ansikt(G, `<path d="M21 38q11 10 22 0" fill="none" ${S}/>`),
-  glis: ansikt(G, `<path d="M19 36h26q-2 13-13 13t-13-13z" fill="${B}"/><path d="M22 36h20v4H22z" fill="${P}"/>`),
-  overrasket: ansikt(R, `<ellipse cx="32" cy="42" rx="5" ry="6" fill="${B}"/>`),
-  glidelas: ansikt(G, `<path d="M17 40h30" ${S}/><path d="M21 36v8M27 36v8M33 36v8M39 36v8M45 36v8" stroke="${B}" stroke-width="2.5"/>`, `<path d="M19 27h9M36 27h9" ${S}/>`),
-  ball: `<circle cx="32" cy="32" r="26" fill="${P}" ${S}/><path d="M32 22l9 7-3 11h-12l-3-11z" fill="${B}"/><path d="M32 22V8M41 29l13-4M38 40l8 12M26 40l-8 12M23 29l-13-4" ${S}/>`,
-  pingpong: `<circle cx="38" cy="30" r="13" fill="${P}" ${S}/><path d="M8 20h12M6 30h14M8 40h12" ${S}/>`,
-  mikrofon: `<circle cx="32" cy="18" r="14" fill="#8A8580" ${S}/><path d="M22 12h20M20 19h24M22 26h20" stroke="${B}" stroke-width="2"/><path d="M27 31h10l-2 16h-6z" fill="${G}" ${S}/><path d="M32 47v8M22 58h20" ${S}/>`,
-  kontroller: `<path d="M14 18h36c8 0 12 8 12 18 0 14-6 20-12 14l-6-6H20l-6 6C8 56 2 50 2 36c0-10 4-18 12-18z" fill="${G}" ${S}/><path d="M16 29v14M9 36h14" stroke="${B}" stroke-width="5" stroke-linecap="round"/><circle cx="46" cy="30" r="3.6" fill="${O}" ${S}/><circle cx="52" cy="38" r="3.6" fill="${M}" ${S}/>`,
-  flagg: `<path d="M16 6v54" stroke="${B}" stroke-width="5" stroke-linecap="round"/><path d="M18 8h34l-8 11 8 11H18z" fill="${O}" ${S}/>`,
-  maalflagg: `<path d="M14 6v54" stroke="${B}" stroke-width="5" stroke-linecap="round"/><rect x="16" y="8" width="36" height="24" fill="${P}" ${S}/><path d="M16 8h9v8h-9zM34 8h9v8h-9zM25 16h9v8h-9zM43 16h9v8h-9zM16 24h9v8h-9zM34 24h9v8h-9z" fill="${B}"/>`,
-  sjakk: `<rect x="4" y="22" width="56" height="36" fill="${G}" ${S}/>` + [0, 1, 2, 3, 4, 5, 6].map((c) => [0, 1, 2, 3].map((r) => ((c + r) % 2 ? `<rect x="${4 + c * 8}" y="${22 + r * 9}" width="8" height="9" fill="${M}"/>` : '')).join('')).join('') +
-    `<rect x="4" y="22" width="56" height="36" fill="none" ${S}/><path d="M24 22V8l4 3 4-4 4 4 4-3v14z" fill="${B}"/>`,
-  tv: `<rect x="4" y="8" width="56" height="40" rx="5" fill="${B}" ${S}/><rect x="9" y="13" width="46" height="30" rx="2" fill="${BL}"/><path class="a-play" d="M28 21l12 7-12 7z" fill="${O}" ${S}/><path d="M24 48l-6 10M40 48l6 10" ${S}/>`,
-  pilOpp: `<path d="M32 4l24 26H42v28H22V30H8z" fill="${G}" ${S}/>`,
-  pilNed: `<path d="M32 60L8 34h14V6h20v28h14z" fill="${O}" ${S}/>`,
-  haand: `<path d="M14 24h6c-1-8 6-15 12-12 4 2 4 8 0 12h22a5 5 0 0 1 0 10H44c3 1 3 8 0 9 3 1 3 8 0 9 1 3-2 6-5 6H22c-4 0-8-3-8-8z" fill="${H}" ${S}/>` +
-    `<path d="M30 34h14M30 43h14M31 52h12M22 24c2-2 4-2 6 0" fill="none" ${S}/><rect x="2" y="23" width="13" height="30" rx="3" fill="${O}" ${S}/>`,
-  maske: `<path d="M4 22q14-12 28 0 14-12 28 0-2 20-16 20-8 0-12-8-4 8-12 8-14 0-16-20z" fill="${M}" ${S}/><ellipse cx="19" cy="28" rx="7" ry="4.5" fill="${B}"/><ellipse cx="45" cy="28" rx="7" ry="4.5" fill="${B}"/>`,
-  fabrikk: `<path d="M4 58V30l14-9v9l14-9v9l14-9v37z" fill="${G}" ${S}/><rect x="46" y="10" width="10" height="48" fill="#8A8580" ${S}/><circle class="a-royk" cx="52" cy="5" r="4" fill="${P}" ${S}/><path d="M10 38h8v8h-8zM24 38h8v8h-8z" fill="${O}" ${S}/>`,
-  fingre: `<path d="M18 62V40c0-4-6-10-6-14a3 3 0 0 1 6-1l4 6V9a3.5 3.5 0 0 1 7 0v17V5a3.5 3.5 0 0 1 7 0v21V8a3.5 3.5 0 0 1 7 0v20V15a3.5 3.5 0 0 1 7 0v27c0 8-4 12-8 14v6z" fill="${H}" ${S}/><rect x="16" y="56" width="30" height="8" fill="${O}" ${S}/>`,
-  medalje: `<path d="M18 2l10 22M46 2L36 24" stroke="${O}" stroke-width="8"/><path d="M18 2l10 22M46 2L36 24" fill="none" stroke="${B}" stroke-width="2"/><circle cx="32" cy="42" r="18" fill="${G}" ${S}/><path d="M32 31l3.5 7 7.5 1-5.5 5 1.5 7.5-7-4-7 4 1.5-7.5-5.5-5 7.5-1z" fill="${P}" ${S}/>`,
-  klokke: `<rect x="27" y="2" width="10" height="7" rx="2" fill="${O}" ${S}/><circle cx="32" cy="36" r="24" fill="${P}" ${S}/><path d="M32 36V18A18 18 0 0 1 49 30z" fill="${O}" ${S}/><path class="a-viser" d="M32 36l-10 6" ${S}/><circle cx="32" cy="36" r="3" fill="${B}"/>`,
-  mynt: `<circle cx="32" cy="32" r="24" fill="${G}" ${S}/><circle cx="32" cy="32" r="16" fill="none" ${S}/><path d="M32 22l3 7 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="${O}" ${S}/>`,
-  tommel: `<path d="M8 30h12v28H8z" fill="${O}" ${S}/><path d="M20 30l10-14c2-4 0-10 4-12 5 0 6 6 5 12l-2 8h17a5 5 0 0 1 5 6l-5 22a6 6 0 0 1-6 4H20z" fill="${H}" ${S}/>`,
-  kork: `<path d="M18 22h28l-3 30H21z" fill="#B9773F" ${S}/><ellipse cx="32" cy="22" rx="14" ry="5" fill="#D9A26A" ${S}/><circle cx="27" cy="36" r="1.6" fill="#7A4A2A"/><circle cx="36" cy="44" r="1.6" fill="#7A4A2A"/>`,
-  trapp: `<path d="M4 58V46h12V34h12V22h12V10h20v48z" fill="${G}" ${S}/>`,
-  mugge: `<path d="M46 20h6a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6h-6" fill="none" stroke="${B}" stroke-width="5"/><path d="M10 12h36l-2 46H14z" fill="${G}" ${S}/><path class="a-skum" d="M6 14c0-7 7-10 12-7 3-5 13-5 16 0 5-3 13 0 12 7z" fill="${P}" ${S}/>`,
-  tanke: `<path d="M16 34c-10 0-12-14-2-16 0-12 16-14 20-6 8-6 22 0 18 10 10 2 8 16-2 16z" fill="${P}" ${S}/><circle cx="12" cy="48" r="4" fill="${P}" ${S}/><circle cx="6" cy="58" r="2.5" fill="${P}" ${S}/><path d="M28 34V18l12-3v15" fill="none" ${S}/><circle cx="25" cy="34" r="4" fill="${O}" ${S}/><circle cx="37" cy="31" r="4" fill="${O}" ${S}/>`,
-  hjerteStor: `<path d="M32 58C8 42 4 30 4 21a14 14 0 0 1 28-5 14 14 0 0 1 28 5c0 9-4 21-28 37z" fill="${O}" ${S}/><path d="M14 18q2-6 8-6" fill="none" stroke="${P}" stroke-width="3.5" stroke-linecap="round"/>`,
-  bingobrett: `<rect x="6" y="6" width="52" height="52" rx="4" fill="${G}" ${S}/><path d="M23 6v52M41 6v52M6 23h52M6 41h52" stroke="${B}" stroke-width="2.5"/><circle class="a-brikke" cx="14.5" cy="14.5" r="5" fill="${O}" ${S}/><circle class="a-brikke" cx="32" cy="32" r="5" fill="${O}" ${S}/><circle class="a-brikke" cx="49.5" cy="49.5" r="5" fill="${O}" ${S}/>`,
-  sverd: `<path d="M10 54L50 10M54 54L14 10" stroke="${B}" stroke-width="9" stroke-linecap="round"/><path d="M10 54L50 10M54 54L14 10" stroke="${P}" stroke-width="4" stroke-linecap="round"/><path d="M16 40l8 8M48 40l-8 8" stroke="${G}" stroke-width="7" stroke-linecap="round"/>`,
-  halvt: `<circle cx="32" cy="32" r="26" fill="${G}" ${S}/><path d="M32 6a26 26 0 0 1 0 52z" fill="${O}" ${S}/><path d="M16 32l5 5 7-9" fill="none" ${S}/><path d="M40 27l9 10M49 27l-9 10" ${S}/>`,
-  gaffel: `<path d="M32 60V36M32 36L14 14M32 36l18-22" fill="none" stroke="${B}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 60V36M32 36L14 14M32 36l18-22" fill="none" stroke="${G}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`,
-};
-const ALLE = Object.assign({}, MERKER, E);
-
-/* ---------- scener ---------- */
-function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-function rng(seed) { let x = seed || 1; return () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return ((x >>> 0) % 10000) / 10000; }; }
-/**
- * deler: navn eller { m: navn, s: størrelse (1 = 78 px), l: løft (px), r: grader, x/y: fast plass }
- * Delene står på rad, midtstilt, med bunnen på samme linje. Litt tilfeldig skrått, som klistremerker.
- */
-function scene(slug, deler, opt = {}) {
-  const r = rng(hash(slug));
-  const felt = FELT[hash(slug + 'felt') % FELT.length];
-  const liste = deler.map((d) => (typeof d === 'string' ? { m: d } : d));
-  const STR = 78, GAP = opt.gap ?? 4;
-  let total = liste.reduce((a, d) => a + STR * (d.s || 1), 0) + GAP * (liste.length - 1);
-  const skala = Math.min(1, 220 / total);
-  total *= skala;
-  let x = (240 - total) / 2;
-  const bunn = opt.bunn ?? 112;
-  let ut = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 126" width="240" height="126"><defs><filter id="h-${slug}" x="-30%" y="-30%" width="170%" height="170%">` +
-    `<feOffset in="SourceAlpha" dx="3" dy="3" result="s"/><feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>` +
-    `<rect width="240" height="126" fill="${felt}"/>`;
-  // Pynt: noen små gnister og prikker i bakgrunnen
-  for (let i = 0; i < 4; i++) {
-    const gx = 12 + r() * 216, gy = 10 + r() * 100, st = 5 + r() * 4, f = r() < 0.5 ? P : B;
-    ut += r() < 0.6
-      ? `<path class="a-gnist" d="M${(gx).toFixed(1)} ${(gy - st).toFixed(1)}l${(st * .3).toFixed(1)} ${(st * .7).toFixed(1)} ${(st * .7).toFixed(1)} ${(st * .3).toFixed(1)}-${(st * .7).toFixed(1)} ${(st * .3).toFixed(1)}-${(st * .3).toFixed(1)} ${(st * .7).toFixed(1)}-${(st * .3).toFixed(1)}-${(st * .7).toFixed(1)}-${(st * .7).toFixed(1)}-${(st * .3).toFixed(1)} ${(st * .7).toFixed(1)}-${(st * .3).toFixed(1)}z" fill="${f}" stroke="${B}" stroke-width="1.5" stroke-linejoin="round" opacity=".9"/>`
-      : `<circle class="a-gnist" cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" r="${(st * .35).toFixed(1)}" fill="${f}" stroke="${B}" stroke-width="1.5"/>`;
-  }
-  liste.forEach((d, i) => {
-    const str = STR * (d.s || 1) * skala;
-    const px = d.x != null ? d.x : x, py = d.y != null ? d.y : bunn - str - (d.l || 0) * skala;
-    const rot = d.r != null ? d.r : (r() - 0.5) * 12;
-    let inn = ALLE[d.m]; if (!inn) throw new Error('Ukjent merke: ' + d.m + ' (' + slug + ')');
-    inn = inn.replace(/stroke-width="3\.5"/g, 'stroke-width="2.4"');
-    ut += `<g transform="translate(${px.toFixed(1)} ${py.toFixed(1)}) rotate(${rot.toFixed(1)} ${(str / 2).toFixed(1)} ${(str / 2).toFixed(1)}) scale(${(str / 64).toFixed(3)})" filter="url(#h-${slug})"><g class="a" data-a="${d.m}">${inn}</g></g>`;
-    if (d.x == null) x += str + GAP * skala;
-  });
-  return ut + '</svg>';
+/** En figur fra kjernen. x = midten, i verdensenheter; føttene står under bildekanten (beskåret ved knærne).
+    r: 0 mot deg mot høyre, 1 mot deg mot venstre, 2/3 ryggen til. ekstra: plagg som legges oppå (hatt, briller, hals). */
+function fig(navn, x, r = 0, pose = null, ekstra = null, y = FOT) {
+  const o = { ...P[navn], ...(ekstra || {}) };
+  const svg = K(`fig(${JSON.stringify(o)}, ${r}, 0, false, 0, ${JSON.stringify(pose)})`);
+  return `<g transform="translate(${x} ${y})"><g data-a="figur">${svg}</g></g>`;
 }
 
-const L = {
-  '100-sporsmal': ['spm', { m: 'boble', s: 1.2, l: 10 }, 'spm'],
-  '14-sporsmal': [{ m: 'bobleG', l: 18 }, { m: 'bobleO', s: 0.9 }],
-  '21-med-terninger': ['terning5', 'terning6O', 'ol'],
-  '50-50': [{ m: 'hake', s: 0.7, l: 14 }, { m: 'halvt', s: 1.2 }, { m: 'kryss', s: 0.7, l: 14 }],
-  'beer-pong': [{ m: 'pingpong', s: 0.7, l: 46 }, 'kopp', 'kopp', 'kopp'],
-  'beerio-kart': [{ m: 'kontroller', s: 1.3 }, 'maalflagg'],
-  'bloffquizen': [{ m: 'fisk', s: 1.3 }, { m: 'spm', s: 0.8, l: 20 }],
-  'bossen-sier': [{ m: 'krone', s: 0.75, l: 40 }, 'personM', { m: 'boble', l: 26, s: 0.9 }],
-  'buffalo': [{ m: 'haand', s: 1.05, l: 12 }, 'ol'],
-  'bussruta': [{ m: 'kortH', s: 0.7, l: 26 }, { m: 'buss', s: 1.35 }, { m: 'kortS', s: 0.7, l: 26 }],
-  'chandelier': [{ m: 'kopp', s: 0.7 }, { m: 'kopp', s: 0.7 }, { m: 'koppMint', s: 0.8 }, { m: 'kopp', s: 0.7 }, { m: 'kopp', s: 0.7 }, { m: 'pingpong', s: 0.6, x: 108, y: 2, r: 0 }],
-  'drikke-bingo': [{ m: 'bingobrett', s: 1.2 }, { m: 'note', l: 18 }],
-  'drikke-uno': [{ m: 'kortOransje', r: -14 }, { m: 'kortGul', r: -5 }, { m: 'kortGronn', r: 5 }, { m: 'kortBla', r: 14 }],
-  'drikke-yatzy': ['terning6', { m: 'terning6', l: 16 }, 'terning6O'],
-  'drikkehjulet': [{ m: 'hjul', s: 1.35 }],
-  'duoleken': ['personO', { m: 'hjerteStor', s: 0.7, l: 30 }, 'personM'],
-  'enten-eller': [{ m: 'bobleO', s: 0.9, l: 26 }, { m: 'gaffel' }, { m: 'bobleM', s: 0.9, l: 26 }],
-  'eurovision': [{ m: 'stjerne', s: 0.7, l: 36 }, { m: 'mikrofon', s: 1.25 }, { m: 'stjerneO', s: 0.7, l: 14 }],
-  'flip-cup': ['kopp', { m: 'koppSnudd', l: 28, r: 35 }, 'kopp'],
-  'flunkyball': ['flaske', 'ball', 'flaske'],
-  'forraeder': [{ m: 'nese', s: 1.3 }, { m: 'spm', s: 0.8, l: 22 }],
-  'fotballkamp': [{ m: 'ball', s: 1.2 }, 'flagg'],
-  'fuck-the-dealer': ['kortH', { m: 'kortKrone', l: 10 }, 'kortS', { m: 'spm', s: 0.7, l: 26 }],
-  'gjett-aret': [{ m: 'kalender', s: 1.2 }, { m: 'spm', s: 0.8, l: 20 }],
-  'gris': [{ m: 'kortK', s: 0.8 }, { m: 'gris', s: 1.25 }, { m: 'kortH', s: 0.8 }],
-  'hemmelig-oppdrag': [{ m: 'agent', s: 1.2 }, 'brev'],
-  'hvem-er-jeg': [{ m: 'lapp', s: 1.25 }, { m: 'spm', s: 0.8, l: 22 }],
-  'hvem-skrev-det': [{ m: 'brev', s: 1.15 }, { m: 'blyant', s: 1.05 }],
-  'ja-eller-nei': ['hake', 'kryss'],
-  'jeg-har-aldri': [{ m: 'fingre', s: 1.2 }, 'ol'],
-  'jug': [{ m: 'mugge', s: 1.2 }, { m: 'spm', s: 0.8, l: 22 }],
-  'kategorier': [{ m: 'liste', s: 1.2 }, { m: 'hake', s: 0.75, l: 20 }],
-  'korken': ['flaske', { m: 'kork', s: 0.7, l: 30 }, 'ol'],
-  'krig': ['kortH', { m: 'sverd', s: 0.9, l: 8 }, 'kortS'],
-  'mynt-i-glasset': [{ m: 'mynt', s: 0.9, l: 26 }, 'ol'],
-  'nasjonal-vorsprove': [{ m: 'liste', s: 1.15 }, { m: 'medalje', s: 1.05 }],
-  'nodt-eller-sannhet': [{ m: 'flamme', s: 1.15 }, { m: 'hjerteStor', s: 0.95, l: 8 }],
-  'nyhetsrunden': [{ m: 'avis', s: 1.2 }, { m: 'spm', s: 0.8, l: 22 }],
-  'opus': [{ m: 'kortR', s: 0.85 }, { m: 'klokke', s: 1.15 }, { m: 'kortK', s: 0.85 }],
-  'over-eller-under': [{ m: 'pilOpp', s: 0.8, l: 20 }, 'kortR', { m: 'pilNed', s: 0.8 }],
-  'pekeleken': [{ m: 'haand', s: 1.15, l: 14 }, 'personM'],
-  'power-hour': [{ m: 'klokke', s: 1.1 }, { m: 'lyn', s: 0.8, l: 18 }, 'ol'],
-  'president': [{ m: 'kortK', r: -10 }, { m: 'kortH', l: 6, r: 0 }, { m: 'kortR', r: 10 }, { m: 'krone', s: 0.85, x: 82, y: 2, r: -4 }],
-  'pyramiden': [{ m: 'pyramide', s: 1.4 }],
-  'rage-cage': ['kopp', 'kopp', { m: 'koppMint', l: 6 }, 'kopp', { m: 'pingpong', s: 0.6, x: 96, y: 4, r: 0 }],
-  'rask-fakta': ['glis', { m: 'lyn', s: 0.8, l: 16 }, 'overrasket'],
-  'regelfabrikken': [{ m: 'fabrikk', s: 1.3 }, { m: 'kortH', s: 0.85 }],
-  'ring-of-fire': [{ m: 'ring', s: 1.35 }],
-  'rygg-mot-rygg': [{ m: 'rygg', s: 1.35 }],
-  'samme-svar': [{ m: 'sau', s: 1.15 }, { m: 'sau', s: 1.15 }],
-  'sannhet-eller-drikk': [{ m: 'boble', l: 24 }, 'ol'],
-  'sjakkdrikk': [{ m: 'sjakk', s: 1.35 }, { m: 'shot', s: 0.8 }],
-  'skal-refleksen': [{ m: 'ol', r: 14 }, { m: 'lyn', s: 0.8, l: 22 }, { m: 'ol', r: -14 }],
-  'snurr-flasken': [{ m: 'flaskeLigg', s: 1.4, r: 24 }],
-  'spionen': [{ m: 'muldvarp', s: 1.4 }],
-  'stilleleken': [{ m: 'glidelas', s: 1.25 }, { m: 'stille', s: 0.85, l: 12 }],
-  'tanken-bak-sangen': ['personR', { m: 'tanke', s: 1.05, l: 22 }],
-  'terningen-bestemmer': ['terning4', { m: 'terning1', l: 8 }, { m: 'krone', s: 0.8, l: 40 }],
-  'thunderstruck': [{ m: 'note', l: 16 }, { m: 'lyn', l: 6 }, 'ol'],
-  'tilbake-til-5-trinn': [{ m: 'trapp', s: 1.3 }, { m: 'ol', s: 0.8, l: 40 }],
-  'to-sannheter-og-en-logn': [{ m: 'hake', s: 0.85 }, { m: 'hake', s: 0.85 }, { m: 'kryss', s: 0.85 }],
-  'tommelen': [{ m: 'tommel', s: 1.25 }, { m: 'utrop', s: 0.8, l: 16 }],
-  'veddelopet': [{ m: 'kortH', s: 0.8, l: 16 }, { m: 'kortS', s: 0.8, l: 4 }, { m: 'kortR', s: 0.8, l: 24 }, { m: 'kortK', s: 0.8, l: 10 }, 'maalflagg'],
-};
-const MOTIV = {
-  kort: ['kortH', { m: 'kortS', l: 10 }, 'kortR'],
-  bobler: [{ m: 'bobleG', s: 1.1, l: 18 }, 'bobleO'],
-  telefoner: ['telefon', { m: 'telefonO', l: 10 }, 'telefon'],
-  musikk: [{ m: 'note', s: 1.2, l: 10 }, { m: 'note', s: 0.8 }],
-  terning: [{ m: 'terning4', l: 14 }, 'terning1'],
-  kopper: ['kopp', 'koppMint', 'kopp'],
-  quiz: [{ m: 'liste', s: 1.2 }, { m: 'spm', s: 0.8, l: 22 }],
-  klokke: [{ m: 'klokke', s: 1.35 }],
-  hjul: [{ m: 'hjul', s: 1.35 }],
-  skjerm: [{ m: 'tv', s: 1.4 }],
+/* ---------- verden: 210 x 110 enheter, skalert opp til 480 x 252 ---------- */
+const Z = 480 / 210, H = 252 / Z, FOT = 128, BORD = 100;
+const del = (navn, x, y, innhold, s = 1, rot = 0) =>
+  `<g transform="translate(${x} ${y})${rot ? ` rotate(${rot})` : ''}${s !== 1 ? ` scale(${s})` : ''}"><g data-a="${navn}">${innhold}</g></g>`;
+
+/* Bordet i forgrunnen: plata går over hele bredden (eller fra a til b), med en mørkere forkant */
+const bord = (f = F.eik, a = -4, b = 214, y = BORD) =>
+  `<path d="M${a + 6} ${y - 6}H${b - 6}L${b} ${y}V${y + 7}H${a}V${y}Z" fill="${f}" ${st()}/><path d="M${a} ${y}H${b}" ${st(1.6)}/>` +
+  `<path d="M${a} ${y + 1.2}H${b}V${y + 7}H${a}z" fill="${B}" opacity=".18"/><path d="M${a + 8} ${y - 4}H${b - 8}" stroke="#fff" stroke-opacity=".35" stroke-width="1.4"/>` +
+  `<rect x="${a}" y="${y + 7}" width="${b - a}" height="${H - y}" fill="${mork(f, .55)}"/><path d="M${a} ${y + 7}H${b}" ${st(1.6)}/>`;
+/* Gulvet når det ikke er bord: en lysere stripe nederst */
+const gulv = (bg) => `<rect x="-2" y="${H - 14}" width="214" height="16" fill="${mork(bg, 1.12)}"/><path d="M-2 ${H - 14}H212" ${st(1.4)} opacity=".35"/>`;
+
+/* ---------- ting, tegnet med kjernens strek og flate skygge (sentrert, bunnen i y = 0) ---------- */
+const T = {
+  kopp: (f = F.rust) => `<path d="M-5 -12h10l-1.5 12h-7z" fill="${f}" ${st(1.5)}/><path d="M-5 -12h10" stroke="#fff" stroke-width="2"/><path d="M-5 -12h10" ${st(1.5)}/>${tone('M-3.6 -9.6h2.2l-.6 8.4h-1.2z')}`,
+  koppSnudd: (f = F.rust) => `<path d="M-5 0h10l-1.5 -12h-7z" fill="${f}" ${st(1.5)}/><path d="M-5 0h10" stroke="#fff" stroke-width="2"/><path d="M-5 0h10" ${st(1.5)}/>`,
+  glass: (f = F.gul, h = 9) => `<path d="M-3.6 ${-h}h7.2l-.8 ${h}h-5.6z" fill="#fff" fill-opacity=".55" ${st(1.3)}/><path d="M-3.3 ${-h * .62}h6.6l-.55 ${h * .62 - .4}h-5.5z" fill="${f}"/><path d="M-3.6 ${-h}h7.2l-.8 ${h}h-5.6z" fill="none" ${st(1.3)}/>`,
+  shot: (f = F.rust) => `<path d="M-2.6 -6h5.2l-.6 6h-4z" fill="#fff" fill-opacity=".55" ${st(1.2)}/><path d="M-2.4 -3.6h4.8l-.4 3.3h-4z" fill="${f}"/>`,
+  flaske: (f = F.flaske, e = F.gul) => `<path d="M-1.6 -22h3.2v5q3.4 1.6 3.4 5.2V0h-10V-11.8q0-3.6 3.4-5.2z" fill="${f}" ${st(1.4)}/><rect x="-4.2" y="-10" width="8.4" height="5.4" fill="${e}" ${st(1)}/><rect x="-2" y="-24" width="4" height="2.4" fill="${F.gull}" ${st(1)}/>${tone('M-3.6 -11v10h2.2v-10z', .2)}`,
+  mugge: (f = F.gul) => `<path d="M-7 -18h12l-1 18h-10z" fill="#fff" fill-opacity=".6" ${st(1.5)}/><path d="M-6.6 -12h11.2l-.7 11.6h-9.8z" fill="${f}"/><path d="M-7 -18h12l-1 18h-10z" fill="none" ${st(1.5)}/><path d="M5 -15q5 0 5 5t-5.5 5" fill="none" ${st(1.8)}/><path d="M-7 -18l-2.4 -2" ${st(1.5)}/>`,
+  ball: () => `<circle r="2.6" cy="-2.6" fill="#fff" ${st(1.1)}/>`,
+  fotball: () => `<circle r="7" cy="-7" fill="#fff" ${st(1.4)}/><path d="M0 -10l2.8 2-1 3.2h-3.6l-1-3.2z" fill="${B}"/><path d="M0 -10v-3.4M2.8 -8l3.6-1.2M1.8 -4.8l2.2 3M-1.8 -4.8l-2.2 3M-2.8 -8l-3.6-1.2" ${st(1)}/>`,
+  mynt: () => `<ellipse cy="-3.4" rx="3.4" ry="3.4" fill="${F.gull}" ${st(1.2)}/><circle cy="-3.4" r="1.8" fill="none" stroke="${mork(F.gull, .7)}" stroke-width="1"/>`,
+  kork: () => `<rect x="-2.6" y="-3" width="5.2" height="3" rx=".8" fill="${F.gull}" ${st(1.1)}/><path d="M-2.6 -1.5h5.2" stroke="${mork(F.gull, .7)}" stroke-width=".8"/>`,
+  kortBak: () => `<rect x="-4.5" y="-13" width="9" height="13" rx="1.4" fill="${F.rust}" ${st(1.3)}/><rect x="-2.8" y="-11.3" width="5.6" height="9.6" rx=".6" fill="none" stroke="#fff" stroke-width="1"/>`,
+  kort: (farge = 'H', flate = HVIT) => `<rect x="-4.5" y="-13" width="9" height="13" rx="1.4" fill="${flate}" ${st(1.3)}/>` + ({
+    H: `<path d="M0 -3.2q-3.4 -2.2 -3.4 -4.4a1.7 1.7 0 0 1 3.4 -.4a1.7 1.7 0 0 1 3.4 .4q0 2.2 -3.4 4.4z" fill="${F.rod}"/>`,
+    R: `<path d="M0 -10l3 3.6 -3 3.6 -3 -3.6z" fill="${F.rod}"/>`,
+    S: `<path d="M0 -10q-3.4 2.6 -3.4 4.2a1.6 1.6 0 0 0 3 .8l-.8 2h2.4l-.8-2a1.6 1.6 0 0 0 3 -.8q0-1.6 -3.4 -4.2z" fill="${B}"/>`,
+    K: `<g fill="${B}"><circle cy="-8.4" r="1.6"/><circle cx="-1.8" cy="-6" r="1.6"/><circle cx="1.8" cy="-6" r="1.6"/><path d="M-.6 -6h1.2l.6 3h-2.4z"/></g>`,
+    E: `<path d="M-2.4 -3.4l2.4 -6.6 2.4 6.6M-1.4 -5.6h2.8" fill="none" ${st(1.1)}/>`,
+    krone: `<path d="M-3.2 -4l-.6 -5 2 1.6 1.8 -2.8 1.8 2.8 2 -1.6 -.6 5z" fill="${F.gull}" ${st(.9)}/>`,
+    '': '',
+  })[farge],
+  terning: (n = 6, flate = HVIT, prikk = B) => {
+    const p = { 1: [[0, 0]], 2: [[-2.2, -2.2], [2.2, 2.2]], 3: [[-2.2, -2.2], [0, 0], [2.2, 2.2]], 4: [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]],
+      5: [[-2.2, -2.2], [2.2, -2.2], [0, 0], [-2.2, 2.2], [2.2, 2.2]], 6: [[-2.2, -2.6], [2.2, -2.6], [-2.2, 0], [2.2, 0], [-2.2, 2.6], [2.2, 2.6]] }[n];
+    return `<g transform="translate(0 -4.6)"><rect x="-4.6" y="-4.6" width="9.2" height="9.2" rx="2" fill="${flate}" ${st(1.3)}/>${p.map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".95" fill="${prikk}"/>`).join('')}${tone('M2.4 -3.4h1.2v7.6h-1.2z', .12)}</g>`;
+  },
+  telefon: (skjerm = F.bla, ikon = '') => `<rect x="-5" y="-17" width="10" height="17" rx="2" fill="${F.sort}" ${st(1.3)}/><rect x="-3.6" y="-15" width="7.2" height="12.6" rx=".8" fill="${skjerm}"/>${ikon ? `<g transform="translate(0 -8.7) scale(.34)">${ikon}</g>` : ''}`,
+  plate: () => `<circle r="11" cy="-11" fill="${F.sort}" ${st(1.4)}/><circle r="7.6" cy="-11" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width=".8"/><circle r="5" cy="-11" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width=".8"/><circle r="3.4" cy="-11" fill="${F.gul}" ${st(1)}/><circle r=".8" cy="-11" fill="${B}"/><path d="M-7 -16a8.6 8.6 0 0 1 4 -3.4" stroke="#fff" stroke-opacity=".4" stroke-width="1.2" fill="none"/>`,
+  platespiller: () => `<rect x="-17" y="-7" width="34" height="7" rx="1.6" fill="${F.brun}" ${st(1.4)}/><ellipse cy="-7.6" rx="13" ry="3.6" fill="${F.sort}" ${st(1.3)}/><ellipse cy="-7.6" rx="3.4" ry="1" fill="${F.gul}"/><path d="M14 -10l-6 3" ${st(1.6)}/><circle cx="14" cy="-10.4" r="1.4" fill="${F.graa}" ${st(.9)}/>`,
+  tv: (innhold = '', f = F.bla) => `<rect x="-30" y="-36" width="60" height="36" rx="3" fill="${F.sort}" ${st(1.6)}/><rect x="-27" y="-33" width="54" height="30" rx="1.4" fill="${f}"/>${innhold}<path d="M-25 -31l6 0" stroke="#fff" stroke-opacity=".4" stroke-width="1.4"/>`,
+  hjul: () => `<circle r="20" cy="-20" fill="${HVIT}" ${st(1.6)}/>` + [F.rust, F.gul, F.mint, F.bla, F.rosa, F.gul, F.mint, F.rust].map((f, i) => {
+    const a = (i * 45 - 90) * Math.PI / 180, b = ((i + 1) * 45 - 90) * Math.PI / 180;
+    return `<path d="M0 -20L${(18 * Math.cos(a)).toFixed(1)} ${(-20 + 18 * Math.sin(a)).toFixed(1)}A18 18 0 0 1 ${(18 * Math.cos(b)).toFixed(1)} ${(-20 + 18 * Math.sin(b)).toFixed(1)}z" fill="${f}" ${st(1)}/>`;
+  }).join('') + `<circle cy="-20" r="3" fill="${F.gull}" ${st(1.2)}/><path d="M0 -43l-3 -5h6z" fill="${B}"/>`,
+  klokke: () => `<circle r="13" cy="-13" fill="${HVIT}" ${st(1.6)}/><circle r="10.4" cy="-13" fill="none" stroke="${F.rust}" stroke-width="1.6"/><path d="M0 -13v-7M0 -13l5 3" ${st(1.8)}/><circle cy="-13" r="1.2" fill="${B}"/>`,
+  bingo: () => `<rect x="-10" y="-20" width="20" height="20" rx="2" fill="${F.gul}" ${st(1.4)}/>` + [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => `<rect x="${-8 + i * 6}" y="${-18 + j * 6}" width="4.6" height="4.6" rx=".6" fill="${HVIT}" ${st(.7)}/>`)).join('') + [[0, 0], [1, 1], [2, 2], [2, 0]].map(([i, j]) => `<circle cx="${-5.7 + i * 6}" cy="${-15.7 + j * 6}" r="1.7" fill="${F.rust}"/>`).join(''),
+  avis: () => `<rect x="-12" y="-16" width="24" height="16" rx="1" fill="${HVIT}" ${st(1.3)}/><rect x="-10" y="-14" width="20" height="3.2" fill="${B}"/><path d="M-10 -8.6h9M-10 -6h9M-10 -3.4h9" ${st(1)}/><rect x="1.4" y="-9" width="8.6" height="6.6" fill="${F.bla}" ${st(.8)}/>`,
+  ark: (f = HVIT) => `<rect x="-8" y="-20" width="16" height="20" rx="1" fill="${f}" ${st(1.3)}/><path d="M-5 -15h10M-5 -11.4h10M-5 -7.8h7" ${st(1)}/>`,
+  medalje: () => `<path d="M-4 -24l4 9 4 -9" fill="${F.rust}" ${st(1.2)}/><circle cy="-10" r="6" fill="${F.gull}" ${st(1.3)}/><path d="M0 -13l1 2 2.2.3 -1.6 1.5.4 2.2 -2 -1 -2 1 .4 -2.2 -1.6 -1.5 2.2 -.3z" fill="${HVIT}"/>`,
+  tavle: () => `<rect x="-26" y="-30" width="52" height="30" rx="1.4" fill="${F.flaske}" ${st(1.6)}/><path d="M-20 -22h14M-20 -16h22M-20 -10h10" stroke="#fff" stroke-opacity=".75" stroke-width="1.4" stroke-linecap="round"/><path d="M8 -22l4 4 7 -9" fill="none" stroke="${F.gul}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`,
+  sjakk: () => `<path d="M-22 0l4 -10h36l4 10z" fill="${HVIT}" ${st(1.4)}/>` + [0, 1, 2, 3, 4, 5].map((i) => `<path d="M${-22 + i * 7.33 + (i % 2 ? 0 : 0)} 0l${0.9} -2.5h6.1l-.9 2.5z" fill="${i % 2 ? B : 'none'}"/>`).join('') +
+    [-14, -4, 6, 16].map((x, i) => `<g transform="translate(${x} -4)">${T.shot(i % 2 ? F.rust : F.gul)}</g>`).join(''),
+  uno: () => [[-8, -12, F.rust], [-3, -4, F.gul], [3, 4, F.mint], [8, 12, F.bla]].map(([x, r, f]) => `<g transform="translate(${x} 0) rotate(${r})"><rect x="-4.5" y="-14" width="9" height="14" rx="1.4" fill="${f}" ${st(1.2)}/><ellipse cy="-7" rx="2.6" ry="4.2" transform="rotate(30 0 -7)" fill="#fff"/></g>`).join(''),
+  lampe: (f = F.rod) => `<path d="M0 -60v26" ${st(1.4)}/><path d="M-9 -26q0 -9 9 -9t9 9z" fill="${f}" ${st(1.4)}/><circle cy="-25" r="3" fill="#FFE9A8" ${st(1)}/><path d="M-20 -2l14 -22M20 -2l-14 -22" stroke="${f}" stroke-opacity=".35" stroke-width="10" stroke-linecap="round"/>`,
+  hoytaler: () => `<rect x="-8" y="-24" width="16" height="24" rx="2" fill="${F.sort}" ${st(1.4)}/><circle cy="-15.6" r="4.6" fill="${F.graa}" ${st(1)}/><circle cy="-15.6" r="1.6" fill="${B}"/><circle cy="-5" r="2.6" fill="${F.graa}" ${st(1)}/>`,
+  kontroller: (f = F.rosa) => `<path d="M-9 -7q0 -5 5 -5h8q5 0 5 5v1q0 5 -4 5q-2 0 -3 -2h-4q-1 2 -3 2q-4 0 -4 -5z" fill="${f}" ${st(1.2)}/><path d="M-5.6 -7.4h3.6M-3.8 -9.2v3.6" ${st(1.1)}/><circle cx="3.4" cy="-8.4" r="1" fill="${B}"/><circle cx="5.4" cy="-6.6" r="1" fill="${B}"/>`,
+  flagg: (f = F.rust) => `<path d="M0 0V-26" ${st(1.4)}/><path d="M0 -26h14l-3 5 3 5H0z" fill="${f}" ${st(1.2)}/>`,
+  sau: () => `<g transform="translate(0 -9)">${[[-5, 0], [0, -3], [5, 0], [-2.5, 3], [3, 3]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.4" fill="#fff" ${st(1.2)}/>`).join('')}<ellipse cx="8" cy="-1" rx="3" ry="3.8" fill="${B}"/><circle cx="8.8" cy="-1.6" r=".7" fill="#fff"/><path d="M-4 6v3M3 6v3" ${st(1.4)}/></g>`,
+  buss: () => `<rect x="-14" y="-12" width="28" height="10" rx="2.4" fill="${F.gul}" ${st(1.4)}/>${[-10, -4, 2].map((x) => `<rect x="${x}" y="-10.4" width="4.4" height="3.6" rx=".6" fill="${F.bla}" ${st(.8)}/>`).join('')}<rect x="8.4" y="-10.4" width="3.6" height="7" rx=".6" fill="${F.bla}" ${st(.8)}/><circle cx="-8" cy="-1.6" r="2.4" fill="${F.sort}" ${st(1)}/><circle cx="7" cy="-1.6" r="2.4" fill="${F.sort}" ${st(1)}/>`,
+  maalflagg: () => `<path d="M0 0V-28" ${st(1.4)}/><rect x="0" y="-28" width="14" height="10" fill="#fff" ${st(1.1)}/>${[[0, 0], [2, 1], [1, 0], [3, 1], [0, 2], [2, 3], [1, 2], [3, 3]].map(([i, j]) => `<rect x="${i * 3.5}" y="${-28 + j * 2.5}" width="3.5" height="2.5" fill="${B}"/>`).join('')}`,
+  klype: () => `<rect x="-1.6" y="-9" width="3.2" height="9" rx=".8" fill="${F.bla}" ${st(1)}/><circle cy="-5.6" r=".9" fill="${F.graa}"/>`,
+  lapp: (f = F.gul) => `<rect x="-6" y="-6" width="12" height="11" rx=".6" fill="${f}" ${st(1.1)}/>`,
+  konvolutt: () => `<rect x="-9" y="-13" width="18" height="13" rx="1" fill="${HVIT}" ${st(1.3)}/><path d="M-9 -13l9 7 9 -7" fill="none" ${st(1.2)}/><circle cy="-5" r="2.6" fill="${F.rod}" ${st(.9)}/>`,
+  hjerte: (f = F.rosa) => `<path d="M0 -1q-8 -5 -8 -10a4 4 0 0 1 8 -1a4 4 0 0 1 8 1q0 5 -8 10z" fill="${f}" ${st(1.4)}/>`,
 };
 
-for (const [slug, d] of Object.entries(L)) writeFileSync(join(UT_LEK, slug + '.svg'), scene(slug, d));
-for (const [navn, d] of Object.entries(MOTIV)) writeFileSync(join(UT_MOTIV, navn + '.svg'), scene(navn, d));
+/* Snakkebobler med et tegn i (ingen tekst): x,y = midten, hale mot figuren (v/h/n = venstre/høyre/ned) */
+const IKON = {
+  spm: `<path d="M-3.4 -4.4q0 -4 3.6 -4t3.6 3.4q0 2.4 -2.6 3.4q-1 .5 -1 2v.6" fill="none" stroke="${B}" stroke-width="2.4" stroke-linecap="round"/><circle cx=".2" cy="5.6" r="1.5" fill="${B}"/>`,
+  utrop: `<path d="M0 -7.4v8" stroke="${B}" stroke-width="2.8" stroke-linecap="round"/><circle cy="5.4" r="1.6" fill="${B}"/>`,
+  note: `<path d="M-2.6 4.6V-6.4l7 -1.8V2.8" fill="none" stroke="${B}" stroke-width="1.8" stroke-linejoin="round"/><ellipse cx="-4.4" cy="4.8" rx="2.4" ry="1.8" fill="${B}"/><ellipse cx="2.6" cy="3" rx="2.4" ry="1.8" fill="${B}"/>`,
+  hjerte: `<path d="M0 6q-7 -4.4 -7 -8.8a3.6 3.6 0 0 1 7 -1a3.6 3.6 0 0 1 7 1q0 4.4 -7 8.8z" fill="${F.rod}"/>`,
+  hake: `<path d="M-5.6 .4l3.8 3.8 7.6 -8.4" fill="none" stroke="${F.gronn}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
+  kryss: `<path d="M-4.6 -4.6l9.2 9.2M4.6 -4.6l-9.2 9.2" stroke="${F.rod}" stroke-width="3" stroke-linecap="round"/>`,
+  lyn: `<path d="M1.6 -8l-6 9h4.6l-1.8 7.4 6.4 -9.6h-4.6z" fill="${F.gul}" stroke="${B}" stroke-width="1.2" stroke-linejoin="round"/>`,
+  flamme: `<path d="M0 7q-6 0 -6 -5.6q0 -4.4 4.4 -8.4q0 3.4 2.4 4.6q.8 -3 3 -5q3.2 3.6 3.2 8.4q0 6 -7 6z" fill="${F.rust}" stroke="${B}" stroke-width="1.2" stroke-linejoin="round"/><path d="M0 7q-2.6 0 -2.6 -2.6q0 -2 2.2 -3.6q.6 1.6 1.6 2q.4 -1.2 1.2 -2q1.2 1.8 1.2 3.6q0 2.6 -3.6 2.6z" fill="${F.gul}"/>`,
+  ol: `<path d="M-4 -5h7v11h-7z" fill="${F.gul}" stroke="${B}" stroke-width="1.2" stroke-linejoin="round"/><path d="M-4.6 -5q0 -3 3 -2.4q1.4 -2.4 3.6 -.6q2.4 -.4 2.2 3z" fill="#fff" stroke="${B}" stroke-width="1.1"/><path d="M3 -2.6h1.6q1.6 0 1.6 1.6v2q0 1.6 -1.6 1.6H3" fill="none" stroke="${B}" stroke-width="1.2"/>`,
+  vin: `<path d="M-3.6 -7h7.2q0 5.4 -3.6 6q-3.6 -.6 -3.6 -6z" fill="${F.rod}" stroke="${B}" stroke-width="1.2" stroke-linejoin="round"/><path d="M0 -1v6.4M-3 5.4h6" stroke="${B}" stroke-width="1.3" stroke-linecap="round"/>`,
+  pizza: `<path d="M-6.4 -5.4q6.4 -3 12.8 0L0 7z" fill="${F.gul}" stroke="${B}" stroke-width="1.2" stroke-linejoin="round"/><path d="M-6.4 -5.4q6.4 -3 12.8 0" fill="none" stroke="${F.brun}" stroke-width="2"/><circle cx="-1.6" cy="-1.6" r="1.2" fill="${F.rod}"/><circle cx="1.8" cy="1.6" r="1.1" fill="${F.rod}"/>`,
+  fisk: `<path d="M-6.6 0q4 -5 9 -2.6l3.4 -2.6v10.4l-3.4 -2.6q-5 2.4 -9 -2.6z" fill="${F.vann}" stroke="${B}" stroke-width="1.2" stroke-linejoin="round"/><circle cx="-3.4" cy="-.8" r=".9" fill="${B}"/>`,
+  liste: `<rect x="-5.4" y="-7" width="10.8" height="14" rx="1" fill="${HVIT}" stroke="${B}" stroke-width="1.2"/><path d="M-3 -3.6h6M-3 -.4h6M-3 2.8h4" stroke="${B}" stroke-width="1.1" stroke-linecap="round"/>`,
+  opp: `<path d="M-4.6 0l4.6 -5.6 4.6 5.6M0 -5.4V6" fill="none" stroke="${F.gronn}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`,
+  ned: `<path d="M-4.6 0l4.6 5.6 4.6 -5.6M0 5.4V-6" fill="none" stroke="${F.rod}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`,
+  oppned: `<path d="M-6.4 -1.4l3 -4 3 4M-3.4 -5.2V5.4" fill="none" stroke="${F.gronn}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M.4 1.4l3 4 3 -4M3.4 5.2V-5.4" fill="none" stroke="${F.rod}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+  haand: `<path d="M-4 6v-7.6M-4 -1.6v-4.4q0 -1.4 1.3 -1.4t1.3 1.4v4M-1.4 -2v-5.6q0 -1.4 1.3 -1.4t1.3 1.4v5.6M1.2 -2v-4.6q0 -1.4 1.3 -1.4t1.3 1.4v5.8M3.8 -.6v-3q0 -1.4 1.3 -1.4t1.3 1.4v5.4q0 4.6 -5 4.6h-1.6q-3 0 -5 -3.4l-2.4 -4q-.6 -1.2 .6 -1.8t2 .6l1.4 1.8" fill="#F2C6A0" stroke="${B}" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>`,
+  tommel: `<path d="M-5 6V-1h-1.6V6zM-3.4 -1q2.6 -3 3 -7.4q2.6 -.4 2.6 3l-.6 2.8h4q1.8 0 1.6 2l-1 6q-.4 1.6 -2 1.6h-7.6z" fill="#E9B58E" stroke="${B}" stroke-width="1.1" stroke-linejoin="round"/>`,
+  stjerne: `<path d="M0 -7.4l2.2 4.6 5 .7 -3.6 3.5.9 5 -4.5 -2.4 -4.5 2.4.9 -5 -3.6 -3.5 5 -.7z" fill="${F.gul}" stroke="${B}" stroke-width="1.2" stroke-linejoin="round"/>`,
+  krone: `<path d="M-6.4 4.4l-1.2 -9 4 3.2 3.6 -5.4 3.6 5.4 4 -3.2 -1.2 9z" fill="${F.gull}" stroke="${B}" stroke-width="1.2" stroke-linejoin="round"/>`,
+  kalender: `<rect x="-6.4" y="-5.6" width="12.8" height="11.6" rx="1.4" fill="${HVIT}" stroke="${B}" stroke-width="1.2"/><rect x="-6.4" y="-5.6" width="12.8" height="3.6" fill="${F.rust}" stroke="${B}" stroke-width="1.2"/><path d="M-3.4 1.6l2 2 4.4 -4.4" fill="none" stroke="${B}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+  sverd: `<path d="M-5.6 5.6l9.4 -9.4 2 -2.2 .4 2.6 -9.6 9.6zM-6.6 2.6l4 4" fill="${F.graa}" stroke="${B}" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>`,
+  buss: `<g transform="scale(.42) translate(0 6)">${T.buss()}</g>`,
+  hus: `<path d="M-6.4 .4L0 -6l6.4 6.4M-4.6 -1.2V6h9.2v-7.2" fill="${HVIT}" stroke="${B}" stroke-width="1.2" stroke-linejoin="round"/>`,
+  sko: `<path d="M-6.4 3v-5.4q2.4 1.6 4.4 0l7 3q1.8 .8 1.8 2.4z" fill="${F.rust}" stroke="${B}" stroke-width="1.2" stroke-linejoin="round"/>`,
+  tre: `<path d="M-5.4 3.6q-2 -5 4.2 -9.6q6.6 3.6 6 9.6z" fill="${F.gronn}" stroke="${B}" stroke-width="1.2" stroke-linejoin="round"/><path d="M0 3.6V7" stroke="${B}" stroke-width="1.8" stroke-linecap="round"/>`,
+  myntkast: `<circle r="6.4" fill="${F.gull}" stroke="${B}" stroke-width="1.2"/><path d="M0 -6.4a6.4 6.4 0 0 1 0 12.8z" fill="${mork(F.gull, .8)}"/>`,
+  telefon: `<rect x="-4" y="-7" width="8" height="14" rx="1.6" fill="${F.sort}" stroke="${B}" stroke-width="1"/><rect x="-2.8" y="-5.6" width="5.6" height="10" rx=".6" fill="${F.bla}"/>`,
+  blyant: `<path d="M-6 6l1.2 -4 9 -9 2.8 2.8 -9 9z" fill="${F.gul}" stroke="${B}" stroke-width="1.2" stroke-linejoin="round"/><path d="M-6 6l1.2 -4 2.8 2.8z" fill="${F.beige}" stroke="${B}" stroke-width="1"/>`,
+  shh: `<path d="M-7 0h14" stroke="${B}" stroke-width="2.4" stroke-linecap="round"/><path d="M-5 -2v4M-2.4 -2v4M.2 -2v4M2.8 -2v4M5.4 -2v4" stroke="${B}" stroke-width="1.1" stroke-linecap="round"/><rect x="5.6" y="-1.8" width="3.4" height="3.6" rx=".8" fill="${F.gull}" stroke="${B}" stroke-width="1"/>`,
+  tryne: `<ellipse rx="7" ry="5.2" fill="${F.rosa}" stroke="${B}" stroke-width="1.3"/><ellipse cx="-2.4" rx="1.3" ry="2" fill="${B}"/><ellipse cx="2.4" rx="1.3" ry="2" fill="${B}"/>`,
+  mikrofon: `<rect x="-3" y="-7.6" width="6" height="9" rx="3" fill="${F.graa}" stroke="${B}" stroke-width="1.2"/><path d="M-5 -1q0 4.4 5 4.4t5 -4.4M0 3.4V7" fill="none" stroke="${B}" stroke-width="1.2" stroke-linecap="round"/>`,
+};
+/** Snakkeboble: x,y = midten, r = radius (rund) eller [b, h], hale v/h/n, flere tegn ved siden av hverandre */
+function boble(x, y, ikoner, { f = HVIT, hale = 'v', b = 0, h = 20, tanke = false, s = 1 } = {}) {
+  const ik = [].concat(ikoner), w = b || Math.max(22, ik.length * 17 + 6);
+  const hx = hale === 'v' ? -w / 2 + 7 : hale === 'h' ? w / 2 - 7 : 0;
+  const haleD = hale === 'n' ? `M-4 ${h / 2 - 1}l4 7 4 -7` : `M${hx - 3.6} ${h / 2 - 1}l${hale === 'v' ? -4 : 4} 7 ${hale === 'v' ? 9 : -2} -7`;
+  const form = tanke
+    ? `<ellipse rx="${w / 2}" ry="${h / 2}" fill="${f}" ${st(1.5)}/><circle cx="${hx}" cy="${h / 2 + 4}" r="2.4" fill="${f}" ${st(1.2)}/><circle cx="${hx + (hale === 'v' ? -3 : 3)}" cy="${h / 2 + 8.4}" r="1.4" fill="${f}" ${st(1)}/>`
+    : `<g transform="translate(1.8 1.8)"><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="6" fill="${B}"/><path d="${haleD}" fill="${B}"/></g>` +
+      `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="6" fill="${f}" ${st(1.5)}/><path d="${haleD}" fill="${f}" ${st(1.5)}/><path d="${haleD.replace(/l.*$/, '')}h${hale === 'h' ? -5.5 : 7}" stroke="${f}" stroke-width="2.2"/>`;
+  const tegn = ik.map((k, i) => `<g transform="translate(${(i - (ik.length - 1) / 2) * 17} 0)">${IKON[k]}</g>`).join('');
+  return `<g transform="translate(${x} ${y}) scale(${s})"><g data-a="${tanke ? 'tanke' : 'boble'}">${form}${tegn}</g></g>`;
+}
+const gnist = (x, y, s = 1) => `<path class="a-gnist" transform="translate(${x} ${y}) scale(${s})" d="M0 -3.4L.9 -.9L3.4 0L.9 .9L0 3.4L-.9 .9L-3.4 0L-.9 -.9z" fill="${HVIT}" stroke="${B}" stroke-width=".8" stroke-linejoin="round"/>`;
+const bue = (d) => `<path d="${d}" fill="none" stroke="${B}" stroke-width="1.2" stroke-dasharray="1.2 3.4" stroke-linecap="round" opacity=".55"/>`;
+const fart = (x, y, retn = 1) => `<path d="M${x} ${y}h${-6 * retn}M${x} ${y + 3}h${-4 * retn}M${x} ${y - 3}h${-4 * retn}" ${st(1.1)} opacity=".6"/>`;
+
+/* Veggen bak: et bilde eller vindu, så det ser ut som en stue */
+const VEGG = {
+  ramme: (x, y, f = F.gul) => `<rect x="${x}" y="${y}" width="22" height="16" rx="1" fill="${f}" ${st(1.3)}/><path d="M${x + 4} ${y + 12}l5 -6 4 4 3 -3 3 5z" fill="${mork(f, .8)}"/>`,
+  vindu: (x, y) => `<rect x="${x}" y="${y}" width="30" height="34" rx="2" fill="#CFEFFF" ${st(1.4)}/><path d="M${x + 15} ${y}v34M${x} ${y + 17}h30" ${st(1.4)}/><path d="M${x + 3} ${y + 6}l6 -3" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>`,
+  hylle: (x, y) => `<path d="M${x} ${y}h30" ${st(2)}/><rect x="${x + 3}" y="${y - 9}" width="4" height="9" fill="${F.rust}" ${st(.9)}/><rect x="${x + 7.5}" y="${y - 11}" width="4" height="11" fill="${F.bla}" ${st(.9)}/><rect x="${x + 12}" y="${y - 8}" width="4" height="8" fill="${F.gul}" ${st(.9)}/><circle cx="${x + 23}" cy="${y - 4}" r="4" fill="${F.mint}" ${st(.9)}/>`,
+  plante: (x, y) => `<path d="M${x} ${y}q-6 -10 -2 -18M${x} ${y}q5 -9 1 -20M${x} ${y}q9 -6 9 -14" fill="none" stroke="${F.gronn}" stroke-width="3" stroke-linecap="round"/><path d="M${x - 5} ${y}h10l-1.4 9h-7.2z" fill="${F.rust}" ${st(1.2)}/>`,
+};
+
+/* ---------- én scene: bakgrunnsfarge, vegg, folk, bord og ting ---------- */
+function scene({ bg, vegg = '', folk = [], bord: b = 'eik', foran = '', bak = '', over = '' }) {
+  const bordF = b === false ? gulv(bg) : bord({ eik: F.eik, hvit: HVIT, mork: F.brun, gronn: F.flaske, bla: F.marine }[b] || b);
+  // Den svarte streken med runde hjørner står på nesten hver del: én stilregel (lks) i stedet for fire attributter hver gang
+  const inne = `${vegg}${b === false ? bordF : ''}${bak}${folk.join('')}${b === false ? '' : bordF}${foran}${over}`
+    .replace(new RegExp(`stroke="${B}" stroke-width="([\\d.]+)" stroke-linejoin="round" stroke-linecap="round"`, 'g'), 'class="lks" stroke-width="$1"')
+    .replace(/(\d\.\d\d)\d+/g, '$1');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 252" width="480" height="252"><style>.lks{stroke:${B};stroke-linejoin:round;stroke-linecap:round}</style><rect width="480" height="252" fill="${bg}"/>` +
+    `<g transform="scale(${Z.toFixed(4)})">${inne}</g></svg>`;
+}
+/** En ting i scenen. Står den på bordet (y nær bordkanten), blir den større og sprer seg litt ut fra midten: scenen er tett på */
+const pa = (x, ting, navn, y = BORD - 1, s = 1, rot = 0) => (y >= 95 ? del(navn, 105 + (x - 105) * 1.25, y, ting, s * 1.45, rot) : del(navn, x, y, ting, s, rot));
+
+/* ---------- lekene ---------- */
+const BG = { mint: F.mint, rosa: F.rosa, bla: '#7CC6FE', krem: HVIT, fersken: '#FFB98A', gul: F.gul, lilla: '#C7B8FF' };
+const L = {
+  // Med kortstokk
+  'ring-of-fire': { bg: BG.rosa, vegg: VEGG.ramme(150, 10), folk: [fig('ida', 46, 0, { h: -150, ting: 'vin' }), fig('aksel', 166, 1, { ut: 'oi' })],
+    foran: pa(105, T.flaske(), 'flaske', 98) + [[-24, -8], [-16, 6], [16, 6], [24, -8], [-8, 10], [8, 10]].map(([dx, r]) => pa(105 + dx, T.kortBak(), 'kortBak', 101, .9, r * 4)).join('') +
+      pa(58, T.kort('K'), 'kort', 70, 1.1, -12) },
+  'fuck-the-dealer': { bg: BG.mint, vegg: VEGG.vindu(160, 6), folk: [fig('tobias', 50, 0, { h: -70 }, { hatt: { t: 'caps', f: F.sort } }), fig('live', 160, 1, { ut: 'oi' })],
+    foran: pa(80, T.kortBak(), 'kortBak', 98, 1.2) + pa(118, T.kort('E'), 'kort', 98, 1.2, 6) + pa(130, T.kort('H'), 'kort', 98, 1.2, 14), over: boble(128, 26, 'spm', { hale: 'h' }) },
+  'bussruta': { bg: BG.bla, vegg: VEGG.hylle(150, 22), folk: [fig('emil', 48, 0, { h: -60, ting: '' }), fig('mia', 168, 1, { ting: 'ol' })],
+    foran: pa(105, T.buss(), 'buss', 98, 1.4) + [80, 92, 118, 130].map((x, i) => pa(x, i % 2 ? T.kort('S') : T.kort('H'), 'kort', 98, .9)).join(''), over: boble(106, 30, ['opp', 'ned'], { hale: 'n' }) },
+  'veddelopet': { bg: BG.gul, vegg: VEGG.ramme(20, 12, F.mint), folk: [fig('jonas', 60, 0, { h: -150 }), fig('sara', 160, 1, { h: -140, ting: 'ol' })],
+    foran: [['H', 0], ['S', 8], ['R', -6], ['K', 3]].map(([k, d], i) => pa(84 + i * 13, T.kort(k), 'kort', 99 - d * .4 - (i % 2) * 2, 1)).join('') + pa(150, T.maalflagg(), 'maalflagg', 99, .9) },
+  'krig': { bg: BG.fersken, folk: [fig('marius', 44, 0, { h: -40 }), fig('nora', 166, 1, { h: -40 })],
+    foran: pa(88, T.kort('S'), 'kort', 98, 1.3, -10) + pa(122, T.kort('H'), 'kort', 98, 1.3, 10), over: boble(105, 40, 'sverd', { hale: 'n', b: 22 }) + gnist(92, 74) + gnist(118, 72) },
+  'pyramiden': { bg: BG.lilla, vegg: VEGG.vindu(14, 8), folk: [fig('aksel', 54, 0, { h: -90 }), fig('ida', 168, 1, { ut: 'oi', ting: 'drink' })],
+    foran: [[0, 0], [10, 0], [20, 0], [30, 0], [5, -9], [15, -9], [25, -9], [10, -18], [20, -18], [15, -27]].map(([dx, dy], i) => pa(92 + dx, i === 9 ? T.kort('R') : T.kortBak(), 'kortBak', 99 + dy * .9, .9)).join('') },
+  'over-eller-under': { bg: BG.mint, folk: [fig('live', 58, 0, { h: -120 }), fig('tobias', 160, 1, { ting: 'ol' })],
+    foran: pa(76, T.kort('R'), 'kort', 70, 1.3, -6) + pa(118, T.kortBak(), 'kortBak', 98, 1.2), over: boble(110, 32, 'oppned', { hale: 'h', b: 26 }) },
+  'president': { bg: BG.gul, vegg: VEGG.ramme(90, 8, F.rosa), folk: [fig('sara', 52, 0, { h: -150, ting: 'vin' }, { hatt: { t: 'krone', f: F.gull } }), fig('emil', 160, 1, { ting: 'ol' })],
+    foran: [-12, -4, 4, 12].map((r, i) => pa(110 + i * 5, T.kort(['K', 'H', 'R', 'S'][i]), 'kort', 99, 1, r)).join(''), over: gnist(30, 20) + gnist(74, 14, 1.2) },
+  'gris': { bg: BG.rosa, folk: [fig('mia', 50, 0, { h: -172 }), fig('jonas', 108, 0, { ut: 'oi' }), fig('marius', 168, 1, { h: -172 })],
+    foran: [-1, 0, 1].map((i) => pa(108 + i * 10, T.kort(['H', 'S', 'R'][i + 1]), 'kort', 99, 1, i * 10)).join(''), over: boble(140, 26, 'tryne', { b: 22, hale: 'v' }) },
+  // Pek, stem og avslør
+  'pekeleken': { bg: BG.fersken, vegg: VEGG.plante(196, 80), folk: [fig('jonas', 40, 0, { h: -90 }), fig('ida', 105, 0, { ut: 'oi', ting: 'vin' }), fig('marius', 170, 1, { h: -90 })], bord: false,
+    over: boble(132, 20, 'utrop', { hale: 'v', b: 20 }) },
+  'forraeder': { bg: BG.mint, folk: [fig('tobias', 54, 0, { h: -100 }, { briller: 'sol' }), fig('sara', 160, 1, { ut: 'oi' })],
+    foran: pa(88, T.telefon(F.bla, IKON.spm), 'telefon', 70, 1.2, -6), over: boble(126, 28, 'spm', { hale: 'h' }) },
+  'regelfabrikken': { bg: BG.gul, vegg: VEGG.hylle(84, 20), folk: [fig('nora', 50, 0, { h: -100 }), fig('aksel', 164, 1, { h: -100 })],
+    foran: pa(74, T.telefon(F.mint, IKON.blyant), 'telefon', 76, 1.1) + pa(140, T.telefon(F.rosa, IKON.blyant), 'telefon', 76, 1.1) + [0, 1, 2].map((i) => pa(96 + i * 9, T.kort('', [F.gul, F.mint, F.rosa][i]), 'kort', 99, 1, (i - 1) * 12)).join('') },
+  'jeg-har-aldri': { bg: BG.mint, vegg: VEGG.ramme(160, 8, F.rosa), folk: [fig('ida', 40, 0, { ting: 'vin' }), fig('marius', 105, 0, { h: -150, ting: 'ol', ut: 'oi' }), fig('nora', 170, 1, { ting: 'drink' })], bord: false,
+    over: boble(52, 22, 'haand', { hale: 'h', b: 22 }) },
+  '100-sporsmal': { bg: BG.lilla, folk: [fig('sara', 50, 0, { h: -100 }), fig('emil', 108, 0, { ting: 'ol' }), fig('mia', 168, 1, { ting: 'drink', ut: 'oi' })],
+    foran: pa(68, T.telefon(F.gul, IKON.spm), 'telefon', 74, 1.1), over: boble(80, 20, 'spm', { hale: 'v', b: 20 }) },
+  'jug': { bg: BG.bla, vegg: VEGG.vindu(164, 6), folk: [fig('marius', 60, 0, { h: -80 }), fig('live', 166, 1, { ut: 'oi' })],
+    foran: pa(80, T.mugge(), 'mugge', 82, 1.1, -30) + [104, 118, 132, 146].map((x, i) => pa(x, T.glass(i === 2 ? F.mint : F.gul), 'glass', 99)).join(''), over: boble(140, 30, 'spm', { hale: 'n', b: 20 }) },
+  'hvem-skrev-det': { bg: BG.bla, folk: [fig('ida', 48, 0, { h: -100 }), fig('aksel', 164, 1, { h: -100 })],
+    foran: pa(72, T.telefon(F.rosa), 'telefon', 74, 1.1) + pa(140, T.telefon(F.mint), 'telefon', 74, 1.1) + pa(106, T.konvolutt(), 'brev', 99, 1.4), over: boble(106, 34, 'spm', { hale: 'n', b: 20 }) },
+  'bloffquizen': { bg: BG.rosa, folk: [fig('jonas', 50, 0, { h: -100 }), fig('nora', 166, 1, { ut: 'oi' })],
+    foran: pa(76, T.telefon(F.vann, IKON.fisk), 'telefon', 74, 1.2), over: boble(124, 28, 'fisk', { hale: 'h' }) },
+  'samme-svar': { bg: BG.mint, folk: [fig('live', 42, 0), fig('emil', 105, 0), fig('sara', 168, 1)], bord: false,
+    over: boble(42, 20, 'hjerte', { b: 20, hale: 'n' }) + boble(105, 20, 'hjerte', { b: 20, hale: 'n' }) + boble(168, 20, 'hjerte', { b: 20, hale: 'n' }) + pa(176, T.sau(), 'sau', 104, .9) },
+  'spionen': { bg: BG.krem, vegg: VEGG.hylle(150, 18), folk: [fig('emil', 44, 0), fig('tobias', 105, 0, { ut: 'oi' }, { briller: 'sol', hatt: { t: 'cowboy', f: F.brun } }), fig('mia', 168, 1)], bord: false,
+    over: boble(28, 20, 'pizza', { b: 20, hale: 'h' }) + boble(130, 20, 'spm', { b: 20, hale: 'v' }) + boble(188, 20, 'pizza', { b: 20, hale: 'v' }) },
+  'hemmelig-oppdrag': { bg: BG.bla, vegg: VEGG.ramme(20, 10, F.gul), folk: [fig('aksel', 70, 0, { h: -90 }, { briller: 'sol', hatt: { t: 'solhatt', f: F.sort } }), fig('ida', 168, 1, { ting: 'vin' })],
+    foran: pa(96, T.konvolutt(), 'brev', 74, 1.2, -8), over: gnist(150, 24) },
+  'lappen-i-panna': { bg: BG.gul, folk: [fig('marius', 62, 0, { ut: 'oi' }), fig('nora', 156, 1, { h: -90, ting: 'drink' })], bord: false,
+    over: pa(62, T.lapp(F.rosa) + `<g transform="scale(.5)">${IKON.spm}</g>`, 'lapp', 50, 1.1, -6) + boble(122, 22, 'spm', { b: 20, hale: 'h' }) },
+  // Med musikk
+  'opus': { bg: BG.lilla, vegg: pa(190, T.hoytaler(), 'note', 80), folk: [fig('sara', 52, 0, { h: -90 }), fig('jonas', 156, 1, { ting: 'ol' })],
+    foran: pa(92, T.terning(6), 'terning', 99, 1.2, -8) + pa(112, T.terning(3), 'terning', 99, 1.2, 10), over: boble(104, 28, ['note', 'note'], { hale: 'n', tanke: false }) },
+  'tanken-bak-sangen': { bg: BG.rosa, vegg: VEGG.vindu(160, 8), folk: [fig('live', 72, 0, { ut: '' }, { hatt: { t: 'hodetlf', f: F.rust } }), fig('emil', 168, 1, { ting: 'ol' })], bord: false,
+    over: boble(118, 26, ['note', 'hjerte'], { tanke: true, hale: 'v', b: 38, h: 22 }) },
+  'power-hour': { bg: BG.gul, vegg: pa(105, T.klokke(), 'klokke', 40, 1.3), folk: [fig('aksel', 46, 0, { h: -150, ting: 'ol' }), fig('mia', 166, 1, { h: -150, ting: 'ol' })], bord: false,
+    over: boble(105, 58, ['note', 'lyn'], { hale: 'n', b: 34 }) },
+  'drikke-bingo': { bg: BG.bla, folk: [fig('nora', 60, 0, { h: -110 }), fig('tobias', 162, 1, { ut: 'oi', ting: 'ol' })],
+    foran: pa(86, T.bingo(), 'liste', 80, 1.2), over: boble(124, 28, 'note', { hale: 'h', b: 20 }) },
+  'gjett-aret': { bg: BG.bla, vegg: VEGG.hylle(90, 18), folk: [fig('emil', 44, 0, { ting: 'kaffe' }), fig('sara', 166, 1, { h: -140 })],
+    foran: pa(105, T.platespiller(), 'plate', 99, 1.3), over: boble(24, 24, 'kalender', { b: 20, hale: 'h' }) + boble(130, 24, 'kalender', { b: 20, hale: 'h' }) + `<g data-a="note">${`<g transform="translate(98 62)">${IKON.note}</g>`}</g>` },
+  // Drikkesanger
+  'lambo': { bg: BG.fersken, folk: [fig('emil', 36, 0, { h: -130 }), fig('ida', 105, 0, { h: -165, ting: 'ol' }), fig('aksel', 174, 1, { h: -130 })], bord: false,
+    over: boble(40, 22, 'note', { b: 20, hale: 'h' }) + boble(170, 22, 'note', { b: 20, hale: 'v' }) },
+  'rattlin-bog': { bg: BG.mint, vegg: VEGG.plante(190, 82), folk: [fig('marius', 50, 0, { h: -140, ting: 'ol' }), fig('live', 150, 1, { h: -140, ting: 'ol' })], bord: false,
+    over: boble(100, 28, ['tre', 'note'], { hale: 'n', b: 36 }) },
+  'roxanne': { bg: '#FF8A7A', vegg: pa(105, T.lampe(), 'lampe', 46), folk: [fig('jonas', 42, 0, { h: -150, ting: 'ol' }), fig('sara', 168, 1, { ting: 'vin' })], bord: false,
+    over: boble(150, 30, 'note', { b: 20, hale: 'v' }) },
+  'pisk-mig-hardt': { bg: BG.lilla, folk: [fig('tobias', 56, 0, { h: -160 }), fig('mia', 162, 1, { ut: 'oi', ting: 'drink' })], bord: false,
+    over: `<path d="M78 30q16 -10 30 4t30 -2" fill="none" ${st(1.6)} stroke-dasharray="2 3"/>` + gnist(140, 26) + boble(110, 54, 'note', { b: 20, hale: 'n' }) },
+  'thunderstruck': { bg: BG.krem, vegg: VEGG.ramme(20, 10, F.rust), folk: [fig('aksel', 52, 0, { h: -150, ting: 'ol' }), fig('nora', 158, 1, { ting: 'ol', ut: 'oi' })], bord: false,
+    over: boble(106, 26, ['lyn', 'note'], { hale: 'n', b: 36 }) },
+  // Terninger og hjul
+  'drikke-yatzy': { bg: BG.mint, vegg: VEGG.vindu(170, 6), folk: [fig('ida', 50, 0, { h: -110 }), fig('marius', 166, 1, { ting: 'ol' })],
+    foran: pa(76, T.ark(), 'liste', 99, 1.1) + [100, 112, 124].map((x, i) => pa(x, T.terning(6, i === 2 ? F.rust : HVIT, i === 2 ? HVIT : B), 'terning', 99, 1.1, i * 8 - 8)).join('') },
+  'terningen-bestemmer': { bg: BG.gul, folk: [fig('jonas', 54, 0, { h: -140 }), fig('live', 166, 1, { ut: 'oi', ting: 'vin' })],
+    foran: pa(106, T.terning(1, F.rust, HVIT), 'terning', 99, 1.6, 12), over: pa(78, T.terning(4), 'terning', 46, 1.3, -20) + boble(130, 30, 'krone', { b: 22, hale: 'h' }) },
+  '21-med-terninger': { bg: BG.rosa, folk: [fig('emil', 52, 0, { h: -110 }), fig('aksel', 162, 1, { ting: 'ol' })],
+    foran: pa(98, T.terning(5), 'terning', 99, 1.3, -10) + pa(116, T.terning(6), 'terning', 99, 1.3, 8), over: boble(126, 30, 'spm', { b: 20, hale: 'h' }) },
+  'drikkehjulet': { bg: BG.bla, folk: [fig('mia', 54, 0, { h: -100 }), fig('tobias', 166, 1, { ut: 'oi' })],
+    foran: pa(106, T.hjul(), 'hjul', 99, .85) },
+  // Kopper og ball
+  'beer-pong': { bg: BG.rosa, vegg: VEGG.ramme(94, 8), folk: [fig('jonas', 34, 0, { h: -140 }), fig('sara', 178, 1, { ting: 'ol', ut: 'oi' })],
+    foran: [[0, 0], [10, 0], [20, 0], [5, -8], [15, -8], [10, -16]].map(([dx, dy]) => pa(126 + dx, T.kopp(), 'kopp', 99 + dy * .5)).join('') + [[0, 0], [10, 0], [5, -8]].map(([dx, dy]) => pa(60 + dx, T.kopp(F.mint), 'koppMint', 99 + dy * .5)).join(''),
+    over: bue('M50 50Q96 8 132 76') + pa(132, T.ball(), 'pingpong', 82) },
+  'flip-cup': { bg: BG.mint, folk: [fig('nora', 48, 0, { h: -40 }), fig('marius', 164, 1, { h: -60 })],
+    foran: pa(80, T.kopp(), 'koppSnudd', 80, 1.3, 150) + pa(132, T.kopp(F.mint), 'kopp', 99, 1.3) + pa(150, T.koppSnudd(F.mint), 'koppSnudd', 99, 1.3), over: gnist(70, 64) },
+  'rage-cage': { bg: BG.fersken, folk: [fig('live', 48, 0, { h: -70 }), fig('aksel', 166, 1, { h: -70 })],
+    foran: [[0, 0], [10, 0], [20, 0], [30, 0], [5, -7], [15, -7], [25, -7]].map(([dx, dy], i) => pa(90 + dx, T.kopp(i === 4 ? F.mint : F.rust), 'kopp', 99 + dy * .6)).join(''), over: pa(74, T.ball(), 'pingpong', 76) + bue('M74 74q2 -12 8 -4') },
+  'flunkyball': { bg: BG.mint, vegg: VEGG.vindu(90, 6), folk: [fig('emil', 34, 0, { h: -140 }), fig('mia', 178, 1, { ting: 'ol', ut: 'oi' })], bord: false,
+    over: pa(105, T.flaske(F.flaske), 'flaske', 108, 1.3) + bue('M52 54Q80 30 100 80') + pa(100, T.fotball(), 'ball', 86, .8) },
+  'mynt-i-glasset': { bg: BG.gul, vegg: VEGG.ramme(150, 8, F.bla), folk: [fig('sara', 50, 0, { h: -50 }), fig('jonas', 166, 1, { ut: 'oi' })],
+    foran: pa(124, T.glass(F.gul, 12), 'glass', 99, 1.3), over: pa(98, T.mynt(), 'mynt', 76, 1.2) + bue('M76 94q8 -22 20 -16t24 4') },
+  'korken': { bg: BG.krem, vegg: VEGG.hylle(150, 18), folk: [fig('aksel', 46, 0, { h: -100 }), fig('ida', 168, 1, { ting: 'vin' })],
+    foran: pa(130, T.kopp(), 'kopp', 99, 1.4), over: pa(84, T.kork(), 'kork', 70, 1.4, -20) + bue('M90 66q20 -18 38 10') },
+  'chandelier': { bg: BG.lilla, folk: [fig('tobias', 46, 0, { h: -120 }), fig('nora', 166, 1, { ut: 'oi' })],
+    foran: [[-24, 0], [-12, 2], [12, 2], [24, 0]].map(([dx, dy]) => pa(106 + dx, T.kopp(F.mint), 'koppMint', 99 + dy)).join('') + pa(106, T.kopp(), 'kopp', 97, 1.3), over: pa(84, T.ball(), 'pingpong', 64) + bue('M66 52q12 -10 18 10') },
+  // Prøver og konkurranser
+  'nyhetsrunden': { bg: BG.krem, vegg: VEGG.vindu(160, 6), folk: [fig('marius', 60, 0, { h: -100 }), fig('live', 164, 1, { ut: 'oi', ting: 'kaffe' })],
+    foran: pa(86, T.avis(), 'avis', 78, 1.3, -4), over: boble(124, 30, 'spm', { b: 20, hale: 'h' }) },
+  'nasjonal-vorsprove': { bg: BG.gul, vegg: VEGG.ramme(150, 8, F.mint), folk: [fig('nora', 60, 0, { h: -150 }, { hals: { t: 'medalje', f: F.gull } }), fig('emil', 162, 1, { ting: 'ol' })],
+    foran: pa(108, T.ark(), 'liste', 99, 1.2), over: gnist(34, 20) + gnist(90, 16, 1.2) },
+  'tilbake-til-5-trinn': { bg: BG.mint, vegg: pa(140, T.tavle(), 'liste', 54), folk: [fig('jonas', 52, 0, { h: -150 }, { hatt: { t: 'caps', f: F.bla } }), fig('sara', 176, 1, { ut: 'oi' })],
+    foran: pa(98, T.ark(), 'liste', 99, 1.1) + pa(112, `<g transform="translate(0 -4)">${IKON.blyant}</g>`, 'blyant', 99) },
+  // Regler hele kvelden
+  '14-sporsmal': { bg: BG.bla, folk: [fig('mia', 40, 0, { h: -150 }), fig('emil', 105, 0, { ut: 'oi', ting: 'ol' }), fig('aksel', 170, 1, { h: -150 })], bord: false,
+    over: boble(72, 22, 'spm', { b: 20, hale: 'v' }) + boble(138, 22, 'utrop', { b: 20, hale: 'h' }) },
+  'kategorier': { bg: BG.gul, folk: [fig('ida', 56, 0, { h: -120 }), fig('tobias', 162, 1, { ting: 'ol' })],
+    foran: pa(108, T.ark(HVIT), 'liste', 99, 1.2), over: boble(108, 34, ['ol', 'hake'], { hale: 'n', b: 36 }) },
+  'tommelen': { bg: BG.fersken, folk: [fig('marius', 50, 0, { h: -40 }, { hatt: { t: 'krone', f: F.gull } }), fig('live', 166, 1, { h: -40, ut: 'oi' })],
+    over: boble(106, 44, 'tommel', { hale: 'n', b: 22 }) + gnist(30, 18) },
+  'bossen-sier': { bg: BG.mint, vegg: VEGG.ramme(94, 8, F.rosa), folk: [fig('sara', 50, 0, { h: -150 }, { hatt: { t: 'krone', f: F.gull } }), fig('jonas', 162, 1, { h: -165 })], bord: false,
+    over: boble(86, 34, 'utrop', { b: 20, hale: 'v' }) },
+  'ja-eller-nei': { bg: BG.rosa, folk: [fig('aksel', 56, 0, { ut: 'oi' }), fig('nora', 158, 1, { h: -110 })], bord: false,
+    over: pa(60, T.klype(), 'klype', 74, 1.2, 12) + boble(108, 30, ['hake', 'kryss'], { hale: 'h', b: 36 }) },
+  'buffalo': { bg: BG.krem, vegg: VEGG.vindu(14, 8), folk: [fig('emil', 72, 1, { ting: 'ol' }), fig('mia', 162, 1, { ut: 'oi', h: -90 })], bord: false,
+    over: boble(124, 30, 'haand', { b: 22, hale: 'h' }) },
+  'skal-refleksen': { bg: BG.gul, folk: [fig('nora', 40, 0, { h: -160, ting: 'ol' }), fig('tobias', 105, 0, { ut: 'oi' }), fig('ida', 170, 1, { h: -160, ting: 'vin' })], bord: false,
+    over: pa(132, T.telefon(F.gul, IKON.lyn), 'telefon', 80, 1.3, 8) + gnist(70, 18) + gnist(150, 16) },
+  'stilleleken': { bg: BG.lilla, folk: [fig('jonas', 50, 0, { lukk: true }), fig('sara', 162, 1, { lukk: true })],
+    foran: pa(106, T.telefon(F.mint, IKON.shh), 'telefon', 99, 1.5), over: boble(106, 40, 'shh', { hale: 'n', b: 22 }) },
+  // Foran skjermen
+  'beerio-kart': { bg: BG.rosa, vegg: pa(105, T.tv(`<g transform="translate(0 -18)">${T.maalflagg().replace('V-28', 'V-28')}</g>`, F.mint), 'tv', 52, 1), folk: [fig('aksel', 40, 0, { h: -70 }), fig('ida', 172, 1, { h: -70 })], bord: false,
+    over: pa(58, T.kontroller(F.rosa), 'kontroller', 80) + pa(154, T.kontroller(F.gul), 'kontroller', 80) },
+  'fotballkamp': { bg: BG.mint, vegg: pa(105, T.tv(`<g transform="translate(0 -12)">${T.fotball()}</g>`, F.gronn), 'tv', 52, 1), folk: [fig('marius', 40, 0, { h: -160 }, { hals: { t: 'skjerf', f: F.rod } }), fig('mia', 172, 1, { h: -160 }, { hals: { t: 'skjerf', f: F.bla } })], bord: false },
+  'eurovision': { bg: BG.lilla, vegg: pa(105, T.tv(`<g transform="translate(0 -18)">${IKON.mikrofon}</g>` + `<g transform="translate(-16 -24) scale(.7)">${IKON.stjerne}</g><g transform="translate(16 -10) scale(.6)">${IKON.stjerne}</g>`, F.rosa), 'tv', 52, 1),
+    folk: [fig('jonas', 40, 0, { h: -150 }), fig('live', 172, 1, { h: -150 })], bord: false, over: pa(30, T.flagg(F.rod), 'flagg', 62, .9) + pa(186, T.flagg(F.bla), 'flagg', 62, .9) },
+  // Brett- og kortspill
+  'drikke-uno': { bg: BG.bla, folk: [fig('emil', 52, 0, { h: -110 }), fig('sara', 162, 1, { ut: 'oi' })],
+    foran: pa(76, T.uno(), 'kort', 78, 1) + pa(124, `<g transform="translate(0 0)"><rect x="-4.5" y="-14" width="9" height="14" rx="1.4" fill="${F.rust}" ${st(1.2)}/></g>`, 'kort', 99, 1.2, 8) },
+  'sjakkdrikk': { bg: BG.krem, vegg: VEGG.hylle(20, 20), folk: [fig('tobias', 46, 0, { h: -90 }), fig('nora', 166, 1, { ut: 'oi' })],
+    foran: pa(106, T.sjakk(), 'sjakk', 99, .9) },
+  // Bli kjent og andre
+  'to-sannheter-og-en-logn': { bg: BG.mint, folk: [fig('ida', 52, 0, { h: -120 }), fig('aksel', 168, 1, { ut: 'oi' })], bord: false,
+    over: boble(112, 28, ['hake', 'hake', 'kryss'], { hale: 'v', b: 54 }) },
+  'rygg-mot-rygg': { bg: BG.rosa, folk: [fig('jonas', 86, 1, { h: -150 }), fig('mia', 124, 0, { h: -150 })], bord: false,
+    over: boble(40, 28, 'spm', { b: 20, hale: 'h' }) + boble(170, 28, 'spm', { b: 20, hale: 'v' }) },
+  'rask-fakta': { bg: BG.gul, folk: [fig('marius', 50, 0, { h: -100 }), fig('sara', 160, 1, { h: -100 })], bord: false,
+    over: boble(105, 34, 'lyn', { hale: 'n', b: 22 }) + gnist(105, 10) },
+  'snurr-flasken': { bg: BG.lilla, vegg: VEGG.vindu(90, 6), folk: [fig('live', 44, 0, { ut: 'oi' }), fig('emil', 166, 1, { ut: 'oi' })],
+    foran: pa(105, `<g transform="rotate(-80)">${T.flaske(F.flaske)}</g>`, 'flaskeLigg', 95, 1.2) + `<path d="M90 82q15 -8 30 0" fill="none" ${st(1)} opacity=".5"/>` },
+  'enten-eller': { bg: BG.fersken, folk: [fig('nora', 105, 0, { ut: 'oi', h: -60 })], bord: false,
+    over: boble(48, 32, 'ol', { b: 24, hale: 'h' }) + boble(162, 32, 'vin', { b: 24, hale: 'v' }) },
+  'nodt-eller-sannhet': { bg: BG.rosa, folk: [fig('aksel', 46, 0, { h: -110 }), fig('ida', 166, 1, { ut: 'oi', ting: 'vin' })], bord: false,
+    over: boble(96, 28, 'flamme', { b: 22, hale: 'v' }) + boble(126, 50, 'hjerte', { b: 22, hale: 'h' }) },
+  // Leker uten lekeside her, men med bilde
+  '50-50': { bg: BG.lilla, folk: [fig('emil', 54, 0, { h: -150 }), fig('live', 164, 1, { ut: 'oi' })], bord: false,
+    over: pa(76, `<g transform="translate(0 -6.4)">${IKON.myntkast}</g>`, 'mynt', 40, 1.4) + boble(122, 30, ['hake', 'kryss'], { hale: 'h', b: 36 }) },
+  'duoleken': { bg: BG.rosa, vegg: VEGG.ramme(94, 8, F.gul), folk: [fig('tobias', 70, 0, { h: -90 }), fig('mia', 142, 1, { h: -90 })], bord: false,
+    over: boble(106, 34, 'hjerte', { hale: 'n', b: 22 }) },
+  'hvem-er-jeg': { bg: BG.bla, folk: [fig('sara', 60, 0, { ut: 'oi' }), fig('marius', 156, 1, { h: -90, ting: 'ol' })], bord: false,
+    over: pa(60, T.telefon(F.gul, IKON.spm), 'telefon', 54, .9) + boble(122, 22, 'spm', { b: 20, hale: 'h' }) },
+  'sannhet-eller-drikk': { bg: BG.mint, folk: [fig('jonas', 50, 0, { h: -100 }), fig('nora', 162, 1, { ting: 'ol' })], bord: false,
+    over: boble(106, 30, ['spm', 'ol'], { hale: 'n', b: 36 }) },
+};
+/* Felles bilder for lekene uten eget (rommets leker m.fl.): ett per gruppe */
+const MOTIV = {
+  kort: { bg: BG.rosa, folk: [fig('emil', 50, 0, { h: -110 }), fig('sara', 162, 1)], foran: [['H', -8], ['S', 0], ['R', 8]].map(([k, r], i) => pa(96 + i * 10, T.kort(k), 'kort', 99, 1.2, r)).join('') },
+  bobler: { bg: BG.mint, folk: [fig('ida', 50, 0, { h: -120 }), fig('aksel', 162, 1, { ut: 'oi' })], bord: false, over: boble(80, 28, 'spm', { b: 20, hale: 'v' }) + boble(130, 46, 'utrop', { b: 20, hale: 'h' }) },
+  telefoner: { bg: BG.bla, folk: [fig('nora', 42, 0, { h: -100 }), fig('jonas', 105, 0, { h: -100 }), fig('live', 168, 1, { h: -100 })], bord: false,
+    over: [[64, F.mint], [127, F.gul], [146, F.rosa]].map(([x, f], i) => pa(i === 2 ? 148 : x, T.telefon(f), 'telefon', 80)).join('') },
+  musikk: { bg: BG.lilla, folk: [fig('tobias', 50, 0, { h: -150, ting: 'ol' }), fig('mia', 162, 1, { h: -150 })], bord: false, over: boble(106, 30, ['note', 'note'], { hale: 'n', b: 36 }) },
+  terning: { bg: BG.gul, folk: [fig('marius', 52, 0, { h: -110 }), fig('ida', 162, 1, { ut: 'oi' })], foran: pa(96, T.terning(4), 'terning', 99, 1.3, -10) + pa(116, T.terning(1, F.rust, HVIT), 'terning', 99, 1.3, 12) },
+  kopper: { bg: BG.fersken, folk: [fig('emil', 46, 0, { h: -140 }), fig('nora', 166, 1, { ut: 'oi' })], foran: [0, 12, 24].map((d, i) => pa(92 + d, T.kopp(i === 1 ? F.mint : F.rust), 'kopp', 99, 1.2)).join(''), over: pa(70, T.ball(), 'pingpong', 56) },
+  quiz: { bg: BG.krem, folk: [fig('sara', 54, 0, { h: -150 }), fig('jonas', 162, 1, { ut: 'oi' })], bord: false, over: boble(106, 30, ['spm', 'hake'], { hale: 'n', b: 36 }) },
+  klokke: { bg: BG.gul, vegg: pa(105, T.klokke(), 'klokke', 40, 1.3), folk: [fig('aksel', 46, 0, { h: -150, ting: 'ol' }), fig('live', 166, 1, { ut: 'oi' })], bord: false },
+  hjul: { bg: BG.bla, folk: [fig('mia', 54, 0, { h: -100 }), fig('emil', 166, 1, { ut: 'oi' })], foran: pa(106, T.hjul(), 'hjul', 99, .85) },
+  skjerm: { bg: BG.mint, vegg: pa(105, T.tv(`<g transform="translate(0 -18)">${IKON.stjerne}</g>`, F.bla), 'tv', 52, 1), folk: [fig('tobias', 40, 0, { h: -150 }), fig('ida', 172, 1, { h: -150 })], bord: false },
+};
+
+for (const [slug, d] of Object.entries(L)) writeFileSync(join(UT_LEK, slug + '.svg'), scene(d));
+for (const [navn, d] of Object.entries(MOTIV)) writeFileSync(join(UT_MOTIV, navn + '.svg'), scene(d));
 writeFileSync(join(ROT, 'src', 'data', 'bannere.json'), JSON.stringify(Object.keys(L).sort()));
 console.log(Object.keys(L).length, 'bilder og', Object.keys(MOTIV).length, 'motiver');
