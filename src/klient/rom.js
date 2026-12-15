@@ -1025,7 +1025,7 @@ export function startRom(LEKNAVN, LANG) {
      Blir ingen med etter et minutt, kommer et kort: «Start med bare min telefon». Da skriver verten navnene på dem som er her,
      og de setter seg i sofaen i stua (de er ikke spillere i rommet, så de vanlige lekene påvirkes ikke).
      Lekene her spilles på én telefon: kortet går rundt, og verten trykker hvem som drakk. */
-  var sofaFane = 'leser', aleneFra = 0, aleneLukket = 0, aleneTimer = null;
+  var sofaFane = 'leser', sofaQuiz = false, aleneFra = 0, aleneLukket = 0, aleneTimer = null;
   function sofaNokkel() { return 'bd_sofa_' + kode; }
   function sofaModus() {
     if (sofaFolk().length) return true;
@@ -1065,6 +1065,9 @@ export function startRom(LEKNAVN, LANG) {
         '<button type="button" data-g="sofa-fane" data-v="rundt" aria-pressed="' + !leser + '">' + T('Send rundt', 'Pass it round') + '</button>' +
         '<button type="button" data-g="sofa-fane" data-v="leser" aria-pressed="' + leser + '">' + T('Verten leser', 'Host reads') + '</button></div>' +
         '<div class="sofa-leker">' + enLekerNaa().filter(function (l) { return l[1] === sofaFane; }).map(function (l, i) {
+          // Kategorikongen: første trykk åpner valget av antall spørsmål i kortet
+          if (l[0] === 'quiz' && sofaQuiz) return '<div class="sofa-lek sofa-lek-valg" style="--f:0ms"><b>' + l[2] + '</b><small>' + T('Hvor mange spørsmål?', 'How many questions?') + '</small><div class="sofa-lengder">' +
+            [6, 10, 15].map(function (n) { return '<button type="button" data-g="en-start" data-lek="quiz" data-n="' + n + '">' + n + '</button>'; }).join('') + '</div></div>';
           return '<button type="button" class="sofa-lek" data-g="en-start" data-lek="' + l[0] + '" style="--f:' + i * 40 + 'ms"><span class="sofa-lek-merke"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + EN_IKON[l[4]] + '"/></svg></span><b>' + l[2] + '</b><small>' + l[3] + '</small></button>';
         }).join('') + '</div>';
     } else ut += '<button class="linkbtn sofa-av" data-g="sofa-av" type="button">' + T('Tilbake – vent på telefoner', 'Back – wait for phones') + '</button>';
@@ -8062,7 +8065,11 @@ export function startRom(LEKNAVN, LANG) {
     if (g === 'sofa-av') { try { localStorage.removeItem(sofaNokkel()); } catch (e) {} aleneFra = Date.now(); return tegn(); }
     if (g === 'sofa-fane') { sofaFane = b.dataset.v === 'leser' ? 'leser' : 'rundt'; return tegn(); }
     if (g === 'sofa-fjern') return gjor({ handling: 'sofa-fjern', hvem: b.dataset.paa });
-    if (g === 'en-start') return gjor({ handling: 'en-start', lek: b.dataset.lek });
+    if (g === 'en-start') {
+      if (b.dataset.lek === 'quiz' && !b.dataset.n) { sofaQuiz = true; return tegn(); }
+      sofaQuiz = false;
+      return gjor({ handling: 'en-start', lek: b.dataset.lek, lengde: Number(b.dataset.n) || 0 });
+    }
     if (g === 'ftd-gjett') return gjor({ handling: 'ftd-gjett', v: Number(b.dataset.v) });
     if (g === 'ftd-neste') return gjor({ handling: 'ftd-neste' });
     if (g === 'en-tell') return enNedtelling(enTell.k);

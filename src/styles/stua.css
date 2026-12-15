@@ -1678,6 +1678,10 @@ button.vl-bane:active{transform:translate(2px,2px)}
 .sofa-lek-merke path{fill:none;stroke:#16120F;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .sofa-lek b{font-family:var(--display);font-size:20px;font-weight:900;font-stretch:70%;line-height:1;text-transform:uppercase}
 .sofa-lek small{font-size:12px;font-weight:800;line-height:1.25;color:var(--muted)}
+.sofa-lek-valg,.sofa-lek-valg:active{cursor:default;transform:none;box-shadow:4px 4px 0 var(--hard);animation:none}
+.sofa-lengder{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%;margin-top:auto}
+.sofa-lengder button{min-height:44px;font:900 18px var(--sans);color:#16120F;background:var(--gul);border:3px solid #16120F;border-radius:8px;cursor:pointer;transition:transform 90ms ease-out}
+.sofa-lengder button:active{transform:scale(.94)}
 .sofa-av{align-self:flex-start}
 .sofa-ark{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;flex-direction:column;gap:12px;max-width:520px;margin:0 auto;padding:16px 16px calc(22px + env(safe-area-inset-bottom));box-sizing:border-box;color:var(--ink);background:var(--card);border:4px solid var(--ink);border-bottom:0;border-radius:22px 22px 0 0;box-shadow:0 -6px 0 var(--hard);animation:sofaArk 500ms cubic-bezier(.32,.72,0,1) both}
 @keyframes sofaArk{from{transform:translateY(110%)}to{transform:none}}
