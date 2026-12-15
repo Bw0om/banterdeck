@@ -2,6 +2,9 @@
 // (rpc('gjeng_tilgang', …) i src/lib), så resten av koden ikke merker hvor dataene bor.
 // Avvik fra den gamle: «pluss_gratis» er én gratis kveld per konto (uten e-postsjekken – kontoene her kommer fra Apple).
 
+import { OPPDRAG, periode, dagens, ukens } from '../../src/lib/oppdrag.js';
+import { MARKED, OPPLAG, vareInfo, nyLeilighet } from '../../src/lib/leilighet.js';
+
 type Arg = Record<string, any>;
 type Db = D1Database;
 const naa = () => new Date().toISOString();
@@ -101,6 +104,80 @@ async function plussLegg(db: Db, u: string, ms: number, ekstra = '') {
   const fra = Math.max(Date.now(), r && r.til ? Date.parse(r.til) || 0 : 0);
   await db.prepare(`UPDATE pluss SET til = ?, oppdatert = ?${ekstra} WHERE user_id = ?`).bind(om(ms, fra), t, u).run();
 }
+// ---------- oppdrag og markedsplass (eier, 16. des 2026) ----------
+/** Vorskroner rett på saldoen (oppdrag, ukeskiste, invitasjon): utenom taket per dag for leker. */
+async function giKr(db: Db, u: string, kr: number) {
+  if (!(await FUNKSJONER.leilighet_hent(db, { p_user: u, p_start: nyLeilighet() }))) return false;
+  await db.prepare('UPDATE leilighet SET saldo = saldo + ?, versjon = versjon + 1, oppdatert = ? WHERE user_id = ?').bind(kr, naa(), u).run();
+  return true;
+}
+/** En beskjed om noe som er betalt: telefonen viser den én gang (oppdrag_nye) */
+const meld = (db: Db, u: string, per: string, id: string, kr: number) =>
+  db.prepare('INSERT INTO oppdrag (user_id, periode, id, n, kr, ferdig, sett) VALUES (?, ?, ?, 1, ?, ?, 0) ON CONFLICT DO NOTHING').bind(u, per, id, kr, naa()).run();
+/** Ett stempel om dagen. Når kortet er fullt, åpnes ukeskista og kortet begynner på nytt. */
+async function stempel(db: Db, u: string, dag: string) {
+  await db.prepare('INSERT INTO stempler (user_id) VALUES (?) ON CONFLICT DO NOTHING').bind(u).run();
+  const r = await db.prepare('UPDATE stempler SET antall = antall + 1, sist = ?1 WHERE user_id = ?2 AND (sist IS NULL OR sist != ?1) RETURNING antall').bind(dag, u).first<any>();
+  if (!r || r.antall < OPPDRAG.stempler) return;
+  const k = await db.prepare('UPDATE stempler SET antall = 0, kister = kister + 1 WHERE user_id = ? AND antall >= ? RETURNING kister').bind(u, OPPDRAG.stempler).first<any>();
+  if (k && await giKr(db, u, OPPDRAG.kisteKr)) await meld(db, u, 'kiste', 'kiste:' + k.kister, OPPDRAG.kisteKr);
+}
+/**
+ * Invitasjon: den vervede har spilt `med[verver]` leker sammen med den som vervet. Etter OPPDRAG.vervLeker leker får begge
+ * vorskroner, én gang, og høyst OPPDRAG.vervMaaned ganger per verver i løpet av 30 dager (ellers prøves det neste gang).
+ * Telles bare fra den vervedes side, så samme lek ikke telles to ganger.
+ */
+async function vervSammen(db: Db, u: string, med: Record<string, any>) {
+  const v = await db.prepare('SELECT verver FROM vervinger WHERE vervet = ? AND kr IS NULL').bind(u).first<any>();
+  if (!v) return;
+  const n = Math.max(0, Math.min(60, Math.trunc(Number(med[v.verver]) || 0)));
+  const r = n ? await db.prepare('UPDATE vervinger SET sammen = sammen + ? WHERE vervet = ? AND kr IS NULL RETURNING sammen').bind(n, u).first<any>()
+    : await db.prepare('SELECT sammen FROM vervinger WHERE vervet = ? AND kr IS NULL').bind(u).first<any>();
+  if (!r || r.sammen < OPPDRAG.vervLeker) return;
+  const brukt = await db.prepare('SELECT count(*) AS n FROM vervinger WHERE verver = ? AND kr > ?').bind(v.verver, om(-30 * DOGN)).first<any>();
+  if (brukt && brukt.n >= OPPDRAG.vervMaaned) return;
+  if (!(await db.prepare('UPDATE vervinger SET kr = ? WHERE vervet = ? AND kr IS NULL').bind(naa(), u).run()).meta.changes) return;
+  const t = String(Date.now());
+  if (await giKr(db, v.verver, OPPDRAG.vervKr)) await meld(db, v.verver, 'verv', 'v:' + t, OPPDRAG.vervKr);
+  if (await giKr(db, u, OPPDRAG.vervKr)) await meld(db, u, 'verv', 'i:' + t, OPPDRAG.vervKr);
+}
+/** Finnes leiligheten akkurat slik vi nettopp skrev den? Brukes som vilkår, så flere skrivinger lykkes sammen eller ikke i det hele tatt. */
+const SKREVET = 'EXISTS (SELECT 1 FROM leilighet WHERE user_id = ? AND versjon = ? AND eid = ?)';
+/** Snittprisen per ting for salg de siste dagene: { sofa: { snitt, antall } } */
+async function snittFor(db: Db, ting: string[]) {
+  const liste = [...new Set(ting)].slice(0, 90);
+  if (!liste.length) return {} as Record<string, { snitt: number; antall: number }>;
+  const r = await db.prepare(`SELECT ting, avg(pris) AS s, count(*) AS n FROM marked WHERE status = 1 AND endret > ? AND ting IN (${liste.map(() => '?').join(',')}) GROUP BY ting`)
+    .bind(om(-MARKED.snittDager * DOGN), ...liste).all<any>();
+  return Object.fromEntries(r.results.map((x: any) => [x.ting, { snitt: Math.round(x.s), antall: x.n }]));
+}
+/** Høyeste pris en ting kan legges ut for: 10 × snittet, ellers 10 × butikkprisen, ellers MARKED.maksPris */
+async function maksPrisFor(db: Db, k: string) {
+  const s = (await snittFor(db, [k]))[k], info = vareInfo(k);
+  return s ? s.snitt * MARKED.ganger : info && info.pris > 0 ? info.pris * MARKED.ganger : MARKED.maksPris;
+}
+/** Kan kontoen selge? Alder og leker, og hvor mange av hver ting som er kjøpt i butikken for kort tid siden */
+async function markedKan(db: Db, u: string) {
+  const [b, f, h] = await Promise.all([
+    db.prepare('SELECT laget FROM brukere WHERE id = ?').bind(u).first<any>(),
+    db.prepare('SELECT leker FROM fremgang WHERE user_id = ?').bind(u).first<any>(),
+    db.prepare('SELECT ting, sum(antall) AS n FROM kjopt WHERE user_id = ? AND tid > ? GROUP BY ting').bind(u, om(-MARKED.holdDager * DOGN)).all<any>(),
+  ]);
+  const dager = b && b.laget ? Math.floor((Date.now() - Date.parse(b.laget)) / DOGN) : 0, leker = f ? Number(f.leker) || 0 : 0;
+  return { ok: dager >= MARKED.minDager && leker >= MARKED.minLeker, dager, leker, holdt: Object.fromEntries(h.results.map((x: any) => [x.ting, Number(x.n) || 0])) as Record<string, number> };
+}
+/** Eiet med én mer eller én mindre av en ting. «rev» teller opp, så en telefon med gammel Sekk må lese på nytt før den lagrer. */
+function eieMed(eid: any, k: string, delta: number) {
+  const ny = JSON.parse(JSON.stringify(eid || {}));
+  ny.mobler = ny.mobler || {};
+  ny.mobler[k] = (Number(ny.mobler[k]) || 0) + delta; if (ny.mobler[k] <= 0) delete ny.mobler[k];
+  ny.rev = (ny.rev || 0) + 1;
+  return ny;
+}
+
+/** Oppdrag skal aldri stoppe det som utløste dem (besøk, liker, gaver, leker) */
+const oppdragFeil = (e: any) => { console.warn('Oppdrag feilet:', e && e.message); return [] as string[]; };
+
 const gjengUt = (g: any, u?: string) => ({ id: g.id, navn: g.navn, kode: g.kode, ...(u === undefined ? {} : { eier: g.eier === u }) });
 
 const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
@@ -357,7 +434,10 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
     let besok = r.besok;
     if (a.p_gjest && a.p_gjest !== r.user_id) {
       const ny = await db.prepare('INSERT INTO leilighet_besok (eier, gjest, dag) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(r.user_id, a.p_gjest, naa().slice(0, 10)).run();
-      if (ny.meta.changes > 0) { await db.prepare('UPDATE leilighet SET besok = besok + 1 WHERE user_id = ?').bind(r.user_id).run(); besok++; }
+      if (ny.meta.changes > 0) {
+        await db.prepare('UPDATE leilighet SET besok = besok + 1 WHERE user_id = ?').bind(r.user_id).run(); besok++;
+        await FUNKSJONER.oppdrag_tell(db, { p_user: a.p_gjest, p_hva: { besok: 1 } }).catch(oppdragFeil);
+      }
     }
     const likt = !!(a.p_gjest && await db.prepare('SELECT 1 FROM leilighet_liker WHERE eier = ? AND gjest = ?').bind(r.user_id, a.p_gjest).first());
     return { pid: r.pid, navn: r.brukernavn || '', data: json(r.data, null), besok, liker: r.liker, likt, min: a.p_gjest === r.user_id };
@@ -370,6 +450,7 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
     if (bort.meta.changes > 0) { await db.prepare('UPDATE leilighet SET liker = max(0, liker - 1) WHERE user_id = ?').bind(r.user_id).run(); return { liker: Math.max(0, r.liker - 1), likt: false }; }
     await db.prepare('INSERT INTO leilighet_liker (eier, gjest, tid) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(r.user_id, a.p_gjest, naa()).run();
     await db.prepare('UPDATE leilighet SET liker = liker + 1 WHERE user_id = ?').bind(r.user_id).run();
+    await FUNKSJONER.oppdrag_tell(db, { p_user: a.p_gjest, p_hva: { lik: 1 } }).catch(oppdragFeil);
     return { liker: r.liker + 1, likt: true };
   },
   /** Leiligheter å besøke: de i lobbyen (p_pider), noen tilfeldige, de mest besøkte og de minst besøkte. Aldri din egen. */
@@ -386,7 +467,10 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
     return { lobby: lobby.results.map(ut), tilfeldige: tilf.results.map(ut), populaere: pop.results.map(ut), lite: lite.results.map(ut) };
   },
   // ---------- fremgang: det nivå, merker og titler regnes ut av ----------
-  /** Teller opp: p_leker, p_res (1 = seier, 0 = ikke, i rekkefølge – styrer «på rad»), p_skaal, p_quiz, p_vert, p_gjester, p_bytter. */
+  /**
+   * Teller opp: p_leker, p_res (1 = seier, 0 = ikke, i rekkefølge – styrer «på rad»), p_skaal, p_quiz, p_vert, p_gjester, p_bytter.
+   * Det samme teller på oppdragene, sammen med p_stor (leker med 5 eller flere). p_med = { konto: leker spilt sammen } (invitasjoner).
+   */
   async fremgang_tell(db, a) {
     const u = String(a.p_user || ''); if (!u) return null;
     const n = (x: any) => Math.max(0, Math.trunc(Number(x) || 0));
@@ -396,6 +480,8 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
     for (const x of (Array.isArray(a.p_res) ? a.p_res : []).slice(0, 60)) { if (x) { rad++; seire++; if (rad > best) best = rad; } else rad = 0; }
     await db.prepare('UPDATE fremgang SET leker = leker + ?, seire = seire + ?, rad = ?, rad_best = ?, skaal = skaal + ?, quiz = quiz + ?, vert = vert + ?, bytter = bytter + ?, maks_gjester = max(maks_gjester, ?) WHERE user_id = ?')
       .bind(n(a.p_leker), seire, rad, best, n(a.p_skaal), n(a.p_quiz), n(a.p_vert), n(a.p_bytter), n(a.p_gjester), u).run();
+    await FUNKSJONER.oppdrag_tell(db, { p_user: u, p_hva: { leker: n(a.p_leker), seire, quiz: n(a.p_quiz), skaal: n(a.p_skaal), vert: n(a.p_vert), bytte: n(a.p_bytter), stor: n(a.p_stor) } }).catch(oppdragFeil);
+    if (a.p_med && typeof a.p_med === 'object') await vervSammen(db, u, a.p_med).catch(oppdragFeil);
     return true;
   },
   /** Tallene for én konto, med antall kvelder og når kontoen ble laget. */
@@ -478,6 +564,7 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
       if (await skrivTo(db, fra, til)) {
         await flyttOpplag(db, String(a.p_fra), String(a.p_til), { [k]: 1 });
         await db.prepare('INSERT INTO gaver (fra, til, ting, laget) VALUES (?, ?, ?, ?)').bind(a.p_fra, a.p_til, k, naa()).run();
+        await FUNKSJONER.oppdrag_tell(db, { p_user: String(a.p_fra), p_hva: { gave: 1 } }).catch(oppdragFeil);
         return { ok: true };
       }
     }
@@ -893,6 +980,160 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
     await db.prepare('INSERT INTO kort_stat (lek, tekst, vist, hoppet, sist) VALUES (?, ?, 1, ?, ?) ON CONFLICT (lek, tekst) DO UPDATE SET vist = vist + 1, hoppet = hoppet + excluded.hoppet, sist = excluded.sist')
       .bind(lek, tekst, a.p_hoppet ? 1 : 0, naa()).run();
     return null;
+  },
+
+  // ---------- oppdrag: dagens stempel, ukens oppdrag, ukeskista og invitasjoner ----------
+  /**
+   * Noe har skjedd (p_hva: { leker, seire, quiz, skaal, vert, stor, bytte, besok, lik, gave }). Teller opp dagens og ukens
+   * oppdrag som gjelder det, og betaler dem som blir ferdige – hvert oppdrag bare én gang (ett vilkår i samme setning).
+   * Svaret er oppdragene som ble ferdige nå.
+   */
+  async oppdrag_tell(db, a) {
+    const u = String(a.p_user || ''), hva = a.p_hva && typeof a.p_hva === 'object' ? a.p_hva : {};
+    if (!u) return [];
+    const { dag, uke } = periode(), ferdige: string[] = [];
+    for (const o of [dagens(dag), ...ukens(uke)]) {
+      const n = Math.max(0, Math.min(1000, Math.trunc(Number(hva[o.hva]) || 0)));
+      if (!n) continue;
+      await db.prepare('INSERT INTO oppdrag (user_id, periode, id, kr) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(u, o.periode, o.id, o.kr).run();
+      const r = await db.prepare(`UPDATE oppdrag SET n = min(?1, n + ?2), ferdig = CASE WHEN n + ?2 >= ?1 THEN ?3 ELSE NULL END, sett = CASE WHEN n + ?2 >= ?1 THEN 0 ELSE sett END
+        WHERE user_id = ?4 AND periode = ?5 AND id = ?6 AND ferdig IS NULL RETURNING ferdig`).bind(o.mal, n, naa(), u, o.periode, o.id).first<any>();
+      if (!r || !r.ferdig) continue;
+      await giKr(db, u, o.kr);
+      ferdige.push(o.id);
+      if (o.dag) await stempel(db, u, dag);
+    }
+    return ferdige;
+  },
+  /** Oppdragene nå, med fremdriften til kontoen, og stempelkortet */
+  async oppdrag_hent(db, a) {
+    const u = String(a.p_user || ''), { dag, uke } = periode(), d = dagens(dag), w = ukens(uke);
+    const [rader, s, v] = await Promise.all([
+      db.prepare('SELECT periode, id, n, ferdig FROM oppdrag WHERE user_id = ? AND periode IN (?, ?)').bind(u, d.periode, w[0].periode).all<any>(),
+      db.prepare('SELECT antall, kister, sist FROM stempler WHERE user_id = ?').bind(u).first<any>(),
+      db.prepare('SELECT count(*) AS n FROM vervinger WHERE verver = ? AND kr > ?').bind(u, om(-30 * DOGN)).first<any>(),
+    ]);
+    const ut = (o: any) => { const r = rader.results.find((x: any) => x.periode === o.periode && x.id === o.id); return { id: o.id, mal: o.mal, n: r ? r.n : 0, kr: o.kr, ferdig: !!(r && r.ferdig) }; };
+    return { dag: ut(d), uke: w.map(ut), stempler: s ? s.antall : 0, kister: s ? s.kister : 0, stempelIDag: !!(s && s.sist === dag), maal: OPPDRAG.stempler, kisteKr: OPPDRAG.kisteKr,
+      verv: { brukt: v ? v.n : 0, maks: OPPDRAG.vervMaaned, kr: OPPDRAG.vervKr, leker: OPPDRAG.vervLeker } };
+  },
+  /** Det som er betalt siden telefonen sist spurte (oppdrag, ukeskiste, invitasjon) – og så er det sett */
+  async oppdrag_nye(db, a) {
+    const r = await db.prepare('UPDATE oppdrag SET sett = 1 WHERE user_id = ? AND sett = 0 RETURNING id, kr').bind(String(a.p_user || '')).all<any>();
+    return r.results.map((x: any) => ({ id: x.id, kr: x.kr }));
+  },
+
+  // ---------- markedsplassen ----------
+  /** Annonsene til salgs (p_ting: bare den tingen), nyeste først, med snittprisen for hver ting */
+  async marked_liste(db, a) {
+    const u = String(a.p_user || ''), k = a.p_ting ? String(a.p_ting) : '';
+    const r = await db.prepare(`SELECT m.id, m.ting, m.nr, m.pris, m.laget, m.selger = ?1 AS min, p.brukernavn FROM marked m LEFT JOIN profiler p ON p.user_id = m.selger
+      WHERE m.status = 0${k ? ' AND m.ting = ?2' : ''} ORDER BY m.id DESC LIMIT 200`).bind(...(k ? [u, k] : [u])).all<any>();
+    const snitt = await snittFor(db, r.results.map((x: any) => x.ting).concat(k ? [k] : []));
+    return { annonser: r.results.map((x: any) => ({ id: x.id, ting: x.ting, nr: x.nr, pris: x.pris, laget: x.laget, min: !!x.min, selger: x.brukernavn || '' })), snitt };
+  },
+  /** Snittprisen siste dager for disse tingene: { sofa: { snitt, antall } } */
+  async marked_snitt(db, a) { return snittFor(db, (Array.isArray(a.p_ting) ? a.p_ting : []).map(String)); },
+  /** Kan kontoen selge (alder og leker), og hva er nylig kjøpt i butikken */
+  async marked_kan(db, a) { return markedKan(db, String(a.p_user || '')); },
+  /** Legger én ting fra Sekken ut for salg. Tingen tas ut av Sekken med en gang (den ligger hos markedet til den selges eller trekkes). */
+  async marked_legg(db, a) {
+    const u = String(a.p_user || ''), k = String(a.p_ting || ''), pris = Math.trunc(Number(a.p_pris) || 0);
+    if (!u || !vareInfo(k)) return { feil: 'ugyldig' };
+    const kan = await markedKan(db, u);
+    if (!kan.ok) return { feil: 'krav' };
+    const aktive = await db.prepare('SELECT count(*) AS n FROM marked WHERE selger = ? AND status = 0').bind(u).first<any>();
+    if (aktive && aktive.n >= MARKED.maksAnnonser) return { feil: 'fullt' };
+    const maks = await maksPrisFor(db, k);
+    if (pris < 1 || pris > maks) return { feil: 'pris', maks };
+    for (let i = 0; i < 4; i++) {
+      const l = await lesLeil(db, u);
+      if (!l) return { feil: 'har-ikke' };
+      const har = ledig(l)[k] || 0;
+      if (har < 1) return { feil: 'har-ikke' };
+      if (har - (kan.holdt[k] || 0) < 1) return { feil: 'vent' };
+      let nr: number | null = null;
+      if ((OPPLAG as any)[k]) {
+        const egne = (await opplagFor(db, u))[k] || [], vil = Math.trunc(Number(a.p_nr));
+        nr = egne.includes(vil) ? vil : egne.length ? egne[egne.length - 1] : null;
+      }
+      const eid = JSON.stringify(eieMed(l.eid, k, -1)), t = naa();
+      const s = [
+        db.prepare('UPDATE leilighet SET eid = ?, versjon = versjon + 1, oppdatert = ? WHERE user_id = ? AND versjon = ?').bind(eid, t, u, l.versjon),
+        db.prepare(`INSERT INTO marked (selger, ting, nr, pris, laget, endret) SELECT ?, ?, ?, ?, ?, ? WHERE ${SKREVET}`).bind(u, k, nr, pris, t, t, u, l.versjon + 1, eid),
+      ];
+      if (nr != null) s.push(db.prepare(`UPDATE opplag SET eier = 'm' || (SELECT max(id) FROM marked WHERE selger = ?1 AND ting = ?2 AND laget = ?3) WHERE ting = ?2 AND nr = ?4 AND eier = ?1
+        AND EXISTS (SELECT 1 FROM marked WHERE selger = ?1 AND ting = ?2 AND laget = ?3)`).bind(u, k, t, nr));
+      const r = await db.batch(s);
+      if (r[1].meta.changes) return { ok: true, id: r[1].meta.last_row_id };
+    }
+    return { feil: 'server' };
+  },
+  /** Tar en annonse ned: tingen går tilbake i Sekken */
+  async marked_trekk(db, a) {
+    const u = String(a.p_user || ''), id = Math.trunc(Number(a.p_id) || 0);
+    for (let i = 0; i < 4; i++) {
+      const m = await db.prepare('SELECT ting, nr FROM marked WHERE id = ? AND selger = ? AND status = 0').bind(id, u).first<any>();
+      const l = await lesLeil(db, u);
+      if (!m || !l) return { feil: 'borte' };
+      const eid = JSON.stringify(eieMed(l.eid, m.ting, 1)), t = naa();
+      const s = [
+        db.prepare('UPDATE leilighet SET eid = ?, versjon = versjon + 1, oppdatert = ? WHERE user_id = ? AND versjon = ? AND EXISTS (SELECT 1 FROM marked WHERE id = ? AND status = 0)').bind(eid, t, u, l.versjon, id),
+        db.prepare(`UPDATE marked SET status = 2, endret = ? WHERE id = ? AND status = 0 AND ${SKREVET}`).bind(t, id, u, l.versjon + 1, eid),
+      ];
+      if (m.nr != null) s.push(db.prepare('UPDATE opplag SET eier = ? WHERE ting = ? AND nr = ? AND eier = ? AND EXISTS (SELECT 1 FROM marked WHERE id = ? AND status = 2 AND endret = ?)').bind(u, m.ting, m.nr, 'm' + id, id, t));
+      const r = await db.batch(s);
+      if (r[1].meta.changes) return { ok: true, ting: m.ting };
+    }
+    return { feil: 'server' };
+  },
+  /**
+   * Kjøper en annonse. Alt skjer i én omgang: kjøperen betaler og får tingen, annonsen blir solgt, selgeren får prisen
+   * minus avgiften (som forsvinner), og nummeret følger med – eller ingenting skjer.
+   */
+  async marked_kjop(db, a) {
+    const u = String(a.p_user || ''), id = Math.trunc(Number(a.p_id) || 0);
+    if (!u || !(await FUNKSJONER.leilighet_hent(db, { p_user: u, p_start: nyLeilighet() }))) return { feil: 'ugyldig' };
+    for (let i = 0; i < 4; i++) {
+      const m = await db.prepare('SELECT selger, ting, nr, pris FROM marked WHERE id = ? AND status = 0').bind(id).first<any>();
+      if (!m) return { feil: 'borte' };
+      if (m.selger === u) return { feil: 'egen' };
+      const l = await lesLeil(db, u);
+      if (!l) return { feil: 'ugyldig' };
+      if (l.saldo < m.pris) return { feil: 'kr-saldo' };
+      const eid = JSON.stringify(eieMed(l.eid, m.ting, 1)), t = naa(), faar = m.pris - avgiftAv(m.pris, MARKED.avgift);
+      const solgt = 'EXISTS (SELECT 1 FROM marked WHERE id = ? AND status = 1 AND kjoper = ? AND endret = ?)';
+      const s = [
+        db.prepare('UPDATE leilighet SET eid = ?, saldo = saldo - ?, versjon = versjon + 1, oppdatert = ? WHERE user_id = ? AND versjon = ? AND saldo >= ? AND EXISTS (SELECT 1 FROM marked WHERE id = ? AND status = 0)')
+          .bind(eid, m.pris, t, u, l.versjon, m.pris, id),
+        db.prepare(`UPDATE marked SET status = 1, kjoper = ?, sett = 0, endret = ? WHERE id = ? AND status = 0 AND ${SKREVET}`).bind(u, t, id, u, l.versjon + 1, eid),
+        db.prepare(`UPDATE leilighet SET saldo = saldo + ?, versjon = versjon + 1, oppdatert = ? WHERE user_id = ? AND ${solgt}`).bind(faar, t, m.selger, id, u, t),
+      ];
+      if (m.nr != null) s.push(db.prepare(`UPDATE opplag SET eier = ? WHERE ting = ? AND nr = ? AND eier = ? AND ${solgt}`).bind(u, m.ting, m.nr, 'm' + id, id, u, t));
+      const r = await db.batch(s);
+      if (r[1].meta.changes) return { ok: true, ting: m.ting, pris: m.pris };
+    }
+    return { feil: 'server' };
+  },
+  /** Dine annonser: de som er til salgs, og det som er solgt den siste uka */
+  async marked_mine(db, a) {
+    const u = String(a.p_user || '');
+    const r = await db.prepare('SELECT id, ting, nr, pris, status, endret FROM marked WHERE selger = ? AND (status = 0 OR (status = 1 AND endret > ?)) ORDER BY status, id DESC LIMIT 60').bind(u, om(-7 * DOGN)).all<any>();
+    return r.results.map((x: any) => ({ id: x.id, ting: x.ting, nr: x.nr, pris: x.pris, solgt: x.status === 1, faar: x.pris - avgiftAv(x.pris, MARKED.avgift) }));
+  },
+  /** Salg selgeren ikke har fått beskjed om ennå – og så er de sett */
+  async marked_solgt_nye(db, a) {
+    const r = await db.prepare('UPDATE marked SET sett = 1 WHERE selger = ? AND status = 1 AND sett = 0 RETURNING ting, pris').bind(String(a.p_user || '')).all<any>();
+    return r.results.map((x: any) => ({ ting: x.ting, pris: x.pris, faar: x.pris - avgiftAv(x.pris, MARKED.avgift) }));
+  },
+  /** Møbler kjøpt i butikken nå (p_ting: { sofa: 1 }). Eldre rader enn en uke ryddes bort. */
+  async kjopt_logg(db, a) {
+    const u = String(a.p_user || ''), t = naa();
+    const s = Object.entries(a.p_ting && typeof a.p_ting === 'object' ? a.p_ting : {}).slice(0, 50).filter(([, n]) => Number(n) > 0)
+      .map(([k, n]) => db.prepare('INSERT INTO kjopt (user_id, ting, antall, tid) VALUES (?, ?, ?, ?)').bind(u, k, Math.trunc(Number(n)), t));
+    s.push(db.prepare('DELETE FROM kjopt WHERE user_id = ? AND tid < ?').bind(u, om(-7 * DOGN)));
+    await db.batch(s);
+    return true;
   },
 };
 

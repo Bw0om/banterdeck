@@ -14,6 +14,14 @@ export const KRONER = { perLek: 10, vinner: 25, dagstak: 150, minSpillere: 3 };
  */
 export const KR_BYTTE = { avgift: 10, dagmaks: 500, minNiva: 5, minDager: 14 };
 /**
+ * Markedsplassen (eier, 16. des 2026): gratis å legge ut, 10 % av salgsprisen forsvinner ut av spillet. Selgeren må ha
+ * hatt kontoen i 7 dager og spilt 10 leker. Møbler fra butikken kan selges etter 3 dager. Prisen kan være høyst 10 ganger
+ * snittet siste 7 dager (uten salg: 10 ganger butikkprisen, ellers maksPris).
+ */
+export const MARKED = { avgift: 10, minDager: 7, minLeker: 10, holdDager: 3, ganger: 10, maksPris: 50000, maksAnnonser: 20, snittDager: 7 };
+/** Butikkprisen til en ting (0 = kan ikke kjøpes i butikken), og om den er sjelden (1 = sjelden, 2 = fås bare på andre måter) */
+export function vareInfo(k) { const v = VARER.mobler[k]; return v ? { pris: v[1] >= 2 ? 0 : v[0], sjelden: v[1] } : null; }
+/**
  * Nummererte opplag: så mange eksemplarer finnes det i alt av de sjeldneste tingene. Hvert eksemplar har et nummer som
  * følger tingen når den byttes eller gis bort. De kan ikke kjøpes og har ingen milepæl (SJELDNE i fremgang.js).
  */
@@ -75,13 +83,13 @@ export function lagre(rad, inn, titler) {
     vegger.push({ t: 'v', k, v: w.v, a, b, ...(w.av ? { av: 1 } : {}) }); ute[k] = (ute[k] || 0) + 1;
   }
   if (ting.length + vegger.length > MAKS_TING) return { feil: 'ugyldig' };
-  const onsket = { ...ute };
+  const onsket = { ...ute }, kjopt = {};
   for (const [k, n] of Object.entries(inn.sekk && typeof inn.sekk === 'object' ? inn.sekk : {})) if (VARER.mobler[k] && tall(n) > 0) onsket[k] = (onsket[k] || 0) + Math.min(tall(n), 99);
   for (const [k, n] of Object.entries(onsket)) {
     const nye = n - (eid.mobler[k] || 0);
     if (nye <= 0) continue;
     for (let i = 0; i < nye; i++) { const f = kjop(VARER.mobler[k]); if (f) return { feil: f }; }
-    eid.mobler[k] = n;
+    eid.mobler[k] = n; kjopt[k] = nye;
   }
 
   // Klærne: nye plagg i skapet betales, og figuren kan bare ha på seg det som er gratis eller eid
@@ -123,7 +131,7 @@ export function lagre(rad, inn, titler) {
     rom: { nx, ny, vegg: farge(inn.rom.vegg, '#BFEFD8'), veggM: tekst(inn.rom.veggM, 10) || undefined, gulv: [farge(g[0], '#F6E3C3'), farge(g[1], '#EED3A8')], gulvF: farge(inn.rom.gulvF, undefined), gulvM: tekst(inn.rom.gulvM, 10) || undefined,
       innredere: 'meg', dorL: ['apen', 'ringe', 'last'].includes(inn.rom.dorL) ? inn.rom.dorL : 'apen', ting, vegger },
   };
-  return { rad: { saldo: rad.saldo - pris, eid, data }, pris };
+  return { rad: { saldo: rad.saldo - pris, eid, data }, pris, kjopt };
 }
 
 /** Det appen leser inn (APP.last): den lagrede leiligheten med saldo, klesskap, Sekk og dansetrinn fra serveren. */

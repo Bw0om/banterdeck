@@ -67,6 +67,8 @@ export const POST: APIRoute = async ({ request }) => {
       // «rev» hører til eiet og følger med videre (lagre() bygger eiet fra det som lå der)
       
       if (await rpc('leilighet_skriv', { p_user: u.id, p_saldo: r.rad.saldo, p_eid: r.rad.eid, p_data: r.rad.data, p_versjon: rad.versjon })) {
+        // Møbler kjøpt i butikken kan selges på markedet først etter noen dager (MARKED.holdDager)
+        if (Object.keys(r.kjopt || {}).length) try { await rpc('kjopt_logg', { p_user: u.id, p_ting: r.kjopt }); } catch { /* bare hos Cloudflare */ }
         return json({ ok: true, betalt: r.pris, leilighet: svar({ ...rad, ...r.rad }, f) });
       }
     }

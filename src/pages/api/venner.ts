@@ -17,6 +17,7 @@ import { json, innloggetBruker } from '../../lib/konto';
 import { nyLeilighet, tilEier, medNavn, kanGis, KR_BYTTE } from '../../lib/leilighet.js';
 import { fremgang } from '../../lib/fremgang.js';
 import { hentRom } from '../../lib/rom';
+import { oppdragTekst } from '../../lib/oppdrag.js';
 export const prerender = false;
 
 const erPid = (x: any) => typeof x === 'string' && /^[a-z0-9]{6,20}$/.test(x);
@@ -64,8 +65,15 @@ export const GET: APIRoute = async ({ request }) => {
     if (id) return json({ bytte: bytteUt(await bytteHent(u.id, Number(id) || 0)) });
     // Det som ligger i Sekken og kan gis bort (ingenting før leiligheten er lagret første gang: da står startmøblene ute)
     if (q.get('sekk')) { const rad: any = await rpc('leilighet_hent', { p_user: u.id, p_start: nyLeilighet() }); return json({ sekk: medNavn(rad && rad.data ? kanGis(rad) : {}, await rpc('opplag_mine', { p_user: u.id })) }); }
-    const [liste, gaver, bytte]: any[] = await Promise.all([rpc('venner_liste', { p_user: u.id }), rpc('gaver_nye', { p_user: u.id }), bytteHent(u.id)]);
-    return json({ ...liste, gaver: (gaver || []).map((g: any) => ({ fra: g.fra, ...(g.fra ? {} : { premie: true }), ...(medNavn({ [g.ting]: 1 })[0] || { id: g.ting, navn: g.ting, n: 1 }) })), bytte: bytteUt(bytte) });
+    const [liste, gaver, bytte, nye, solgt]: any[] = await Promise.all([rpc('venner_liste', { p_user: u.id }), rpc('gaver_nye', { p_user: u.id }), bytteHent(u.id),
+      rpc('oppdrag_nye', { p_user: u.id }).catch(() => []), rpc('marked_solgt_nye', { p_user: u.id }).catch(() => [])]);
+    // Beskjeder om vorskroner som er betalt siden sist: oppdrag, ukeskista, invitasjoner og salg på markedet
+    const en = request.headers.get('x-lang') === 'en', navn = (k: string) => (medNavn({ [k]: 1 })[0] || { navn: k }).navn;
+    const varsler = [
+      ...(nye || []).map((x: any) => `${oppdragTekst(x.id, en)}: +${x.kr} vorskroner`),
+      ...(solgt || []).map((x: any) => en ? `${navn(x.ting)} sold: +${x.faar} vorskroner` : `${navn(x.ting)} er solgt: +${x.faar} vorskroner`),
+    ];
+    return json({ ...liste, gaver: (gaver || []).map((g: any) => ({ fra: g.fra, ...(g.fra ? {} : { premie: true }), ...(medNavn({ [g.ting]: 1 })[0] || { id: g.ting, navn: g.ting, n: 1 }) })), bytte: bytteUt(bytte), varsler });
   } catch (e) {
     console.warn('Venner feilet:', (e as Error).message);
     return feil('server', request);

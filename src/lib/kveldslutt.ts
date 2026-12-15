@@ -37,7 +37,8 @@ export async function delUtKroner(kode: string, slutt = false) {
   try {
     let gi: { id: string; konto: string; sum: number }[] = [];
     // Fremgangen på kontoene (nivå, merker, titler): leker som telte, og seier eller ikke i hver av dem, i rekkefølge
-    let frem: Record<string, { leker: number; res: number[]; skaal: number; quiz: number }> = {};
+    // stor = leker med 5 eller flere (ukens oppdrag), med = andre kontoer i de samme lekene (invitasjoner)
+    let frem: Record<string, { leker: number; res: number[]; skaal: number; quiz: number; stor: number; med: Record<string, number> }> = {};
     const r: any = await endreRom(kode, (d) => {
       gi = []; frem = {};
       const k = d.kveld; if (!k || !k.spilt) return { feil: 'ingenting' };
@@ -46,7 +47,7 @@ export async function delUtKroner(kode: string, slutt = false) {
         const konto = p.konto || p.bruker, spilt = k.spilt[p.id] || 0; if (!konto) continue;
         let sum = Math.max(0, spilt - (betalt[p.id] || 0)) * KRONER.perLek;
         if (slutt && !d.kronerVinner && k.vinner === p.id && spilt > 0) sum += KRONER.vinner;
-        if (spilt > (betalt[p.id] || 0)) frem[konto] = { leker: spilt - (betalt[p.id] || 0), res: [], skaal: 0, quiz: 0 };
+        if (spilt > (betalt[p.id] || 0)) frem[konto] = { leker: spilt - (betalt[p.id] || 0), res: [], skaal: 0, quiz: 0, stor: 0, med: {} };
         betalt[p.id] = spilt;
         if (sum) gi.push({ id: p.id, konto, sum });
       }
@@ -55,10 +56,13 @@ export async function delUtKroner(kode: string, slutt = false) {
       for (const runde of k.runder || []) {
         if (!runde.nr || runde.nr <= telt || runde.manuell || !Array.isArray(runde.med) || runde.med.length < KRONER.minSpillere) continue;
         const vinnere: string[] = (runde.plass && runde.plass[0]) || [];
+        const kontoer: string[] = runde.med.map((id: string) => { const p = d.spillere.find((x: any) => x.id === id); return p ? p.konto || p.bruker : null; }).filter(Boolean);
         for (const id of runde.med) {
           const p = d.spillere.find((x: any) => x.id === id), konto = p && (p.konto || p.bruker); if (!konto) continue;
-          const f = frem[konto] || (frem[konto] = { leker: 0, res: [], skaal: 0, quiz: 0 }), vant = vinnere.includes(id);
+          const f = frem[konto] || (frem[konto] = { leker: 0, res: [], skaal: 0, quiz: 0, stor: 0, med: {} }), vant = vinnere.includes(id);
           f.res.push(vant ? 1 : 0);
+          if (runde.med.length >= 5) f.stor++;
+          for (const k2 of kontoer) if (k2 !== konto) f.med[k2] = (f.med[k2] || 0) + 1;
           if (vant && runde.type === 'skal') f.skaal++;
           if (vant && runde.type === 'quiz') f.quiz++;
         }
@@ -69,7 +73,7 @@ export async function delUtKroner(kode: string, slutt = false) {
     });
     if (r.feil) return;
     for (const [konto, f] of Object.entries(frem)) {
-      try { await rpc('fremgang_tell', { p_user: konto, p_leker: f.leker, p_res: f.res, p_skaal: f.skaal, p_quiz: f.quiz }); } catch { /* fremgangen bor bare hos Cloudflare */ }
+      try { await rpc('fremgang_tell', { p_user: konto, p_leker: f.leker, p_res: f.res, p_skaal: f.skaal, p_quiz: f.quiz, p_stor: f.stor, p_med: f.med }); } catch { /* fremgangen bor bare hos Cloudflare */ }
     }
     if (!gi.length) return;
     const fikk: Record<string, number> = {};

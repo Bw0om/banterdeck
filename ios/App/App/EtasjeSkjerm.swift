@@ -1996,6 +1996,32 @@ struct EtasjeProfilArk: View {
 
     /// Vennene dine (ekte kontoer): lista, forespørsler, gaver og bytte ligger i sitt eget ark
     private var vennerKnapp: some View {
+        VStack(spacing: 10) {
+            profilRad("checklist", "Oppdrag", "Dagens og ukens", id: "oppdrag") { Venner.visArk(OppdragArk()) }
+            profilRad("storefront.fill", "Markedet", "Kjøp og selg", id: "marked") { Venner.visArk(MarkedArk()) }
+            vennerRad
+        }
+    }
+
+    /// En rad som åpner et eget ark (Oppdrag, Markedet)
+    private func profilRad(_ ikon: String, _ tekst: String, _ hoyre: String, id: String, _ handling: @escaping () -> Void) -> some View {
+        Button(action: { Haptikk.valg(); handling() }) {
+            HStack(spacing: 10) {
+                Image(systemName: ikon).font(.system(size: 17, weight: .bold))
+                Text(tekst).font(.archivo(17, vekt: 900))
+                Spacer(minLength: 6)
+                Text(hoyre).font(.archivo(14, vekt: 800)).opacity(0.7).lineLimit(1)
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).opacity(0.6)
+            }
+            .padding(.horizontal, 14).frame(height: 54)
+            .background(RoundedRectangle(cornerRadius: 16).fill(Tema.lys))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Tema.morkBlekk, lineWidth: 2.5))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityIdentifier(id)
+    }
+
+    private var vennerRad: some View {
         let nye: Int = Venner.delt.inn.count
         return Button(action: { Haptikk.valg(); Venner.visArk(VennerArk()) }) {
             HStack(spacing: 10) {

@@ -169,6 +169,106 @@ sjekk('bors_egen_logg: samme tekst telles én rad', x.length === 1 && x[0].antal
   x = await rpc('leilighet_pider', { p_brukere: [A, B] });
   sjekk('leilighet_pider: bare de som har et rom', x[A] === rad.pid && x[B] === undefined, x);
 }
+// oppdrag: dagens stempel, ukeskista, ukens oppdrag og invitasjoner
+{
+  const O = await import('../src/lib/oppdrag.js'), L = await import('../src/lib/leilighet.js');
+  const DB = p.env.DB, ny = () => 'bruker-' + crypto.randomUUID();
+  const saldo = async (u) => ((await rpc('leilighet_hent', { p_user: u })) || { saldo: 0 }).saldo;
+  const { dag, uke } = O.periode(), d = O.dagens(dag);
+  const U = ny();
+  x = await rpc('oppdrag_hent', { p_user: U });
+  sjekk('oppdrag_hent: ny konto', x.dag.id === d.id && x.dag.n === 0 && !x.dag.ferdig && x.uke.length === 3 && x.uke.some((o) => o.id === 'leker8') && x.stempler === 0 && x.stempelIDag === false && x.verv.maks === 5, x);
+  sjekk('oppdrag_tell: ingenting som gjelder', (await rpc('oppdrag_tell', { p_user: U, p_hva: { tull: 3 } })).length === 0);
+  x = await rpc('oppdrag_tell', { p_user: U, p_hva: { [d.hva]: d.mal } });
+  const h = await rpc('oppdrag_hent', { p_user: U });
+  const ventet = O.OPPDRAG.dagKr + O.ukens(uke).filter((o) => o.hva === d.hva && o.mal <= d.mal).reduce((s, o) => s + o.kr, 0);
+  sjekk('oppdrag_tell: dagens oppdrag betales og gir stempel', x.includes(d.id) && h.dag.ferdig && h.stempler === 1 && h.stempelIDag && (await saldo(U)) === ventet, [x, h, await saldo(U)]);
+  sjekk('oppdrag_tell: betales bare én gang', !(await rpc('oppdrag_tell', { p_user: U, p_hva: { [d.hva]: d.mal } })).includes(d.id) && (await saldo(U)) === ventet);
+  x = await rpc('oppdrag_nye', { p_user: U });
+  sjekk('oppdrag_nye: beskjeden kommer én gang', x.some((o) => o.id === d.id && o.kr === O.OPPDRAG.dagKr) && (await rpc('oppdrag_nye', { p_user: U })).length === 0, x);
+  // ukeskista: sjette stempel er fra en annen dag, det sjuende åpner kista
+  const K2 = ny();
+  await DB.prepare("INSERT INTO stempler (user_id, antall, kister, sist) VALUES (?, 6, 0, '2000-01-01')").bind(K2).run();
+  await rpc('oppdrag_tell', { p_user: K2, p_hva: { [d.hva]: d.mal } });
+  x = await rpc('oppdrag_hent', { p_user: K2 });
+  sjekk('ukeskista: sju stempler gir kista og nytt kort', x.stempler === 0 && x.kister === 1 && (await saldo(K2)) === ventet + O.OPPDRAG.kisteKr, [x, await saldo(K2)]);
+  sjekk('ukeskista: beskjed', (await rpc('oppdrag_nye', { p_user: K2 })).some((o) => o.id === 'kiste:1' && o.kr === O.OPPDRAG.kisteKr));
+  // ukens oppdrag via fremgang_tell (slik leker telles etter en kveld)
+  const W = ny();
+  await rpc('fremgang_tell', { p_user: W, p_leker: 7, p_res: [] });
+  x = await rpc('oppdrag_hent', { p_user: W });
+  sjekk('ukens oppdrag: 7 av 8 er ikke ferdig', x.uke.find((o) => o.id === 'leker8').n === 7 && !x.uke.find((o) => o.id === 'leker8').ferdig, x.uke);
+  await rpc('fremgang_tell', { p_user: W, p_leker: 3, p_res: [] });
+  x = await rpc('oppdrag_hent', { p_user: W });
+  sjekk('ukens oppdrag: ferdig og betalt, ikke over målet', x.uke.find((o) => o.id === 'leker8').n === 8 && x.uke.find((o) => o.id === 'leker8').ferdig && (await saldo(W)) >= O.OPPDRAG.ukeKr, [x.uke, await saldo(W)]);
+  // invitasjon: begge får vorskroner når den nye har spilt 3 leker med den som inviterte
+  const V = ny(), N = ny();
+  await DB.prepare('INSERT INTO vervinger (vervet, verver, tid) VALUES (?, ?, ?)').bind(N, V, new Date().toISOString()).run();
+  await rpc('fremgang_tell', { p_user: N, p_leker: 2, p_res: [], p_med: { [V]: 2, annen: 5 } });
+  sjekk('invitasjon: 2 leker sammen er ikke nok', (await saldo(V)) === 0);
+  await rpc('fremgang_tell', { p_user: N, p_leker: 1, p_res: [], p_med: { [V]: 1 } });
+  sjekk('invitasjon: 3 leker sammen gir begge 100', (await saldo(V)) === O.OPPDRAG.vervKr && (await saldo(N)) >= O.OPPDRAG.vervKr, [await saldo(V), await saldo(N)]);
+  await rpc('fremgang_tell', { p_user: N, p_leker: 1, p_res: [], p_med: { [V]: 5 } });
+  sjekk('invitasjon: bare én gang', (await saldo(V)) === O.OPPDRAG.vervKr);
+  sjekk('invitasjon: beskjed og telling', (await rpc('oppdrag_nye', { p_user: V })).some((o) => o.id.startsWith('v:')) && (await rpc('oppdrag_hent', { p_user: V })).verv.brukt === 1);
+  sjekk('oppdragTekst', /inviterte/.test(O.oppdragTekst('v:1')) && /Ukeskist|ukeskist/i.test(O.oppdragTekst('kiste:1')) && O.oppdragTekst('leker8', true).length > 3, [O.oppdragTekst('v:1'), O.oppdragTekst('kiste:1')]);
+
+  // markedsplassen
+  const S = ny(), Kj = ny();
+  const lag = async (u, mobler, kr) => {
+    const r0 = await rpc('leilighet_hent', { p_user: u, p_start: L.nyLeilighet() });
+    const fig = { haar: { t: 'kort', f: '#1C1B1F' }, skjegg: '', hatt: { t: 'ingen' }, briller: '', hals: { t: 'ingen' }, over: { t: 'tee', f: '#FFFFFF' }, under: { t: 'shorts' }, sko: { t: 'sko' } };
+    const r = L.lagre(r0, { fig, rom: { nx: 5, ny: 5, ting: [{ k: 'sofa', x: 0, y: 1, rot: 1 }], vegger: [] }, sekk: {}, eier: [], dans: [1, 1], prof: {} });
+    await rpc('leilighet_skriv', { p_user: u, p_saldo: r.rad.saldo, p_eid: r.rad.eid, p_data: r.rad.data, p_versjon: r0.versjon });
+    const eid = { ...r.rad.eid, mobler: { ...r.rad.eid.mobler, ...mobler } };
+    await DB.prepare('UPDATE leilighet SET eid = ?, saldo = ? WHERE user_id = ?').bind(JSON.stringify(eid), kr, u).run();
+  };
+  await lag(S, { stol: 2, neon: 1 }, 0);
+  await lag(Kj, {}, 1000);
+  const neonNr = 100000 + Math.floor(Math.random() * 1e8);
+  await DB.prepare('INSERT INTO opplag (ting, nr, eier, laget) VALUES (?, ?, ?, ?)').bind('neon', neonNr, S, new Date().toISOString()).run();
+  sjekk('marked_kan: ny konto kan ikke selge', (await rpc('marked_kan', { p_user: S })).ok === false);
+  sjekk('marked_legg: krav ikke oppfylt', (await rpc('marked_legg', { p_user: S, p_ting: 'stol', p_pris: 50 })).feil === 'krav');
+  await DB.prepare('INSERT INTO brukere (id, laget) VALUES (?, ?)').bind(S, new Date(Date.now() - 30 * 864e5).toISOString()).run();
+  await DB.prepare('INSERT INTO fremgang (user_id, leker) VALUES (?, 12)').bind(S).run();
+  x = await rpc('marked_kan', { p_user: S });
+  sjekk('marked_kan: 30 dager og 12 leker', x.ok === true && x.dager >= 29 && x.leker === 12, x);
+  const snitt = (await rpc('marked_snitt', { p_ting: ['stol'] })).stol, maks = snitt ? snitt.snitt * 10 : L.vareInfo('stol').pris * 10;
+  x = await rpc('marked_legg', { p_user: S, p_ting: 'stol', p_pris: maks + 1 });
+  sjekk('marked_legg: høyst 10 × snittet', x.feil === 'pris' && x.maks === maks, x);
+  sjekk('marked_legg: ugyldig ting', (await rpc('marked_legg', { p_user: S, p_ting: 'finnesikke', p_pris: 5 })).feil === 'ugyldig');
+  sjekk('marked_legg: har ikke', (await rpc('marked_legg', { p_user: S, p_ting: 'peis', p_pris: 5 })).feil === 'har-ikke');
+  await rpc('kjopt_logg', { p_user: S, p_ting: { stol: 1 } });
+  const salg1 = await rpc('marked_legg', { p_user: S, p_ting: 'stol', p_pris: 100 });
+  let ls = await rpc('leilighet_hent', { p_user: S });
+  sjekk('marked_legg: stol ut av Sekken', salg1.ok && ls.eid.mobler.stol === 1 && ls.eid.rev >= 1, [salg1, ls.eid]);
+  sjekk('marked_legg: nykjøpt stol må vente 3 dager', (await rpc('marked_legg', { p_user: S, p_ting: 'stol', p_pris: 100 })).feil === 'vent');
+  const salg2 = await rpc('marked_legg', { p_user: S, p_ting: 'neon', p_pris: 500, p_nr: neonNr });
+  const eierNeon = async () => (await DB.prepare('SELECT eier FROM opplag WHERE ting = ? AND nr = ?').bind('neon', neonNr).first()).eier;
+  sjekk('marked_legg: nummeret ligger hos markedet', salg2.ok && (await eierNeon()) === 'm' + salg2.id, [salg2, await eierNeon()]);
+  x = await rpc('marked_liste', { p_user: Kj });
+  sjekk('marked_liste: annonsene, ikke mine for kjøperen', x.annonser.some((a) => a.id === salg1.id && !a.min) && x.annonser.some((a) => a.id === salg2.id && a.nr === neonNr), x.annonser.slice(0, 3));
+  sjekk('marked_kjop: egen annonse', (await rpc('marked_kjop', { p_user: S, p_id: salg1.id })).feil === 'egen');
+  x = await rpc('marked_kjop', { p_user: Kj, p_id: salg1.id });
+  const lk = await rpc('leilighet_hent', { p_user: Kj });
+  ls = await rpc('leilighet_hent', { p_user: S });
+  sjekk('marked_kjop: kjøperen betaler og får stolen, selgeren får 90', x.ok && lk.saldo === 900 && lk.eid.mobler.stol === 1 && ls.saldo === 90, [x, lk.saldo, lk.eid.mobler, ls.saldo]);
+  sjekk('marked_kjop: solgt kan ikke kjøpes igjen', (await rpc('marked_kjop', { p_user: Kj, p_id: salg1.id })).feil === 'borte');
+  await DB.prepare('UPDATE leilighet SET saldo = 100 WHERE user_id = ?').bind(Kj).run();
+  sjekk('marked_kjop: for lite vorskroner', (await rpc('marked_kjop', { p_user: Kj, p_id: salg2.id })).feil === 'kr-saldo');
+  await DB.prepare('UPDATE leilighet SET saldo = 900 WHERE user_id = ?').bind(Kj).run();
+  x = await rpc('marked_kjop', { p_user: Kj, p_id: salg2.id });
+  sjekk('marked_kjop: nummeret følger med', x.ok && (await eierNeon()) === Kj && (await rpc('leilighet_hent', { p_user: S })).saldo === 90 + 450, [x, await eierNeon()]);
+  x = await rpc('marked_solgt_nye', { p_user: S });
+  sjekk('marked_solgt_nye: to salg, én gang', x.length === 2 && x.some((s) => s.ting === 'stol' && s.faar === 90) && (await rpc('marked_solgt_nye', { p_user: S })).length === 0, x);
+  sjekk('marked_snitt: stolen har en snittpris', (await rpc('marked_snitt', { p_ting: ['stol'] })).stol.antall >= 1);
+  await DB.prepare('DELETE FROM kjopt WHERE user_id = ?').bind(S).run();
+  const salg3 = await rpc('marked_legg', { p_user: S, p_ting: 'stol', p_pris: 40 });
+  sjekk('marked_mine: til salgs og solgt', (await rpc('marked_mine', { p_user: S })).length === 3);
+  x = await rpc('marked_trekk', { p_user: S, p_id: salg3.id });
+  sjekk('marked_trekk: stolen tilbake i Sekken', salg3.ok && x.ok && (await rpc('leilighet_hent', { p_user: S })).eid.mobler.stol === 1, x);
+  sjekk('marked_trekk: bare én gang, og ikke andres', (await rpc('marked_trekk', { p_user: S, p_id: salg3.id })).feil === 'borte' && (await rpc('marked_trekk', { p_user: Kj, p_id: salg2.id })).feil === 'borte');
+}
 
 let kastet = false; try { await rpc('finnes_ikke', {}); } catch { kastet = true; }
 sjekk('ukjent funksjon gir feil', kastet);

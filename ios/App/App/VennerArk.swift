@@ -106,10 +106,64 @@ final class Venner {
             Haptikk.melding(.success)
             EtasjeStyring.felles.oppfrisk(nil)
         }
+        // Vorskroner betalt siden sist: oppdrag, ukeskista, invitasjoner og salg på markedet (etter en gave-beskjed, ikke oppå den)
+        let varsler: [String] = d["varsler"] as? [String] ?? []
+        if !varsler.isEmpty {
+            let vent: Bool = !gaver.isEmpty
+            Task { @MainActor in
+                if vent { try? await Task.sleep(nanoseconds: 3_500_000_000) }
+                SkallViewController.delt?.visToast(varsler.prefix(3).map { "🪙 " + $0 }.joined(separator: "\n"))
+                Lyd.spill("mynt")
+                Haptikk.melding(.success)
+            }
+            if gaver.isEmpty { EtasjeStyring.felles.oppfrisk(nil) }
+        }
+        await provVervKode()
         // En venn har startet et bytte med deg: vinduet kommer opp
         if let b = EkteBytte(d["bytte"]), b.status == 0 {
             bytte = b
             visBytte()
+        }
+    }
+
+    // MARK: Invitasjonskode
+    /// En kode fra en venn som ikke kunne registreres ennå (kontoen har ikke spilt med andre): prøves igjen av og til
+    static let vervNokkel: String = "mv.vervKode"
+    @ObservationIgnored private var sistVerv: Date = .distantPast
+
+    /// Registrerer koden til vennen som inviterte deg. Svaret er teksten som skal vises.
+    func brukVervKode(_ raa: String) async -> String {
+        let kode: String = raa.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let d: [String: Any] = await Konto.delt.api("api/verv/fullfor", post: ["kode": kode])
+        if d["feil"] == nil {
+            UserDefaults.standard.removeObject(forKey: Venner.vervNokkel)
+            Haptikk.melding(.success)
+            return "Koden er registrert. Når dere har spilt 3 leker sammen, får dere 100 vorskroner hver."
+        }
+        let feil: String = d["feil"] as? String ?? ""
+        if feil == "ikke-spilt" {
+            UserDefaults.standard.set(kode, forKey: Venner.vervNokkel)
+            return "Koden er lagret. Den registreres når du har spilt din første lek med andre."
+        }
+        if (d["ferdig"] as? NSNumber)?.boolValue == true { UserDefaults.standard.removeObject(forKey: Venner.vervNokkel) }
+        Haptikk.melding(.error)
+        switch feil {
+        case "kode": return "Koden har seks tegn – bokstaver og tall."
+        case "ukjent-kode": return "Fant ikke koden. Sjekk at den er skrevet riktig."
+        case "seg-selv": return "Det er din egen kode."
+        case "allerede": return "Du er allerede invitert av noen."
+        default: return d["melding"] as? String ?? "Det gikk ikke. Prøv igjen."
+        }
+    }
+
+    /// Prøver en lagret kode igjen, høyst hvert femte minutt
+    private func provVervKode() async {
+        guard let kode = UserDefaults.standard.string(forKey: Venner.vervNokkel), !kode.isEmpty,
+              Date().timeIntervalSince(sistVerv) > 300 else { return }
+        sistVerv = Date()
+        let svar: String = await brukVervKode(kode)
+        if UserDefaults.standard.string(forKey: Venner.vervNokkel) == nil, svar.hasPrefix("Koden er registrert") {
+            SkallViewController.delt?.visToast(svar)
         }
     }
 
@@ -689,6 +743,528 @@ struct EkteBytteArk: View {
                     }
                 }
             }
+        }
+    }
+}
+
+// MARK: - Oppdrag
+
+fileprivate func oTall(_ x: Any?) -> Int { (x as? NSNumber)?.intValue ?? 0 }
+fileprivate func oSann(_ x: Any?) -> Bool { (x as? NSNumber)?.boolValue ?? false }
+
+/// Vorskroner-mynten (samme som i leiligheten) med et tall
+private struct VMynt: View {
+    let tekst: String
+    var body: some View {
+        HStack(spacing: 4) {
+            Text("V").font(.archivo(11, vekt: 900)).foregroundColor(Tema.morkBlekk)
+                .frame(width: 18, height: 18).background(Circle().fill(Tema.gul)).overlay(Circle().stroke(Tema.morkBlekk, lineWidth: 1.5))
+            Text(tekst).font(.archivo(14, vekt: 900))
+        }
+        .fixedSize()
+        .accessibilityLabel(tekst + " vorskroner")
+    }
+}
+
+/// Overskriften øverst i et ark, med Lukk
+private struct ArkTopp: View {
+    let tittel: String
+    let lukk: () -> Void
+    var body: some View {
+        HStack {
+            Text(tittel).font(.archivo(24, vekt: 900)).tracking(-0.5).lineLimit(1).minimumScaleFactor(0.6)
+            Spacer(minLength: 8)
+            Button(action: lukk) { Text("Lukk").font(.archivo(15, vekt: 800)).underline().frame(minWidth: 44, minHeight: 44) }
+                .buttonStyle(.plain)
+        }
+        .padding(.top, 14)
+    }
+}
+
+private func kortTittel(_ t: String) -> some View {
+    Text(t).font(.archivo(12, vekt: 900)).tracking(1).opacity(0.6)
+}
+
+/// Ett oppdrag: tekst, fremdrift og hva det gir
+private struct OppdragLinje: View {
+    let o: [String: Any]
+    var body: some View {
+        let n: Int = oTall(o["n"]), mal: Int = max(1, oTall(o["mal"])), ferdig: Bool = oSann(o["ferdig"])
+        let andel: CGFloat = CGFloat(min(n, mal)) / CGFloat(mal)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 8) {
+                Text(o["tekst"] as? String ?? "").font(.archivo(16, vekt: 800)).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 6)
+                if ferdig { Image(systemName: "checkmark.circle.fill").font(.system(size: 17, weight: .bold)).foregroundColor(Tema.morkBlekk) }
+                VMynt(tekst: "+\(oTall(o["kr"]))")
+            }
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white)
+                    Capsule().fill(ferdig ? Tema.mint : Tema.gul).frame(width: g.size.width * andel)
+                }
+                .overlay(Capsule().stroke(Tema.morkBlekk, lineWidth: 2))
+            }
+            .frame(height: 12)
+            Text(ferdig ? "Ferdig – vorskronene er dine" : "\(n) av \(mal)").font(.archivo(12, vekt: 800)).opacity(0.65)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Dagens oppdrag, stempelkortet med ukeskista, ukens oppdrag og invitasjoner. Alt telles og betales på serveren.
+struct OppdragArk: View {
+    @State private var d: [String: Any] = [:]
+    @State private var lastet: Bool = false
+    @State private var kode: String = ""
+    @State private var kodeSvar: String = ""
+    @State private var sender: Bool = false
+    @Environment(\.dismiss) private var lukk
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                ArkTopp(tittel: "OPPDRAG", lukk: { lukk() })
+                if !lastet {
+                    Text("Henter …").font(.archivo(15, vekt: 700)).opacity(0.7)
+                } else if d["feil"] != nil {
+                    Text(d["melding"] as? String ?? "Fikk ikke hentet oppdragene. Prøv igjen.").font(.archivo(15, vekt: 800))
+                } else {
+                    dagens
+                    stempelkort
+                    ukens
+                    inviter
+                }
+            }
+            .padding(.horizontal, 16).padding(.bottom, 28)
+        }
+        .background(Tema.oransje.ignoresSafeArea())
+        .foregroundColor(Tema.morkBlekk)
+        .task { await hent() }
+    }
+
+    private func hent() async {
+        d = await Konto.delt.api("api/oppdrag")
+        lastet = true
+    }
+
+    private var dagens: some View {
+        VennKort {
+            VStack(alignment: .leading, spacing: 10) {
+                kortTittel("DAGENS OPPDRAG")
+                OppdragLinje(o: d["dag"] as? [String: Any] ?? [:])
+                Text("Nytt oppdrag hver morgen klokka 06.").font(.archivo(13, vekt: 600)).opacity(0.7)
+            }
+        }
+        .accessibilityIdentifier("oppdrag-dag")
+    }
+
+    private var stempelkort: some View {
+        let har: Int = oTall(d["stempler"]), maal: Int = max(1, oTall(d["maal"])), iDag: Bool = oSann(d["stempelIDag"])
+        return VennKort {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    kortTittel("STEMPELKORTET")
+                    Spacer(minLength: 6)
+                    VMynt(tekst: "+\(oTall(d["kisteKr"]))")
+                }
+                HStack(spacing: 6) {
+                    ForEach(0..<maal, id: \.self) { i in
+                        ZStack {
+                            Circle().fill(i < har ? Tema.gul : Color.white)
+                            if i < har { Image(systemName: "checkmark").font(.system(size: 14, weight: .black)) }
+                            else if i == maal - 1 { Image(systemName: "shippingbox.fill").font(.system(size: 13, weight: .bold)).opacity(0.5) }
+                        }
+                        .overlay(Circle().stroke(Tema.morkBlekk, lineWidth: 2))
+                        .frame(maxWidth: 40).aspectRatio(1, contentMode: .fit)
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(har) av \(maal) stempler")
+                Text(iDag ? "Dagens stempel er tatt. Kom tilbake i morgen." : "Fullfør dagens oppdrag for å få et stempel.")
+                    .font(.archivo(14, vekt: 800)).fixedSize(horizontal: false, vertical: true)
+                Text("\(maal) stempler – på hvilke dager du vil – åpner ukeskista.").font(.archivo(13, vekt: 600)).opacity(0.7)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityIdentifier("oppdrag-stempler")
+    }
+
+    private var ukens: some View {
+        let liste: [[String: Any]] = d["uke"] as? [[String: Any]] ?? []
+        return VennKort {
+            VStack(alignment: .leading, spacing: 14) {
+                kortTittel("UKENS OPPDRAG")
+                ForEach(0..<liste.count, id: \.self) { i in OppdragLinje(o: liste[i]) }
+                Text("Nye oppdrag hver mandag.").font(.archivo(13, vekt: 600)).opacity(0.7)
+            }
+        }
+        .accessibilityIdentifier("oppdrag-uke")
+    }
+
+    private var inviter: some View {
+        let v: [String: Any] = d["verv"] as? [String: Any] ?? [:]
+        let minKode: String = v["kode"] as? String ?? ""
+        let lenke: URL? = minKode.isEmpty ? nil : URL(string: "https://www.mittvors.no/no/?v=" + minKode)
+        return VennKort {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    kortTittel("INVITER EN VENN")
+                    Spacer(minLength: 6)
+                    VMynt(tekst: "+\(oTall(v["kr"]))")
+                }
+                Text("Når en venn du inviterer har spilt \(oTall(v["leker"])) leker med deg, får dere \(oTall(v["kr"])) vorskroner hver.")
+                    .font(.archivo(14, vekt: 800)).fixedSize(horizontal: false, vertical: true)
+                if !minKode.isEmpty {
+                    HStack(spacing: 10) {
+                        Text(minKode).font(.archivo(22, vekt: 900)).tracking(2).textSelection(.enabled)
+                        Spacer(minLength: 6)
+                        if let lenke {
+                            ShareLink(item: lenke, message: Text("Bli med på vors i Mittvors! Koden min er " + minKode + ".")) {
+                                vennKnapp("Del invitasjon", gul: true)
+                            }
+                            .buttonStyle(.plain).accessibilityIdentifier("oppdrag-del")
+                        }
+                    }
+                }
+                Text("Brukt \(oTall(v["brukt"])) av \(oTall(v["maks"])) de siste 30 dagene.").font(.archivo(13, vekt: 600)).opacity(0.7)
+                Divider().overlay(Tema.morkBlekk.opacity(0.3))
+                kortTittel("HAR DU FÅTT EN KODE?")
+                HStack(spacing: 8) {
+                    TextField("Koden til vennen din", text: $kode)
+                        .font(.archivo(16, vekt: 700)).textInputAutocapitalization(.characters).autocorrectionDisabled().submitLabel(.done)
+                        .padding(.horizontal, 12).frame(height: 44)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Tema.morkBlekk, lineWidth: 2.5))
+                        .onSubmit { brukKode() }
+                        .accessibilityIdentifier("oppdrag-kode")
+                    Button(action: { brukKode() }) { vennKnapp("Bruk", gul: false) }
+                        .buttonStyle(.plain).disabled(sender || kode.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                if !kodeSvar.isEmpty {
+                    Text(kodeSvar).font(.archivo(14, vekt: 800)).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .accessibilityIdentifier("oppdrag-inviter")
+    }
+
+    private func brukKode() {
+        let k: String = kode
+        guard !k.trimmingCharacters(in: .whitespaces).isEmpty, !sender else { return }
+        sender = true
+        Task {
+            kodeSvar = await Venner.delt.brukVervKode(k)
+            sender = false
+            if kodeSvar.hasPrefix("Koden er") { kode = "" }
+        }
+    }
+}
+
+// MARK: - Markedsplassen
+
+/// En annonse, eller en ting i Sekken som kan selges
+private struct Vare: Identifiable {
+    let id: Int
+    let ting: String, navn: String, selger: String
+    let nr: Int?, av: Int
+    let pris: Int, snitt: Int, butikk: Int, sjelden: Int
+    let min: Bool, solgt: Bool, faar: Int
+
+    init(_ x: [String: Any]) {
+        id = oTall(x["id"]); ting = x["ting"] as? String ?? ""; navn = x["navn"] as? String ?? ting
+        selger = x["selger"] as? String ?? ""
+        nr = (x["nr"] as? NSNumber)?.intValue; av = oTall(x["av"])
+        pris = oTall(x["pris"]); snitt = oTall(x["snitt"]); butikk = oTall(x["butikk"]); sjelden = oTall(x["sjelden"])
+        min = oSann(x["min"]); solgt = oSann(x["solgt"]); faar = oTall(x["faar"])
+    }
+    var etasjeTing: EtasjeTing {
+        var t = EtasjeTing(id: ting, navn: navn, n: 1)
+        if let nr, av > 0 { t.nr = [nr]; t.av = av }
+        return t
+    }
+}
+
+/// Noe fra Sekken som kan legges ut
+private struct SelgVare: Identifiable {
+    let t: EtasjeTing
+    let kan: Int, maks: Int, snitt: Int, butikk: Int
+    var id: String { t.id }
+    init(_ x: [String: Any]) {
+        var t: EtasjeTing = EtasjeTing.les([x]).first ?? EtasjeTing(id: "", navn: "", n: 0)
+        t.egne = t.nr
+        self.t = t
+        kan = oTall(x["kan"]); maks = oTall(x["maks"]); snitt = oTall(x["snitt"]); butikk = oTall(x["butikk"])
+    }
+}
+
+/// Markedsplassen: kjøp av andre spillere, og selg det du har i Sekken. 10 % av hvert salg forsvinner.
+struct MarkedArk: View {
+    @State private var d: [String: Any] = [:]
+    @State private var lastet: Bool = false
+    @State private var filter: Int = 0
+    @State private var melding: String = ""
+    @State private var opptatt: Bool = false
+    @State private var kjop: Vare? = nil
+    @State private var selg: SelgVare? = nil
+    @Environment(\.dismiss) private var lukk
+
+    private var saldo: Int { oTall(d["saldo"]) }
+    private var annonser: [Vare] {
+        let alle: [Vare] = (d["annonser"] as? [[String: Any]] ?? []).map { Vare($0) }
+        switch filter {
+        case 1: return alle.filter { $0.sjelden > 0 }
+        case 2: return alle.filter { $0.sjelden == 0 }
+        default: return alle
+        }
+    }
+    private var mine: [Vare] { (d["mine"] as? [[String: Any]] ?? []).map { Vare($0) } }
+    private var sekk: [SelgVare] { (d["sekk"] as? [[String: Any]] ?? []).map { SelgVare($0) }.filter { !$0.t.id.isEmpty } }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .center) {
+                    Text("MARKEDET").font(.archivo(24, vekt: 900)).tracking(-0.5)
+                    if lastet { VMynt(tekst: "\(saldo)") }
+                    Spacer(minLength: 8)
+                    Button(action: { lukk() }) { Text("Lukk").font(.archivo(15, vekt: 800)).underline().frame(minWidth: 44, minHeight: 44) }
+                        .buttonStyle(.plain)
+                }
+                .padding(.top, 14)
+                if !melding.isEmpty {
+                    Text(melding).font(.archivo(14, vekt: 800)).fixedSize(horizontal: false, vertical: true)
+                }
+                if !lastet {
+                    Text("Henter …").font(.archivo(15, vekt: 700)).opacity(0.7)
+                } else if d["feil"] != nil && d["annonser"] == nil {
+                    Text(d["melding"] as? String ?? "Fikk ikke hentet markedet. Prøv igjen.").font(.archivo(15, vekt: 800))
+                } else {
+                    tilSalgs
+                    if !mine.isEmpty { mineAnnonser }
+                    selgKort
+                }
+            }
+            .padding(.horizontal, 16).padding(.bottom, 28)
+        }
+        .background(Tema.oransje.ignoresSafeArea())
+        .foregroundColor(Tema.morkBlekk)
+        .task { d = await Konto.delt.api("api/marked"); lastet = true }
+        .confirmationDialog("Kjøpe?", isPresented: Binding(get: { kjop != nil }, set: { if !$0 { kjop = nil } }), titleVisibility: .visible, presenting: kjop) { v in
+            Button("Kjøp " + v.navn + " for \(v.pris) vorskroner") { Task { await send(["hva": "kjop", "id": v.id], ok: { n in "Du kjøpte " + n + ". Den ligger i Sekken." }) } }
+            Button("Avbryt", role: .cancel) {}
+        } message: { v in
+            Text("Du har \(saldo) vorskroner." + (v.snitt > 0 ? " Snittprisen siste uke er \(v.snitt)." : ""))
+        }
+        .sheet(item: $selg) { s in
+            SelgArk(vare: s, avgift: oTall(d["avgift"])) { pris, nr in
+                var kropp: [String: Any] = ["hva": "legg", "ting": s.t.id, "pris": pris]
+                if let nr { kropp["nr"] = nr }
+                return await send(kropp, ok: { n in n + " er lagt ut for \(pris) vorskroner." })
+            }
+        }
+    }
+
+    /// Sender en handling. Svaret er feilmeldingen, eller tomt når det gikk.
+    @discardableResult
+    private func send(_ kropp: [String: Any], ok: (String) -> String) async -> String {
+        opptatt = true
+        defer { opptatt = false }
+        let svar: [String: Any] = await Konto.delt.api("api/marked", post: kropp)
+        if svar["feil"] != nil {
+            let m: String = svar["melding"] as? String ?? "Det gikk ikke. Prøv igjen."
+            melding = m
+            Haptikk.melding(.error)
+            return m
+        }
+        d = svar
+        melding = ok(svar["navn"] as? String ?? "Tingen")
+        EtasjeStyring.felles.oppfrisk(svar["leilighet"] as? [String: Any])
+        if (kropp["hva"] as? String) == "kjop" { Lyd.spill("mynt") }
+        Haptikk.melding(.success)
+        return ""
+    }
+
+    private var tilSalgs: some View {
+        VennKort {
+            VStack(alignment: .leading, spacing: 10) {
+                kortTittel("TIL SALGS")
+                HStack(spacing: 8) {
+                    ForEach(Array(["Alt", "Sjeldne", "Møbler"].enumerated()), id: \.offset) { i, navn in
+                        Button(action: { Haptikk.valg(); filter = i }) {
+                            Text(navn).font(.archivo(14, vekt: 900)).padding(.horizontal, 14).frame(height: 36)
+                                .background(Capsule().fill(filter == i ? Tema.gul : Color.white))
+                                .overlay(Capsule().stroke(Tema.morkBlekk, lineWidth: 2))
+                        }
+                        .buttonStyle(.plain).accessibilityAddTraits(filter == i ? .isSelected : [])
+                    }
+                }
+                let liste: [Vare] = annonser
+                if liste.isEmpty {
+                    Text(filter == 0 ? "Ingenting til salgs akkurat nå. Bli den første!" : "Ingenting her akkurat nå.")
+                        .font(.archivo(15, vekt: 700)).opacity(0.7).fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(liste) { v in
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 8) {
+                            TingRad(t: v.etasjeTing)
+                            VMynt(tekst: "\(v.pris)")
+                        }
+                        Text(underTekst(v)).font(.archivo(12, vekt: 700)).opacity(0.65).lineLimit(1).minimumScaleFactor(0.8)
+                            .padding(.leading, 54)
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture { if !v.min && !opptatt { Haptikk.valg(); kjop = v } }
+                    .opacity(v.min ? 0.6 : 1)
+                    .accessibilityAddTraits(v.min ? [] : .isButton)
+                    .accessibilityIdentifier("marked-" + String(v.id))
+                }
+            }
+        }
+    }
+
+    private func underTekst(_ v: Vare) -> String {
+        var deler: [String] = [v.min ? "Din annonse" : (v.selger.isEmpty ? "Selges" : "Selges av " + v.selger)]
+        if v.snitt > 0 { deler.append("snitt \(v.snitt)") }
+        else if v.butikk > 0 { deler.append("butikk \(v.butikk)") }
+        return deler.joined(separator: " · ")
+    }
+
+    private var mineAnnonser: some View {
+        VennKort {
+            VStack(alignment: .leading, spacing: 10) {
+                kortTittel("DINE ANNONSER")
+                ForEach(mine) { v in
+                    HStack(spacing: 8) {
+                        TingRad(t: v.etasjeTing)
+                        if v.solgt {
+                            Text("Solgt").font(.archivo(13, vekt: 900)).padding(.horizontal, 8).padding(.vertical, 3)
+                                .background(Capsule().fill(Tema.mint)).overlay(Capsule().stroke(Tema.morkBlekk, lineWidth: 1.5)).fixedSize()
+                            VMynt(tekst: "+\(v.faar)")
+                        } else {
+                            VMynt(tekst: "\(v.pris)")
+                            Button(action: { Task { await send(["hva": "trekk", "id": v.id], ok: { n in n + " er tatt ned og ligger i Sekken igjen." }) } }) {
+                                Text("Ta ned").font(.archivo(13, vekt: 800)).underline().frame(minHeight: 40)
+                            }
+                            .buttonStyle(.plain).disabled(opptatt)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var selgKort: some View {
+        let kan: [String: Any] = d["kan"] as? [String: Any] ?? [:]
+        let liste: [SelgVare] = sekk
+        return VennKort {
+            VStack(alignment: .leading, spacing: 10) {
+                kortTittel("SELG FRA SEKKEN")
+                if !oSann(kan["ok"]) {
+                    Text("For å selge må kontoen være \(oTall(kan["minDager"])) dager gammel og ha spilt \(oTall(kan["minLeker"])) leker. Du er på \(oTall(kan["dager"])) dager og \(oTall(kan["leker"])) leker.")
+                        .font(.archivo(14, vekt: 800)).fixedSize(horizontal: false, vertical: true)
+                } else if liste.isEmpty {
+                    Text("Sekken er tom. Det som står ute i rommet, må du ta inn i Sekken før du kan selge det.")
+                        .font(.archivo(15, vekt: 700)).opacity(0.7).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    ForEach(liste) { s in
+                        Button(action: { if s.kan > 0 { Haptikk.valg(); melding = ""; selg = s } }) {
+                            TingRad(t: s.t, merke: s.kan > 0 ? "Selg" : "Om \(oTall(d["holdDager"])) dager")
+                        }
+                        .buttonStyle(.plain).disabled(opptatt || s.kan < 1)
+                    }
+                }
+                Text("Du får prisen minus \(oTall(d["avgift"])) %. Det du kjøper i butikken, kan selges etter \(oTall(d["holdDager"])) dager.")
+                    .font(.archivo(13, vekt: 600)).opacity(0.7).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityIdentifier("marked-selg")
+    }
+}
+
+/// Sett pris på én ting fra Sekken. Viser snittprisen, høyeste pris, avgiften og hva du får.
+private struct SelgArk: View {
+    let vare: SelgVare
+    let avgift: Int
+    /// Sender annonsen; svaret er feilmeldingen, eller tomt når det gikk
+    let legg: (Int, Int?) async -> String
+    @State private var pris: String = ""
+    @State private var nr: Int? = nil
+    @State private var feil: String = ""
+    @State private var sender: Bool = false
+    @Environment(\.dismiss) private var lukk
+
+    private var tall: Int { Int(pris.filter { $0.isNumber }.prefix(7)) ?? 0 }
+    private var trekk: Int { (tall * avgift + 99) / 100 }
+    private var gyldig: Bool { tall >= 1 && (vare.maks <= 0 || tall <= vare.maks) }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                ArkTopp(tittel: "SELG", lukk: { lukk() })
+                VennKort {
+                    VStack(alignment: .leading, spacing: 10) {
+                        TingRad(t: vare.t)
+                        if vare.t.egne.count > 1 {
+                            Menu {
+                                ForEach(vare.t.egne, id: \.self) { n in
+                                    Button(action: { nr = n }) {
+                                        if (nr ?? vare.t.egne.last) == n { Label("Nr. \(n)", systemImage: "checkmark") } else { Text("Nr. \(n)") }
+                                    }
+                                }
+                            } label: {
+                                Text("Selg nr. \(nr ?? vare.t.egne.last ?? 0)").font(.archivo(13, vekt: 900)).padding(.horizontal, 12).padding(.vertical, 7)
+                                    .background(Capsule().fill(Color.white)).overlay(Capsule().stroke(Tema.morkBlekk, lineWidth: 2))
+                            }
+                            .foregroundStyle(Tema.morkBlekk)
+                        }
+                        Text(vare.snitt > 0 ? "Snittpris siste uke: \(vare.snitt)" : (vare.butikk > 0 ? "Ingen salg siste uke. Butikkpris: \(vare.butikk)" : "Ingen salg siste uke."))
+                            .font(.archivo(14, vekt: 800))
+                        if vare.maks > 0 { Text("Høyeste pris: \(vare.maks)").font(.archivo(13, vekt: 700)).opacity(0.7) }
+                    }
+                }
+                VennKort {
+                    VStack(alignment: .leading, spacing: 10) {
+                        kortTittel("PRIS I VORSKRONER")
+                        TextField("Pris", text: $pris)
+                            .font(.archivo(22, vekt: 900)).keyboardType(.numberPad)
+                            .padding(.horizontal, 12).frame(height: 52)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
+                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Tema.morkBlekk, lineWidth: 2.5))
+                            .accessibilityIdentifier("marked-pris")
+                        HStack { Text("Avgift \(avgift) % (forsvinner)").font(.archivo(14, vekt: 700)); Spacer(); Text(tall > 0 ? "−\(trekk)" : "–").font(.archivo(14, vekt: 800)) }
+                        HStack { Text("Du får").font(.archivo(16, vekt: 900)); Spacer(); VMynt(tekst: tall > 0 ? "\(tall - trekk)" : "0") }
+                        if vare.maks > 0 && tall > vare.maks {
+                            Text("Prisen kan være høyst \(vare.maks).").font(.archivo(13, vekt: 800)).foregroundColor(Tema.kortRod)
+                        }
+                    }
+                }
+                if !feil.isEmpty { Text(feil).font(.archivo(14, vekt: 800)).fixedSize(horizontal: false, vertical: true) }
+                Button(action: leggUt) {
+                    Text(tall > 0 ? "Legg ut for \(tall)" : "Legg ut").font(.archivo(17, vekt: 900))
+                        .frame(maxWidth: .infinity).frame(height: 54)
+                        .background(RoundedRectangle(cornerRadius: 14).fill(gyldig ? Tema.gul : Color.white.opacity(0.6)))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.morkBlekk, lineWidth: 2.5))
+                }
+                .buttonStyle(.plain).disabled(!gyldig || sender).accessibilityIdentifier("marked-legg-ut")
+                Text("Tingen tas ut av Sekken mens den er til salgs. Du kan ta den ned når som helst.")
+                    .font(.archivo(13, vekt: 600)).opacity(0.7).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 16).padding(.bottom, 28)
+        }
+        .background(Tema.oransje.ignoresSafeArea())
+        .foregroundColor(Tema.morkBlekk)
+        .onAppear { if pris.isEmpty, vare.snitt > 0 { pris = String(vare.snitt) } }
+    }
+
+    private func leggUt() {
+        guard gyldig, !sender else { return }
+        sender = true
+        let p: Int = tall, valgt: Int? = vare.t.egne.isEmpty ? nil : (nr ?? vare.t.egne.last)
+        Task {
+            let svar: String = await legg(p, valgt)
+            sender = false
+            if svar.isEmpty { lukk() } else { feil = svar }
         }
     }
 }
