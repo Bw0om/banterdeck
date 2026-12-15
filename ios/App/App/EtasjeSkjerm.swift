@@ -982,6 +982,13 @@ final class EtasjeStyring {
         if iFest { meldMaal() }
     }
 
+    /// Fingeren holdes på rommet: alle navnene vises til den slippes
+    func alleNavn(_ paa: Bool) {
+        if paa { Haptikk.valg() }
+        motor.kall("alleNavn", [paa])
+        vekk()
+    }
+
     // MARK: Innredning
 
     func settInnred(_ paa: Bool) {
@@ -1054,6 +1061,11 @@ final class EtasjeFlate: UIView {
         }
         if trykkbar {
             addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(trykket(_:))))
+            // Holder du fingeren på rommet, står alle navnene til du slipper
+            let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdt(_:)))
+            hold.minimumPressDuration = 0.38
+            hold.cancelsTouchesInView = false
+            addGestureRecognizer(hold)
             isAccessibilityElement = true
             accessibilityIdentifier = "etasje-flate"
         } else {
@@ -1155,6 +1167,14 @@ final class EtasjeFlate: UIView {
             }
         }
         trykk?(p, merke)
+    }
+
+    @objc private func holdt(_ g: UILongPressGestureRecognizer) {
+        switch g.state {
+        case .began: styring?.alleNavn(true)
+        case .ended, .cancelled, .failed: styring?.alleNavn(false)
+        default: break
+        }
     }
 }
 

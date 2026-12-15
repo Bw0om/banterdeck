@@ -57,11 +57,13 @@ globalThis.APP = (() => {
       const ly = APPLYD.splice(0);
       return JSON.stringify({ vb: [vb[2], vb[3]], s: sv, f: fv, ly, m: __el.merke.innerHTML, k: APPUT.skilt,
         d: APPUT.deler.map((t) => t.ref.__s === t.s ? [0, t.ref.__id, merkeAv(t.ref, c)] : [1, figNr(t.s), merkeAv(t.ref, c)]),
-        st: __el.status.textContent, ti: naa === MITT ? 'Leiligheten din' : c.navn, mitt: naa === MITT ? 1 : 0, g: folk.some((x) => x.sti.length) || dyrene.some((x) => x.sti && x.sti.length) ? 1 : 0, op: !__el.oppgang.hidden, ko: fkort ? fkort.id : '', rom: naa, inn: innred ? 1 : 0, by: bytte ? JSON.stringify([bytte.med, bytte.mitt, bytte.deres, bytte.kr, bytte.okMeg, bytte.okDem]) : '', saldo, v: valgtInfo(c), pr: (() => { const l = proveListe(c); return [l.length, l.reduce((n, [, k]) => n + k.pris, 0)]; })(), lik: [c.liker, LIKT.has(naa) ? 1 : 0], gave: GAVER.length ? FOLK[GAVER[0].fra].navn : '' });
+        st: __el.status.textContent, ti: naa === MITT ? 'Leiligheten din' : c.navn, mitt: naa === MITT ? 1 : 0, g: folk.some((x) => x.sti.length || x.navnTil > tid) ||dyrene.some((x) => x.sti && x.sti.length) ? 1 : 0, op: !__el.oppgang.hidden, ko: fkort ? fkort.id : '', rom: naa, inn: innred ? 1 : 0, by: bytte ? JSON.stringify([bytte.med, bytte.mitt, bytte.deres, bytte.kr, bytte.okMeg, bytte.okDem]) : '', saldo, v: valgtInfo(c), pr: (() => { const l = proveListe(c); return [l.length, l.reduce((n, [, k]) => n + k.pris, 0)]; })(), lik: [c.liker, LIKT.has(naa) ? 1 : 0], gave: GAVER.length ? FOLK[GAVER[0].fra].navn : '' });
     },
     svg(id) { return APPSVG[id] || ''; },
     lag(hva) { return hva === 's' ? statisk : flatt; },
     trykk(x, y, tag) { kall('rom', 'pointerdown', { clientX: x, clientY: y, target: falsk(tag) }); },
+    /** Fingeren holdes på rommet: alle navnene står så lenge (paa = true), og glir bort når den slippes */
+    alleNavn(paa) { const var0 = alleNavn; alleNavn = !!paa; if (var0 && !alleNavn) for (const f of folk) { f.navnFra = tid - 1; f.navnTil = tid + .4; } return ''; },
     klikk(id, data) {
       const treff = (sel) => sel.split(',').some((d) => { d = d.trim(); if (d === 'button') return true; const m = /^\[data-([a-z]+)(?:="?([^"\]]*)"?)?\]$/.exec(d); return !!m && data[m[1]] != null && (m[2] == null || String(data[m[1]]) === m[2]); });
       kall(id, 'click', { target: { id, dataset: data, closest: (sel) => treff(sel) ? { dataset: data, id: data.id || '' } : null }, currentTarget: __el[id] });
@@ -102,14 +104,14 @@ globalThis.APP = (() => {
           ROM[id].gjester = andre.map((p) => 'p:' + p.id); byggRom(id, !d.vertErMeg); ROM[id].gjester = [];
           FEST.vert = d.vertErMeg ? meg.id : 'p:' + d.vert; megFri = false;
           for (const f of folk) { if (f.meg) { const q = jeg && pos[jeg.id]; if (q && d.vertErMeg) { const [x, y] = ledigNaer(q[0] | 0, q[1] | 0); f.x = x; f.y = y; f.sti = []; } continue; }
-            f.styrt = true; const q = pos[f.id.slice(2)]; if (q) { const [x, y] = ledigNaer(q[0] | 0, q[1] | 0); f.x = x; f.y = y; gaa(f, q); } }
+            f.styrt = true; visNavn(f, 3.5); const q = pos[f.id.slice(2)]; if (q) { const [x, y] = ledigNaer(q[0] | 0, q[1] | 0); f.x = x; f.y = y; gaa(f, q); } }
         } else {
           const c = ROM[naa], ider = new Set(andre.map((p) => 'p:' + p.id));
           for (const f of folk) if (!f.meg && !ider.has(f.id)) { if (f.sete) f.sete.opptatt = null; if (fkort && fkort.id === f.id) fkort = null; }
           folk = folk.filter((f) => f.meg || ider.has(f.id));
           for (const p of andre) { const id = 'p:' + p.id, q = pos[p.id]; let f = folk.find((x) => x.id === id);
             if (!f) {   /* ny gjest: kommer inn døra */
-              f = { id, x: c.dor, y: 0, retning: 1, fase: 0, sti: [], vent: 1, styrt: true }; folk.push(f);
+              f = { id, x: c.dor, y: 0, retning: 1, fase: 0, sti: [], vent: 1, styrt: true }; folk.push(f); visNavn(f, 3.5);   /* så alle får hilst */
               gaa(f, q || ledigNaer(1 + folk.length % Math.max(1, c.nx - 2), 1 + (folk.length * 2) % Math.max(1, c.ny - 2)));
             } else if (q && String(q) !== String(FEST.pos[p.id] || '')) gaa(f, q); }
         }

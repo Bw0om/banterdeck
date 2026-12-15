@@ -60,7 +60,13 @@ export function lagLeilighet(vert, valg) {
       const t = e.target.closest && e.target.closest('[data-t]');
       kall('trykk', [p.x, p.y, (t && t.getAttribute('data-t')) || '']);
       if (iFest) setTimeout(spoerMaal, 120);
+      // Holder fingeren seg på rommet, kommer alle navnene fram til den slippes
+      clearTimeout(holdT); holdT = setTimeout(function () { holder = true; kall('alleNavn', [true]); }, 380);
     });
+    let holdT = 0, holder = false;
+    const slipp = function () { clearTimeout(holdT); if (holder) { holder = false; kall('alleNavn', [false]); } };
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (h) { svg.addEventListener(h, slipp); });
+    svg.addEventListener('pointermove', function (e) { if (!holder && (Math.abs(e.movementX) + Math.abs(e.movementY) > 6)) clearTimeout(holdT); });
   }
 
   // Tråden hviler når rommet ikke er synlig (fanen i bakgrunnen, eller rullet ut av skjermen)
