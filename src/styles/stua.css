@@ -1364,7 +1364,7 @@ svg.hvile *{animation-play-state:paused!important}
 .mv-fasit{width:100%;text-align:center;font-size:17px;line-height:1.4;margin:6px 0}
 /* Hvem er jeg: kategorier og forslag til den som skriver, spørsmål til den som gjetter */
 .pk-forslag{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 10px;width:100%}
-.pk-forslag button:not(.linkbtn){display:flex;flex-direction:column;align-items:center;gap:1px;font:inherit;font-size:14px;font-weight:800;padding:7px 12px;border-radius:14px;border:2px solid var(--ink);background:var(--mint);color:var(--ink);cursor:pointer;box-shadow:2px 2px 0 var(--hard)}
+.pk-forslag button:not(.linkbtn){display:flex;flex-direction:column;align-items:center;gap:1px;font:inherit;font-size:14px;font-weight:800;padding:7px 12px;border-radius:14px;border:2px solid #16120F;background:var(--mint);color:#16120F;cursor:pointer;box-shadow:2px 2px 0 var(--hard)}
 .pk-forslag button small{font-size:10.5px;font-weight:700;opacity:.7;text-transform:uppercase;letter-spacing:.03em}
 .pk-forslag .linkbtn{width:100%;margin-top:2px}
 .pk-hjelp{margin:12px 0 0;text-align:center}
@@ -1447,7 +1447,7 @@ button.ts-kort:active{transform:translate(4px,4px);box-shadow:1px 1px 0 var(--ha
 .ts-pallplass{display:flex;flex-direction:column;align-items:center;gap:4px;width:96px;animation:nrInn 420ms var(--fjaer) both;animation-delay:var(--f,0ms)}
 .ts-pallplass .nr-h{width:64px;height:64px}
 .ts-pallplass>b{font-size:15px;font-weight:900;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ts-pallplass>span{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;box-sizing:border-box;color:#16120F;background:var(--card);border:3px solid var(--ink);border-bottom:0;border-radius:6px 6px 0 0}
+.ts-pallplass>span{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;box-sizing:border-box;color:var(--ink);background:var(--card);border:3px solid var(--ink);border-bottom:0;border-radius:6px 6px 0 0}
 .ts-pallplass>span b{font-size:26px;font-weight:900;line-height:1;color:var(--ink)}
 .ts-pallplass>span small{font-size:11px;font-weight:900;text-transform:uppercase;color:var(--ink)}
 .ts-pallplass.p1>span{min-height:96px;background:var(--gul)}.ts-pallplass.p1>span b,.ts-pallplass.p1>span small{color:#16120F}
@@ -2335,10 +2335,10 @@ button.vl-bane:active{transform:translate(2px,2px)}
 .ftd-hode{display:flex;align-items:center;gap:16px}
 .ftd-hode-t{display:flex;flex-direction:column;gap:8px;min-width:0}
 .ftd-hode-t b{font-family:var(--display);font-size:32px;font-weight:900;font-stretch:66%;text-transform:uppercase;line-height:.95}
-.ftd-hode-t>span{font-size:14px;font-weight:800;color:#4A3F37}
+.ftd-hode-t>span:not(.ftd-bare){font-size:14px;font-weight:800;color:#4A3F37}
 .ftd-bare{display:inline-flex;align-items:center;gap:7px;align-self:flex-start;background:#16120F;color:#FFF8EE;padding:7px 12px;border-radius:999px;font-weight:900;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
 .ftd-bare svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
-.ftd-hint{display:flex;align-items:center;gap:16px;background:#FFD23F;border:3px solid #16120F;border-radius:16px;padding:14px 16px;box-shadow:4px 4px 0 #16120F}
+.ftd-hint{color:#16120F;display:flex;align-items:center;gap:16px;background:#FFD23F;border:3px solid #16120F;border-radius:16px;padding:14px 16px;box-shadow:4px 4px 0 #16120F}
 .ftd-hint>div{display:flex;flex-direction:column;gap:2px}
 .ftd-hint small{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
 .ftd-hint b{font-family:var(--display);font-size:42px;font-weight:900;font-stretch:66%;text-transform:uppercase;line-height:.95}
@@ -2358,13 +2358,13 @@ button.vl-bane:active{transform:translate(2px,2px)}
 #rom .ftd-tast.ute{background:#EAE2D6;color:#9C8F84;box-shadow:none;border-color:#9C8F84;cursor:not-allowed;transform:none}
 #rom .ftd-tast.streket::after{content:"";position:absolute;left:14%;top:18%;width:72%;height:64%;background:linear-gradient(to top right,transparent 46%,#FF5B1F 46%,#FF5B1F 54%,transparent 54%)}
 .ftd-info{display:flex;gap:8px}
-.ftd-info>div{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;border:2.5px solid #16120F;border-radius:10px;padding:8px;font-size:12px;font-weight:800;line-height:1.15}
+.ftd-info>div{color:#16120F;flex:1;display:flex;align-items:center;justify-content:center;gap:8px;border:2.5px solid #16120F;border-radius:10px;padding:8px;font-size:12px;font-weight:800;line-height:1.15}
 .ftd-info>div b{font-family:var(--display);font-size:24px;font-weight:900;font-stretch:66%;line-height:1}
 .ftd-info .treff{background:#63E2A8}
 .ftd-info .hint{background:#FFD23F}
-.ftd-info .bom{background:#FF5B1F;color:#FFF8EE}
+.ftd-info .bom{background:#FF5B1F;color:#16120F}
 .ftd-info svg{width:22px;height:22px;fill:none;stroke:#16120F;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-.ftd-brett{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:3px;background:#FFF;border:2.5px solid #16120F;border-radius:12px;padding:8px 6px;box-shadow:3px 3px 0 #16120F}
+.ftd-brett{color:#16120F;display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:3px;background:#FFF;border:2.5px solid #16120F;border-radius:12px;padding:8px 6px;box-shadow:3px 3px 0 #16120F}
 .ftd-brett>div{display:flex;flex-direction:column;align-items:center;gap:2px}
 .ftd-brett b{font-size:10px;font-weight:900;margin-bottom:1px}
 .ftd-brett i{width:100%;height:7px;border:1.5px dashed #C9BFB4;border-radius:3px;box-sizing:border-box}
@@ -2374,13 +2374,13 @@ button.vl-bane:active{transform:translate(2px,2px)}
 .ftd-brett.stor{padding:12px 8px;gap:4px}
 .ftd-brett.stor b{font-size:13px}
 .ftd-brett.stor i{height:16px}
-.ftd-vent{display:flex;align-items:center;gap:14px;background:#FFF;border:3px solid #16120F;border-radius:16px;padding:16px;box-shadow:4px 4px 0 #16120F}
+.ftd-vent{color:#16120F;display:flex;align-items:center;gap:14px;background:#FFF;border:3px solid #16120F;border-radius:16px;padding:16px;box-shadow:4px 4px 0 #16120F}
 .ftd-vent>div{display:flex;flex-direction:column;gap:3px;min-width:0}
 .ftd-vent b{font-family:var(--display);font-size:28px;font-weight:900;font-stretch:66%;text-transform:uppercase;line-height:1}
 .ftd-vent span{font-size:14px;font-weight:700;color:#4A3F37}
 .ftd-visir{display:flex;align-items:center;justify-content:center;width:56px;height:56px;flex-shrink:0;background:#63E2A8;border:2.5px solid #16120F;border-radius:14px}
 .ftd-visir svg{width:30px;height:30px;fill:none;stroke:#16120F;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
-.ftd-merk{margin:0;padding:10px 14px;background:#63E2A8;border:2.5px solid #16120F;border-radius:12px;font-size:14px;font-weight:800;box-shadow:3px 3px 0 #16120F}
+.ftd-merk{color:#16120F;margin:0;padding:10px 14px;background:#63E2A8;border:2.5px solid #16120F;border-radius:12px;font-size:14px;font-weight:800;box-shadow:3px 3px 0 #16120F}
 .ftd-merk.inn{animation:ftd-opp .4s cubic-bezier(.23,1,.32,1) both}
 @keyframes ftd-opp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .ftd-res{display:flex;flex-direction:column;align-items:center;gap:16px;padding:10px 0 4px}
@@ -2389,7 +2389,7 @@ button.vl-bane:active{transform:translate(2px,2px)}
 .ftd-gjettet small{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#4A3F37}
 .ftd-gjettet b{font-family:var(--display);font-size:30px;font-weight:900;font-stretch:66%;color:#9C8F84;text-decoration:line-through;text-decoration-color:#FF5B1F;text-decoration-thickness:3px}
 .ftd-gjettet i{font-style:normal;font-size:22px;font-weight:900;color:#4A3F37}
-.ftd-smell{display:flex;flex-direction:column;align-items:center;gap:2px;border:3px solid #16120F;border-radius:18px;padding:12px 24px;box-shadow:4px 4px 0 #16120F;text-align:center}
+.ftd-smell{color:#16120F;display:flex;flex-direction:column;align-items:center;gap:2px;border:3px solid #16120F;border-radius:18px;padding:12px 24px;box-shadow:4px 4px 0 #16120F;text-align:center}
 .ftd-smell small{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
 .ftd-smell b{font-family:var(--display);font-size:64px;font-weight:900;font-stretch:66%;line-height:.9}
 .ftd-smell span{font-family:var(--display);font-size:20px;font-weight:900;font-stretch:66%;text-transform:uppercase;line-height:1}
@@ -2398,6 +2398,10 @@ button.vl-bane:active{transform:translate(2px,2px)}
 .ftd-smell.inn{animation:ftd-smell .5s cubic-bezier(.23,1,.32,1) .3s both}
 @keyframes ftd-smell{from{opacity:0;transform:scale(.7) rotate(-6deg)}60%{transform:scale(1.05) rotate(2deg)}to{opacity:1;transform:none}}
 .ftd.morkt{background:#16120F;color:#FFF8EE;margin:8px -4px 0;padding:12px 12px 14px;border-radius:18px}
+/* Mørk modus: Fuck the Dealer skrev mørk tekst rett på den mørke bakgrunnen */
+:root[data-theme="dark"] .ftd{color:var(--ink)}
+:root[data-theme="dark"] .ftd-topp span,:root[data-theme="dark"] .ftd-hode-t>span:not(.ftd-bare),:root[data-theme="dark"] .ftd-etikett,:root[data-theme="dark"] .ftd-gjettet small,:root[data-theme="dark"] .ftd-gjettet i{color:var(--muted)}
+:root[data-theme="dark"] .ftd-bare{background:#FFF8EE;color:#16120F}
 .ftd.morkt .ftd-topp span,.ftd.morkt .ftd-etikett{color:#C9BFB4}
 .ftd.morkt .ftd-prikker i{background:#2A241F;border-color:#C9BFB4}
 .ftd.morkt .ftd-kort.stor{border-color:#FFF8EE;box-shadow:0 0 0 4px #16120F,6px 6px 0 4px #63E2A8}
@@ -2639,14 +2643,14 @@ button.vl-bane:active{transform:translate(2px,2px)}
 /* ---------- Kategorikongen (quiz): kategorikort i vifte, kategorichip, satsing og kroner ---------- */
 .qz-trekk-tekst{margin:0 0 6px;font-size:15px;font-weight:700;text-align:center}
 .qz-hand{position:relative;display:flex;justify-content:center;align-items:flex-end;height:190px;margin:4px 0 14px;padding:0 8px}
-.qz-kort{position:relative;flex:none;width:92px;height:150px;margin:0 -14px;padding:10px 8px;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;text-align:left;color:var(--blekk);background:var(--card);border:var(--strek) solid var(--blekk);border-radius:8px;box-shadow:var(--skygge-liten);cursor:pointer;transform-origin:50% 100%;transform:rotate(var(--v)) translateY(calc(var(--i) * 0px));transition:transform 160ms var(--ease-out),box-shadow 160ms var(--ease-out);font:900 15px/1.05 var(--display);font-stretch:75%;text-transform:uppercase}
+.qz-kort{position:relative;flex:none;width:92px;height:150px;margin:0 -14px;padding:10px 8px;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;text-align:left;color:#16120F;background:var(--papir);border:var(--strek) solid var(--blekk);border-radius:8px;box-shadow:var(--skygge-liten);cursor:pointer;transform-origin:50% 100%;transform:rotate(var(--v)) translateY(calc(var(--i) * 0px));transition:transform 160ms var(--ease-out),box-shadow 160ms var(--ease-out);font:900 15px/1.05 var(--display);font-stretch:75%;text-transform:uppercase}
 .qz-kort::before{content:"";position:absolute;inset:6px;border:2px dashed rgb(22 18 15 / .25);border-radius:5px;pointer-events:none}
 .qz-kort.droy{background:var(--oransje)}
 .qz-kort.rygg{background:var(--tavle,#1C1B1F);color:#FFF8EE;cursor:default}
 .qz-kort.rygg::before{border-color:rgb(255 248 238 / .3)}
 .qz-kort-logo{font-size:48px;line-height:1;text-align:center;align-self:center;margin-bottom:28px;opacity:.9}
 .qz-kort-navn{word-break:break-word;hyphens:auto}
-.qz-kort-tag{align-self:flex-start;font-size:10px;letter-spacing:.08em;padding:2px 6px;border:2px solid var(--blekk);border-radius:4px;background:var(--gul)}
+.qz-kort-tag{align-self:flex-start;font-size:10px;letter-spacing:.08em;padding:2px 6px;border:2px solid var(--blekk);border-radius:4px;background:var(--gul);color:#16120F}
 .qz-hand.min .qz-kort:hover,.qz-hand.min .qz-kort:focus-visible{transform:rotate(var(--v)) translateY(-14px);box-shadow:var(--skygge);z-index:2}
 .qz-hand.min .qz-kort:active{transform:rotate(var(--v)) translateY(-6px) scale(.98)}
 .qz-hand .qz-kort{animation:qzKort 520ms var(--fjaer) both;animation-delay:calc(var(--i) * 60ms)}
@@ -2788,11 +2792,11 @@ button.vl-bane:active{transform:translate(2px,2px)}
 .gy-plate.snurrer{animation:gySnurr 3.2s linear infinite}
 @keyframes gySnurr{to{transform:rotate(360deg)}}
 .gy-aar{display:flex;align-items:center;gap:10px}
-.gy-aar button{flex:none;width:52px;height:52px;font-size:28px;font-weight:900;line-height:1;color:var(--ink);background:#fff;border:var(--strek) solid var(--ink);border-radius:8px;box-shadow:3px 3px 0 var(--ink)}
+.gy-aar button{flex:none;width:52px;height:52px;font-size:28px;font-weight:900;line-height:1;color:#16120F;background:#fff;border:var(--strek) solid #16120F;border-radius:8px;box-shadow:3px 3px 0 var(--hard)}
 .gy-aar button:active{transform:translate(3px,3px);box-shadow:none}
-.gy-aar b{flex:1;min-width:0;text-align:center;font-size:52px;font-weight:900;letter-spacing:-2px;line-height:1;font-variant-numeric:tabular-nums}
+.gy-aar b{flex:1;color:inherit;min-width:0;text-align:center;font-size:52px;font-weight:900;letter-spacing:-2px;line-height:1;font-variant-numeric:tabular-nums}
 .gy-tiaar{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin-top:12px}
-.gy-tiaar button{height:38px;padding:0;font-size:13px;font-weight:900;color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:6px}
+.gy-tiaar button{height:38px;padding:0;font-size:13px;font-weight:900;color:#16120F;background:#fff;border:2px solid #16120F;border-radius:6px}
 .gy-tiaar button[aria-pressed="true"]{background:#FFD23F}
 .gy-sang{text-align:center}
 .gy-sang b{display:block;font-size:24px;font-weight:900;line-height:1.1}
@@ -2800,7 +2804,7 @@ button.vl-bane:active{transform:translate(2px,2px)}
 .gy-stempel{width:max-content;margin:2px auto 14px;padding:2px 18px;font-size:56px;font-weight:900;letter-spacing:-2px;line-height:1.05;color:#16120F;background:#FFD23F;border:4px solid #16120F;border-radius:10px;box-shadow:4px 4px 0 #16120F;transform:rotate(-4deg)}
 .gy-hint{margin:4px 0 12px;text-align:center;font-size:14px;font-weight:700;opacity:.75}
 .gy-maal{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:2px 0 10px}
-.gy-maal button{height:56px;font-size:26px;font-weight:900;color:var(--ink);background:#fff;border:var(--strek) solid var(--ink);border-radius:8px;box-shadow:3px 3px 0 var(--ink)}
+.gy-maal button{height:56px;font-size:26px;font-weight:900;color:#16120F;background:#fff;border:var(--strek) solid #16120F;border-radius:8px;box-shadow:3px 3px 0 var(--hard)}
 .gy-maal button[aria-pressed="true"]{background:#FFD23F}
 .gy-maal button:disabled{opacity:1;box-shadow:none}
 .gy-maal button:disabled:not([aria-pressed="true"]){opacity:.45}
@@ -2808,7 +2812,7 @@ button.vl-bane:active{transform:translate(2px,2px)}
 .gy-skriv{display:grid;gap:10px}
 .gy-felt{display:block}
 .gy-felt span{display:block;margin:0 0 4px;font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.gy-felt input{width:100%;box-sizing:border-box;height:50px;padding:0 12px;font-size:18px;font-weight:800;color:var(--ink);background:#fff;border:var(--strek) solid var(--ink);border-radius:8px}
+.gy-felt input{width:100%;box-sizing:border-box;height:50px;padding:0 12px;font-size:18px;font-weight:800;color:#16120F;background:#fff;border:var(--strek) solid #16120F;border-radius:8px}
 .gy-felt.nesten input{background:#FFF3C4;border-color:#B98500}
 .gy-nesten{margin:0;padding:8px 10px;font-size:14px;font-weight:700;background:#FFD23F;color:#16120F;border:2px solid #16120F;border-radius:8px}
 .gy-linje{display:block;margin-top:2px;font-size:13px;font-weight:700;opacity:.85;overflow-wrap:anywhere}
@@ -2941,3 +2945,148 @@ button.rof-lapp:disabled{opacity:.5;box-shadow:none;cursor:default}
 .rof-alarm-merke{padding:4px 14px;font-size:12.5px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#FFF8EE;background:var(--blekk);border-radius:999px}
 .rof-alarm .rof-alarm-slutt{color:var(--blekk)}
 @media (prefers-reduced-motion:reduce){.pk-vinner.inn,.ja-delt.inn{animation:none}.pk-pers,.rof-hold,.rof-trykk,.aldri-valg.ja-to button{transition:none}}
+
+/* Mørk modus: alt med fast lys bunn (hvitt, papir, gult, mint, rosa) skal ha mørk tekst, som i appen.
+   Uten dette arvet de lys tekst fra mørk modus og ble lyst på lyst eller grått. Lys modus er uendret.
+   :where gir regelen null vekt: den gjelder bare der elementet ikke har egen tekstfarge. */
+:where(:root[data-theme="dark"] .pluss-pille.aktiv,
+:root[data-theme="dark"] .rom-tema-knapp[aria-pressed="true"],
+:root[data-theme="dark"] .rom-tema-knapp i,
+:root[data-theme="dark"] .tema-merke.gratis,
+:root[data-theme="dark"] .tv-spenning i,
+:root[data-theme="dark"] .nr-resultat.rett,
+:root[data-theme="dark"] .nr-resultat.feil,
+:root[data-theme="dark"] .nr-liste li.rett b,
+:root[data-theme="dark"] .nr-liste li.rett button,
+:root[data-theme="dark"] .nr-liste li.feil b,
+:root[data-theme="dark"] .nr-liste li.feil button,
+:root[data-theme="dark"] .lh-merke,
+:root[data-theme="dark"] .lh-stempel.logn,
+:root[data-theme="dark"] .lh-stempel.sant,
+:root[data-theme="dark"] .lh-utfall li.rett span,
+:root[data-theme="dark"] .lh-stemknapp.sant .lh-fyll,
+:root[data-theme="dark"] .lh-stemknapp.logn .lh-fyll,
+:root[data-theme="dark"] .lh-avslor.logn,
+:root[data-theme="dark"] .lh-avslor.sant,
+:root[data-theme="dark"] .lh-avslor .lh-stempel,
+:root[data-theme="dark"] .lh-utfall li.feil span,
+:root[data-theme="dark"] .pk-forsvar-tid,
+:root[data-theme="dark"] .pk-forsvar-valg button.drikk,
+:root[data-theme="dark"] .sd-trekk.til-deg,
+:root[data-theme="dark"] .ee-knapp.b,
+:root[data-theme="dark"] .ee-side.b,
+:root[data-theme="dark"] .ee-alene .ja-ulv-be,
+:root[data-theme="dark"] .ee-hode.alene .ee-navn,
+:root[data-theme="dark"] .rr-knapp.meg,
+:root[data-theme="dark"] .rr-knapp.den,
+:root[data-theme="dark"] .rr-knapp.uenig,
+:root[data-theme="dark"] .rr-dom.enige,
+:root[data-theme="dark"] .rr-gjett li.feil em,
+:root[data-theme="dark"] .rr-knapp.sann,
+:root[data-theme="dark"] .rr-knapp.ja,
+:root[data-theme="dark"] .rr-knapp.nei,
+:root[data-theme="dark"] .ns-kort.sannhet,
+:root[data-theme="dark"] .rr-dom.feig,
+:root[data-theme="dark"] .rr-dom.lb-gul,
+:root[data-theme="dark"] .pk-kort.duo .pk-vri,
+:root[data-theme="dark"] .hs-avatar,
+:root[data-theme="dark"] .sm-flokk.trygg,
+:root[data-theme="dark"] .sm-flokk.stor,
+:root[data-theme="dark"] .sm-flokk.alene,
+:root[data-theme="dark"] .sm-topp small,
+:root[data-theme="dark"] .lh-kikk.mv-kikk,
+:root[data-theme="dark"] .mv-ringhode,
+:root[data-theme="dark"] .pk-lapp.meg,
+:root[data-theme="dark"] .sm-rad.vant,
+:root[data-theme="dark"] .mv-stemknapp[aria-pressed="true"],
+:root[data-theme="dark"] .mv-stemknapp.muldvarp,
+:root[data-theme="dark"] .ts-rad:has(.ts-stempelvalg input:checked),
+:root[data-theme="dark"] .ts-kort.sann,
+:root[data-theme="dark"] .ts-kort.logn,
+:root[data-theme="dark"] .ts-pallplass.p1>span,
+:root[data-theme="dark"] .ou-sjanse>div,
+:root[data-theme="dark"] .ou-sjanse i,
+:root[data-theme="dark"] .ou-svar.rett,
+:root[data-theme="dark"] .ou-svar.feil,
+:root[data-theme="dark"] .ou-over,
+:root[data-theme="dark"] .ou-under,
+:root[data-theme="dark"] .vl-bane.vant,
+:root[data-theme="dark"] .vl-sats button.pluss,
+:root[data-theme="dark"] .sk-sma i,
+:root[data-theme="dark"] .sk-flate.naa,
+:root[data-theme="dark"] .sk-flate.tidlig,
+:root[data-theme="dark"] .sk-flate.tidlig .sk-tall,
+:root[data-theme="dark"] .sofa-faner i,
+:root[data-theme="dark"] .sofa-lek-merke,
+:root[data-theme="dark"] .bf-boker i,
+:root[data-theme="dark"] .bf-boker i.naa,
+:root[data-theme="dark"] .bf-dom span.rett,
+:root[data-theme="dark"] .bf-dom span.feil,
+:root[data-theme="dark"] .bf-dom span.gul,
+:root[data-theme="dark"] .br-linje .naa i,
+:root[data-theme="dark"] .br-svar.rett,
+:root[data-theme="dark"] .br-svar.feil,
+:root[data-theme="dark"] .br-knapper .rosa,
+:root[data-theme="dark"] .br-knapper .mint,
+:root[data-theme="dark"] .br-knapper .gul,
+:root[data-theme="dark"] .br-knapper .hvit,
+:root[data-theme="dark"] .br-vei>i,
+:root[data-theme="dark"] .br-vei>i.paa,
+:root[data-theme="dark"] .yz-prikker i.paa,
+:root[data-theme="dark"] .yz-lapp.gull,
+:root[data-theme="dark"] .en-ee>span+span,
+:root[data-theme="dark"] .en-kat,
+:root[data-theme="dark"] .en-qz-alt .nr-a.rett,
+:root[data-theme="dark"] .en-qz-fasit,
+:root[data-theme="dark"] #rom .rom-stor-knapp.en-send,
+:root[data-theme="dark"] .en-kopp-prikker i,
+:root[data-theme="dark"] .ftd-prikker i,
+:root[data-theme="dark"] #rom .ftd-tast.mulig,
+:root[data-theme="dark"] .ftd-info .treff,
+:root[data-theme="dark"] .ftd-info .hint,
+:root[data-theme="dark"] .ftd-visir,
+:root[data-theme="dark"] .ftd-smell.treff,
+:root[data-theme="dark"] .ftd.morkt .ftd-brett i.full,
+:root[data-theme="dark"] .ftd-rad,
+:root[data-theme="dark"] .ftd-rad.topp,
+:root[data-theme="dark"] .fv-gulv,
+:root[data-theme="dark"] .profil-rad.svak,
+:root[data-theme="dark"] .fv-del.deg.valgt,
+:root[data-theme="dark"] .stua-faner button[aria-pressed="true"],
+:root[data-theme="dark"] .dor-ut,
+:root[data-theme="dark"] html.i-spill .dor-ut,
+:root[data-theme="dark"] .qz-katvalg button.gul[aria-pressed="true"],
+:root[data-theme="dark"] .qz-katvalg button.mint[aria-pressed="true"],
+:root[data-theme="dark"] .qz-katvalg button.rosa[aria-pressed="true"],
+:root[data-theme="dark"] .qz-katvalg button.blaa[aria-pressed="true"],
+:root[data-theme="dark"] .qz-sant .sant,
+:root[data-theme="dark"] .qz-sant .usant,
+:root[data-theme="dark"] .tj-stige i,
+:root[data-theme="dark"] .tj-stige i.pa,
+:root[data-theme="dark"] .tj-stige i.maal,
+:root[data-theme="dark"] .tj-valg .rom-stor-knapp.lys,
+:root[data-theme="dark"] .ph-ruter i.tatt,
+:root[data-theme="dark"] .gy-tiaar button[aria-pressed="true"],
+:root[data-theme="dark"] .gy-maal button[aria-pressed="true"],
+:root[data-theme="dark"] .gy-m.ja,
+:root[data-theme="dark"] .aldri-valg.ja-to .aldri-har,
+:root[data-theme="dark"] .aldri-valg.ja-to .aldri-aldri,
+:root[data-theme="dark"] .ja-side.har,
+:root[data-theme="dark"] .ja-side.aldri,
+:root[data-theme="dark"] .rof-halv.meg,
+:root[data-theme="dark"] .rof-foss li.kan,
+:root[data-theme="dark"] .rof-hold.nede,
+:root[data-theme="dark"] .rof-trykk:disabled,
+:root[data-theme="dark"] .rof-kort,
+:root[data-theme="dark"] .ut-modus i,
+:root[data-theme="dark"] .btn.gold,
+:root[data-theme="dark"] .vp-bar i,
+:root[data-theme="dark"] .dl-buss i.ok,
+:root[data-theme="dark"] .dice:not(.tool),
+:root[data-theme="dark"] .dl-bar i,
+:root[data-theme="dark"] .rom-qrbilde,
+:root[data-theme="dark"] .stat-soyle span,
+:root[data-theme="dark"] .stat-bar i,
+:root[data-theme="dark"] .st-maaler i,
+:root[data-theme="dark"] .rom-gjeng-start em,
+:root[data-theme="dark"] .rom-vent-prikker span){color:#16120F}
