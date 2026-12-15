@@ -8,7 +8,13 @@ import AVFoundation
 /// Skjermen leser rommet selv (LekKobling/RomKlient) og sender alt rett dit. Lyden er Apples smakebit på 30 sekunder:
 /// den spilles av TV-en når en er koblet til, ellers av vertens telefon (Smakebit nederst i fila).
 struct GyFolk: Identifiable { let id: String; let navn: String; let png: String; let laast: Bool }
-struct GyRad: Identifiable { let id: String; let png: String; let tekst: String; let utfall: String; let treff: Bool; let aar: Int? }
+/// Én spillers svar ved fasiten: hva som ble skrevet, og hvilke felt som var riktige (ett poeng hver)
+struct GyRad: Identifiable {
+    let id: String; let png: String; let tekst: String; let utfall: String; let treff: Bool; let aar: Int?
+    let a: String; let t: String; let pa: Bool; let pt: Bool; let py: Bool; let svart: Bool
+}
+/// Det du låste: artist, sang og år (eldre rom har bare året)
+struct GySvar { let a: String; let t: String; let y: Int? }
 struct GyFasit { let aar: Int; let tittel: String; let artist: String; let info: String; let url: String }
 struct GyPlass: Identifiable { let id: String; let navn: String; let png: String; let sum: Int; let treff: Int }
 
@@ -16,7 +22,9 @@ struct GyData {
     var en = false
     var fase = "lytt", sang = "", spilt = 0, fra = 1950, til = 2026, vert = false, siste = false
     var tittel = "", chip = "", gul = false, vertNavn = ""
-    var folk: [GyFolk] = [], status = "", mitt: Int? = nil
+    var folk: [GyFolk] = [], status = "", mitt: GySvar? = nil
+    /// Målet verten har valgt (først til …), valgene, og hvilke felt telefonen har sagt «Nesten!» om
+    var mal = 10, maal: [Int] = [5, 10, 15], hintA = false, hintT = false
     var fasit: GyFasit? = nil, rader: [GyRad] = [], tavle: [GyPlass] = []
     /// Sporet hos Apple, og om denne telefonen er høyttaleren (verten uten TV)
     var spor = 0, hoyttaler = false, kanVise = false
@@ -42,7 +50,16 @@ struct GyData {
         let lengde: Int = max(1, tall(s["lengde"]))
         siste = i + 1 >= lengde
         let har: [String] = (s["harSvart"]?.liste ?? []).compactMap(\.tekst)
-        if let v = s["mittSvar"]?.tall { mitt = Int(v) }
+        if let ms = s["mittSvar"], ms != .null {
+            if let v = ms.tall { mitt = GySvar(a: "", t: "", y: Int(v)) }
+            else { mitt = GySvar(a: ms["a"]?.tekst ?? "", t: ms["t"]?.tekst ?? "", y: ms["y"]?.tall.map { Int($0) }) }
+        }
+        let hint: [String] = (s["hint"]?.liste ?? []).compactMap(\.tekst)
+        hintA = hint.contains("a")
+        hintT = hint.contains("t")
+        if tall(s["mal"]) > 0 { mal = tall(s["mal"]) }
+        let valg: [Int] = (s["maal"]?.liste ?? []).compactMap { $0.tall.map { Int($0) } }
+        if !valg.isEmpty { maal = valg }
 
         folk = t.spillere.map { p in GyFolk(id: p.id, navn: p.id == meg ? T("Du", "You") : p.navn, png: figurPng(hoder, p.id), laast: har.contains(p.id)) }
         status = "\(har.count)" + T(" av ", " of ") + "\(t.spillere.count)" + T(" har låst", " locked in")
@@ -51,12 +68,17 @@ struct GyData {
         hoyttaler = vert && tv == .null
         kanVise = vert && fase == "lytt" && !har.isEmpty && har.count < t.spillere.count
 
-        let nummer: String = fase == "ferdig" ? "\(lengde)" + T(" sanger", " songs") : T("sang ", "song ") + "\(i + 1)" + T(" av ", " of ") + "\(lengde)"
+        let malTekst: String = T("først til ", "first to ") + "\(mal)"
+        let nummer: String
+        if fase == "ferdig" { nummer = T("ferdig", "done") }
+        else if fase == "klar" { nummer = malTekst }
+        else { nummer = T("sang ", "song ") + "\(i + 1) · " + malTekst }
         tittel = T("Gjett året", "Guess the Year") + " · " + nummer
         if fase == "ferdig" { chip = T("Ferdig", "Done") }
         else if fase == "fasit" { chip = T("Fasiten", "The answer") }
+        else if fase == "klar" { chip = T("Klar?", "Ready?") }
         else if mitt != nil { chip = T("Låst", "Locked") }
-        else if spilt > 0 { chip = T("Når kom den ut?", "When was it released?") }
+        else if spilt > 0 { chip = T("Hvilken sang?", "Which song?") }
         else { chip = T("Klar?", "Ready?") }
         gul = fase == "lytt" && mitt == nil && spilt > 0
 
@@ -70,18 +92,15 @@ struct GyData {
             guard let r = res[p.id], r != .null else { continue }
             let erMeg: Bool = p.id == meg
             let gjett: Int? = r["aar"]?.tall.map { Int($0) }
-            let bom: Int? = r["bom"]?.tall.map { Int($0) }
             let slurker: Int = tall(r["slurker"])
+            let poeng: Int = tall(r["poeng"])
+            let svart: Bool = r["svart"]?.bool ?? (gjett != nil)
             let hvem: String = erMeg ? T("Du", "You") : p.navn
-            var tekst: String = hvem
-            if let b = bom, let g = gjett {
-                if b == 0 { tekst += T(" traff året", erMeg ? " got the year" : " got the year") }
-                else { tekst += " · \(g) · \(b)" + T(" år unna", b == 1 ? " year off" : " years off") }
-            } else {
-                tekst += T(" svarte ikke", " did not answer")
-            }
-            let utfall: String = bom == 0 ? (erMeg ? T("Del ut 3", "Hand out 3") : T("Deler ut 3", "Hands out 3")) : (erMeg ? T("Drikk ", "Drink ") : T("Drikker ", "Drinks ")) + "\(slurker)"
-            let rad = GyRad(id: p.id, png: figurPng(hoder, p.id, oi: bom != 0), tekst: tekst, utfall: utfall, treff: bom == 0, aar: gjett)
+            let tekst: String = hvem + (svart ? " · +\(poeng)" + T(" poeng", poeng == 1 ? " point" : " points") : T(" svarte ikke", " did not answer"))
+            let alle3: Bool = poeng >= 3
+            let utfall: String = alle3 ? (erMeg ? T("Del ut 3", "Hand out 3") : T("Deler ut 3", "Hands out 3")) : (erMeg ? T("Drikk ", "Drink ") : T("Drikker ", "Drinks ")) + "\(slurker)"
+            let rad = GyRad(id: p.id, png: figurPng(hoder, p.id, oi: poeng == 0), tekst: tekst, utfall: utfall, treff: alle3, aar: gjett,
+                            a: r["a"]?.tekst ?? "", t: r["t"]?.tekst ?? "", pa: r["pa"]?.bool ?? false, pt: r["pt"]?.bool ?? false, py: r["py"]?.bool ?? false, svart: svart)
             if erMeg { mine.append(rad) } else { andre.append(rad) }
         }
         rader = mine + andre
@@ -99,6 +118,9 @@ final class GyModell: HarFigurer {
     var d: GyData? = nil
     /// Året som står i velgeren
     var aar: Int = 1995
+    /// Det du skriver i artist- og sangfeltet (tømmes ved hver ny sang)
+    var artist: String = ""
+    var tittel: String = ""
     let blokker = KortModell()
     private let kobling = LekKobling("gy")
     @ObservationIgnored private let lyd = Smakebit()
@@ -109,7 +131,7 @@ final class GyModell: HarFigurer {
     @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
 
     /// «Hva nå?» til slutt: bygges av rommet og sendes rett dit (HvaNaa i KortKjerne.swift)
-    private let hvaNaa = HvaNaa("gjettaret", igjen: ("Spill igjen", "Play again"), under: ("Ti nye sanger", "Ten new songs"))
+    private let hvaNaa = HvaNaa("gjettaret", igjen: ("Spill igjen", "Play again"), under: ("Nye sanger, samme mål", "New songs, same target"))
     init() { kobling.endret = { [weak self] in self?.bygg() }; hvaNaa.blokker = blokker }
 
     func sett(_ dict: [String: Any]) {
@@ -125,7 +147,7 @@ final class GyModell: HarFigurer {
         hvaNaa.oppdater(koblet: kobling.direkte)
         guard let t = kobling.tilstand("gjettaret") else { return }
         let ny = GyData(rom: t, hoder: kobling.hoder)
-        if ny.sang != sang { sang = ny.sang; aar = 1995 }
+        if ny.sang != sang { sang = ny.sang; aar = 1995; artist = ""; tittel = "" }
         // Vertens telefon er høyttaleren når ingen TV er koblet til. Lot sangen seg ikke hente, prøves en annen.
         lyd.oppdater(spor: ny.hoyttaler ? ny.spor : 0, nr: ny.hoyttaler ? ny.spilt : 0) { [weak self] in self?.send(["handling": "gy-hopp"], "gy-hopp") }
         withAnimation(.spring(response: 0.42, dampingFraction: 0.8)) { d = ny }
@@ -146,21 +168,28 @@ final class GyModell: HarFigurer {
 
     /// Verten: spill smakebiten (fra start hver gang)
     func spill() { send(["handling": "gy-spill"], "gy-spill") }
-    /// Lås året – kan ikke angres
+    /// Lås artist, sang og år – kan ikke angres. Er noe «nesten» riktig, svarer rommet med «Nesten!» først (hint i visningen).
     func las() {
         guard d?.fase == "lytt", d?.mitt == nil else { return }
-        send(["handling": "gy-svar", "aar": aar], "gy-las", stil: .medium)
+        let a: String = artist.trimmingCharacters(in: .whitespacesAndNewlines)
+        let t: String = tittel.trimmingCharacters(in: .whitespacesAndNewlines)
+        send(["handling": "gy-svar", "artist": a, "tittel": t, "aar": aar], "gy-las", stil: .medium)
     }
+    /// Verten: hvor mange poeng som skal til, og start
+    func mal(_ n: Int) { guard d?.mal != n else { return }; send(["handling": "gy-mal", "antall": n], "gy-mal", ["n": String(n)]) }
+    func start() { send(["handling": "gy-start"], "gy-start") }
+    /// Verten godkjenner et felt maskinen var for streng med
+    func godkjenn(_ id: String, _ felt: String) { send(["handling": "gy-godkjenn", "hvem": id, "felt": felt], "gy-godkjenn", ["id": id, "felt": felt]) }
     func vis() { send(["handling": "gy-vis"], "gy-vis") }
     func hopp() { send(["handling": "gy-hopp"], "gy-hopp") }
     func neste() { send(["handling": "gy-neste"], "gy-neste") }
 
-    private func send(_ h: [String: Any], _ g: String, stil: UIImpactFeedbackGenerator.FeedbackStyle = .light) {
+    private func send(_ h: [String: Any], _ g: String, _ attrs: [String: String] = [:], stil: UIImpactFeedbackGenerator.FeedbackStyle = .light) {
         guard !sender else { return }
         sender = true
         Haptikk.trykk(stil)
         Task {
-            let ok: Bool = await kobling.gjor(h, ellers: g)
+            let ok: Bool = await kobling.gjor(h, ellers: g, attrs)
             sender = false
             if !ok { Haptikk.melding(.error) }
         }
@@ -174,8 +203,10 @@ final class GyModell: HarFigurer {
 }
 
 struct GjettAaretSkjerm: View {
-    var m: GyModell
+    @Bindable var m: GyModell
     @Environment(\.accessibilityReduceMotion) private var rolig
+    private enum Felt { case artist, sang }
+    @FocusState private var fokus: Felt?
     private let rille = Color(red: 0.227, green: 0.196, blue: 0.173)
     private let vinyl = Color(red: 0.169, green: 0.145, blue: 0.129)
     private let gronn = Color(red: 0.043, green: 0.478, blue: 0.278)
@@ -190,6 +221,7 @@ struct GjettAaretSkjerm: View {
                         VStack(spacing: 14) {
                             if d.fase == "ferdig" { slutt(d) }
                             else if d.fase == "fasit", let f = d.fasit { fasit(d, f) }
+                            else if d.fase == "klar" { klar(d) }
                             else { lytt(d) }
                         }
                         .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 24)
@@ -204,8 +236,37 @@ struct GjettAaretSkjerm: View {
 
     // MARK: Mens dere lytter
 
-    @ViewBuilder private func lytt(_ d: GyData) -> some View {
+    /// Før første sang: verten velger hvor mange poeng som skal til (5, 10 eller 15) og starter
+    @ViewBuilder private func klar(_ d: GyData) -> some View {
         scene(d)
+        kort(VStack(spacing: 10) {
+            Text((d.vert ? T(d, "Hvor mange poeng skal til?", "How many points to win?") : T(d, "Først til", "First to")).uppercased())
+                .font(.archivo(13, vekt: 900)).opacity(0.7)
+            HStack(spacing: 8) {
+                ForEach(d.maal, id: \.self) { n in
+                    let valgt: Bool = n == d.mal
+                    Button(action: { m.mal(n) }) {
+                        Text(String(n)).font(.archivo(26, vekt: 900)).foregroundColor(morkBlekk)
+                            .frame(maxWidth: .infinity).frame(height: 56)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(valgt ? gul : Color.white))
+                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(morkBlekk, lineWidth: 3))
+                            .opacity(d.vert || valgt ? 1 : 0.45)
+                    }
+                    .buttonStyle(.plain).disabled(!d.vert)
+                    .accessibilityLabel(T(d, "Først til ", "First to ") + String(n)).accessibilityAddTraits(valgt ? .isSelected : [])
+                }
+            }
+        })
+        if d.vert {
+            stor(T(d, "Start", "Start")) { m.start() }
+        } else {
+            Text(d.vertNavn + T(d, " velger og starter …", " picks and starts …")).font(.archivo(15, vekt: 700)).opacity(0.7)
+        }
+        benk(d)
+    }
+
+    @ViewBuilder private func lytt(_ d: GyData) -> some View {
+        if d.mitt != nil || d.spilt == 0 { scene(d) }
         if let mitt = d.mitt {
             laast(d, mitt)
         } else if d.spilt == 0 {
@@ -215,8 +276,9 @@ struct GjettAaretSkjerm: View {
                 Text(d.vertNavn + T(d, " starter sangen …", " starts the song …")).font(.archivo(15, vekt: 700)).opacity(0.7)
             }
         } else {
+            skriv(d)
             velger(d)
-            stor(T(d, "Lås ", "Lock ") + String(m.aar)) { m.las() }
+            stor(T(d, "Lås svaret", "Lock in")) { fokus = nil; m.las() }
         }
         benk(d)
         if d.vert && d.spilt > 0 {
@@ -230,7 +292,7 @@ struct GjettAaretSkjerm: View {
 
     /// Plata på oransje bunn, og hvor lyden kommer fra (bare verten trenger å vite det)
     private func scene(_ d: GyData) -> some View {
-        let tekst: String = d.spilt > 0 ? T(d, "Hør etter. Når kom sangen ut?", "Listen. When was it released?") : T(d, "Én slurk per år du bommer. Treffer du året, deler du ut tre.", "One sip per year you are off. Get the year right and hand out three.")
+        let tekst: String = d.spilt > 0 && d.fase == "lytt" ? T(d, "Hør etter. Hvem er det, hva heter sangen, og når kom den ut?", "Listen. Who is it, what is the song, and when did it come out?") : T(d, "Artist, sang og riktig år gir ett poeng hver. Alle tre riktige: del ut tre.", "Artist, song and the right year give one point each. All three right: hand out three.")
         let kilde: String = !d.vert ? "" : d.hoyttaler ? T(d, "Lyden kommer fra denne telefonen", "The sound plays from this phone") : T(d, "Lyden kommer fra TV-en", "The sound plays from the TV")
         return VStack(spacing: 10) {
             plate(148, snurrer: d.spilt > 0)
@@ -297,11 +359,44 @@ struct GjettAaretSkjerm: View {
         .buttonStyle(.plain).buttonRepeatBehavior(.enabled).accessibilityLabel(navn)
     }
 
-    private func laast(_ d: GyData, _ aar: Int) -> some View {
-        VStack(spacing: 0) {
-            Text(T(d, "Du låste", "You locked in").uppercased()).font(.archivo(13, vekt: 900)).opacity(0.7)
-            Text(String(aar)).font(.archivo(54, vekt: 900)).monospacedDigit()
+    /// Artist og sang: små skrivefeil godtas. Er noe nesten riktig, blir feltet gult og telefonen sier fra én gang.
+    private func skriv(_ d: GyData) -> some View {
+        kort(VStack(alignment: .leading, spacing: 10) {
+            felt(T(d, "Artist", "Artist"), tekst: $m.artist, nesten: d.hintA, maks: 60, neste: .sang, hvilket: .artist)
+            felt(T(d, "Sang", "Song"), tekst: $m.tittel, nesten: d.hintT, maks: 80, neste: nil, hvilket: .sang)
+            if d.hintA || d.hintT {
+                let hva: String = d.hintA && d.hintT ? T(d, "artist og sang", "artist and song") : d.hintA ? T(d, "artisten", "the artist") : T(d, "sangen", "the song")
+                (Text(T(d, "Nesten! ", "Almost! ")).font(.archivo(14, vekt: 900)) + Text(T(d, "Sjekk stavingen på ", "Check the spelling of ") + hva + T(d, ". Neste trykk låser.", ". The next tap locks it in.")).font(.archivo(14, vekt: 700)))
+                    .foregroundColor(morkBlekk).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 10).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(gul)).overlay(RoundedRectangle(cornerRadius: 8).stroke(morkBlekk, lineWidth: 2))
+            }
+        })
+    }
+    private func felt(_ navn: String, tekst: Binding<String>, nesten: Bool, maks: Int, neste: Felt?, hvilket: Felt) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(navn.uppercased()).font(.archivo(11, vekt: 900)).opacity(0.6)
+            TextField("", text: tekst)
+                .font(.archivo(18, vekt: 800)).foregroundColor(morkBlekk)
+                .textInputAutocapitalization(.words).disableAutocorrection(true)
+                .submitLabel(neste == nil ? .done : .next)
+                .focused($fokus, equals: hvilket)
+                .onSubmit { fokus = neste }
+                .onChange(of: tekst.wrappedValue) { _, ny in if ny.count > maks { tekst.wrappedValue = String(ny.prefix(maks)) } }
+                .padding(.horizontal, 12).frame(height: 50)
+                .background(RoundedRectangle(cornerRadius: 10).fill(nesten ? gul.opacity(0.35) : Color.white))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(morkBlekk, lineWidth: 3))
+                .accessibilityLabel(navn)
         }
+    }
+
+    private func laast(_ d: GyData, _ mitt: GySvar) -> some View {
+        VStack(spacing: 2) {
+            Text(T(d, "Du låste", "You locked in").uppercased()).font(.archivo(13, vekt: 900)).opacity(0.7)
+            Text(mitt.t.isEmpty ? "–" : mitt.t).font(.archivo(22, vekt: 900)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Text((mitt.a.isEmpty ? "–" : mitt.a) + (mitt.y.map { " · " + String($0) } ?? "")).font(.archivo(15, vekt: 800)).opacity(0.8)
+        }
+        .padding(.horizontal, 12)
         .foregroundColor(morkBlekk).padding(.vertical, 12).frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: 12).fill(mint)).overlay(RoundedRectangle(cornerRadius: 12).stroke(morkBlekk, lineWidth: 3))
         .background(RoundedRectangle(cornerRadius: 12).fill(morkBlekk).offset(x: 4, y: 4))
@@ -341,9 +436,18 @@ struct GjettAaretSkjerm: View {
         tidslinje(d, f)
         kort(VStack(spacing: 0) {
             ForEach(d.rader) { r in
-                HStack(spacing: 8) {
+                HStack(alignment: .top, spacing: 8) {
                     Figur(r.png, 32)
-                    Text(r.tekst).font(.archivo(14, vekt: 800)).fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(r.tekst).font(.archivo(14, vekt: 800)).fixedSize(horizontal: false, vertical: true)
+                        if r.svart { linje(d, r).font(.archivo(13, vekt: 700)).fixedSize(horizontal: false, vertical: true) }
+                        if d.vert && r.svart {
+                            HStack(spacing: 12) {
+                                if !r.a.isEmpty && !r.pa { liten(T(d, "Godkjenn artist", "Accept artist")) { m.godkjenn(r.id, "a") } }
+                                if !r.t.isEmpty && !r.pt { liten(T(d, "Godkjenn sang", "Accept song")) { m.godkjenn(r.id, "t") } }
+                            }
+                        }
+                    }
                     Spacer(minLength: 6)
                     Text(r.utfall).font(.archivo(14, vekt: 900)).foregroundColor(r.treff ? gronn : rust).lineLimit(1)
                 }
@@ -354,11 +458,26 @@ struct GjettAaretSkjerm: View {
             Link(destination: u) { Text(T(d, "Hør hele sangen på Apple Music", "Hear the whole song on Apple Music")).font(.archivo(13, vekt: 800)).underline().opacity(0.75) }
         }
         if d.vert {
-            stor(d.siste ? T(d, "Se hvem som var nærmest", "See who was closest") : T(d, "Neste sang", "Next song")) { m.neste() }
+            stor(T(d, "Neste sang", "Next song")) { m.neste() }
             lenke(T(d, "Spill sangen igjen", "Play the song again")) { m.spill() }
         } else {
             Text(d.vertNavn + T(d, " trykker «Neste sang»", " taps “Next song”")).font(.archivo(14, vekt: 700)).opacity(0.7)
         }
+    }
+
+    /// Hva en spiller skrev, felt for felt: «Beatles ✓ · Hey Jud ✓ · 1967 ✗»
+    private func linje(_ d: GyData, _ r: GyRad) -> Text {
+        func del(_ s: String, _ tom: String, _ ok: Bool) -> Text {
+            if s.isEmpty { return Text(tom).foregroundColor(blekk.opacity(0.45)) }
+            return Text(s) + Text(ok ? " ✓" : " ✗").foregroundColor(ok ? gronn : rust)
+        }
+        let aar: String = r.aar.map { String($0) } ?? ""
+        return del(r.a, T(d, "artist", "artist"), r.pa) + Text(" · ") + del(r.t, T(d, "sang", "song"), r.pt) + Text(" · ") + del(aar, T(d, "år", "year"), r.py)
+    }
+    private func liten(_ tekst: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(tekst).font(.archivo(13, vekt: 800)).underline().opacity(0.8).padding(.vertical, 6)
+        }.buttonStyle(.plain)
     }
 
     /// Tidslinja: fasiten i midten, og hver spiller der de gjettet. Linja rekker akkurat til den som bommet mest.
@@ -387,12 +506,12 @@ struct GjettAaretSkjerm: View {
 
     @ViewBuilder private func slutt(_ d: GyData) -> some View {
         if let best = d.tavle.first {
-            let treff: String = best.treff > 0 ? " · \(best.treff)" + T(d, " treff", best.treff == 1 ? " hit" : " hits") : ""
+            let treff: String = best.treff > 0 ? " · " + T(d, "alt riktig ", "all right ") + "\(best.treff)" + T(d, best.treff == 1 ? " gang" : " ganger", best.treff == 1 ? " time" : " times") : ""
             VStack(spacing: 6) {
-                Text(T(d, "Nærmest i kveld", "Closest tonight").uppercased()).font(.archivo(13, vekt: 900)).opacity(0.7)
+                Text(T(d, "Vinner i kveld", "Tonight's winner").uppercased()).font(.archivo(13, vekt: 900)).opacity(0.7)
                 Figur(best.png, 84)
                 Text(best.navn).font(.archivo(28, vekt: 900)).lineLimit(1).minimumScaleFactor(0.6)
-                Text("\(best.sum)" + T(d, " år unna til sammen", " years off in total") + treff).font(.archivo(14, vekt: 800))
+                Text("\(best.sum)" + T(d, " poeng", " points") + treff).font(.archivo(14, vekt: 800))
             }
             .foregroundColor(morkBlekk).padding(.vertical, 16).frame(maxWidth: .infinity)
             .background(RoundedRectangle(cornerRadius: 14).fill(gul)).overlay(RoundedRectangle(cornerRadius: 14).stroke(morkBlekk, lineWidth: 3))
@@ -405,7 +524,7 @@ struct GjettAaretSkjerm: View {
                         Figur(p.png, 32)
                         Text(p.navn).font(.archivo(15, vekt: 800)).lineLimit(1)
                         Spacer(minLength: 6)
-                        Text("\(p.sum)" + T(d, " år", " years")).font(.archivo(15, vekt: 900))
+                        Text("\(p.sum)" + T(d, " poeng", " pts")).font(.archivo(15, vekt: 900))
                     }
                     .padding(.vertical, 7)
                 }

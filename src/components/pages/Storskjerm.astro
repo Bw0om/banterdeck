@@ -1052,30 +1052,44 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
       var e = document.createElement('script'); e.src = '/smakebit.js'; e.onload = function () { window.mvSmakebit(spor, nr); }; document.head.appendChild(e);
     }
     function gyScene(d, s) {
-      var g = s.gy, alle = d.spillere || [], har = g.harSvart || [];
+      var g = s.gy, alle = d.spillere || [], har = g.harSvart || [], sum = {};
+      (g.tavle || []).forEach(function (x) { sum[x.id] = x.sum; });
+      var mal = T('først til ', 'first to ') + (g.mal || 10);
       var hode = '<div class="tvnr-hode"><p class="tv-etikett">' + T('Gjett året · rom ', 'Guess the Year · room ') + esc(kode || '') + '</p><span class="tvlh-chip">' +
-        (g.fase === 'ferdig' ? T('Ferdig', 'Done') : T('Sang ', 'Song ') + (g.i + 1) + T(' av ', ' of ') + g.lengde) + '</span></div>';
+        (g.fase === 'ferdig' ? T('Ferdig', 'Done') : g.fase === 'klar' ? mal : T('Sang ', 'Song ') + (g.i + 1) + ' · ' + mal) + '</span></div>';
+      var p = function (n) { return n + T(' p', ' pts'); };
       if (g.fase === 'ferdig') {
         var l = g.tavle || [];
-        return '<div class="tv-scene tvnr"><div class="tvgy"><div class="tvgy-hoyre">' + hode + '<h1 class="tv-sporsmal">' + (l[0] ? esc(l[0].navn) + T(' var nærmest i kveld', ' was closest tonight') : '') + '</h1>' +
-          '<p class="tv-stor">' + (l[0] ? l[0].sum + T(' år unna til sammen. ', ' years off in total. ') : '') + esc(navn(d.vert)) + T(' velger: spill igjen eller neste lek.', ' picks: play again or the next game.') + '</p>' +
-          '<div class="tvou-folk">' + l.map(function (x) { return '<div>' + tvHode(d, x.id, '', '') + '<b>' + esc(x.navn) + '</b><span>' + x.sum + T(' år', ' yrs') + '</span></div>'; }).join('') + '</div></div></div></div>';
+        return '<div class="tv-scene tvnr"><div class="tvgy"><div class="tvgy-hoyre">' + hode + '<h1 class="tv-sporsmal">' + (l[0] ? esc(l[0].navn) + T(' vant med ', ' won with ') + l[0].sum + T(' poeng', ' points') : '') + '</h1>' +
+          '<p class="tv-stor">' + esc(navn(d.vert)) + T(' velger: spill igjen eller neste lek.', ' picks: play again or the next game.') + '</p>' +
+          '<div class="tvou-folk">' + l.map(function (x) { return '<div>' + tvHode(d, x.id, '', '') + '<b>' + esc(x.navn) + '</b><span>' + p(x.sum) + '</span></div>'; }).join('') + '</div></div></div></div>';
+      }
+      if (g.fase === 'klar') {
+        return '<div class="tv-scene tvnr"><div class="tvgy"><div class="tvgy-plate"></div><div class="tvgy-hoyre">' + hode +
+          '<h1 class="tv-sporsmal">' + T('Først til ', 'First to ') + (g.mal || 10) + T(' poeng', ' points') + '</h1>' +
+          '<p class="tv-stor">' + T('Skriv artist og sang og gjett året: ett poeng for hver. ', 'Write the artist and song and guess the year: one point each. ') + esc(navn(d.vert)) + T(' starter.', ' starts.') + '</p>' +
+          '<div class="tvou-folk">' + alle.map(function (x) { return '<div>' + tvHode(d, x.id, '', '') + '<b>' + esc(x.navn) + '</b></div>'; }).join('') + '</div></div></div></div>';
       }
       if (g.fase === 'fasit' && g.fasit) {
         var f = g.fasit, res = g.resultat || {}, spenn = 5;
-        alle.forEach(function (p) { var r = res[p.id]; if (r && r.bom != null) spenn = Math.max(spenn, r.bom); });
+        alle.forEach(function (x) { var r = res[x.id]; if (r && r.bom != null) spenn = Math.max(spenn, r.bom); });
         var pos = function (aar) { return (50 + Math.max(-1, Math.min(1, (aar - f.aar) / spenn)) * 46).toFixed(1); };
-        var naaler = alle.filter(function (p) { return res[p.id] && res[p.id].aar != null; }).map(function (p, i) {
-          return '<div class="tvgy-naal" style="left:' + pos(res[p.id].aar) + '%;--i:' + i + ';--h:' + (i % 3) + '">' + tvHode(d, p.id, '', res[p.id].bom === 0 ? '' : 'flat') + '<b>' + res[p.id].aar + '</b></div>'; }).join('');
+        var naaler = alle.filter(function (x) { return res[x.id] && res[x.id].aar != null; }).map(function (x, i) {
+          return '<div class="tvgy-naal" style="left:' + pos(res[x.id].aar) + '%;--i:' + i + ';--h:' + (i % 3) + '">' + tvHode(d, x.id, '', res[x.id].bom === 0 ? '' : 'flat') + '<b>' + res[x.id].aar + '</b></div>'; }).join('');
+        var merke = function (ok, tekst) { return '<i class="tvgy-m' + (ok ? ' ja' : '') + '">' + tekst + (ok ? ' ✓' : ' ✗') + '</i>'; };
         return '<div class="tv-scene tvnr"><div class="tvgy"><div class="tvgy-hoyre">' + hode +
           '<div class="tvgy-fasit"><span class="tvgy-stempel">' + f.aar + '</span><div><h1 class="tv-sporsmal">' + esc(f.tittel) + '</h1><p class="tv-stor">' + esc(f.artist) + '</p></div></div>' +
           '<div class="tvgy-linje"><i style="left:4%">' + (f.aar - spenn) + '</i><i style="left:96%">' + (f.aar + spenn) + '</i><em></em>' + naaler + '</div>' +
-          '<div class="tvou-folk">' + alle.filter(function (p) { return res[p.id]; }).map(function (p) { var r = res[p.id]; return '<div>' + tvHode(d, p.id, '', '') + '<b>' + esc(p.navn) + '</b><span' + (r.bom === 0 ? '' : ' class="feil"') + '>' + (r.bom === 0 ? T('Deler ut 3', 'Hands out 3') : T('Drikker ', 'Drinks ') + r.slurker) + '</span></div>'; }).join('') + '</div></div></div></div>';
+          '<div class="tvou-folk">' + alle.filter(function (x) { return res[x.id]; }).map(function (x) {
+            var r = res[x.id];
+            return '<div>' + tvHode(d, x.id, '', '') + '<b>' + esc(x.navn) + '</b>' +
+              (r.svart ? '<em class="tvgy-merker">' + merke(r.pa, T('Artist', 'Artist')) + merke(r.pt, T('Sang', 'Song')) + merke(r.py, T('År', 'Year')) + '</em>' : '') +
+              '<span' + (r.poeng >= 3 ? '' : ' class="feil"') + '>' + (r.svart ? '+' + r.poeng + ' · ' : '') + (r.poeng >= 3 ? T('Deler ut 3', 'Hands out 3') : T('Drikker ', 'Drinks ') + r.slurker) + '</span></div>'; }).join('') + '</div></div></div></div>';
       }
       return '<div class="tv-scene tvnr"><div class="tvgy"><div class="tvgy-plate' + (g.spilt > 0 ? ' snurrer' : '') + '"></div><div class="tvgy-hoyre">' + hode +
-        '<h1 class="tv-sporsmal">' + (g.spilt > 0 ? T('Når kom sangen ut?', 'When was the song released?') : esc(navn(d.vert)) + T(' starter sangen', ' starts the song')) + '</h1>' +
-        '<p class="tv-stor">' + T('Gjett året på telefonen. Én slurk per år du bommer.', 'Guess the year on your phone. One sip per year you are off.') + '</p>' +
-        '<div class="tvou-folk">' + alle.map(function (p) { var laast = har.indexOf(p.id) !== -1; return '<div class="' + (laast ? '' : 'tvgy-venter') + '">' + tvHode(d, p.id, '', '') + '<b>' + esc(p.navn) + '</b><span>' + (laast ? T('Låst', 'Locked') : '…') + '</span></div>'; }).join('') + '</div></div></div></div>';
+        '<h1 class="tv-sporsmal">' + (g.spilt > 0 ? T('Hvilken sang er det?', 'Which song is it?') : esc(navn(d.vert)) + T(' starter sangen', ' starts the song')) + '</h1>' +
+        '<p class="tv-stor">' + T('Skriv artist og sang og gjett året på telefonen. Ett poeng for hver.', 'Write the artist and song and guess the year on your phone. One point each.') + '</p>' +
+        '<div class="tvou-folk">' + alle.map(function (x) { var laast = har.indexOf(x.id) !== -1; return '<div class="' + (laast ? '' : 'tvgy-venter') + '">' + tvHode(d, x.id, '', '') + '<b>' + esc(x.navn) + '</b><span>' + (laast ? T('Låst', 'Locked') : '…') + ' · ' + p(sum[x.id] || 0) + '</span></div>'; }).join('') + '</div></div></div></div>';
     }
     /* ---------- 21 med terninger: tallet kjempestort, stigen mot 21 ---------- */
     var tvTjNr = null, TVPR = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
@@ -2946,6 +2960,9 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
     .tvgy-plate.snurrer{animation:tvgySnurr 3.2s linear infinite}
     @keyframes tvgySnurr{to{transform:rotate(360deg)}}
     .tvgy-venter{opacity:.4}
+    .tvgy-merker{display:flex;gap:.4vw;font-style:normal}
+    .tvgy-m{font-style:normal;font-size:1vw;font-weight:900;padding:0 .4em;border-radius:6px;background:#FF9CC2;color:#16120F}
+    .tvgy-m.ja{background:#63E2A8}
     .tvgy-fasit{display:flex;align-items:center;gap:3vw}
     .tvgy-stempel{flex:none;padding:0 .25em;font-size:9vw;font-weight:900;letter-spacing:-.04em;line-height:1.05;color:#16120F;background:#FFD23F;border:6px solid #16120F;border-radius:14px;box-shadow:10px 10px 0 #000;transform:rotate(-4deg);font-variant-numeric:tabular-nums}
     .tvgy-linje{position:relative;height:23vh;margin:1vh 2vw 0}

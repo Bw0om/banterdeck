@@ -1613,7 +1613,7 @@ export function startRom(LEKNAVN, LANG) {
     pekeleken: [['Den som leser, leser kortet høyt.', 'The reader reads the card out loud.'], ['Pek i hemmelighet på telefonen: trykk på hodet til den det passer best på. Ingen ser hvem du velger.', 'Point in secret on your phone: tap the head of whoever it fits best. Nobody sees who you pick.'], ['Når alle har pekt, vises alle fingrene samtidig – og hvem som pekte på hvem.', 'When everyone has pointed, all the fingers show at once – and who pointed at whom.'], ['Flest fingre drikker like mange slurker. Av og til kommer en vri.', 'Most fingers drinks that many sips. Now and then there is a twist.']],
     tjueen: [['Ett felles tall stiger mot 21. På din tur triller du én eller to terninger på din telefon.', 'One shared number climbs towards 21. On your turn you roll one or two dice on your phone.'], ['Treffer du akkurat 21, deler du ut 3 slurker.', 'Hit exactly 21 and you hand out 3 sips.'], ['Går du over 21, sprakk du: drikk like mange som du gikk over, høyst 5. Neste starter på 0.', 'Go over 21 and you are bust: drink as many as you went over by, 5 at most. The next player starts at 0.'], ['Lander tallet akkurat på 7 eller 14, drikker alle de andre 1.', 'If the number lands exactly on 7 or 14, everyone else drinks 1.']],
     powerhour: [['Verten velger 20, 40 eller 60 minutter og starter klokka. Sett på musikken først.', 'The host picks 20, 40 or 60 minutes and starts the clock. Put the music on first.'], ['Hvert minutt er det skål: ta én slurk og trykk «Drukket».', 'Every minute is a cheers: take one sip and tap “Done”.'], ['Trykker du ikke før neste skål, ryker rekka di. Du er fortsatt med, og kan starte en ny rekke.', 'If you do not tap before the next cheers, your streak breaks. You are still in, and can start a new one.'], ['Trenger du en pause, trykker du «Jeg står over». Drikk vann innimellom.', 'Need a break? Tap “I am sitting out”. Drink water in between.']],
-    gjettaret: [['Verten trykker «Spill sangen». Sangen spilles på TV-en, eller på vertens telefon.', 'The host taps “Play the song”. It plays on the TV, or on the host’s phone.'], ['Alle – verten også – velger et årstall på sin telefon og låser det.', 'Everyone – the host too – picks a year on their phone and locks it in.'], ['Én slurk per år du bommer, høyst fem. Treffer du året, deler du ut tre.', 'One sip per year you are off, five at most. Get the year right and you hand out three.'], ['Fasiten vises når alle har låst. Verten kan vise den før – da drikker den som ikke svarte fem.', 'The answer shows when everyone has locked in. The host can show it earlier – then anyone who did not answer drinks five.']],
+    gjettaret: [['Verten velger målet: først til 5, 10 eller 15 poeng. Så trykker verten «Spill sangen» – den spilles på TV-en, eller på vertens telefon.', 'The host picks the target: first to 5, 10 or 15 points. Then the host taps “Play the song” – it plays on the TV, or on the host’s phone.'], ['Alle – verten også – skriver artist og sang og velger et år. Riktig artist, riktig sang og riktig år gir ett poeng hver. Små skrivefeil godtas.', 'Everyone – the host too – writes the artist and song and picks a year. The right artist, song and year give one point each. Small typos are fine.'], ['Er noe nesten riktig, sier telefonen «Nesten!» én gang, så du kan rette det før du låser.', 'If something is almost right, your phone says “Almost!” once, so you can fix it before locking in.'], ['Du drikker 3 minus poengene dine. Alle tre riktige: del ut 3. Verten kan godkjenne et svar telefonen var for streng med.', 'You drink 3 minus your points. All three right: hand out 3. The host can accept an answer the phone was too strict about.'], ['Fasiten vises når alle har låst. Verten kan vise den før – da drikker den som ikke svarte 3.', 'The answer shows when everyone has locked in. The host can show it earlier – then anyone who did not answer drinks 3.']],
     quiz: [['Den som har tur trekker ett av fem kategorikort. Ett av dem er drøyt.', 'Whoever has the turn draws one of five category cards. One of them is spicy.'], ['Alle svarer A–D på sin telefon før klokka går ut. Feil drikker én – drøy kategori: to.', 'Everyone answers A–D on their phone before the clock runs out. Wrong drinks one – spicy category: two.'], ['Før svaret vises kan du satse to slurker på at én annen bommer. Treff: hen drikker 2. Bom: du drikker 2.', 'Before the answer is shown you can bet two sips that someone else misses. Hit: they drink 2. Miss: you drink 2.'], ['Flest riktige i en kategori i kveld gjør deg til kongen av den: bommer noen der, drikker de én ekstra for deg.', 'Most right answers in a category tonight makes you its king: anyone who misses there drinks one extra for you.']],
     nyhetsrunden: [['Spørsmålet dukker opp på alle telefonene – verten leser det høyt.', 'The question appears on every phone – the host reads it out loud.'], ['Svar før klokka går ut. Du kan bytte svar helt til svaret vises.', 'Answer before the clock runs out. You can change your answer until it is shown.'], ['Riktig: del ut én. Feil: drikk én. Tallspørsmål: den nærmest deler ut to, lengst unna drikker.', 'Right: hand out one. Wrong: drink one. Number questions: closest hands out two, furthest off drinks.']],
     ring: [['Telefonene er kortstokken – alle ser samme kort.', 'The phones are the deck – everyone sees the same card.'], ['Den som har tur, trekker og gjør det kortet sier.', 'Whoever’s turn it is draws and does what the card says.'], ['Den som trekker fjerde konge, drikker opp!', 'Whoever draws the fourth king finishes their drink!']],
@@ -3324,6 +3324,7 @@ export function startRom(LEKNAVN, LANG) {
   document.addEventListener('keydown', function (e) { if ((e.key === ' ' || e.key === 'Enter') && e.target.classList && e.target.classList.contains('lh-kikk')) { e.preventDefault(); e.target.classList.add('vis'); } });
   document.addEventListener('keyup', function (e) { if (e.target.classList && e.target.classList.contains('lh-kikk')) lhSkjul(); });
   document.addEventListener('input', function (e) {
+    if (e.target && (e.target.id === 'gyArtist' || e.target.id === 'gyTittel')) { if (e.target.id === 'gyArtist') gyArt = e.target.value; else gyTit = e.target.value; return; }
     if (e.target && e.target.id === 'sosInput' && tilstand && tilstand.spill && tilstand.spill.type === 'bloff') { var bl = document.getElementById('bfLinje'); if (bl) bl.textContent = e.target.value; return; }
     if (!e.target || e.target.id !== 'sosInput' || !tilstand || !tilstand.spill || tilstand.spill.type !== 'pannekort') return;
     var l = document.getElementById('pkLapp'); if (!l) return;
@@ -5166,9 +5167,10 @@ export function startRom(LEKNAVN, LANG) {
     return ut;
   }
   /* ---------- Gjett året ----------
-     Verten trykker «Spill sangen»: smakebiten spilles på TV-en, eller på vertens telefon når ingen TV er koblet til.
-     Alle – verten også – låser et årstall. Fasiten kommer når alle har låst, eller når verten viser den. */
-  var gyAar = 1995, gySang = '', gyBom = 0, smLaster = false;
+     Verten velger målet (først til 5, 10 eller 15 poeng) og trykker «Spill sangen»: smakebiten spilles på TV-en, eller på
+     vertens telefon når ingen TV er koblet til. Alle – verten også – skriver artist og sang og velger et år: ett poeng for hver.
+     Er noe «nesten» riktig, sier telefonen fra én gang før svaret låses. Fasiten kommer når alle har låst, eller når verten viser den. */
+  var gyAar = 1995, gySang = '', gyBom = 0, smLaster = false, gyArt = '', gyTit = '';
   function smakebit(spor, nr, feil) {
     if (window.mvSmakebit) return window.mvSmakebit(spor, nr, feil);
     if (smLaster) return;
@@ -5176,7 +5178,8 @@ export function startRom(LEKNAVN, LANG) {
     var e = document.createElement('script'); e.src = '/smakebit.js'; e.onload = function () { window.mvSmakebit(spor, nr, feil); }; document.head.appendChild(e);
   }
   function gyTopp(s, chip, gul) {
-    return jaTopp('Gjett året · ' + (s.fase === 'ferdig' ? s.lengde + T(' sanger', ' songs') : T('sang ', 'song ') + (s.i + 1) + T(' av ', ' of ') + s.lengde), chip, gul, false);
+    var mal = T('først til ', 'first to ') + (s.mal || 10);
+    return jaTopp('Gjett året · ' + (s.fase === 'ferdig' ? T('ferdig', 'done') : s.fase === 'klar' ? mal : T('sang ', 'song ') + (s.i + 1) + ' · ' + mal), chip, gul, false);
   }
   function gyLyd(s) {
     var spiller = !!s && erVert() && !tilstand.skjermPin && !harSkall();
@@ -5188,39 +5191,71 @@ export function startRom(LEKNAVN, LANG) {
   }
   function gyUtfall(r, du) {
     if (!r) return '';
-    return r.bom === 0 ? (du ? T('Du deler ut 3', 'You hand out 3') : T('Deler ut 3', 'Hands out 3')) : (du ? T('Du drikker ', 'You drink ') : T('Drikker ', 'Drinks ')) + r.slurker;
+    return r.poeng >= 3 ? (du ? T('Du deler ut 3', 'You hand out 3') : T('Deler ut 3', 'Hands out 3')) : (du ? T('Du drikker ', 'You drink ') : T('Drikker ', 'Drinks ')) + r.slurker;
   }
-  function gyAvstand(r) { return !r || r.bom == null ? T('Ikke svart', 'No answer') : r.bom === 0 ? T('Traff året', 'Got the year') : r.aar + ' · ' + r.bom + T(' år unna', r.bom === 1 ? ' year off' : ' years off'); }
+  function gyPoeng(r) { return !r || !r.svart ? T('Ikke svart', 'No answer') : '+' + r.poeng + T(' poeng', r.poeng === 1 ? ' point' : ' points'); }
+  function gyMerke(ok) { return '<i class="gy-m ' + (ok ? 'ja' : 'nei') + '" aria-label="' + (ok ? T('riktig', 'right') : T('feil', 'wrong')) + '">' + (ok ? '✓' : '✗') + '</i>'; }
+  /** Hva en spiller svarte, felt for felt: «Beatles ✓ · Hey Jud ✓ · 1967 ✗» */
+  function gyLinje(r) {
+    if (!r || !r.svart) return '';
+    var d = [];
+    d.push(r.a ? esc(r.a) + gyMerke(r.pa) : '<s>' + T('artist', 'artist') + '</s>');
+    d.push(r.t ? esc(r.t) + gyMerke(r.pt) : '<s>' + T('sang', 'song') + '</s>');
+    d.push(r.aar != null ? r.aar + gyMerke(r.py) : '<s>' + T('år', 'year') + '</s>');
+    return '<span class="gy-linje">' + d.join(' · ') + '</span>';
+  }
+  /** Verten kan godkjenne et felt maskinen var for streng med (ett poeng til) */
+  function gyGodkjenn(id, r) {
+    if (!r || !erVert()) return '';
+    var k = [];
+    if (r.a && !r.pa) k.push('<button type="button" class="linkbtn" data-g="gy-godkjenn" data-id="' + esc(id) + '" data-felt="a">' + T('Godkjenn artist', 'Accept artist') + '</button>');
+    if (r.t && !r.pt) k.push('<button type="button" class="linkbtn" data-g="gy-godkjenn" data-id="' + esc(id) + '" data-felt="t">' + T('Godkjenn sang', 'Accept song') + '</button>');
+    return k.length ? '<span class="gy-godkjenn">' + k.join(' · ') + '</span>' : '';
+  }
   function gjettaretSpill(s) {
     var vert = erVert(), alle = tilstand.spillere || [], meg = tilstand.meg, har = s.harSvart || [];
-    var sk = s.runde + ':' + s.nr; if (gySang !== sk) { gySang = sk; gyAar = 1995; }
+    var sk = s.runde + ':' + s.nr; if (gySang !== sk) { gySang = sk; gyAar = 1995; gyArt = ''; gyTit = ''; }
     if (s.fase === 'ferdig') {
       var l = s.tavle || [];
       return gyTopp(s, T('Ferdig', 'Done'), false) +
-        '<div class="ja-tavle"><p class="nr-etikett">' + T('Nærmest i kveld', 'Closest tonight') + '</p>' +
-        (l[0] ? '<div class="ja-vinner">' + hodeMerke(l[0].id) + '<b>' + esc(l[0].navn) + '</b><em>' + l[0].sum + '</em></div><p class="gy-hint">' + l[0].sum + T(' år unna til sammen', ' years off in total') + (l[0].treff ? ' · ' + l[0].treff + T(' treff', l[0].treff === 1 ? ' hit' : ' hits') : '') + '</p>' : '') +
-        '<ul class="nr-liste">' + l.slice(1).map(function (x) { return '<li>' + nrHode(x.id) + '<span class="nr-navn">' + esc(x.navn) + '</span><b>' + x.sum + T(' år', ' years') + '</b></li>'; }).join('') + '</ul></div>' +
-        lekSlutt([['runde', T('Spill igjen', 'Play again'), T('Ti nye sanger', 'Ten new songs')]]);
+        '<div class="ja-tavle"><p class="nr-etikett">' + T('Poeng i kveld', 'Points tonight') + '</p>' +
+        (l[0] ? '<div class="ja-vinner">' + hodeMerke(l[0].id) + '<b>' + esc(l[0].navn) + '</b><em>' + l[0].sum + '</em></div><p class="gy-hint">' + l[0].sum + T(' poeng', ' points') + (l[0].treff ? ' · ' + T('alt riktig ', 'all right ') + l[0].treff + T(l[0].treff === 1 ? ' gang' : ' ganger', l[0].treff === 1 ? ' time' : ' times') : '') + '</p>' : '') +
+        '<ul class="nr-liste">' + l.slice(1).map(function (x) { return '<li>' + nrHode(x.id) + '<span class="nr-navn">' + esc(x.navn) + '</span><b>' + x.sum + T(' poeng', x.sum === 1 ? ' point' : ' points') + '</b></li>'; }).join('') + '</ul></div>' +
+        lekSlutt([['runde', T('Spill igjen', 'Play again'), T('Nye sanger, samme mål', 'New songs, same target')]]);
+    }
+    if (s.fase === 'klar') {
+      var maal = (s.maal || [5, 10, 15]).map(function (n) { return '<button type="button" data-g="gy-mal" data-n="' + n + '" aria-pressed="' + (n === s.mal) + '"' + (vert ? '' : ' disabled') + '>' + n + '</button>'; }).join('');
+      return gyTopp(s, T('Klar?', 'Ready?'), false) +
+        '<div class="gy-plate"></div>' +
+        '<div class="nr-kort"><p class="nr-etikett">' + (vert ? T('Hvor mange poeng skal til?', 'How many points to win?') : T('Først til', 'First to')) + '</p><div class="gy-maal">' + maal + '</div>' +
+        '<p class="gy-hint">' + T('Artist 1 poeng · sang 1 poeng · riktig år 1 poeng', 'Artist 1 point · song 1 point · right year 1 point') + '</p></div>' +
+        (vert ? '<button class="rom-stor-knapp" data-g="gy-start" type="button">' + T('Start', 'Start') + '</button>' : '<p class="nr-vent">' + esc(navn(s.vert)) + T(' velger og starter …', ' picks and starts …') + '</p>');
     }
     if (s.fase === 'fasit' && s.fasit) {
       var f = s.fasit, res = s.resultat || {}, r = res[meg];
       return gyTopp(s, T('Fasiten', 'The answer'), false) +
         '<div class="nr-kort gy-sang"><b>' + esc(f.tittel) + '</b><span>' + esc(f.artist) + '</span></div><div class="gy-stempel">' + f.aar + '</div>' +
         (f.info ? '<p class="qz-info">' + esc(f.info) + '</p>' : '') +
-        (r ? '<div class="rr-dom ' + (r.bom === 0 ? 'enige' : 'feig') + ' inn"><span>' + gyAvstand(r) + '</span><b>' + gyUtfall(r, true) + '</b></div>' : '') +
-        '<ul class="nr-liste">' + alle.filter(function (p) { return p.id !== meg && res[p.id]; }).map(function (p) { var x = res[p.id]; return '<li class="' + (x.bom === 0 ? 'rett' : 'feil') + '">' + nrHode(p.id) + '<span class="nr-navn">' + esc(p.navn) + ' · ' + gyAvstand(x) + '</span><b>' + gyUtfall(x, false) + '</b></li>'; }).join('') + '</ul>' +
+        (r ? '<div class="rr-dom ' + (r.poeng >= 2 ? 'enige' : 'feig') + ' inn"><span>' + gyPoeng(r) + '</span><b>' + gyUtfall(r, true) + '</b></div>' + (r.svart ? '<p class="gy-hint">' + gyLinje(r) + gyGodkjenn(meg, r) + '</p>' : '') : '') +
+        '<ul class="nr-liste">' + alle.filter(function (p) { return p.id !== meg && res[p.id]; }).map(function (p) { var x = res[p.id]; return '<li class="' + (x.poeng >= 3 ? 'rett' : x.poeng ? '' : 'feil') + '">' + nrHode(p.id) + '<span class="nr-navn">' + esc(p.navn) + ' · ' + gyPoeng(x) + gyLinje(x) + gyGodkjenn(p.id, x) + '</span><b>' + gyUtfall(x, false) + '</b></li>'; }).join('') + '</ul>' +
         (f.url ? '<p class="gy-hint"><a href="' + esc(f.url) + '" target="_blank" rel="noopener">' + T('Hør hele sangen på Apple Music', 'Hear the whole song on Apple Music') + '</a></p>' : '') +
-        (vert ? '<button class="rom-stor-knapp" data-g="gy-neste" type="button">' + (s.i + 1 < s.lengde ? T('Neste sang', 'Next song') : T('Se hvem som var nærmest', 'See who was closest')) + '</button><p class="ja-vis"><button type="button" class="linkbtn" data-g="gy-spill">' + T('Spill sangen igjen', 'Play the song again') + '</button></p>'
+        (vert ? '<button class="rom-stor-knapp" data-g="gy-neste" type="button">' + T('Neste sang', 'Next song') + '</button><p class="ja-vis"><button type="button" class="linkbtn" data-g="gy-spill">' + T('Spill sangen igjen', 'Play the song again') + '</button></p>'
           : '<p class="nr-vent">' + esc(navn(s.vert)) + T(' trykker «Neste sang»', ' taps “Next song”') + '</p>');
     }
-    var mitt = s.mittSvar, spilt = s.spilt > 0, mangler = alle.length - har.length, tiaar = '';
+    var mitt = s.mittSvar, spilt = s.spilt > 0, mangler = alle.length - har.length, tiaar = '', hint = s.hint || [];
     for (var a = Math.floor(s.fra / 10) * 10; a <= s.til; a += 10) tiaar += '<button type="button" data-g="gy-ti" data-a="' + a + '" aria-pressed="' + (gyAar >= a && gyAar < a + 10) + '">' + String(a).slice(2) + '</button>';
-    var midt = mitt != null ? '<div class="nr-kort gy-sang"><span>' + T('Du låste', 'You locked in') + '</span><b>' + mitt + '</b></div>'
+    var nA = hint.indexOf('a') !== -1, nT = hint.indexOf('t') !== -1;
+    var felt = function (id, tekst, verdi, nesten, maks) {
+      return '<label class="gy-felt' + (nesten ? ' nesten' : '') + '"><span>' + tekst + '</span><input id="' + id + '" type="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" maxlength="' + maks + '" value="' + esc(verdi) + '"></label>';
+    };
+    var midt = mitt ? '<div class="nr-kort gy-sang"><span>' + T('Du låste', 'You locked in') + '</span><b>' + (esc(mitt.t || '') || '–') + '</b><span>' + (esc(mitt.a || '') || '–') + (mitt.y != null ? ' · ' + mitt.y : '') + '</span></div>'
       : !spilt ? (vert ? '' : '<p class="nr-vent">' + esc(navn(s.vert)) + T(' starter sangen …', ' starts the song …') + '</p>')
-      : '<div class="nr-kort"><div class="gy-aar"><button type="button" data-g="gy-pm" data-d="-1" aria-label="' + T('Ett år ned', 'One year down') + '">−</button><b>' + gyAar + '</b><button type="button" data-g="gy-pm" data-d="1" aria-label="' + T('Ett år opp', 'One year up') + '">+</button></div><div class="gy-tiaar">' + tiaar + '</div></div>' +
-        '<button class="rom-stor-knapp" data-g="gy-las" type="button">' + T('Lås ', 'Lock ') + gyAar + '</button>';
-    return gyTopp(s, mitt != null ? T('Låst', 'Locked') : spilt ? T('Når kom den ut?', 'When was it released?') : T('Klar?', 'Ready?'), mitt == null && spilt) +
-      '<div class="gy-plate' + (spilt ? ' snurrer' : '') + '"></div>' +
+      : '<div class="nr-kort gy-skriv">' + felt('gyArtist', T('Artist', 'Artist'), gyArt, nA, 60) + felt('gyTittel', T('Sang', 'Song'), gyTit, nT, 80) +
+        (nA || nT ? '<p class="gy-nesten" role="status"><b>' + T('Nesten!', 'Almost!') + '</b> ' + T('Sjekk stavingen på ', 'Check the spelling of ') + (nA && nT ? T('artist og sang', 'artist and song') : nA ? T('artisten', 'the artist') : T('sangen', 'the song')) + T('. Neste trykk låser.', '. The next tap locks it in.') + '</p>' : '') + '</div>' +
+        '<div class="nr-kort"><div class="gy-aar"><button type="button" data-g="gy-pm" data-d="-1" aria-label="' + T('Ett år ned', 'One year down') + '">−</button><b>' + gyAar + '</b><button type="button" data-g="gy-pm" data-d="1" aria-label="' + T('Ett år opp', 'One year up') + '">+</button></div><div class="gy-tiaar">' + tiaar + '</div></div>' +
+        '<button class="rom-stor-knapp" data-g="gy-las" type="button">' + T('Lås svaret', 'Lock in') + '</button>';
+    return gyTopp(s, mitt ? T('Låst', 'Locked') : spilt ? T('Hvilken sang er det?', 'Which song is it?') : T('Klar?', 'Ready?'), !mitt && spilt) +
+      (spilt && !mitt ? '' : '<div class="gy-plate' + (spilt ? ' snurrer' : '') + '"></div>') +
       (vert && !spilt ? '<button class="rom-stor-knapp" data-g="gy-spill" type="button">' + T('Spill sangen', 'Play the song') + '</button>' : '') + midt +
       hodeBenk(alle, { oppe: har, status: har.length + T(' av ', ' of ') + alle.length + T(' har låst', ' locked in') }) +
       (vert && spilt ? '<p class="ja-vis"><button type="button" class="linkbtn" data-g="gy-spill">' + T('Spill sangen igjen', 'Play the song again') + '</button>' +
@@ -7384,6 +7419,7 @@ export function startRom(LEKNAVN, LANG) {
     var vert = erApp && !s && !appMer && !visSkjerm ? '' : vertVerktoy(s);   // app-lobbyen: alt for verten ligger bak «Mer»
     var tsLagret = [0, 1, 2].map(function (i) { var e = document.getElementById('tsR' + i); return e ? e.value : null; }), tsValgt = (document.querySelector('input[name=tsL]:checked') || {}).value;
     var tsFokus = document.activeElement && /^tsR\d$/.test(document.activeElement.id) ? document.activeElement.id : null;
+    var gyFokus = document.activeElement && /^gy(Artist|Tittel)$/.test(document.activeElement.id) ? document.activeElement.id : null;
     var y = window.scrollY, gammel = document.getElementById('rfInput'), gVerdi = gammel ? gammel.value : null, gFokus = gammel && document.activeElement === gammel;
     var nrGammel = document.getElementById('nrInput'), nrVerdi = nrGammel ? nrGammel.value : null, nrFokus = nrGammel && document.activeElement === nrGammel;
     var lbGammel = document.getElementById('lbInput'), lbVerdi = lbGammel ? lbGammel.value : null, lbFokus = lbGammel && document.activeElement === lbGammel;
@@ -7472,6 +7508,7 @@ export function startRom(LEKNAVN, LANG) {
     tsLagret.forEach(function (v, i) { var e = document.getElementById('tsR' + i); if (e && v !== null) e.value = v; });
     if (tsValgt !== undefined) { var r = document.querySelector('input[name=tsL][value="' + tsValgt + '"]'); if (r) r.checked = true; }
     if (tsFokus) { var tf = document.getElementById(tsFokus); if (tf) { tf.focus({ preventScroll: true }); tf.setSelectionRange(tf.value.length, tf.value.length); } }
+    if (gyFokus) { var gf = document.getElementById(gyFokus); if (gf) { gf.focus({ preventScroll: true }); gf.setSelectionRange(gf.value.length, gf.value.length); } }
     var nrNy = document.getElementById('nrInput');
     if (nrNy && nrVerdi !== null) { nrNy.value = nrVerdi; if (nrFokus) nrNy.focus({ preventScroll: true }); }
     var lbNy = document.getElementById('lbInput');
@@ -7992,7 +8029,10 @@ export function startRom(LEKNAVN, LANG) {
       gyAar = Math.max(gyS.fra || 1950, Math.min(gyS.til || 2026, g === 'gy-pm' ? gyAar + Number(b.dataset.d) : Number(b.dataset.a) + 5));
       return tegn();
     }
-    if (g === 'gy-las') return gjorAlltid({ handling: 'gy-svar', aar: gyAar });
+    if (g === 'gy-las') return gjorAlltid({ handling: 'gy-svar', artist: gyArt.trim(), tittel: gyTit.trim(), aar: gyAar });
+    if (g === 'gy-mal') return gjor({ handling: g, antall: Number(b.dataset.n) });
+    if (g === 'gy-start') return gjor({ handling: g });
+    if (g === 'gy-godkjenn') return gjorAlltid({ handling: g, hvem: b.dataset.id, felt: b.dataset.felt });
     if (g === 'gy-spill') { gyBom = 0; return gjor({ handling: g }); }
     if (g === 'ph-lengde' || g === 'tj-lengde') return gjor({ handling: g, antall: Number(b.dataset.n) });
     if (g === 'tj-trill') { spillLyd('terning'); return gjor({ handling: g, n: Number(b.dataset.n) }); }
