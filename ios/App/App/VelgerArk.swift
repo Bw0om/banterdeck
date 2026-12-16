@@ -198,9 +198,9 @@ struct LekDetalj: View {
 struct SeEnRunde: View {
     let lek: String
     let en: Bool
-    static func finnes(_ id: String) -> Bool { ["pekeleken", "quiz", "skal", "overunder", "ring-of-fire", "gjettaret", "dealer", "veddelopet", "tjueen", "gris"].contains(id) }
+    static func finnes(_ id: String) -> Bool { ["pekeleken", "quiz", "skal", "overunder", "ring-of-fire", "gjettaret", "dealer", "veddelopet", "tjueen", "gris", "nyhetsrunden", "forraeder"].contains(id) }
     /// Bildet som forklarer mest, der runden står stille med «Reduser bevegelse»
-    private static func slutt(_ id: String) -> Int { id == "pekeleken" ? 5 : id == "gjettaret" ? 3 : 4 }
+    private static func slutt(_ id: String) -> Int { id == "pekeleken" ? 5 : id == "gjettaret" || id == "nyhetsrunden" ? 3 : 4 }
 
     @State private var s: Int
     @State private var pause: Bool
@@ -228,6 +228,8 @@ struct SeEnRunde: View {
         case "veddelopet": return [1800, 1000, 1500, 1000, 2600, 600]
         case "tjueen": return [1500, 1300, 2200, 1500, 2600, 600]
         case "gris": return [1600, 1400, 1300, 1700, 2600, 600]
+        case "nyhetsrunden": return [1800, 1600, 1300, 2600, 600]
+        case "forraeder": return [1600, 1600, 2000, 1500, 2600, 600]
         default: return [1100, 1100, 2600, 1800, 2400, 2600, 600]
         }
     }
@@ -242,6 +244,8 @@ struct SeEnRunde: View {
         case "veddelopet": return [T("Vedd", "Bet"), T("Løpet går", "The race"), T("Vinneren deler ut", "Winner hands out")]
         case "tjueen": return [T("Trill", "Roll"), T("Akkurat 21", "Exactly 21"), T("Over 21 drikker", "Bust drinks")]
         case "gris": return [T("Send kort", "Pass cards"), T("Trykk på trynet", "Tap the snout"), T("GRIS = shot", "PIGS = shot")]
+        case "nyhetsrunden": return [T("Spørsmålet", "The question"), T("Svar før tiden", "Answer in time"), T("Riktig deler ut", "Right hands out")]
+        case "forraeder": return [T("Se kortet", "See the card"), T("Fortell", "Tell"), T("Sant eller løgn?", "True or lie?")]
         default: return [T("Kategori", "Category"), T("Svar", "Answer"), T("Feil drikker", "Wrong drinks"), T("Konge", "King")]
         }
     }
@@ -256,6 +260,8 @@ struct SeEnRunde: View {
         case "veddelopet": return s == 0 ? 0 : s <= 3 ? 1 : 2
         case "tjueen": return s == 2 ? 1 : s >= 4 ? 2 : 0
         case "gris": return s <= 1 ? 0 : s == 2 ? 1 : 2
+        case "nyhetsrunden": return s == 0 ? 0 : s <= 2 ? 1 : 2
+        case "forraeder": return s <= 1 ? 0 : s == 2 ? 1 : 2
         default: return s <= 1 ? 0 : s <= 3 ? 1 : s == 4 ? 2 : 3
         }
     }
@@ -287,6 +293,12 @@ struct SeEnRunde: View {
         case "gris":
             return ["nora": ("nora", 0, ""), "nora-pek": ("nora", 0, pek), "nora-glad": ("nora", 0, glad),
                     "sara": ("sara", 1, ""), "sara-oi": ("sara", 1, oi), "sara-drikk": ("sara", 1, drikk)]
+        case "nyhetsrunden":
+            return ["live": ("live", 0, ""), "live-glad": ("live", 0, glad), "marius": ("marius", 0, ""), "marius-oi": ("marius", 0, oi),
+                    "marius-drikk": ("marius", 0, drikk), "emil": ("emil", 1, ""), "emil-glad": ("emil", 1, glad)]
+        case "forraeder":
+            return ["ida": ("ida", 0, ""), "ida-pek": ("ida", 0, pek), "ida-drikk": ("ida", 0, drikk), "sara": ("sara", 0, ""), "sara-oi": ("sara", 0, oi),
+                    "sara-glad": ("sara", 0, glad), "jonas": ("jonas", 1, ""), "jonas-pek": ("jonas", 1, pek)]
         default:
             return ["nora": ("nora", 0, ""), "nora-glad": ("nora", 0, glad), "marius": ("marius", 0, ""), "marius-oi": ("marius", 0, oi),
                     "marius-drikk": ("marius", 0, drikk), "sara": ("sara", 1, ""), "sara-glad": ("sara", 1, glad)]
@@ -307,6 +319,8 @@ struct SeEnRunde: View {
                     case "veddelopet": veddelopet
                     case "tjueen": tjueen
                     case "gris": gris
+                    case "nyhetsrunden": nyhetsrunden
+                    case "forraeder": forraeder
                     default: quiz
                     }
                 }
@@ -711,6 +725,91 @@ struct SeEnRunde: View {
                 .frame(width: 100, height: 38).background(boks(12, rosa))
                 .offset(x: 229, y: 30).opacity(s >= 3 ? 1 : 0)
             Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
+                .frame(width: B).offset(y: H - 38 - 32)
+        }
+    }
+
+    // MARK: Nyhetsrunden: spørsmålet med klokke, alle svarer (Marius bytter), riktig deler ut og feil drikker
+    private var nyhetsrunden: some View {
+        let svar: [(String, CGFloat)] = [("27", 51), (s >= 2 ? "24" : "30", 153), ("27", 255)]
+        let klokke: [CGFloat] = [1, 0.6, 0.3, 0, 0]
+        let tid: CGFloat = klokke[min(s, 4)]
+        let chip: (String, Color) = {
+            switch s {
+            case 0: return (T("Verten leser spørsmålet høyt", "The host reads the question out loud"), Color.white)
+            case 1: return (T("Alle svarer på sin telefon", "Everyone answers on their phone"), Color.white)
+            case 2: return (T("Marius bytter svar før tiden er ute", "Marius changes his answer in time"), Color.white)
+            default: return (T("Riktig: 27 · Live og Emil deler ut 1 · Marius drikker 1", "Right: 27 · Live and Emil hand out 1 · Marius drinks 1"), gul)
+            }
+        }()
+        return ZStack(alignment: .topLeading) {
+            Color(hex: "#FFE07A")
+            gulv(Color(hex: "#FFEDB0"))
+            person(s >= 3 ? "live-glad" : "live", x: 20)
+            person(s >= 3 ? "marius-drikk" : s == 2 ? "marius-oi" : "marius", x: 122)
+            person(s >= 3 ? "emil-glad" : "emil", x: 224)
+            // Spørsmålet, og klokka som går
+            VStack(spacing: 6) {
+                Text(T("Hvor mange land er med i EU?", "How many countries are in the EU?")).font(.archivo(15, vekt: 800)).lineLimit(1).minimumScaleFactor(0.8)
+                Capsule().fill(morkBlekk.opacity(0.15)).frame(height: 6)
+                    .overlay(alignment: .leading) { Capsule().fill(tid > 0.35 ? mint : rust).frame(width: 236 * tid) }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8).frame(width: 260).background(boks(12))
+            .frame(width: B).offset(y: 6)
+            // Svarene over hodene, og så fasit
+            ForEach(svar.indices, id: \.self) { i in
+                let riktig: Bool = svar[i].0 == "27"
+                Text(svar[i].0).font(.archivo(16, vekt: 900)).frame(width: 52, height: 28)
+                    .background(boks(10, s >= 3 ? (riktig ? mint : rosa) : Color.white))
+                    .offset(x: svar[i].1, y: 54).opacity(s >= 1 ? 1 : 0)
+            }
+            Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.65)
+                .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
+                .frame(width: B).offset(y: H - 38 - 32)
+        }
+    }
+
+    // MARK: Forræder: Sara ser at hun skal lyve, forteller, Ida tror det er sant og drikker 2
+    private var forraeder: some View {
+        let chip: (String, Color) = {
+            switch s {
+            case 0: return (T("Sara holder på kortet", "Sara holds the card"), Color.white)
+            case 1: return (T("Bare Sara ser det: hun skal lyve", "Only Sara sees it: she has to lie"), rosa)
+            case 2: return (T("Grill henne med spørsmål!", "Grill her with questions!"), Color.white)
+            case 3: return (T("Ida: sant · Jonas: løgn", "Ida: true · Jonas: lie"), Color.white)
+            default: return (T("Løgn! Ida ble lurt og drikker 2 · Sara deler ut 1", "A lie! Ida was fooled and drinks 2 · Sara hands out 1"), gul)
+            }
+        }()
+        return ZStack(alignment: .topLeading) {
+            Color(hex: "#FFC49B")
+            gulv(Color(hex: "#FFDDBE"))
+            person(s >= 4 ? "ida-drikk" : s == 3 ? "ida-pek" : "ida", x: 20)
+            person(s >= 4 ? "sara-glad" : s == 1 ? "sara-oi" : "sara", x: 122)
+            person(s == 3 ? "jonas-pek" : "jonas", x: 224)
+            // Kortet: baksiden, så LØGN for Sara, og LØGN for alle til slutt
+            Group {
+                if s == 1 || s >= 4 {
+                    Text(T("LØGN", "LIE")).font(.archivo(18, vekt: 900)).frame(width: 80, height: 50).background(boks(8, rosa))
+                } else {
+                    RoundedRectangle(cornerRadius: 8).fill(kortRod)
+                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.white, lineWidth: 2).padding(6))
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(morkBlekk, lineWidth: 2.5))
+                        .frame(width: 80, height: 50)
+                }
+            }
+            .id(s == 1 || s >= 4).transition(.scale(scale: 0.8).combined(with: .opacity))
+            .offset(x: B / 2 - 40, y: 12).opacity(s == 2 || s == 3 ? 0 : 1)
+            // Det Sara forteller
+            Text(T("«Jeg har vært i Japan …»", "“I have been to Japan …”")).font(.archivo(16, vekt: 800)).lineLimit(1).fixedSize()
+                .padding(.horizontal, 12).padding(.vertical, 8).background(boks(14))
+                .frame(width: B).offset(y: 16).opacity(s == 2 ? 1 : 0)
+            // Stemmene
+            Text(T("Sant", "True")).font(.archivo(16, vekt: 900)).frame(width: 72, height: 36).background(boks(12, s >= 4 ? rosa : Color.white))
+                .offset(x: 41, y: 34).opacity(s >= 3 ? 1 : 0)
+            Text(T("Løgn", "Lie")).font(.archivo(16, vekt: 900)).frame(width: 72, height: 36).background(boks(12, s >= 4 ? mint : Color.white))
+                .offset(x: 245, y: 34).opacity(s >= 3 ? 1 : 0)
+            Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.65)
                 .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
                 .frame(width: B).offset(y: H - 38 - 32)
         }
