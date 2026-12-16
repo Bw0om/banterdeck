@@ -198,7 +198,7 @@ struct LekDetalj: View {
 struct SeEnRunde: View {
     let lek: String
     let en: Bool
-    static func finnes(_ id: String) -> Bool { ["pekeleken", "quiz", "skal", "overunder", "ring-of-fire", "gjettaret", "dealer", "veddelopet"].contains(id) }
+    static func finnes(_ id: String) -> Bool { ["pekeleken", "quiz", "skal", "overunder", "ring-of-fire", "gjettaret", "dealer", "veddelopet", "tjueen", "gris"].contains(id) }
     /// Bildet som forklarer mest, der runden står stille med «Reduser bevegelse»
     private static func slutt(_ id: String) -> Int { id == "pekeleken" ? 5 : id == "gjettaret" ? 3 : 4 }
 
@@ -226,6 +226,8 @@ struct SeEnRunde: View {
         case "gjettaret": return [1800, 2200, 2400, 2600, 600]
         case "dealer": return [1600, 1300, 1400, 1300, 2600, 600]
         case "veddelopet": return [1800, 1000, 1500, 1000, 2600, 600]
+        case "tjueen": return [1500, 1300, 2200, 1500, 2600, 600]
+        case "gris": return [1600, 1400, 1300, 1700, 2600, 600]
         default: return [1100, 1100, 2600, 1800, 2400, 2600, 600]
         }
     }
@@ -238,6 +240,8 @@ struct SeEnRunde: View {
         case "gjettaret": return [T("Lytt", "Listen"), T("Skriv svar", "Write answers"), T("Poeng og slurker", "Points & sips")]
         case "dealer": return [T("Gjett", "Guess"), T("Høyere eller lavere", "Higher or lower"), T("Bom drikker", "Miss drinks")]
         case "veddelopet": return [T("Vedd", "Bet"), T("Løpet går", "The race"), T("Vinneren deler ut", "Winner hands out")]
+        case "tjueen": return [T("Trill", "Roll"), T("Akkurat 21", "Exactly 21"), T("Over 21 drikker", "Bust drinks")]
+        case "gris": return [T("Send kort", "Pass cards"), T("Trykk på trynet", "Tap the snout"), T("GRIS = shot", "PIGS = shot")]
         default: return [T("Kategori", "Category"), T("Svar", "Answer"), T("Feil drikker", "Wrong drinks"), T("Konge", "King")]
         }
     }
@@ -250,6 +254,8 @@ struct SeEnRunde: View {
         case "gjettaret": return min(s, 2)
         case "dealer": return s <= 1 ? 0 : s <= 3 ? 1 : 2
         case "veddelopet": return s == 0 ? 0 : s <= 3 ? 1 : 2
+        case "tjueen": return s == 2 ? 1 : s >= 4 ? 2 : 0
+        case "gris": return s <= 1 ? 0 : s == 2 ? 1 : 2
         default: return s <= 1 ? 0 : s <= 3 ? 1 : s == 4 ? 2 : 3
         }
     }
@@ -275,6 +281,12 @@ struct SeEnRunde: View {
             return ["live": ("live", 0, ""), "live-pek": ("live", 0, pek), "live-drikk": ("live", 0, drikk), "tobias": ("tobias", 1, ""), "tobias-pek": ("tobias", 1, pek)]
         case "veddelopet":
             return ["nora": ("nora", 0, ""), "nora-glad": ("nora", 0, glad), "jonas": ("jonas", 1, ""), "jonas-oi": ("jonas", 1, oi), "jonas-drikk": ("jonas", 1, drikk)]
+        case "tjueen":
+            return ["aksel": ("aksel", 0, ""), "aksel-pek": ("aksel", 0, pek), "aksel-glad": ("aksel", 0, glad),
+                    "mia": ("mia", 1, ""), "mia-pek": ("mia", 1, pek), "mia-drikk": ("mia", 1, drikk)]
+        case "gris":
+            return ["nora": ("nora", 0, ""), "nora-pek": ("nora", 0, pek), "nora-glad": ("nora", 0, glad),
+                    "sara": ("sara", 1, ""), "sara-oi": ("sara", 1, oi), "sara-drikk": ("sara", 1, drikk)]
         default:
             return ["nora": ("nora", 0, ""), "nora-glad": ("nora", 0, glad), "marius": ("marius", 0, ""), "marius-oi": ("marius", 0, oi),
                     "marius-drikk": ("marius", 0, drikk), "sara": ("sara", 1, ""), "sara-glad": ("sara", 1, glad)]
@@ -293,6 +305,8 @@ struct SeEnRunde: View {
                     case "gjettaret": gjettAaret
                     case "dealer": dealer
                     case "veddelopet": veddelopet
+                    case "tjueen": tjueen
+                    case "gris": gris
                     default: quiz
                     }
                 }
@@ -626,6 +640,93 @@ struct SeEnRunde: View {
                 .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
                 .frame(width: B).offset(y: H - 38 - 32)
         }
+    }
+
+    // MARK: 21 med terninger: Aksel står på 17, triller 4 og treffer 21 – Mia står på 18, triller 3 + 4 og sprekker
+    private var tjueen: some View {
+        let tall: [Int] = [17, 17, 21, 18, 25, 25]
+        let n: Int = tall[min(s, 5)]
+        let fyll: Color = s == 2 ? mint : s >= 4 ? rosa : gul
+        let chip: (String, Color) = {
+            switch s {
+            case 0: return (T("Aksel står på 17: én eller to terninger?", "Aksel is on 17: one or two dice?"), Color.white)
+            case 1: return (T("Én terning: 4", "One die: 4"), Color.white)
+            case 2: return (T("Akkurat 21! Aksel deler ut 3", "Exactly 21! Aksel hands out 3"), mint)
+            case 3: return (T("Mia står på 18 og tar to terninger", "Mia is on 18 and takes two dice"), Color.white)
+            default: return (T("25 – sprakk! Mia drikker 4", "25 – bust! Mia drinks 4"), gul)
+            }
+        }()
+        return ZStack(alignment: .topLeading) {
+            Color(hex: "#FFE07A")
+            gulv(Color(hex: "#FFEDB0"))
+            person(s == 2 ? "aksel-glad" : s == 1 ? "aksel-pek" : "aksel", x: 20)
+            person(s >= 4 ? "mia-drikk" : s == 3 ? "mia-pek" : "mia", x: 224)
+            // Det felles tallet
+            Text("\(n)").font(.archivo(34, vekt: 900)).frame(width: 76, height: 76)
+                .background(Circle().fill(fyll)).overlay(Circle().stroke(morkBlekk, lineWidth: 2.5))
+                .offset(x: B / 2 - 38, y: 12)
+            // Terningene
+            terning(4).offset(x: B / 2 - 17, y: 104).opacity(s == 1 || s == 2 ? 1 : 0)
+            terning(3).offset(x: B / 2 - 40, y: 104).opacity(s >= 3 ? 1 : 0)
+            terning(4).offset(x: B / 2 + 6, y: 104).opacity(s >= 3 ? 1 : 0)
+            Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.75)
+                .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
+                .frame(width: B).offset(y: H - 38 - 32)
+        }
+    }
+
+    // MARK: Gris: Nora sender 7-eren videre og får fire konger, trykker på trynet – Sara er sist og blir grisen
+    private var gris: some View {
+        let kort: [(String, Bool)] = [("K♥", true), ("K♠", false), ("K♣", false), s == 0 ? ("7♦", true) : ("K♦", true)]
+        let chip: (String, Color) = {
+            switch s {
+            case 0: return (T("Nora sender 7-eren til venstre", "Nora passes the 7 to the left"), Color.white)
+            case 1: return (T("Fire like!", "Four of a kind!"), mint)
+            case 2: return (T("Nora trykker på trynet – 5 sekunder for de andre", "Nora taps the snout – 5 seconds for the rest"), Color.white)
+            case 3: return (T("Sara var sist: hun får en G", "Sara was last: she gets a P"), rosa)
+            default: return (T("G-R-I-S: Sara er grisen og tar en shot", "P-I-G-S: Sara is the pig and takes a shot"), gul)
+            }
+        }()
+        return ZStack(alignment: .topLeading) {
+            Color(hex: "#FFC49B")
+            gulv(Color(hex: "#FFDDBE"))
+            person(s == 3 ? "nora-glad" : s == 2 ? "nora-pek" : "nora", x: 20)
+            person(s >= 4 ? "sara-drikk" : s == 3 ? "sara-oi" : "sara", x: 224)
+            // Kortene på hånda til Nora
+            ForEach(kort.indices, id: \.self) { i in
+                let byttes: Bool = i == 3 && s == 0
+                Text(kort[i].0).font(.archivo(16, vekt: 900)).foregroundColor(kort[i].1 ? kortRod : morkBlekk)
+                    .frame(width: 40, height: 56).background(boks(8, s == 1 || s == 2 ? mint : byttes ? rosa : Color.white))
+                    .offset(x: B / 2 - 90 + CGFloat(i) * 46, y: 10).opacity(s <= 2 ? 1 : 0)
+            }
+            // Trynet
+            ZStack {
+                Circle().fill(rosa).overlay(Circle().stroke(morkBlekk, lineWidth: 2.5))
+                HStack(spacing: 10) { ForEach(0..<2, id: \.self) { _ in Capsule().fill(morkBlekk).frame(width: 9, height: 16) } }
+            }
+            .frame(width: 64, height: 64).scaleEffect(s == 2 ? 1.1 : 1)
+            .offset(x: B / 2 - 32, y: 76).opacity(s == 2 || s == 3 ? 1 : 0)
+            // Bokstavene til Sara
+            Text(s >= 4 ? T("G R I S", "P I G S") : T("G", "P")).font(.archivo(18, vekt: 900)).lineLimit(1).fixedSize()
+                .frame(width: 100, height: 38).background(boks(12, rosa))
+                .offset(x: 229, y: 30).opacity(s >= 3 ? 1 : 0)
+            Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
+                .frame(width: B).offset(y: H - 38 - 32)
+        }
+    }
+
+    /// En terning med prikker
+    private func terning(_ n: Int) -> some View {
+        let d: CGFloat = 9
+        let pkt: [Int: [(CGFloat, CGFloat)]] = [1: [(0, 0)], 2: [(-d, -d), (d, d)], 3: [(-d, -d), (0, 0), (d, d)], 4: [(-d, -d), (d, -d), (-d, d), (d, d)],
+                                                5: [(-d, -d), (d, -d), (0, 0), (-d, d), (d, d)], 6: [(-d, -d), (d, -d), (-d, 0), (d, 0), (-d, d), (d, d)]]
+        let p: [(CGFloat, CGFloat)] = pkt[n] ?? []
+        return ZStack {
+            boks(8)
+            ForEach(p.indices, id: \.self) { i in Circle().fill(morkBlekk).frame(width: 6, height: 6).offset(x: p[i].0, y: p[i].1) }
+        }
+        .frame(width: 34, height: 34)
     }
 
     // MARK: Delene
