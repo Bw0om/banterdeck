@@ -66,7 +66,8 @@ globalThis.APP = (() => {
     if (vg) return { t: 'vegg', navn: vg.t === 'v' ? vkat[vg.k].navn : VNAVN[vg.t] || 'Veggting', prove: vg.prove ? 1 : 0, pris: vg.t === 'v' ? vkat[vg.k].pris : 0 };
     if (m) return { t: 'ting', navn: kat[m.k].navn, prove: m.prove ? 1 : 0, pris: kat[m.k].pris };
     return null; };
-  const merkeAv = (ref, c) => ref === meg ? 'meg' : folk.includes(ref) ? 'f:' + ref.id : dyrene.includes(ref) ? 'dyr:' + dyrene.indexOf(ref) : c.ting.includes(ref) ? 'i:' + c.ting.indexOf(ref) : '';
+  /* Den fremre delen av et møbel noen sitter i (armlenet, kanten) er samme møbel når du trykker */
+  const merkeAv = (ref, c) => ref && ref.foran ? merkeAv(ref.foran, c) : ref === meg ? 'meg' : folk.includes(ref) ? 'f:' + ref.id : dyrene.includes(ref) ? 'dyr:' + dyrene.indexOf(ref) : c.ting.includes(ref) ? 'i:' + c.ting.indexOf(ref) : '';
   return {
     /* Ett steg fram i tid (ms). Svaret er bildet som skal tegnes, som JSON. */
     steg(ms) {

@@ -64,9 +64,17 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
   const hatt = o.hatt && o.hatt.t !== 'ingen' ? o.hatt : null, sko = o.sko || { t: 'sko', f: HVIT }, hals = o.hals && o.hals.t !== 'ingen' ? o.hals : null;
   const tett = !!(hatt && TETT[hatt.t]), loft = ({ krus: 7, pigg: 3, sleik: 3, kortkrus: 2 })[ht] || 0, lav = tett || !!(hatt && { hodetlf: 1, krone: 1, partyhatt: 1, grunnl: 1, krans: 1 }[hatt.t]);
   const c = bak ? 0 : 2.5; /* midten av halsen: alt på overkroppen måles herfra */
-  const L = 27 - 10 * sitt;
+  const L = 27;
   const prikker = (x0, y0, w, hh, f) => [[.25, .3], [.7, .22], [.45, .62], [.8, .7], [.18, .8]].map(([a, b]) => `<circle cx="${x0 + w * a}" cy="${y0 + hh * b}" r="1.5" fill="${f}"/>`).join('');
+  /* Sittende: kroppen synker SD ned i setet, låret peker fram (forfra ned mot deg, bakfra opp fra deg) og leggen henger ned til føttene */
+  const SD = 10 * sitt;
+  const beinSitt = (x) => {
+    const kx = 8 * sitt, ky = (bak ? -4 : 4) * sitt, kne = -30 + ky + 4, fot = -SD - 1, lf = bukse || (!kjole && (un.t === 'shorts' || un.t === 'bade')) ? un.f : o.hud, lx = x + kx;
+    const laar = `<path d="M${x} -31h8l${kx} ${ky}v8h-8l${-kx} ${-ky}z" fill="${lf}" ${S()} stroke-linejoin="round"/>`, legg = r(lx, kne, 8, Math.max(4, fot - kne), bukse ? un.f : o.hud, 2);
+    const fx = lx - 1 - (bak ? 2 : 0), sk = sko.t === 'stovler' ? r(lx - .5, fot - 9, 9, 9, sko.f, 2) + `<rect x="${fx + .5}" y="${fot - 1}" width="11" height="4" rx="1.5" fill="${sko.f}" ${S()}/>` : `<rect x="${fx}" y="${fot - 2}" width="12" height="${sko.t === 'sandaler' ? 2.6 : 5}" rx="2" fill="${sko.f}" ${S()}/>`;
+    return bak ? laar : laar + legg + sk; };
   const bein = (x, v, loftB) => {
+    if (sitt > .01) return beinSitt(x);
     let u = r(x, -30, 8, L, bukse ? un.f : o.hud, 2);
     if (bukse && un.t === 'jogge') u += `<path d="M${x + (bak ? 6.4 : 1.6)} -28.5v${L - 4}" stroke="${HVIT}" stroke-width="1.5" stroke-linecap="round"/>`;
     if (bukse && un.t === 'russ') u += `<rect x="${x + 1.6}" y="${-30 + L * .42}" width="4.8" height="4.8" rx="1" fill="${HVIT}" ${S(.8)}/><path d="M${x + 1.2} ${-30 + L * .8}h5.6" stroke="${HVIT}" stroke-width="1.3"/>`;
@@ -76,7 +84,7 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
     else if (sko.t === 'sandaler') u += `<rect x="${x - 1}" y="${-29.5 + L}" width="${bak ? 10 : 12}" height="2.6" rx="1.2" fill="${sko.f}" ${S(1.8)}/><path d="M${x} ${-32.5 + L}h8" stroke="${B}" stroke-width="3.6"/><path d="M${x + .6} ${-32.5 + L}h6.8" stroke="${sko.f}" stroke-width="1.8"/>`;
     else if (sko.t === 'hael') u += `<rect x="${x - 1}" y="${-32.4 + L}" width="${bak ? 10 : 12}" height="3.6" rx="1.7" fill="${sko.f}" ${S()}/><rect x="${bak ? x + 2.6 : x - .4}" y="${-29.6 + L}" width="2.6" height="3.4" fill="${B}"/>`;
     else if (sko.t === 'sko') u += `<rect x="${x - 1}" y="${-32 + L}" width="${bak ? 10 : 12}" height="5" rx="2" fill="${sko.f}" ${S()}/>`;
-    return `<g transform="translate(${2 * sitt} ${-loftB}) rotate(${v} ${x + 4} -30)">${u}</g>`;
+    return `<g transform="translate(0 ${-loftB}) rotate(${v} ${x + 4} -30)">${u}</g>`;
   };
   const erme = ERME[ov.t];
   const arm = (x, v) => {
@@ -282,6 +290,7 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
   }
   u += hd(hode) + HAAND + (LAG && pose.lag.foran ? pose.lag.foran : '');
   if (sitt) u = `<g transform="translate(0 ${(13 * sitt).toFixed(1)})">${u}</g>`;
+  if (SD > .1) u = `<g transform="translate(0 ${SD.toFixed(2)})">${u}</g>`;
   return snu ? `<g transform="scale(-1 1)">${u}</g>` : u;
 }
 
@@ -412,12 +421,16 @@ function lok(Pf, m) {
   const M = bak ? (t, x0, y0, x1, y1, z) => '\x01' + [x0, y0, x1, y1, z].join(',') + '\x03' + t + '\x02' : (t) => t;
   const p0 = (u, v, z = 0) => sw ? Pf(m.x + v, m.y + u, z) : Pf(m.x + u, m.y + v, z);
   const p = bak ? (u, v, z = 0) => p0(W - u, D - v, z) : p0;
+  /* Q: delen får boksen sin i rommet (x0 y0 x1 y1 z0 z1), så den kan legges foran eller bak en figur som sitter i møbelet */
+  const Q = (t, u0, v0, u1, v1, z0, z1) => !DELMERK ? t : '\x04' + (sw ? [m.x + v0, m.y + u0, m.x + v1, m.y + u1] : [m.x + u0, m.y + v0, m.x + u1, m.y + v1]).concat([z0, z1]).map((n) => +n.toFixed(3)).join(',') + '\x05' + t + '\x06';
   return { p, t: tid, rot: sw, bak, m,
-    b: (u, v, z, w, d, h, f) => { if (bak) { u = W - u - w; v = D - v - d; } return M(sw ? boksP(Pf, m.x + v, m.y + u, z, d, w, h, f) : boksP(Pf, m.x + u, m.y + v, z, w, d, h, f), u, v, u + w, v + d, z); },
+    /* En del tegnet for hånd som skal ligge over den som sitter (kanten på egget, køya) */
+    foran: (t) => !DELMERK ? t : '\x04F\x05' + t + '\x06',
+    b: (u, v, z, w, d, h, f) => { if (bak) { u = W - u - w; v = D - v - d; } return M(Q(sw ? boksP(Pf, m.x + v, m.y + u, z, d, w, h, f) : boksP(Pf, m.x + u, m.y + v, z, w, d, h, f), u, v, u + w, v + d, z, z + h), u, v, u + w, v + d, z); },
     f: (u, v, z, inn) => bak ? '' : `<g transform="matrix(${sw ? -1 : 1} .5 0 1 ${p(u, v, z).join(' ')})">${inn}</g>`,
     g: (u, v, z, inn) => { const [a, b] = p(u, v, z), mt = sw ? [-32, 16, 32, 16] : [32, 16, -32, 16]; return M(`<g transform="matrix(${(bak ? mt.map((n) => -n) : mt).join(' ')} ${a} ${b})">${inn}</g>`, 0, 0, W, D, z - .5); },
     fl: (pts, f, w = 2, x = '') => { const q = bak ? pts.map(([u, v, z]) => [W - u, D - v, z || 0]) : pts; return M(polyg(pts.map(([u, v, z]) => p(u, v, z || 0)), f, w, x), Math.min(...q.map((t) => t[0])), Math.min(...q.map((t) => t[1])), Math.max(...q.map((t) => t[0])), Math.max(...q.map((t) => t[1])), Math.min(...q.map((t) => t[2] || 0))); },
-    syl: (u, v, z, r, h, f, sw2 = 2) => { const [a, b] = p(u, v, z), uu = bak ? W - u : u, vv = bak ? D - v : v, e = r / 45; return M(`<path d="M${a - r} ${b - h}v${h}a${r} ${r * .5} 0 0 0 ${2 * r} 0v${-h}z" fill="${mork(f, .86)}" ${st(sw2)}/><ellipse cx="${a}" cy="${b - h}" rx="${r}" ry="${r * .5}" fill="${f}" ${st(sw2)}/>`, uu - e, vv - e, uu + e, vv + e, z); },
+    syl: (u, v, z, r, h, f, sw2 = 2) => { const [a, b] = p(u, v, z), uu = bak ? W - u : u, vv = bak ? D - v : v, e = r / 45; return M(Q(`<path d="M${a - r} ${b - h}v${h}a${r} ${r * .5} 0 0 0 ${2 * r} 0v${-h}z" fill="${mork(f, .86)}" ${st(sw2)}/><ellipse cx="${a}" cy="${b - h}" rx="${r}" ry="${r * .5}" fill="${f}" ${st(sw2)}/>`, uu - e, vv - e, uu + e, vv + e, z, z + h), uu - e, vv - e, uu + e, vv + e, z); },
   };
 }
 /* Et møbel sett bakfra: delene tegnes på nytt i riktig rekkefølge (bakerst først, lavest først) */
@@ -437,6 +450,23 @@ function bakSort(t) {
   while (rem.length) { let j = rem.findIndex((q, qi) => !rem.some((p, pi) => pi !== qi && bak(p, q))); if (j < 0) j = 0; ut.push(rem.splice(j, 1)[0].s); }
   return (forst + ut.join('')).replace(/[\x01\x02\x03]/g, '');
 }
+/* Habbo-prinsippet: når noen sitter eller ligger i et møbel, deles det i det som er bak kroppen og det som er foran.
+   En del ligger foran hvis den står nærmere oss enn figuren (større x eller y) og rekker høyere enn setet,
+   eller er merket med L.foran. Alt annet (setet, ryggen, beina på stolen) ligger bak. Tekst uten merke følger delen før. */
+let DELMERK = false;
+function delOpp(t, opp) {
+  const bakD = [], foranD = []; let i = 0, sist = bakD;
+  while (i < t.length) {
+    const a = t.indexOf('\x04', i); sist.push(t.slice(i, a < 0 ? t.length : a)); if (a < 0) break;
+    const m5 = t.indexOf('\x05', a), e = t.indexOf('\x06', m5), hode = t.slice(a + 1, m5), inn = t.slice(m5 + 1, e);
+    let foran = hode === 'F';
+    if (!foran) { const [x0, y0, x1, y1, , z1] = hode.split(',').map(Number);
+      foran = opp.every((f) => { const s = f.sete, [cx, cy] = s.midt || [s.fx + .5, s.fy + .5], R = .12, E = .02, zs = s.loft;
+        return z1 > zs + 6 && (x0 >= cx + R - E || y0 >= cy + R - E) && !(x1 <= cx - R + E || y1 <= cy - R + E); }); }
+    sist = foran ? foranD : bakD; sist.push(inn); i = e + 1;
+  }
+  return [bakD.join(''), foranD.join('')];
+}
 const kat = {};
 const K = (id, navn, tema, pris, sj, w, d, tegn, x = {}) => kat[id] = { id, navn, tema, pris, sj, w, d, tegn, ...x };
 const sofa = (L, n, f, pute, knapper) => { const cw = (n - .44) / n, i3 = Array.from({ length: n }, (_, i) => i);
@@ -449,7 +479,7 @@ const bordben = (L, w, d, h, f) => [[.08, .08], [w - .22, .08], [.08, d - .22], 
 const blad = (a, b, f) => [[-9, -24, 9], [9, -26, 10], [0, -38, 11], [-6, -32, 7]].map(([dx, dy, r]) => `<circle cx="${a + dx}" cy="${b + dy}" r="${r}" fill="${f}" ${st()}/>`).join('');
 const ring = (n, cu, cv, ru, rv) => Array.from({ length: n }, (_, i) => [cu + Math.cos(i / n * 6.2832) * ru, cv + Math.sin(i / n * 6.2832) * rv]);
 // --- Vors ---
-K('sofa', 'Sofa', 'vors', 120, 0, 3, 1, (L) => sofa(L, 3, F.rust, F.gul), { sete: [[0, 0, .15], [1, 0], [2, 0, -.15]], foran: (L) => L.b(2.78, .34, 0, .17, .62, 26, L.m.k === 'sofa' ? F.rust : F.flaske) });
+K('sofa', 'Sofa', 'vors', 120, 0, 3, 1, (L) => sofa(L, 3, F.rust, F.gul), { sete: [[0, 0, .15], [1, 0], [2, 0, -.15]] });
 K('stol', 'Lenestol', 'vors', 60, 0, 1, 1, (L) => sofa(L, 1, F.bla), { sete: [[0, 0]] });
 K('bord', 'Bord', 'vors', 60, 0, 1, 1, (L) => bordben(L, 1, 1, 15, F.brun) + L.b(.03, .03, 15, .94, .94, 5, '#C98B52') + L.b(.18, .2, 20, .15, .15, 9, F.rust) + L.b(.6, .15, 20, .15, .15, 9, F.mint) + L.b(.22, .62, 20, .15, .15, 9, F.bla) + L.b(.64, .58, 20, .13, .13, 18, F.gronn));
 K('olbong', 'Bongbord', 'vors', 90, 0, 2, 1, (L) => bordben(L, 2, 1, 20, F.graa) + L.b(.04, .12, 20, 1.92, .76, 4, HVIT) + [[.15, .42], [.3, .3], [.3, .54], [1.72, .42], [1.57, .3], [1.57, .54]].map(([a, b]) => L.b(a, b, 24, .12, .12, 8, F.rod)).join('') + L.syl(1, .5, 24, 3, 3, F.gul));
@@ -475,7 +505,7 @@ K('safe', 'Pengeskap', 'rik', 400, 0, 1, 1, (L) => L.b(.12, .18, 0, .76, .62, 44
 K('gullbar', 'Gullbarrer', 'rik', 800, 1, 1, 1, (L) => [[.15, .2, 0], [.15, .55, 0], [.5, .2, 0], [.5, .55, 0], [.32, .25, 8], [.32, .52, 8], [.33, .38, 16]].map(([u, v, z]) => L.b(u, v, z, .32, .22, 8, F.gull)).join(''));
 K('loper', 'Rød løper', 'rik', 120, 0, 1, 3, (L) => L.fl([[.1, 0], [.9, 0], [.9, 3], [.1, 3]], F.rod) + L.fl([[.1, 0], [.2, 0], [.2, 3], [.1, 3]], F.gull, 0) + L.fl([[.8, 0], [.9, 0], [.9, 3], [.8, 3]], F.gull, 0), { flat: 1 });
 // --- Old money ---
-K('chester', 'Chesterfield', 'old', 450, 0, 3, 1, (L) => sofa(L, 3, F.flaske, null, 1), { sete: [[0, 0, .15], [1, 0], [2, 0, -.15]], foran: (L) => L.b(2.78, .34, 0, .17, .62, 26, L.m.k === 'sofa' ? F.rust : F.flaske) });
+K('chester', 'Chesterfield', 'old', 450, 0, 3, 1, (L) => sofa(L, 3, F.flaske, null, 1), { sete: [[0, 0, .15], [1, 0], [2, 0, -.15]] });
 K('skinnstol', 'Ørelappstol', 'old', 260, 0, 1, 1, (L) => sofa(L, 1, '#7A3B2E', null, 1), { sete: [[0, 0]] });
 K('eikebord', 'Eikebord med gull', 'old', 380, 0, 2, 1, (L) => bordben(L, 2, 1, 17, mork(F.eik, .8)) + L.b(.03, .08, 17, 1.94, .84, 2, F.gull) + L.b(.03, .08, 19, 1.94, .84, 3, F.eik) + L.b(.3, .35, 22, .4, .28, 4, F.rod) + L.syl(1.4, .5, 22, 3, 12, F.gull) + L.syl(1.4, .5, 34, 1.6, 6, HVIT));
 K('globus', 'Globusbar', 'old', 350, 0, 1, 1, (L) => { const [a, b] = L.p(.5, .5, 22); return L.syl(.5, .5, 0, 9, 4, mork(F.eik, .8)) + L.syl(.5, .5, 4, 2.5, 12, mork(F.eik, .8)) + `<circle cx="${a}" cy="${b - 10}" r="15" fill="${F.bla}" ${st()}/><path d="M${a - 9} ${b - 18}q5 -5 9 0q3 5 -2 8q-6 1 -7 -8zM${a + 3} ${b - 6}q6 -2 7 4q-4 5 -8 2z" fill="${F.gronn}"/><ellipse cx="${a}" cy="${b - 10}" rx="17" ry="5" fill="none" stroke="${F.gull}" stroke-width="2.2" transform="rotate(-18 ${a} ${b - 10})"/>`; });
@@ -522,7 +552,7 @@ K('jukeboks', 'Jukeboks', 'fest', 400, 0, 1, 1, (L) => { const ror = [F.gul, F.r
   return L.b(.1, .16, 0, .8, .68, 4, mork(tre, .7)) + ekstr(L, .15, .2, .8, 4, 'M0 0v-34q0 -17 11.2 -17t11.2 17v34z', tre) + L.f(.15, .8, 4, `<path d="M2.6 -1v-33q0 -14.4 8.6 -14.4t8.6 14.4v33" fill="none" stroke="${B}" stroke-width="3.6"/><path d="M2.6 -1v-33q0 -14.4 8.6 -14.4t8.6 14.4v33" fill="none" stroke="${ror[n % 4]}" stroke-width="2.2"/><path d="M6 -34q0 -10.5 5.2 -10.5t5.2 10.5z" fill="${ror[(n + 2) % 4]}" ${st(1)}/><rect x="6" y="-32.5" width="10.4" height="8.5" rx="1" fill="${F.sort}" ${st(1)}/><ellipse cx="11.2" cy="-28.2" rx="4" ry="3" fill="#333" stroke="${F.graa}" stroke-width=".7"/><circle cx="11.2" cy="-28.2" r="1.1" fill="${F.rod}"/><rect x="6" y="-22" width="10.4" height="19" rx="1.5" fill="${F.gull}" ${st(1)}/><path d="M8.6 -21v17M11.2 -21v17M13.8 -21v17" ${st(.9)}/><circle cx="11.2" cy="-12.5" r="2.6" fill="${F.rod}" ${st(.9)}/>`); });
 K('pokal', 'Pokal på sokkel', 'rar', 0, 2, 1, 1, (L) => { const [a, b] = L.p(.5, .5, 26); return L.b(.18, .18, 0, .64, .64, 4, F.gull) + L.b(.24, .24, 4, .52, .52, 18, mork(F.gull, 1.08)) + L.b(.18, .18, 22, .64, .64, 4, F.gull) + `<path d="M${a - 9} ${b - 26}h18v6q0 10 -9 10t-9 -10z" fill="${F.gul}" ${st()}/><path d="M${a - 9} ${b - 23}q-7 0 -6 6t7 4M${a + 9} ${b - 23}q7 0 6 6t-7 4" fill="none" ${st(1.6)}/><rect x="${a - 2}" y="${b - 10}" width="4" height="6" fill="${F.gul}" ${st(1.4)}/><rect x="${a - 6}" y="${b - 5}" width="12" height="4" rx="1" fill="${F.gul}" ${st(1.4)}/>` + gnist(a, b - 14, L.t); });
 // Basseng-tillegg
-K('koye', 'Hengekøye', 'basseng', 180, 0, 2, 1, (L) => { const [a1, b1] = L.p(.07, .5, 32), [a2, b2] = L.p(1.93, .5, 32), [am, bm] = L.p(1, .5, 0); return L.b(.02, .42, 0, .1, .16, 34, F.eik) + `<path d="M${a1} ${b1}Q${am} ${bm + 2} ${a2} ${b2}Q${am} ${bm - 22} ${a1} ${b1}z" fill="${F.gul}" ${st()}/><path d="M${a1} ${b1}Q${am} ${bm - 8} ${a2} ${b2}" fill="none" stroke="${HVIT}" stroke-width="2" stroke-dasharray="5 5"/>` + L.b(1.88, .42, 0, .1, .16, 34, F.eik); }, { sete: [[1, 0]], loft: 5 });
+K('koye', 'Hengekøye', 'basseng', 180, 0, 2, 1, (L) => { const [a1, b1] = L.p(.07, .5, 32), [a2, b2] = L.p(1.93, .5, 32), [am, bm] = L.p(1, .5, 0); return L.b(.02, .42, 0, .1, .16, 34, F.eik) + `<path d="M${a1} ${b1}Q${am} ${bm + 2} ${a2} ${b2}Q${am} ${bm - 22} ${a1} ${b1}z" fill="${F.gul}" ${st()}/>` + L.foran(`<path d="M${a1} ${b1}Q${am} ${bm + 2} ${a2} ${b2}Q${am} ${bm - 8} ${a1} ${b1}z" fill="${F.gul}" ${st()}/><path d="M${a1} ${b1}Q${am} ${bm - 8} ${a2} ${b2}" fill="none" stroke="${HVIT}" stroke-width="2" stroke-dasharray="5 5"/>`) + L.b(1.88, .42, 0, .1, .16, 34, F.eik); }, { sete: [[1, 0]], loft: 5 });
 K('fakkel', 'Fakkel', 'basseng', 50, 0, 1, 1, (L) => { const [a, b] = L.p(.5, .5, 46), h = 9 + Math.sin(L.t * 9) * 2.5; return L.syl(.5, .5, 0, 2, 40, F.eik, 1.4) + L.syl(.5, .5, 40, 5, 6, '#D8B26A', 1.4) + `<path d="M${a - 4.5} ${b}q-2 -${h.toFixed(1)} 4.5 -${(h + 6).toFixed(1)}q6 ${(h * .6).toFixed(1)} 4.5 ${(h + 6).toFixed(1)}z" fill="${F.rust}" ${st(1.3)}/><path d="M${a - 2} ${b}q0 -5 2 -7q3 3 2 7z" fill="${F.gul}"/>`; });
 // Skille
 K('hekk', 'Hekk', 'skille', 40, 0, 1, 1, (L) => L.b(0, .22, 0, 1, .56, 24, F.gronn) + L.f(0, .78, 0, [[6, -16], [15, -8], [24, -18], [10, -4], [27, -6]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2" fill="${mork(F.gronn, 1.25)}"/>`).join('')));
@@ -552,7 +582,7 @@ K('kule', 'Speilkule', 'rar', 0, 2, 1, 1, (L) => { const [a, b] = L.p(.5, .5, 54
     + `<clipPath id="${id}"><circle cx="${a}" cy="${b}" r="${rr}"/></clipPath><g clip-path="url(#${id})"><circle cx="${a}" cy="${b}" r="${rr}" fill="#CBD4DE"/><path d="M${a - 16} ${b - 16}h14l-14 20z" fill="#fff" opacity=".5"/>` + [-2, -1, 0, 1, 2].map((j) => `<path d="M${a - rr} ${b + j * 5.5}q${rr} 4 ${2 * rr} 0" fill="none" stroke="#7F8B99" stroke-width=".8"/>`).join('') + [0, 1, 2, 3, 4, 5].map((i) => `<ellipse cx="${a}" cy="${b}" rx="${Math.abs(rr * Math.cos(ph + i * .5236)).toFixed(1)}" ry="${rr}" fill="none" stroke="#7F8B99" stroke-width=".8"/>`).join('') + [[-7, -6], [5, -9], [8, 3], [-4, 6], [1, -1]].map(([dx, dy], i) => `<rect x="${a + dx}" y="${b + dy}" width="4" height="4" fill="${fz[i]}" opacity="${(.5 + .5 * Math.sin(L.t * 4 + i * 1.7)).toFixed(2)}"/>`).join('') + `</g><circle cx="${a}" cy="${b}" r="${rr}" fill="none" ${st()}/>`; }, { opplag: 25, nr: 4 });
 K('neon', 'Neonskilt', 'rar', 0, 2, 1, 1, (L) => { const pa = Math.sin(L.t * 2.2) > -.85 ? 1 : .5, tx = (w, o) => `<text x="14.4" y="-19" text-anchor="middle" font-size="8" font-weight="900" fill="none" stroke="${F.rosa}" stroke-width="${w}" opacity="${o}">VORS</text>`;
   return L.b(.05, .44, 0, .08, .12, 50, F.sort) + L.b(.05, .47, 14, .9, .06, 36, '#1B1A22') + L.f(.05, .53, 14, rett(L, 28.8, `<g opacity="${pa}">${tx(3.4, .35)}${tx(1.1, 1)}<path d="M8.5 -13.5h11l-5.5 6zM14 -7.5v5M11 -2.5h6" fill="none" stroke="${F.mint}" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="20.5" cy="-14.5" r="1.5" fill="none" stroke="${F.gul}" stroke-width="1"/></g>`)) + L.b(.87, .44, 0, .08, .12, 50, F.sort); }, { opplag: 100, nr: 37 });
-K('gullsofa', 'Gullsofa', 'rar', 0, 2, 3, 1, (L) => sofa(L, 3, F.gull, F.rod), { sete: [[0, 0, .15], [1, 0], [2, 0, -.15]], foran: (L) => L.b(2.78, .34, 0, .17, .62, 26, F.gull), opplag: 10, nr: 3 });
+K('gullsofa', 'Gullsofa', 'rar', 0, 2, 3, 1, (L) => sofa(L, 3, F.gull, F.rod), { sete: [[0, 0, .15], [1, 0], [2, 0, -.15]], opplag: 10, nr: 3 });
 K('svane', 'Isskulptur', 'rar', 0, 2, 1, 1, (L) => { const [a, b] = L.p(.5, .5, 9), is = '#DDF3FA';
   return L.b(.14, .14, 0, .72, .72, 9, '#A9DDF0') + `<path d="M${a - 15} ${b - 3}q-2 -14 12 -14q16 0 17 10q0 7 -10 7h-12q-6 0 -7 -3z" fill="${is}" ${st()}/><path d="M${a - 11} ${b - 13}q-10 -7 -6 -18q4 -9 11 -5q4 3 2 7l7 2 -8 2q-2 -4 -5 -1q-2 5 6 11z" fill="${is}" ${st()}/><path d="M${a - 3} ${b - 14}q9 -9 17 2q-8 6 -15 2z" fill="#fff" ${st(1.4)}/><circle cx="${a - 9.5}" cy="${b - 31}" r="1" fill="${B}"/><path d="M${a - 8} ${b - 7}l5 -4M${a + 3} ${b - 5}l6 -3" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>` + gnist(a, b - 22, L.t); }, { opplag: 50, nr: 12 });
 K('krone', 'Kongekrone', 'rar', 0, 2, 1, 1, (L) => { const [a, b] = L.p(.5, .5, 33);
@@ -749,14 +779,16 @@ K('kontorstol', 'Kontorstol', 'vors', 90, 0, 1, 1, (L) => [[.2, .5], [.8, .5], [
 K('gyngestol', 'Gyngestol', 'hytte', 130, 0, 1, 1, (L) => { const g = Math.sin(L.t * 2) * 1.2;
   return L.b(.18, .06, 0, .08, .9, 3, F.brun) + L.b(.74, .06, 0, .08, .9, 3, F.brun) + [[.2, .26], [.72, .26], [.2, .74], [.72, .74]].map(([u, v]) => L.b(u, v, 3, .08, .08, 10 + g, F.eik)).join('')
     + L.b(.2, .22, 13, .6, .08, 34, F.eik) + L.f(.2, .3, 17, `<path d="M4.8 -3v-25M9.6 -3v-25M14.4 -3v-25" stroke="${B}" stroke-width="1.2" opacity=".5"/><path d="M1 -28q8.6 -5 17.2 0" fill="none" ${st(1.2)}/>`)
-    + L.b(.16, .34, 20, .08, .46, 3, F.eik) + L.b(.2, .3, 13, .6, .5, 4, F.eik) + L.b(.24, .34, 17, .52, .42, 3, F.rod) + L.f(.24, .76, 17, `<path d="M3 -1.5h10.6" stroke="#fff" stroke-width=".9" stroke-dasharray="1.6 1.6"/>`) + L.b(.76, .34, 20, .08, .46, 3, F.eik); }, { sete: [[0, 0]], loft: 5 });
+    + L.b(.16, .34, 20, .08, .46, 3, F.eik) + L.b(.2, .3, 13, .6, .5, 4, F.eik) + L.b(.24, .34, 17, .52, .42, 3, F.rod) + L.f(.24, .76, 17, `<path d="M3 -1.5h10.6" stroke="#fff" stroke-width=".9" stroke-dasharray="1.6 1.6"/>`) + L.b(.76, .34, 20, .08, .46, 3, F.eik); }, { sete: [[0, 0]], loft: 5, svai: (t) => [0, -Math.sin(t * 2) * 1.2] });
 K('benk', 'Parkbenk', 'basseng', 100, 0, 2, 1, (L) => L.b(.12, .22, 12, .1, .08, 24, F.sort) + L.b(1.78, .22, 12, .1, .08, 24, F.sort) + L.b(.06, .22, 22, 1.88, .06, 5, F.eik) + L.b(.06, .22, 30, 1.88, .06, 5, F.eik)
   + L.b(.12, .3, 0, .1, .52, 12, F.sort) + [0, 1, 2].map((i) => L.b(.06, .3 + i * .18, 12, 1.88, .14, 3, F.eik)).join('') + L.b(1.78, .3, 0, .1, .52, 12, F.sort)
   + L.f(.06, .84, 12, `<circle cx="4" cy="-1.5" r=".8" fill="${B}"/><circle cx="56" cy="-1.5" r=".8" fill="${B}"/>`), { sete: [[0, 0], [1, 0]], loft: 2 });
 K('kinostol', 'Kinoseter', 'fest', 220, 0, 2, 1, (L) => { const arm = (u) => L.b(u, .3, 8, .09, .52, 13, F.sort), stol = (i) => L.b(.08 + i, .2, 0, .84, .6, 8, F.sort) + L.b(.14 + i, .2, 8, .72, .16, 34, F.rod) + L.f(.14 + i, .36, 15, `<path d="M5.6 -4v-20M11.5 -4v-20M17.4 -4v-20" stroke="${B}" stroke-width=".9" opacity=".35"/><rect x="8" y="-30" width="7" height="3.4" rx="1" fill="${F.gull}" ${st(.6)}/>`) + L.b(.14 + i, .36, 8, .72, .46, 7, mork(F.rod, 1.1));
   return arm(.03) + stol(0) + arm(.955) + L.syl(1, .72, 21, 2.6, 5, HVIT, 1) + L.syl(1, .72, 26, 2.8, 1, F.rod, .8) + stol(1) + arm(1.88) + L.syl(1.925, .72, 21, 2.4, 4, F.gul, 1); }, { sete: [[0, 0], [1, 0]], loft: 3 });
 K('eggstol', 'Hengende eggstol', 'rik', 380, 0, 1, 1, (L) => { const [a, b] = L.p(.5, .5), s = Math.sin(L.t) * 1.5;
-  return `<ellipse cx="${a}" cy="${b}" rx="18" ry="8" fill="${F.sort}" ${st()}/><path d="M${a - 14} ${b - 2}q-10 -74 17 -82" fill="none" stroke="${B}" stroke-width="5.4" stroke-linecap="round"/><path d="M${a - 14} ${b - 2}q-10 -74 17 -82" fill="none" stroke="${F.graa}" stroke-width="2.8" stroke-linecap="round"/><g transform="translate(${s.toFixed(1)} 0)"><path d="M${a + 3} ${b - 84}v14" ${st(1.4)} stroke-dasharray="2 1.4"/><ellipse cx="${a + 3}" cy="${b - 43}" rx="18" ry="28" fill="${F.beige}" ${st()}/><path d="M${a - 13} ${b - 54}q16 -8 32 0M${a - 15} ${b - 42}q18 -8 36 0M${a - 14} ${b - 30}q17 -8 34 0M${a - 8} ${b - 66}q11 -6 22 0M${a + 3} ${b - 71}v56M${a - 7} ${b - 67}q-6 24 0 49M${a + 13} ${b - 67}q6 24 0 49" fill="none" stroke="${B}" stroke-width=".8" opacity=".35"/><ellipse cx="${a + 5}" cy="${b - 40}" rx="12" ry="20" fill="#5A3A26" ${st(1.4)}/><path d="M${a - 6} ${b - 27}q11 9 22 0q-2 -13 -11 -13t-11 13z" fill="${F.rosa}" ${st(1.3)}/><path d="M${a} ${b - 33}q5 3 10 0" fill="none" stroke="${B}" stroke-width=".8" opacity=".4"/></g>`; }, { sete: [[0, 0]], fri: 1, loft: 14 });
+  /* Egget er stort nok til at en figur sitter inni det; den nederste kanten foran ligger over beina (L.foran) */
+  return `<ellipse cx="${a}" cy="${b}" rx="19" ry="8.5" fill="${F.sort}" ${st()}/><path d="M${a - 16} ${b - 2}q-12 -92 19 -100" fill="none" stroke="${B}" stroke-width="5.4" stroke-linecap="round"/><path d="M${a - 16} ${b - 2}q-12 -92 19 -100" fill="none" stroke="${F.graa}" stroke-width="2.8" stroke-linecap="round"/><g transform="translate(${s.toFixed(1)} 0)"><path d="M${a + 3} ${b - 100}v14" ${st(1.4)} stroke-dasharray="2 1.4"/><ellipse cx="${a + 3}" cy="${b - 50}" rx="22" ry="36" fill="${F.beige}" ${st()}/><path d="M${a - 16} ${b - 64}q19 -9 38 0M${a - 18} ${b - 50}q21 -9 42 0M${a - 9} ${b - 78}q12 -6 24 0M${a + 3} ${b - 85}v70M${a - 9} ${b - 80}q-7 30 0 60M${a + 15} ${b - 80}q7 30 0 60" fill="none" stroke="${B}" stroke-width=".8" opacity=".35"/><ellipse cx="${a + 5}" cy="${b - 48}" rx="15" ry="27" fill="#5A3A26" ${st(1.4)}/><path d="M${a - 8} ${b - 26}q13 10 26 0q-2 -14 -13 -14t-13 14z" fill="${F.rosa}" ${st(1.3)}/></g>`
+    + L.foran(`<g transform="translate(${s.toFixed(1)} 0)"><path d="M${a - 19} ${b - 50}A22 36 0 0 0 ${a + 25} ${b - 50}L${a + 20} ${b - 48}A15 27 0 0 1 ${a - 10} ${b - 48}z" fill="${F.beige}" ${st()}/><path d="M${a - 12} ${b - 28}q15 8 30 0" fill="none" stroke="${B}" stroke-width=".8" opacity=".35"/></g>`); }, { sete: [[0, 0]], fri: 1, loft: 22, svai: (t) => [Math.sin(t) * 1.5, 0] });
 K('sjeselong', 'Sjeselong', 'old', 340, 0, 2, 1, (L) => bordben(L, 2, 1, 6, F.gull) + L.b(.05, .18, 6, 1.9, .68, 8, VIN) + L.b(.05, .18, 14, 1.05, .14, 20, VIN) + L.f(.05, .32, 14, [0, 1, 2, 3, 4, 5].map((i) => `<circle cx="${5 + i * 5.2}" cy="${-7 - (i % 2) * 6}" r="1.2" fill="${F.gull}"/>`).join(''))
   + L.b(.05, .32, 14, .2, .54, 15, VIN) + L.b(.25, .32, 14, 1.68, .54, 4, mork(VIN, 1.25)) + L.b(.3, .42, 18, .32, .3, 7, F.gull) + L.f(.3, .72, 18, `<path d="M2 -3.5h6.4" stroke="${B}" stroke-width=".7" opacity=".5"/>`) + L.f(.05, .86, 6, `<path d="M1 -1h58.8" stroke="${F.gull}" stroke-width="1.4"/>`), { sete: [[0, 0], [1, 0]], loft: 2 });
 // Bord
@@ -878,8 +910,8 @@ K('badekar', 'Badekar med skum', 'rik', 420, 0, 1, 2, (L) => { const [ta, tb] = 
     + boble.map(([u, v, r], i) => { const [x, y] = L.p(u, v, 21 + Math.sin(L.t * 2 + i) * .8); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="#fff" ${st(.8)}/>`; }).join('') + L.syl(.5, .16, 20, 1.8, 8, F.gull, 1) + `<path d="M${ta} ${tb}q1 -4 6 0v3" fill="none" stroke="${B}" stroke-width="3.6" stroke-linecap="round"/><path d="M${ta} ${tb}q1 -4 6 0v3" fill="none" stroke="${F.gull}" stroke-width="1.6" stroke-linecap="round"/>`
     + L.f(.1, 1.92, 4, `<path d="M2 -2.4h21.6" stroke="${B}" stroke-width=".8" opacity=".3"/>`); });
 K('toalett', 'Toalett', 'vors', 120, 0, 1, 1, (L) => { const [a, b] = L.p(.5, .58, 15), [ra, rb] = L.p(.86, .3, 16);
-  return L.b(.24, .12, 0, .52, .22, 36, HVIT) + L.f(.24, .34, 0, `<rect x="6" y="-34" width="4.6" height="2.4" rx="1" fill="${F.graa}" ${st(.6)}/>`) + `<ellipse cx="${a}" cy="${b - 13}" rx="9" ry="11" fill="${HVIT}" ${st(1.6)}/>` + L.syl(.5, .58, 0, 5.6, 8, HVIT) + L.syl(.5, .58, 8, 9, 6, HVIT)
-    + `<ellipse cx="${a}" cy="${b + 1}" rx="9" ry="4.5" fill="none" stroke="${B}" stroke-width="3.6"/><ellipse cx="${a}" cy="${b + 1}" rx="9" ry="4.5" fill="none" stroke="#fff" stroke-width="1.8"/><ellipse cx="${a}" cy="${b + 1}" rx="5.4" ry="2.4" fill="${F.vann}"/>` + L.syl(.86, .3, 0, 1, 15, F.graa, 1) + `<rect x="${ra - 4}" y="${rb - 5}" width="8" height="6" rx="2" fill="#fff" ${st(1)}/><path d="M${ra + 4} ${rb - 2}v5" stroke="#fff" stroke-width="3"/><path d="M${ra + 2.4} ${rb + 3}h3.2" ${st(.8)}/>`; }, { sete: [[0, 0]], fri: 1, loft: 10 });
+  return L.b(.24, .12, 0, .52, .22, 36, HVIT) + L.f(.24, .34, 0, `<rect x="6" y="-34" width="4.6" height="2.4" rx="1" fill="${F.graa}" ${st(.6)}/>`) + (L.bak ? '' : `<ellipse cx="${a}" cy="${b - 13}" rx="9" ry="11" fill="${HVIT}" ${st(1.6)}/>`) + L.syl(.5, .58, 0, 5.6, 8, HVIT) + L.syl(.5, .58, 8, 9, 6, HVIT)
+    + `<ellipse cx="${a}" cy="${b + 1}" rx="9" ry="4.5" fill="none" stroke="${B}" stroke-width="3.6"/><ellipse cx="${a}" cy="${b + 1}" rx="9" ry="4.5" fill="none" stroke="#fff" stroke-width="1.8"/><ellipse cx="${a}" cy="${b + 1}" rx="5.4" ry="2.4" fill="${F.vann}"/>` + L.syl(.86, .3, 0, 1, 15, F.graa, 1) + `<rect x="${ra - 4}" y="${rb - 5}" width="8" height="6" rx="2" fill="#fff" ${st(1)}/><path d="M${ra + 4} ${rb - 2}v5" stroke="#fff" stroke-width="3"/><path d="M${ra + 2.4} ${rb + 3}h3.2" ${st(.8)}/>`; }, { sete: [[0, 0]], loft: 10 });
 K('vask', 'Vask med speil', 'vors', 140, 0, 1, 1, (L) => { const [a, b] = L.p(.5, .5, 26.4), [ta, tb] = L.p(.5, .3, 34);
   return L.b(.2, .16, 36, .6, .05, 32, F.gull) + L.f(.2, .21, 36, `<rect x="1.8" y="-30" width="15.6" height="28" rx="2" fill="#CDEBF5" ${st(1)}/><path d="M4.6 -12l5 -14M8.6 -9l3 -8" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>`) + L.b(.14, .2, 0, .72, .5, 22, HVIT) + L.f(.14, .7, 0, `<path d="M11.5 -2v-18" ${st(1)}/><circle cx="9.4" cy="-12" r="1" fill="${F.graa}"/><circle cx="13.6" cy="-12" r="1" fill="${F.graa}"/>`) + L.b(.1, .16, 22, .8, .58, 4, '#E9E4DC')
     + `<ellipse cx="${a}" cy="${b}" rx="13" ry="6.4" fill="#fff" ${st(1.3)}/><ellipse cx="${a}" cy="${b + .6}" rx="8" ry="3.6" fill="${F.vann}"/>` + L.syl(.5, .3, 26, 1.6, 8, F.graa, 1) + `<path d="M${ta} ${tb}q2 -4 5 1v3" fill="none" stroke="${B}" stroke-width="3.4" stroke-linecap="round"/><path d="M${ta} ${tb}q2 -4 5 1v3" fill="none" stroke="#D9D9D9" stroke-width="1.5" stroke-linecap="round"/>`
@@ -1021,7 +1053,7 @@ Object.assign(kat.enkeltseng, { sete: [[0, 1]], ligg: [[.5, 1.86, 'v']], loft: 1
 Object.assign(kat.futon, { sete: [[0, 1]], ligg: [[.5, 1.86, 'v']], loft: 7 });
 Object.assign(kat.solseng, { sete: [[0, 1]], ligg: [[.5, 1.84, 'v']], loft: 14 });
 Object.assign(kat.sjeselong, { sete: [[1, 0]], ligg: [[1.88, .52, 'u']], loft: 14 });
-Object.assign(kat.koye, { sete: [[1, 0]], ligg: [[1.74, .5, 'u']], loft: 11 });
+Object.assign(kat.koye, { sete: [[1, 0]], ligg: [[1.7, .5, 'u']], loft: 28 });
 Object.assign(kat.badekar, { sete: [[0, 1]], bad: 1, loft: 20 });
 Object.assign(kat.boblebad, { sete: [[0, 0], [1, 0], [0, 1], [1, 1]], bad: 1, loft: 20 });
 Object.assign(kat.flamingo, { sete: [[0, 0]], bad: 2, loft: 10 });
@@ -1510,11 +1542,11 @@ function beregn() {
     for (const [su, sv, du = 0] of k.sete) {
       const R = m.rot || 0, sw = R % 2, bk = R > 1, sg = bk ? -1 : 1, su2 = bk ? k.w - 1 - su : su, sv2 = bk ? k.d - 1 - sv : sv, du2 = bk ? -du : du, tx = m.x + (sw ? sv2 : su2), ty = m.y + (sw ? su2 : sv2);
       const foran = sw ? [tx + sg, ty] : [tx, ty + sg], alle = [foran, [tx + 1, ty], [tx, ty + 1], [tx - 1, ty], [tx, ty - 1]];
-      seter.push({ m, rute: [tx, ty], fx: k.fri ? tx + .1 : sw ? tx + .17 * sg : tx + du2, fy: k.fri ? ty + .1 : sw ? ty + du2 : ty + .17 * sg, retning: [1, 0, 3, 2][R], bak: bk && !k.fri, adk: k.fri ? alle : [foran], loft: k.loft == null ? 3 : k.loft, fri: k.fri, arm: !bk && !!k.foran && su === k.w - 1 });
+      seter.push({ m, rute: [tx, ty], fx: k.fri ? tx + .1 : sw ? tx + .17 * sg : tx + du2, fy: k.fri ? ty + .1 : sw ? ty + du2 : ty + .17 * sg, retning: [1, 0, 3, 2][R], bak: bk && !k.fri, adk: k.fri ? alle : [foran], loft: k.loft == null ? 3 : k.loft, fri: k.fri });
       const sx = seter[seter.length - 1], rundt = () => fot(m).flatMap(([x, y]) => [[x, y + 1], [x + 1, y], [x - 1, y], [x, y - 1]]);
-      if (k.bad) Object.assign(sx, { bad: k.bad, fri: 1, bak: false, arm: false, fx: tx, fy: ty, adk: rundt(), retning: sw ? 0 : 1 });
+      if (k.bad) Object.assign(sx, { bad: k.bad, fri: 1, bak: false, fx: tx, fy: ty, adk: rundt(), retning: sw ? 0 : 1 });
       if (k.ligg) { const [fu, fv, ak] = k.ligg[k.sete.findIndex((q) => q[0] === su && q[1] === sv)]; let X = bk ? k.w - fu : fu, Y = bk ? k.d - fv : fv, dx = ak === 'u' ? -sg : 0, dy = ak === 'u' ? 0 : -sg; if (sw) { [X, Y] = [Y, X]; [dx, dy] = [dy, dx]; }
-        const v = Math.atan2((dx - dy) * 32, -(dx + dy) * 16) * 180 / Math.PI; Object.assign(sx, { ligg: v, bak: false, arm: false, fri: 0, fx: m.x + X - .5, fy: m.y + Y - .5, adk: rundt(), retning: v > 0 ? 1 : 0 }); if (k.dyne) { const ix = k.sete.findIndex((q) => q[0] === su && q[1] === sv); sx.dyne = (L) => k.dyne(L, ix); } }
+        const v = Math.atan2((dx - dy) * 32, -(dx + dy) * 16) * 180 / Math.PI; Object.assign(sx, { ligg: v, bak: false, fri: 0, fx: m.x + X - .5, fy: m.y + Y - .5, midt: [m.x + X + dx * .45, m.y + Y + dy * .45], adk: rundt(), retning: v > 0 ? 1 : 0 }); if (k.dyne) { const ix = k.sete.findIndex((q) => q[0] === su && q[1] === sv); sx.dyne = (L) => k.dyne(L, ix); } }
     }
   }
   if (innred && FEST) { for (const f of folk) if (!f.meg && (f.sete || f.vilSete || f.sti.length || f.bruker || sperret.has(nk(...rute(f))))) {
@@ -1641,7 +1673,7 @@ function flytt(f, dt) {
 function sorter(a) {
   const E = .01, ut = [], rem = a.slice(), sum = (q) => q.x0 + q.x1 + q.y0 + q.y1;
   const ovl = (p, q) => p.x0 < q.x1 - E && q.x0 < p.x1 - E && p.y0 < q.y1 - E && q.y0 < p.y1 - E;
-  const bak = (p, q) => { if (!p.vegg !== !q.vegg && ovl(p, q)) { const v = p.vegg ? p : q, o = p.vegg ? q : p, vForan = !!v.hoyt && !o.fig; return p.vegg ? !vForan : vForan; } if (p.foer && p.foer === q.ref) return true; if (q.foer && q.foer === p.ref) return false; if (q.etter && q.etter === p.ref) return true; if (p.etter && p.etter === q.ref) return false; const pf = p.x1 <= q.x0 + E || p.y1 <= q.y0 + E, qf = q.x1 <= p.x0 + E || q.y1 <= p.y0 + E; return pf !== qf ? pf : pf ? false : sum(p) < sum(q); };
+  const bak = (p, q) => { if (!p.vegg !== !q.vegg && ovl(p, q)) { const v = p.vegg ? p : q, o = p.vegg ? q : p, vForan = !!v.hoyt && !o.fig; return p.vegg ? !vForan : vForan; } if (p.foer && p.foer === q.ref) return true; if (q.foer && q.foer === p.ref) return false; if (q.etterL && q.etterL.includes(p.ref)) return true; if (p.etterL && p.etterL.includes(q.ref)) return false; if (q.etter && q.etter === p.ref) return true; if (p.etter && p.etter === q.ref) return false; const pf = p.x1 <= q.x0 + E || p.y1 <= q.y0 + E, qf = q.x1 <= p.x0 + E || q.y1 <= p.y0 + E; return pf !== qf ? pf : pf ? false : sum(p) < sum(q); };
   while (rem.length) { let i = rem.findIndex((q, qi) => !rem.some((p, pi) => pi !== qi && bak(p, q))); if (i < 0) { i = 0; rem.forEach((q, qi) => { if (sum(q) < sum(rem[i])) i = qi; }); } ut.push(rem.splice(i, 1)[0]); }
   return ut;
 }
@@ -1654,15 +1686,23 @@ function tegn() {
     if (k.flis) { fliser.push([m.x + m.y, `<g data-i="${i}"${pr}>${flisTegn(P, m, k, (dx, dy) => flisPaa[nk(m.x + dx, m.y + dy)] === m.k, i)}</g>`]); return; }
     const vert = k.liten ? c.ting.find((o) => o !== m && kat[o.k].vflate != null && fot(o).some(([x, y]) => x === m.x && y === m.y)) : null, hz = hoydeAv(m.x, m.y) + (vert ? kat[vert.k].vflate : 0), Pz = hz ? (x, y, z = 0) => P(x, y, z + hz) : P, s = APPM(m, [i, pr, m.k, m.x, m.y, m.rot | 0, m.av ? 1 : 0, hz], () => `<g data-i="${i}"${pr}>${m.av ? slukk(bakSort(k.tegn(lok(Pz, m))), m.k) : bakSort(k.tegn(lok(Pz, m)))}</g>`);
     if (k.flat) { flatt += s; return; }
-    const w = m.rot % 2 ? k.d : k.w, d = m.rot % 2 ? k.w : k.d;
-    liste.push({ ref: m, x0: m.x, y0: m.y, x1: m.x + w, y1: m.y + d, s, etter: vert || null });
+    const w = m.rot % 2 ? k.d : k.w, d = m.rot % 2 ? k.w : k.d, boks = { x0: m.x, y0: m.y, x1: m.x + w, y1: m.y + d };
+    /* Noen sitter eller ligger her: møbelet deles, og det som er foran kroppen tegnes etter figurene */
+    const opp = innred && !FEST ? [] : folk.filter((f) => f.sete && f.sete.m === m && !f.ov);
+    if (opp.length) { DELMERK = true; const [sb, sf] = delOpp(bakSort(k.tegn(lok(Pz, m))), opp); DELMERK = false;
+      const g = (x) => `<g data-i="${i}"${pr}>${m.av ? slukk(x, m.k) : x}</g>`;
+      liste.push({ ref: m, ...boks, s: g(sb), etter: vert || null });
+      if (sf) liste.push({ ref: { foran: m }, ...boks, s: g(sf), etterL: opp });
+      return; }
+    liste.push({ ref: m, ...boks, s, etter: vert || null });
   });
   c.vegger.forEach((w) => { if (w.t !== 'v') return; const k = vkat[w.k]; if (!k.ut) return; const y = w.v !== 'x'; liste.push({ ref: w, vegg: 1, hoyt: k.hoyt, x0: y ? w.a : 0, x1: y ? w.b : k.ut, y0: y ? 0 : w.a, y1: y ? k.ut : w.b, s: APPM(w, [w.k, w.v, w.a, w.b, w.av ? 1 : 0, w.prove ? 1 : 0], () => `<g pointer-events="none"${w.prove ? ' opacity=".6"' : ''}>${w.av ? slukk(k.tegn(vlok(P, w)), w.k) : k.tegn(vlok(P, w))}</g>`) }); });
   fliser.sort((p, q) => p[0] - q[0]); flatt = fliser.map((q) => q[1]).join('') + flatt;
   if (!innred || FEST) folk.forEach((f, i) => {
     if (innred && f.meg) return;   /* du innreder: bare gjestene vises */
     if (FEST && FEST.tv && f.meg) return;   /* TV-en er tilskuer: ingen egen figur i rommet */
-    const [a, b0] = P(f.x + .5, f.y + .5), dyp = f.dyp || 0, sk = f.sk == null ? 1 : f.sk, b = b0 - (f.hz || 0) - (f.gh || 0) + dyp * (f.badS === 2 ? 34 : f.badS ? 46 : 22) * KS, o = FOLK[f.id], navn = (f.meg ? 'Deg' : o.navn) + (f.id === VERT || (FEST && f.id === FEST.vert) ? ' · vert' : ''), bw = navn.length * 6.6 + 16;
+    const sv = f.sete && !f.ov && kat[f.sete.m.k].svai ? kat[f.sete.m.k].svai(typeof APPLOOP === 'function' ? APPLOOP() : tid) : null, [a0, b00] = P(f.x + .5, f.y + .5), a = a0 + (sv ? sv[0] : 0), b0 = b00 + (sv ? sv[1] : 0), dyp = f.dyp || 0, sk = f.sk == null ? 1 : f.sk, b = b0 - (f.hz || 0) - (f.gh || 0) + dyp * (f.badS === 2 ? 34 : f.badS ? 46 : 22) * KS, o = FOLK[f.id], navn = (f.meg ? 'Deg' : o.navn) + (f.id === VERT || (FEST && f.id === FEST.vert) ? ' · vert' : ''), bw = navn.length * 6.6 + 16;
+    if (sv && typeof APPA !== 'undefined') APPA = 1;
     const lg = f.liggV != null ? (f.q || 0) : 0, ps = poseAv(f);
     if (f.haand && tid > f.haand.til) f.haand = null;
     const holder = !!f.haand && !lg && !f.stup && !ps.arm, slurk = holder ? Math.max(0, Math.sin((typeof APPLOOP === 'function' ? APPLOOP() : tid) + f.x * 3) - .8) * 5 : 0;
@@ -1682,11 +1722,11 @@ function tegn() {
     if (ps.zen) { const [za, zb] = P(f.x + .5, f.y + .5), zt = (tid * .4) % 1; skilt += `<circle cx="${za}" cy="${(zb - (f.hz || 0) - 78).toFixed(1)}" r="${(4 + zt * 9).toFixed(1)}" fill="none" stroke="${F.gul}" stroke-width="1.6" opacity="${(.8 * (1 - zt)).toFixed(2)}"/>`; }
     if (dyp > .02) kropp = `<clipPath id="kl${i}"><rect x="-40" y="-150" width="80" height="${(150 - (f.badS === 2 ? 34 : f.badS ? 46 : 22) * dyp).toFixed(1)}"/></clipPath><g clip-path="url(#kl${i})">${kropp}</g>${f.badS === 2 ? '' : `<ellipse cx="0" cy="${(-(f.badS ? 46 : 22) * dyp).toFixed(1)}" rx="15" ry="5" fill="none" stroke="#fff" stroke-width="2" opacity="${(.8 * dyp).toFixed(2)}"/>`}`;
     /* Deg: en gul ring under føttene når det er flere i rommet (navnet ditt står ikke fast lenger) */
-    if (f.meg && folk.length > 1 && !lg && dyp < .02 && !f.badS && !ps.zen) kropp = `<ellipse cx="1" cy="0" rx="22" ry="7.5" fill="none" stroke="${B}" stroke-width="5.6" opacity=".55"/><ellipse cx="1" cy="0" rx="22" ry="7.5" fill="none" stroke="${F.gul}" stroke-width="3.4"/>` + kropp;
+    if (f.meg && folk.length > 1 && (f.q || 0) < .5 && !lg && dyp < .02 && !f.badS && !ps.zen) kropp = `<ellipse cx="1" cy="0" rx="22" ry="7.5" fill="none" stroke="${B}" stroke-width="5.6" opacity=".55"/><ellipse cx="1" cy="0" rx="22" ry="7.5" fill="none" stroke="${F.gul}" stroke-width="3.4"/>` + kropp;
     if (sk < .04) return;
     const [tx, ty] = rute(f), fid = flisPaa[nk(tx, ty)];
     const grop = (g) => { if (!fid || kat[fid].h >= 0 || (f.gh || 0) > -3) return g; const X1 = flisPaa[nk(tx + 1, ty)] === fid ? tx + 30 : tx + 1, Y1 = flisPaa[nk(tx, ty + 1)] === fid ? ty + 30 : ty + 1; return `<clipPath id="kg${i}"><polygon points="${pk([P(X1, Y1), P(X1, -40), P(-40, -40), P(-40, Y1)])}"/></clipPath><g clip-path="url(#kg${i})">${g}</g>`; };
-    liste.push({ ref: f, fig: 1, etter: f.stup ? (f.stup.t < 1.7 ? f.stup.m : null) : f.tp ? (f.tp.byttet ? f.tp.til : f.tp.inn) : f.sete && !f.sete.bak ? f.sete.m : null, foer: f.sete && f.sete.bak ? f.sete.m : null, x0: f.x + .15, y0: f.y + .15, x1: f.x + .85, y1: f.y + .85, s: grop(`<g transform="translate(${a.toFixed(1)} ${b.toFixed(1)}) scale(${(KS * sk).toFixed(3)})"${f.meg ? ' data-meg="1"' : ` data-f="${f.id}"`}>${kropp}</g>`) + (f.sete && f.sete.arm && (f.q || 0) > .6 ? kat[f.sete.m.k].foran(lok(P, f.sete.m)) : '') + (f.sete && f.sete.dyne && lg > .5 ? bakSort(f.sete.dyne(lok(P, f.sete.m))) : '') });
+    liste.push({ ref: f, fig: 1, etter: f.stup ? (f.stup.t < 1.7 ? f.stup.m : null) : f.tp ? (f.tp.byttet ? f.tp.til : f.tp.inn) : f.sete ? f.sete.m : null, x0: f.x + .15, y0: f.y + .15, x1: f.x + .85, y1: f.y + .85, s: grop(`<g transform="translate(${a.toFixed(1)} ${b.toFixed(1)}) scale(${(KS * sk).toFixed(3)})"${f.meg ? ' data-meg="1"' : ` data-f="${f.id}"`}>${kropp}</g>`) + (f.sete && f.sete.dyne && lg > .5 ? bakSort(f.sete.dyne(lok(P, f.sete.m))) : '') });
     { const utkast = f.meg && f.skriver != null, naaB = utkast ? { l: bobLinjer(f.skriver) } : f.sier && tid < f.sier.til ? f.sier : null, gml = f.sagt && tid < f.sagt.til ? f.sagt : null;
       if ((naaB || gml) && sk > .5) { if (bobTid !== tid) { bobTid = tid; bobler = []; }
         let bunn = b - (lg ? 58 : 102 - 10 * (f.q || 0)); const lag = [];
@@ -1841,7 +1881,7 @@ svg.addEventListener('pointerdown', (e) => {
     if (!sete) sete = seter.find((q) => q.rute[0] === til[0] && q.rute[1] === til[1]) || null;
   }
   const her = rute(meg), stille = !meg.sti.length && !meg.ov && !meg.tp;
-  if (stille && (e.target.closest('[data-meg]') || (!sete && !meg.sete && til[0] === her[0] && til[1] === her[1]))) { vilDor = false; if (meg.sete) { if (meg.sete.fri) meg.retning = 1 - meg.retning; } else if (flisPaa[nk(...her)] === 'disko') { meg.dansN = ((meg.dansN || 0) + 1) % PROF.dans.length; lyd('blip'); status(`Dansetrinn: ${DANSER[PROF.dans[meg.dansN]][0]}. Trykk på deg selv for neste. Du velger trinn på profilen.`); }
+  if (stille && (e.target.closest('[data-meg]') || (!sete && !meg.sete && til[0] === her[0] && til[1] === her[1]))) { vilDor = false; if (meg.sete) { /* retningen følger møbelet slik verten har satt det */ } else if (flisPaa[nk(...her)] === 'disko') { meg.dansN = ((meg.dansN || 0) + 1) % PROF.dans.length; lyd('blip'); status(`Dansetrinn: ${DANSER[PROF.dans[meg.dansN]][0]}. Trykk på deg selv for neste. Du velger trinn på profilen.`); }
     else if (flisPaa[nk(...her)] === 'tatami' || yogaP.has(nk(...her))) { lyd('pling'); meg.yogaN = ((meg.yogaN || 0) + 1) % YOGA.length; status(`Yoga: ${YOGA[meg.yogaN]}. Trykk på deg selv for neste.`); }
     else meg.retning = (meg.retning + 1) % 4; return; }
   if (sete && sete === meg.sete) return;
@@ -2047,7 +2087,8 @@ globalThis.APP = (() => {
     if (vg) return { t: 'vegg', navn: vg.t === 'v' ? vkat[vg.k].navn : VNAVN[vg.t] || 'Veggting', prove: vg.prove ? 1 : 0, pris: vg.t === 'v' ? vkat[vg.k].pris : 0 };
     if (m) return { t: 'ting', navn: kat[m.k].navn, prove: m.prove ? 1 : 0, pris: kat[m.k].pris };
     return null; };
-  const merkeAv = (ref, c) => ref === meg ? 'meg' : folk.includes(ref) ? 'f:' + ref.id : dyrene.includes(ref) ? 'dyr:' + dyrene.indexOf(ref) : c.ting.includes(ref) ? 'i:' + c.ting.indexOf(ref) : '';
+  /* Den fremre delen av et møbel noen sitter i (armlenet, kanten) er samme møbel når du trykker */
+  const merkeAv = (ref, c) => ref && ref.foran ? merkeAv(ref.foran, c) : ref === meg ? 'meg' : folk.includes(ref) ? 'f:' + ref.id : dyrene.includes(ref) ? 'dyr:' + dyrene.indexOf(ref) : c.ting.includes(ref) ? 'i:' + c.ting.indexOf(ref) : '';
   return {
     /* Ett steg fram i tid (ms). Svaret er bildet som skal tegnes, som JSON. */
     steg(ms) {

@@ -28,9 +28,17 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
   const hatt = o.hatt && o.hatt.t !== 'ingen' ? o.hatt : null, sko = o.sko || { t: 'sko', f: HVIT }, hals = o.hals && o.hals.t !== 'ingen' ? o.hals : null;
   const tett = !!(hatt && TETT[hatt.t]), loft = ({ krus: 7, pigg: 3, sleik: 3, kortkrus: 2 })[ht] || 0, lav = tett || !!(hatt && { hodetlf: 1, krone: 1, partyhatt: 1, grunnl: 1, krans: 1 }[hatt.t]);
   const c = bak ? 0 : 2.5; /* midten av halsen: alt på overkroppen måles herfra */
-  const L = 27 - 10 * sitt;
+  const L = 27;
   const prikker = (x0, y0, w, hh, f) => [[.25, .3], [.7, .22], [.45, .62], [.8, .7], [.18, .8]].map(([a, b]) => `<circle cx="${x0 + w * a}" cy="${y0 + hh * b}" r="1.5" fill="${f}"/>`).join('');
+  /* Sittende: kroppen synker SD ned i setet, låret peker fram (forfra ned mot deg, bakfra opp fra deg) og leggen henger ned til føttene */
+  const SD = 10 * sitt;
+  const beinSitt = (x) => {
+    const kx = 8 * sitt, ky = (bak ? -4 : 4) * sitt, kne = -30 + ky + 4, fot = -SD - 1, lf = bukse || (!kjole && (un.t === 'shorts' || un.t === 'bade')) ? un.f : o.hud, lx = x + kx;
+    const laar = `<path d="M${x} -31h8l${kx} ${ky}v8h-8l${-kx} ${-ky}z" fill="${lf}" ${S()} stroke-linejoin="round"/>`, legg = r(lx, kne, 8, Math.max(4, fot - kne), bukse ? un.f : o.hud, 2);
+    const fx = lx - 1 - (bak ? 2 : 0), sk = sko.t === 'stovler' ? r(lx - .5, fot - 9, 9, 9, sko.f, 2) + `<rect x="${fx + .5}" y="${fot - 1}" width="11" height="4" rx="1.5" fill="${sko.f}" ${S()}/>` : `<rect x="${fx}" y="${fot - 2}" width="12" height="${sko.t === 'sandaler' ? 2.6 : 5}" rx="2" fill="${sko.f}" ${S()}/>`;
+    return bak ? laar : laar + legg + sk; };
   const bein = (x, v, loftB) => {
+    if (sitt > .01) return beinSitt(x);
     let u = r(x, -30, 8, L, bukse ? un.f : o.hud, 2);
     if (bukse && un.t === 'jogge') u += `<path d="M${x + (bak ? 6.4 : 1.6)} -28.5v${L - 4}" stroke="${HVIT}" stroke-width="1.5" stroke-linecap="round"/>`;
     if (bukse && un.t === 'russ') u += `<rect x="${x + 1.6}" y="${-30 + L * .42}" width="4.8" height="4.8" rx="1" fill="${HVIT}" ${S(.8)}/><path d="M${x + 1.2} ${-30 + L * .8}h5.6" stroke="${HVIT}" stroke-width="1.3"/>`;
@@ -40,7 +48,7 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
     else if (sko.t === 'sandaler') u += `<rect x="${x - 1}" y="${-29.5 + L}" width="${bak ? 10 : 12}" height="2.6" rx="1.2" fill="${sko.f}" ${S(1.8)}/><path d="M${x} ${-32.5 + L}h8" stroke="${B}" stroke-width="3.6"/><path d="M${x + .6} ${-32.5 + L}h6.8" stroke="${sko.f}" stroke-width="1.8"/>`;
     else if (sko.t === 'hael') u += `<rect x="${x - 1}" y="${-32.4 + L}" width="${bak ? 10 : 12}" height="3.6" rx="1.7" fill="${sko.f}" ${S()}/><rect x="${bak ? x + 2.6 : x - .4}" y="${-29.6 + L}" width="2.6" height="3.4" fill="${B}"/>`;
     else if (sko.t === 'sko') u += `<rect x="${x - 1}" y="${-32 + L}" width="${bak ? 10 : 12}" height="5" rx="2" fill="${sko.f}" ${S()}/>`;
-    return `<g transform="translate(${2 * sitt} ${-loftB}) rotate(${v} ${x + 4} -30)">${u}</g>`;
+    return `<g transform="translate(0 ${-loftB}) rotate(${v} ${x + 4} -30)">${u}</g>`;
   };
   const erme = ERME[ov.t];
   const arm = (x, v) => {
@@ -246,6 +254,7 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
   }
   u += hd(hode) + HAAND + (LAG && pose.lag.foran ? pose.lag.foran : '');
   if (sitt) u = `<g transform="translate(0 ${(13 * sitt).toFixed(1)})">${u}</g>`;
+  if (SD > .1) u = `<g transform="translate(0 ${SD.toFixed(2)})">${u}</g>`;
   return snu ? `<g transform="scale(-1 1)">${u}</g>` : u;
 }
 const HUD = ['#F7D7BD', '#F2C6A0', '#E9B58E', '#C68E62', '#8A5A3A', '#5A3A26'];
