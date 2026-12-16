@@ -270,6 +270,44 @@ sjekk('bors_egen_logg: samme tekst telles én rad', x.length === 1 && x[0].antal
   sjekk('marked_trekk: bare én gang, og ikke andres', (await rpc('marked_trekk', { p_user: S, p_id: salg3.id })).feil === 'borte' && (await rpc('marked_trekk', { p_user: Kj, p_id: salg2.id })).feil === 'borte');
 }
 
+// økonomien i tall, vertsbonusen og selg tilbake (eier, 16. des 2026)
+{
+  const O = await import('../src/lib/oppdrag.js'), DB = p.env.DB, ny = () => 'bruker-' + crypto.randomUUID();
+  const saldo = async (u) => ((await rpc('leilighet_hent', { p_user: u })) || { saldo: 0 }).saldo;
+  const logg = async (hva) => Number(((await DB.prepare('SELECT kr FROM kr_logg WHERE uke = ? AND hva = ?').bind(O.periode().uke, hva).first()) || {}).kr || 0);
+  const V = ny(), gml = om(-10), unge = [ny(), ny(), ny()], gamle = [ny(), ny(), ny()];
+  function om(d) { return new Date(Date.now() + d * 864e5).toISOString(); }
+  for (const u of gamle) await DB.prepare('INSERT INTO brukere (id, laget) VALUES (?, ?)').bind(u, gml).run();
+  for (const u of unge) await DB.prepare('INSERT INTO brukere (id, laget) VALUES (?, ?)').bind(u, new Date().toISOString()).run();
+  const start = { saldo: 0, eid: { mobler: {}, plagg: [], dans: [0, 1], dyr: [], nx: 5, ny: 5 } };
+  const lek0 = await logg('lek');
+  sjekk('vorskroner_gi: telles i kr_logg', (await rpc('vorskroner_gi', { p_user: V, p_sum: 140, p_tak: 150, p_start: start })) === 140 && (await logg('lek')) === lek0 + 140);
+  const arg = { p_user: V, p_min: 3, p_dager: 7, p_sum: 25, p_tak: 150, p_start: start };
+  sjekk('vertsbonus_gi: nye kontoer teller ikke', (await rpc('vertsbonus_gi', { ...arg, p_andre: unge })) === 0);
+  sjekk('vertsbonus_gi: bare det som er igjen av taket', (await rpc('vertsbonus_gi', { ...arg, p_andre: gamle })) === 10 && (await saldo(V)) === 150);
+  sjekk('vertsbonus_gi: én gang om dagen', (await rpc('vertsbonus_gi', { ...arg, p_andre: gamle })) === 0);
+  const V2 = ny();
+  sjekk('vertsbonus_gi: 25 og en beskjed', (await rpc('vertsbonus_gi', { ...arg, p_user: V2, p_andre: [...gamle, V2] })) === 25 && (await rpc('oppdrag_nye', { p_user: V2 })).some((x) => x.id.startsWith('vert:') && x.kr === 25));
+  // Selg tilbake: bare det som ligger i Sekken, og tingen er borte for godt
+  const S = ny();
+  await rpc('leilighet_hent', { p_user: S, p_start: start });
+  await DB.prepare('UPDATE leilighet SET eid = ?, data = ? WHERE user_id = ?').bind(JSON.stringify({ mobler: { stol: 2, sofa: 1 }, fast: { sofa: 1 }, plagg: [], dans: [0, 1], dyr: [], nx: 5, ny: 5 }),
+    JSON.stringify({ rom: { ting: [{ k: 'stol', x: 0, y: 0 }], vegger: [] } }), S).run();
+  const selg0 = await logg('selg');
+  let x = await rpc('butikk_selg', { p_user: S, p_ting: 'stol', p_pris: 30 });
+  sjekk('butikk_selg: stolen i Sekken selges', x.ok && (await saldo(S)) === 30 && (await rpc('leilighet_hent', { p_user: S })).eid.mobler.stol === 1 && (await logg('selg')) === selg0 + 30, x);
+  sjekk('butikk_selg: ikke den som står ute', (await rpc('butikk_selg', { p_user: S, p_ting: 'stol', p_pris: 30 })).feil === 'har-ikke');
+  sjekk('butikk_selg: ikke startmøbler (fast)', (await rpc('butikk_selg', { p_user: S, p_ting: 'sofa', p_pris: 75 })).feil === 'har-ikke');
+  sjekk('butikk_selg: ikke opplagsting', (await rpc('butikk_selg', { p_user: S, p_ting: 'neon', p_pris: 5 })).feil === 'ugyldig');
+  sjekk('vare_tall_hent: brent', (await rpc('vare_tall_hent', { p_ting: ['stol'] })).stol.brent >= 1);
+  await rpc('kjopt_logg', { p_user: S, p_ting: { dj: 2 } });
+  sjekk('kjopt_logg: laget', (await rpc('vare_tall_hent', { p_ting: ['dj'] })).dj.laget >= 2);
+  await rpc('kr_logg', { p_user: S, p_hva: 'niva', p_kr: 100, p_id: 'niva:5' });
+  sjekk('kr_logg: beskjed om nivået', (await rpc('oppdrag_nye', { p_user: S })).some((b) => b.id === 'niva:5' && b.kr === 100) && O.oppdragTekst('niva:5', false) === 'Du nådde nivå 5');
+  x = await rpc('statistikk', { p_dager: 30, p_utgatt: ['dj'] });
+  sjekk('statistikk: økonomien', x.okonomi && x.okonomi.uker.some((u) => u.hva === 'selg') && x.okonomi.utgatt.some((u) => u.ting === 'dj') && typeof x.okonomi.saldoMedian === 'number', x.okonomi);
+}
+
 let kastet = false; try { await rpc('finnes_ikke', {}); } catch { kastet = true; }
 sjekk('ukjent funksjon gir feil', kastet);
 console.log(feilet ? feilet + ' FEILET' : 'Alt gikk.');

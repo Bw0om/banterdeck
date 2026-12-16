@@ -900,6 +900,7 @@ private struct AdminStatistikk: View {
                        rader: AdminRegn.toppMed(AdminRegn.liste(d["klient"])) { r in r == "app" ? T("Appen", "The app") : T("Nettsiden", "The website") },
                        tomt: T("Ingen data ennå.", "No data yet."))
         AdminHoppet(rader: AdminRegn.kortHoppet(d, engelsk: engelsk), engelsk: engelsk)
+        AdminOkonomi(d: d["okonomi"] as? [String: Any] ?? [:], engelsk: engelsk)
         AdminToppliste(tittel: T("Mest åpnede leker på nettsiden", "Most opened games on the website"), rader: nettLeker, tomt: T("Ingen data ennå.", "No data yet."))
         AdminSmaa(T("Tallene er anonyme: bare hva som ble brukt, aldri hvem.", "The numbers are anonymous: only what was used, never who."))
     }
@@ -1249,6 +1250,83 @@ private struct AdminHoppet: View {
                             "Skipped means the host moved on before everyone had answered, or within four seconds."))
                     .padding(.top, 4)
             }
+        }
+        .adminKort()
+    }
+}
+
+/// Økonomien (eier, 16. des 2026): vorskroner laget og brent per uke, saldoene, prisene på Markedet og tingene fra
+/// kolleksjonene som er gått ut av butikken. Alt er summer – aldri hvem.
+private struct AdminOkonomi: View {
+    let d: [String: Any]
+    let engelsk: Bool
+
+    private func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
+    private static let inn: [String] = ["lek", "vert", "oppdrag", "verv", "niva", "mellomlegg", "selg"]
+    private static let ut: [String] = ["butikk", "avgift"]
+
+    private struct Uke: Identifiable { let id: String; let inn: Int; let ut: Int; let deler: String }
+    private var uker: [Uke] {
+        var per: [String: [String: Int]] = [:]
+        for x in AdminRegn.liste(d["uker"]) { per[AdminRegn.tekst(x["uke"]), default: [:]][AdminRegn.tekst(x["hva"])] = AdminRegn.tall(x["kr"]) }
+        let navn: [String: String] = ["lek": T("leker", "games"), "vert": T("vert", "host"), "oppdrag": T("oppdrag", "quests"), "verv": T("invitasjoner", "invites"),
+                                      "niva": T("nivå", "levels"), "mellomlegg": T("mellomlegg", "refunds"), "selg": T("solgt tilbake", "sold back"),
+                                      "butikk": T("butikken", "shop"), "avgift": T("avgifter", "fees")]
+        return per.keys.sorted(by: >).prefix(8).map { (u: String) -> Uke in
+            let h: [String: Int] = per[u] ?? [:]
+            let deler: String = (Self.inn + Self.ut).compactMap { (k: String) -> String? in (h[k] ?? 0) > 0 ? (navn[k] ?? k) + " " + AdminRegn.vis(h[k] ?? 0) : nil }.joined(separator: " · ")
+            return Uke(id: u, inn: Self.inn.reduce(0) { $0 + (h[$1] ?? 0) }, ut: Self.ut.reduce(0) { $0 + (h[$1] ?? 0) }, deler: deler)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            AdminTittel(T("Vorskroner", "Vorskroner"))
+            HStack(alignment: .top, spacing: 10) {
+                AdminRute(merke: T("Median saldo", "Median balance"), verdi: AdminRegn.vis(AdminRegn.tall(d["saldoMedian"])), stort: false)
+                AdminRute(merke: T("Snitt", "Average"), verdi: AdminRegn.vis(AdminRegn.tall(d["saldoSnitt"])))
+                AdminRute(merke: T("I alt på kontoene", "Total in accounts"), verdi: AdminRegn.vis(AdminRegn.tall(d["saldoSum"])))
+            }
+            AdminEtikett(T("Laget og brent per uke", "Created and burned per week")).padding(.top, 6)
+            if uker.isEmpty { AdminSmaa(T("Ingen tall ennå.", "No numbers yet.")) }
+            ForEach(uker) { u in
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack {
+                        Text(T("Uke fra ", "Week of ") + u.id).font(.archivo(14, vekt: 800))
+                        Spacer(minLength: 6)
+                        Text("+\(AdminRegn.vis(u.inn))  −\(AdminRegn.vis(u.ut))").font(.archivo(14, vekt: 900)).monospacedDigit()
+                    }
+                    if !u.deler.isEmpty { Text(u.deler).font(.archivo(12, vekt: 600)).opacity(0.75).fixedSize(horizontal: false, vertical: true) }
+                }
+                .adminLinje()
+            }
+            let marked: [[String: Any]] = AdminRegn.liste(d["marked"])
+            if !marked.isEmpty {
+                AdminEtikett(T("Snittpris på Markedet", "Average price on the market")).padding(.top, 6)
+                ForEach(marked.indices, id: \.self) { i in
+                    HStack {
+                        Text(AdminRegn.tekst(marked[i]["navn"])).font(.archivo(14, vekt: 700))
+                        Spacer(minLength: 6)
+                        Text(AdminRegn.vis(AdminRegn.tall(marked[i]["snitt"])) + T(" · \(AdminRegn.tall(marked[i]["antall"])) solgt", " · \(AdminRegn.tall(marked[i]["antall"])) sold"))
+                            .font(.archivo(14, vekt: 800)).monospacedDigit()
+                    }
+                }
+            }
+            let utgatt: [[String: Any]] = AdminRegn.liste(d["utgatt"])
+            if !utgatt.isEmpty {
+                AdminEtikett(T("Gått ut av butikken", "Retired from the shop")).padding(.top, 6)
+                ForEach(utgatt.indices, id: \.self) { i in
+                    let laget: Int = AdminRegn.tall(utgatt[i]["laget"])
+                    HStack {
+                        Text(AdminRegn.tekst(utgatt[i]["navn"])).font(.archivo(14, vekt: 700))
+                        Spacer(minLength: 6)
+                        Text(T("laget \(laget) · finnes \(max(0, laget - AdminRegn.tall(utgatt[i]["brent"])))", "made \(laget) · exist \(max(0, laget - AdminRegn.tall(utgatt[i]["brent"])))"))
+                            .font(.archivo(14, vekt: 800)).monospacedDigit()
+                    }
+                }
+            }
+            AdminSmaa(T("Inn: leker, vert, oppdrag, invitasjoner, nivå, mellomlegg og det som er solgt tilbake. Ut: butikken og avgiftene på Markedet og i bytter.",
+                        "In: games, host, quests, invites, levels, refunds and items sold back. Out: the shop and the fees on the market and in trades."))
         }
         .adminKort()
     }

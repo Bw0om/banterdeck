@@ -4,11 +4,12 @@
 //   POST { hva: 'legg', ting, pris, nr? }   legg ut én ting (den tas ut av Sekken til den selges eller trekkes)
 //        { hva: 'trekk', id }               ta ned en annonse (tingen går tilbake i Sekken)
 //        { hva: 'kjop', id }                kjøp: du betaler prisen, selgeren får prisen minus avgiften
+//        { hva: 'tilbake', ting }           selg tilbake til butikken for halv pris (tingen forsvinner for godt)
 // Svaret på POST er det samme som GET, pluss leiligheten din slik den er nå (så appen kan lese inn Sekk og saldo).
 import type { APIRoute } from 'astro';
 import { rpc } from '../../lib/spilt';
 import { json, innloggetBruker } from '../../lib/konto';
-import { nyLeilighet, tilEier, kanGis, medNavn, vareInfo, MARKED, OPPLAG } from '../../lib/leilighet.js';
+import { nyLeilighet, tilEier, kanGis, medNavn, vareInfo, tilbakePris, MARKED, OPPLAG } from '../../lib/leilighet.js';
 export const prerender = false;
 
 const MELDING: Record<string, [string, string, number]> = {
@@ -45,7 +46,7 @@ async function alt(u: string) {
   return {
     annonser: liste.annonser.map((x: any) => ({ ...x, ...info(x.ting), ...((OPPLAG as any)[x.ting] && x.nr != null ? { av: (OPPLAG as any)[x.ting] } : {}) })),
     mine: mine.map((x: any) => ({ ...x, ...info(x.ting) })),
-    sekk: sekk.map((t: any) => ({ ...t, ...info(t.id), kan: Math.max(0, t.n - (kan.holdt[t.id] || 0)), maks: maksFor(t.id, snitt[t.id]) })),
+    sekk: sekk.map((t: any) => ({ ...t, ...info(t.id), kan: Math.max(0, t.n - (kan.holdt[t.id] || 0)), maks: maksFor(t.id, snitt[t.id]), tilbake: tilbakePris(t.id) })),
     saldo: rad ? rad.saldo : 0,
     kan: { ok: kan.ok, dager: kan.dager, leker: kan.leker, minDager: MARKED.minDager, minLeker: MARKED.minLeker },
     avgift: MARKED.avgift, holdDager: MARKED.holdDager,
@@ -74,9 +75,10 @@ export const POST: APIRoute = async ({ request }) => {
     const r: any = d.hva === 'legg' ? await rpc('marked_legg', { p_user: u.id, p_ting: String(d.ting || ''), p_pris: d.pris, p_nr: d.nr })
       : d.hva === 'trekk' ? await rpc('marked_trekk', { p_user: u.id, p_id: d.id })
       : d.hva === 'kjop' ? await rpc('marked_kjop', { p_user: u.id, p_id: d.id })
+      : d.hva === 'tilbake' ? (tilbakePris(String(d.ting || '')) ? await rpc('butikk_selg', { p_user: u.id, p_ting: String(d.ting), p_pris: tilbakePris(String(d.ting)) }) : { feil: 'ugyldig' })
       : { feil: 'ugyldig' };
     if (!r || r.feil) return feil((r && r.feil) || 'server', request, r || {});
-    return json({ ok: true, ...(r.ting ? { navn: navnPaa(r.ting) } : {}), ...(await alt(u.id)) });
+    return json({ ok: true, ...(r.ting ? { navn: navnPaa(r.ting) } : {}), ...(d.hva === 'tilbake' ? { fikk: r.pris } : {}), ...(await alt(u.id)) });
   } catch (e) {
     console.warn('Markedet feilet:', (e as Error).message);
     return feil('server', request);

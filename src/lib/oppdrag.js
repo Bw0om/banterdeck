@@ -64,5 +64,8 @@ export function oppdragTekst(id, en) {
   if (id.startsWith('kiste')) return en ? 'Week chest' : 'Ukeskista';
   if (id.startsWith('v:')) return en ? 'A friend you invited has played 3 games with you' : 'En venn du inviterte har spilt 3 leker med deg';
   if (id.startsWith('i:')) return en ? 'You have played 3 games with the friend who invited you' : 'Du har spilt 3 leker med vennen som inviterte deg';
+  if (id.startsWith('niva:')) return en ? `You reached level ${id.slice(5)}` : `Du nådde nivå ${id.slice(5)}`;
+  if (id.startsWith('mellomlegg')) return en ? 'Making the apartment bigger now costs less. You get back what you paid extra' : 'Å utvide leiligheten koster mindre nå. Du får tilbake det du betalte ekstra';
+  if (id.startsWith('vert:')) return en ? 'Host bonus: friends played a whole game at your place' : 'Vertsbonus: venner spilte en hel lek hos deg';
   return id;
 }

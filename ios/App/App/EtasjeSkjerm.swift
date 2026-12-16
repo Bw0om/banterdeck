@@ -202,6 +202,10 @@ struct EtasjeVare: Identifiable {
 /// Valgene under «Rommet»: størrelse, farger, mønster og hvem som slipper til
 struct EtasjeRomvalg {
     var nx: Int = 0, ny: Int = 0, utvPris: Int = 0
+    /// Største størrelse rommet kan få (ROMMAKS i kjernen)
+    var maks: Int = 16
+    /// «rom»: vegg og gulv gjelder rommet spilleren trykket på (innervegger), «kan»: det finnes flere rom, «»: ett rom
+    var sone: String = ""
     var vegg: String = "", veggM: String = "", gulv: String = "", gulvM: String = "", innredere: String = "", dor: String = ""
     var veggF: [String] = [], gulvF: [String] = []
     /// Mønstrene kommer fra kjernen, så nye mønstre ikke trenger en ny app
@@ -250,7 +254,8 @@ struct EtasjeKatalog {
             func tall(_ k: String) -> Int { (r[k] as? NSNumber)?.intValue ?? 0 }
             func tekst(_ k: String) -> String { r[k] as? String ?? "" }
             var valg = EtasjeRomvalg()
-            valg.nx = tall("nx"); valg.ny = tall("ny"); valg.utvPris = tall("utv")
+            valg.nx = tall("nx"); valg.ny = tall("ny"); valg.utvPris = tall("utv"); valg.maks = tall("maks") > 0 ? tall("maks") : 16
+            valg.sone = tekst("sone")
             valg.vegg = tekst("vegg"); valg.veggM = tekst("veggM"); valg.gulv = tekst("gulv"); valg.gulvM = tekst("gulvM")
             valg.innredere = tekst("innredere"); valg.dor = tekst("dorL")
             valg.veggF = r["veggF"] as? [String] ?? []
@@ -1065,6 +1070,15 @@ final class EtasjeFlate: UIView {
     private var vist: [Int] = []
     private var vistVb: CGSize = .zero
     private var vistFlate: CGSize = .zero
+    /// Zoom (1 = hele rommet, opptil 3) og hvor langt bildet er dratt, i skjermpunkter. Store rom (opptil 16 × 16) blir
+    /// små på telefonen: klyp for å zoome inn, dra for å se deg rundt. Zoomet inn følger bildet figuren din til du drar
+    /// selv – trykker du for å gå, følger det igjen. TV-en viser alltid hele leiligheten.
+    private var zoom: CGFloat = 1
+    private var forskyv: CGPoint = .zero
+    private var folg: Bool = true
+    private var vistZoom: CGFloat = 1
+    private var vistForskyv: CGPoint = .zero
+    private static let maksZoom: CGFloat = 3
 
     init(trykkbar: Bool) {
         super.init(frame: .zero)
@@ -1084,6 +1098,10 @@ final class EtasjeFlate: UIView {
             hold.minimumPressDuration = 0.38
             hold.cancelsTouchesInView = false
             addGestureRecognizer(hold)
+            addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(klypt(_:))))
+            let dra = UIPanGestureRecognizer(target: self, action: #selector(dratt(_:)))
+            dra.maximumNumberOfTouches = 2
+            addGestureRecognizer(dra)
             isAccessibilityElement = true
             accessibilityIdentifier = "etasje-flate"
         } else {
@@ -1122,7 +1140,58 @@ final class EtasjeFlate: UIView {
         let w: CGFloat = max(1, vb.width - 2 * kx)
         let h: CGFloat = max(1, vb.height - kb)
         let s: CGFloat = max(0.01, min(bounds.width / w, bounds.height / h))
-        return (s, (bounds.width - w * s) / 2 - kx * s, (bounds.height - h * s) / 2)
+        // Zoomet rundt midten av flata, så dratt
+        let cx: CGFloat = bounds.midX, cy: CGFloat = bounds.midY
+        let dx: CGFloat = (bounds.width - w * s) / 2 - kx * s, dy: CGFloat = (bounds.height - h * s) / 2
+        return (s * zoom, cx + (dx - cx) * zoom + forskyv.x, cy + (dy - cy) * zoom + forskyv.y)
+    }
+
+    /// Hvor langt bildet kan dras ved denne zoomen: kantene på rommet blir aldri dratt inn forbi kanten av flata
+    private func innenfor(_ f: CGPoint) -> CGPoint {
+        let mx: CGFloat = (zoom - 1) * bounds.width / 2, my: CGFloat = (zoom - 1) * bounds.height / 2
+        return CGPoint(x: min(mx, max(-mx, f.x)), y: min(my, max(-my, f.y)))
+    }
+
+    /// Zoomet inn: dra bildet mykt mot figuren din (et skritt per bilde), så den holder seg nær midten
+    private func folgFiguren(_ b: EtasjeBilde) {
+        guard folg, zoom > 1.01, !b.innred, let me = b.meg else { return }
+        let gml = forskyv
+        forskyv = .zero
+        let m = maal(b.vb)
+        let mal: CGPoint = innenfor(CGPoint(x: bounds.midX - (me.x * m.s + m.dx), y: bounds.midY - ((me.y - 40) * m.s + m.dy)))
+        let ny = CGPoint(x: gml.x + (mal.x - gml.x) * 0.25, y: gml.y + (mal.y - gml.y) * 0.25)
+        forskyv = abs(ny.x - mal.x) < 0.5 && abs(ny.y - mal.y) < 0.5 ? mal : ny
+    }
+
+    @objc private func klypt(_ g: UIPinchGestureRecognizer) {
+        guard let b = bilde else { return }
+        if g.state == .began || g.state == .changed {
+            // Punktet under fingrene blir liggende under fingrene
+            let l: CGPoint = g.location(in: self)
+            let m0 = maal(b.vb)
+            let p = CGPoint(x: (l.x - m0.dx) / m0.s, y: (l.y - m0.dy) / m0.s)
+            zoom = min(Self.maksZoom, max(1, zoom * g.scale))
+            g.scale = 1
+            let m1 = maal(b.vb)
+            forskyv = innenfor(CGPoint(x: forskyv.x + l.x - (p.x * m1.s + m1.dx), y: forskyv.y + l.y - (p.y * m1.s + m1.dy)))
+            if zoom <= 1.01 { zoom = 1; forskyv = .zero; folg = true }
+            oppdater()
+        }
+    }
+
+    /// Å dra gjør bare noe når rommet er zoomet inn – ellers får siden rundt (rulling, ark) fingeren
+    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        if g is UIPanGestureRecognizer { return zoom > 1.01 }
+        return super.gestureRecognizerShouldBegin(g)
+    }
+
+    @objc private func dratt(_ g: UIPanGestureRecognizer) {
+        guard zoom > 1.01 else { return }
+        let t: CGPoint = g.translation(in: self)
+        g.setTranslation(.zero, in: self)
+        folg = false
+        forskyv = innenfor(CGPoint(x: forskyv.x + t.x, y: forskyv.y + t.y))
+        oppdater()
     }
 
     private func sett(_ l: CALayer, _ bilde: UIImage?, _ rute: CGRect) {
@@ -1136,9 +1205,12 @@ final class EtasjeFlate: UIView {
         guard let b = bilde, bounds.width > 1 else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        if b.vb != vistVb || bounds.size != vistFlate {
+        folgFiguren(b)
+        if b.vb != vistVb || bounds.size != vistFlate || zoom != vistZoom || forskyv != vistForskyv {
             vistVb = b.vb
             vistFlate = bounds.size
+            vistZoom = zoom
+            vistForskyv = forskyv
             let m = maal(b.vb)
             rot.setAffineTransform(.identity)
             rot.bounds = CGRect(origin: .zero, size: b.vb)
@@ -1184,6 +1256,8 @@ final class EtasjeFlate: UIView {
                 break
             }
         }
+        // Du trykker for å gå (eller innreder): bildet følger figuren din igjen
+        folg = true
         trykk?(p, merke)
     }
 
@@ -1494,8 +1568,15 @@ struct EtasjeSkjerm: View {
         return VStack(alignment: .leading, spacing: 10) {
             romtittel("Størrelse: \(r.nx) × \(r.ny) ruter")
             HStack(spacing: 8) {
-                if r.nx < 10 { brikke("Bredere · \(r.utvPris)", fylt: false) { styring.innredValg("butikk", ["utv": "nx"]) } }
-                if r.ny < 10 { brikke("Dypere · \(r.utvPris)", fylt: false) { styring.innredValg("butikk", ["utv": "ny"]) } }
+                if r.nx < r.maks { brikke("Bredere · \(r.utvPris)", fylt: false) { styring.innredValg("butikk", ["utv": "nx"]) } }
+                if r.ny < r.maks { brikke("Dypere · \(r.utvPris)", fylt: false) { styring.innredValg("butikk", ["utv": "ny"]) } }
+            }
+            // Innervegger deler leiligheten i rom: trykk i et rom for å gi det egen vegg og eget gulv
+            if r.sone == "rom" {
+                Text("Du endrer rommet du trykket på.").font(.archivo(14, vekt: 800)).fixedSize(horizontal: false, vertical: true)
+                brikke("Hele leiligheten", fylt: false) { styring.innredValg("butikk", ["sone": "hele"]) }
+            } else if r.sone == "kan" {
+                Text("Trykk i et rom for å gi det egen vegg og eget gulv.").font(.archivo(14, vekt: 700)).opacity(0.75).fixedSize(horizontal: false, vertical: true)
             }
             romtittel("Veggfarge")
             fargerad(r.veggF, valgt: r.vegg, hva: "vegg")

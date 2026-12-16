@@ -51,6 +51,8 @@ struct EtasjeBilde {
     var flatt: UIImage? = nil
     var merke: EtasjeLag? = nil
     var skilt: EtasjeLag? = nil
+    /// Der figuren din står (i bildets punkter), så flata kan følge den når rommet er zoomet inn
+    var meg: CGPoint? = nil
     /// Du er i din egen leilighet
     var mitt: Bool = true
     /// Noen går, eller en figur ser annerledes ut enn i forrige bilde: da tegnes det ofte. Ellers sjelden.
@@ -248,6 +250,7 @@ final class EtasjeMotor {
         if k != skiltTekst { skiltTekst = k; skiltLag = Self.lag(k) }
         b.merke = merkeLag
         b.skilt = skiltLag
+        if let me = d["me"] as? [NSNumber], me.count == 2 { b.meg = CGPoint(x: me[0].doubleValue, y: me[1].doubleValue) }
 
         var brukt: Set<Int> = []
         var figurer: [Int] = []

@@ -14,7 +14,10 @@ const ut = JSON.parse(vm.runInContext(`JSON.stringify({
   dans: DANSER.map((d, i) => i < 2 ? 0 : d[3] ? d[3] : -1),
   // unike dyr (unik: 1) er ikke med: de kan ikke kjøpes, bare deles ut til kontoen (eid.dyr)
   dyr: Object.fromEntries(Object.entries(DYRDEF).filter(([, d]) => !d.unik).map(([id, d]) => [id, d.pris || 0])),
-  utvid: UTVID, maks: 10,
+  utvid: UTVID, maks: ROMMAKS,
+  // kolleksjonen hver ting hører til (de andre står alltid i butikken), og navnene på kolleksjonene
+  kol: Object.fromEntries([...Object.values(kat), ...Object.values(vkat)].filter((k) => kollAv(k)).map((k) => [k.id, kollAv(k)])),
+  kolNavn: Object.fromEntries(Object.entries(KOLL).filter(([id]) => id !== 'jungel')),
   // titlene, merkene og dansetrinnene i kjernens rekkefølge (serveren avgjør hvem som har dem, se src/lib/fremgang.js)
   titler: TITLER.map((t) => t[0]), merker: MERKER.map((m) => m[0]), dansNavn: DANSER.map((d) => d[0]),
   // navnene, så serveren kan si hva en gave eller et bytte gjelder

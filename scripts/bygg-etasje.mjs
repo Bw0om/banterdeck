@@ -11,7 +11,7 @@ const bytt = (a, b) => { const n = js.split(a).length - 1; if (n !== 1) throw ne
 
 // Møbler tegnes én gang og huskes til de flyttes, snus, slås av eller (for dem som rører seg) til neste bilde
 bytt('s = `<g data-i="${i}"${pr}>${m.av ? slukk(bakSort(k.tegn(lok(Pz, m))), m.k) : bakSort(k.tegn(lok(Pz, m)))}</g>`;',
-  's = APPM(m, [i, pr, m.k, m.x, m.y, m.rot | 0, m.av ? 1 : 0, hz], () => `<g data-i="${i}"${pr}>${m.av ? slukk(bakSort(k.tegn(lok(Pz, m))), m.k) : bakSort(k.tegn(lok(Pz, m)))}</g>`);');
+  's = APPM(m, [i, pr, m.k, m.x, m.y, m.rot | 0, m.av ? 1 : 0, hz, k.kant ? soneNok(soneStil(c, m.x, m.y)) : 0], () => `<g data-i="${i}"${pr}>${m.av ? slukk(bakSort(k.tegn(lok(Pz, m))), m.k) : bakSort(k.tegn(lok(Pz, m)))}</g>`);');
 bytt('s: `<g pointer-events="none"${w.prove ? \' opacity=".6"\' : \'\'}>${w.av ? slukk(k.tegn(vlok(P, w)), w.k) : k.tegn(vlok(P, w))}</g>` });',
   's: APPM(w, [w.k, w.v, w.a, w.b, w.av ? 1 : 0, w.prove ? 1 : 0], () => `<g pointer-events="none"${w.prove ? \' opacity=".6"\' : \'\'}>${w.av ? slukk(k.tegn(vlok(P, w)), w.k) : k.tegn(vlok(P, w))}</g>`) });');
 bytt("document.getElementById('ting').innerHTML = sorter(liste).map((t) => t.s).join('') + skilt;", 'APPUT.deler = sorter(liste); APPUT.skilt = skilt;');

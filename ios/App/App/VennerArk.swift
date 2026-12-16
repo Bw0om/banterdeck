@@ -989,12 +989,15 @@ private struct Vare: Identifiable {
 private struct SelgVare: Identifiable {
     let t: EtasjeTing
     let kan: Int, maks: Int, snitt: Int, butikk: Int
+    /// Det butikken gir for den (halv pris). 0 = kan ikke selges tilbake (sjeldne ting).
+    let tilbake: Int
     var id: String { t.id }
     init(_ x: [String: Any]) {
         var t: EtasjeTing = EtasjeTing.les([x]).first ?? EtasjeTing(id: "", navn: "", n: 0)
         t.egne = t.nr
         self.t = t
         kan = oTall(x["kan"]); maks = oTall(x["maks"]); snitt = oTall(x["snitt"]); butikk = oTall(x["butikk"])
+        tilbake = oTall(x["tilbake"])
     }
 }
 
@@ -1007,6 +1010,7 @@ struct MarkedArk: View {
     @State private var opptatt: Bool = false
     @State private var kjop: Vare? = nil
     @State private var selg: SelgVare? = nil
+    @State private var tilbake: SelgVare? = nil
     @Environment(\.dismiss) private var lukk
 
     private var saldo: Int { oTall(d["saldo"]) }
@@ -1043,6 +1047,7 @@ struct MarkedArk: View {
                     tilSalgs
                     if !mine.isEmpty { mineAnnonser }
                     selgKort
+                    if sekk.contains(where: { $0.tilbake > 0 }) { tilbakeKort }
                 }
             }
             .padding(.horizontal, 16).padding(.bottom, 28)
@@ -1055,6 +1060,12 @@ struct MarkedArk: View {
             Button("Avbryt", role: .cancel) {}
         } message: { v in
             Text("Du har \(saldo) vorskroner." + (v.snitt > 0 ? " Snittprisen siste uke er \(v.snitt)." : ""))
+        }
+        .confirmationDialog("Selge tilbake?", isPresented: Binding(get: { tilbake != nil }, set: { if !$0 { tilbake = nil } }), titleVisibility: .visible, presenting: tilbake) { s in
+            Button("Selg " + s.t.navn + " for \(s.tilbake) vorskroner") { Task { await send(["hva": "tilbake", "ting": s.t.id], ok: { n in n + " er solgt tilbake til butikken." }) } }
+            Button("Avbryt", role: .cancel) {}
+        } message: { s in
+            Text("Butikken gir halv pris, og tingen forsvinner for godt." + (s.snitt > s.tilbake ? " På Markedet er snittprisen \(s.snitt)." : ""))
         }
         .sheet(item: $selg) { s in
             SelgArk(vare: s, avgift: oTall(d["avgift"])) { pris, nr in
@@ -1179,6 +1190,24 @@ struct MarkedArk: View {
             }
         }
         .accessibilityIdentifier("marked-selg")
+    }
+
+    /// Selg tilbake til butikken: halv pris med en gang, uten å vente på en kjøper. Tingen forsvinner for godt.
+    private var tilbakeKort: some View {
+        VennKort {
+            VStack(alignment: .leading, spacing: 10) {
+                kortTittel("SELG TILBAKE TIL BUTIKKEN")
+                ForEach(sekk.filter { $0.tilbake > 0 }) { s in
+                    Button(action: { Haptikk.valg(); melding = ""; tilbake = s }) {
+                        TingRad(t: s.t, merke: "\(s.tilbake)")
+                    }
+                    .buttonStyle(.plain).disabled(opptatt)
+                }
+                Text("Butikken gir halv pris. Det som selges tilbake, forsvinner for godt. Sjeldne ting kan bare selges på Markedet.")
+                    .font(.archivo(13, vekt: 600)).opacity(0.7).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityIdentifier("marked-tilbake")
     }
 }
 

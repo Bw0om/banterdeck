@@ -8,6 +8,11 @@ export const START = 5;                       // rommet er 5 × 5 ruter til å b
 export const MAKS_TING = 250;                 // møbler og veggting i ett rom
 export const KRONER = { perLek: 10, vinner: 25, dagstak: 150, minSpillere: 3 };
 /**
+ * Vertsbonus (eier, 16. des 2026): verten får 25 én gang om dagen, innenfor dagstaket, når minst 3 andre kontoer som er
+ * minst 7 dager gamle, har spilt en lek ferdig i rommet.
+ */
+export const VERTSBONUS = { kr: 25, andre: 3, dager: 7 };
+/**
  * Vorskroner i bytte mellom venner (eier, 11. des 2026): 10 % av det som sendes forsvinner ut av spillet, ingen sender
  * mer enn 500 om dagen, og bare kontoer som er 14 dager gamle og på nivå 5 kan legge kroner i et bytte.
  * Gaver er fortsatt bare ting.
@@ -26,16 +31,65 @@ export function vareInfo(k) { const v = VARER.mobler[k]; return v ? { pris: v[1]
  * følger tingen når den byttes eller gis bort. De kan ikke kjøpes og har ingen milepæl (SJELDNE i fremgang.js).
  */
 export const OPPLAG = { neon: 250, gulltoalett: 100, svane: 100, gullflaske: 50, gullskal: 50, gullbong: 25, gullsofa: 10, gullkiosk: 10 };
+/**
+ * Kolleksjonene (eier, 16. des 2026): siste dag hver kolleksjon er i butikken, «ÅÅÅÅ-MM-DD». Etter den dagen kan tingene
+ * ikke kjøpes lenger – bare byttes og selges på Markedet. Hver kolleksjon skal stå 8 uker. Tomt til appen er lansert:
+ * eieren gir beskjed, og da settes datoene her (ingen ny app trengs, telefonene får dem med leiligheten).
+ * Hvilke ting som hører til hvilken kolleksjon, står i katalogen (KOLL/kollAv i scripts/etasje/prototype.html → VARER.kol).
+ */
+export const KOLLEKSJON_SLUTT = {};
+/** Er tingen gått ut av butikken? */
+export function utgatt(k, dag = new Date().toISOString().slice(0, 10)) { const s = VARER.kol && KOLLEKSJON_SLUTT[VARER.kol[k]]; return !!s && dag > s; }
+/** Selg tilbake til butikken: halv pris, og bare det butikken selger (ikke sjeldne ting). 0 = kan ikke selges tilbake. */
+export function tilbakePris(k) { const v = VARER.mobler[k]; return v && v[1] < 2 && v[0] > 0 && !OPPLAG[k] ? Math.floor(v[0] / 2) : 0; }
+/** Nivåbelønning (eier, 16. des 2026): hvert 5. nivå til og med 25 gir 20 × nivået (100, 200 … 500 – 1 500 i alt), én gang. */
+export const NIVA_KR = { hvert: 5, per: 20, til: 25 };
+/** Utvidelsene kostet 200 + 100 × n før 16. des 2026. Den som betalte mer enn dagens pris, får mellomlegget tilbake én gang. */
+const GML_UTVID = [200, 100];
+const utvSum = (p, n) => p[0] * n + p[1] * n * (n - 1) / 2;
+/**
+ * Det kontoen skal ha én gang fra leiligheten: mellomlegget for utvidelser og nivåbelønningene den har nådd.
+ * Svaret: { eid (med merkene utv300 og nivaKr), kr, poster: [[hva, kr, beskjed-id]] } – eller null når det ikke er noe nytt.
+ */
+export function engangs(eid, niva) {
+  const ny = { ...eid }, poster = [];
+  if (!eid.utv300) {
+    const n = Math.max(0, (Number(eid.nx) || START) + (Number(eid.ny) || START) - 2 * START), mer = utvSum(GML_UTVID, n) - utvSum(VARER.utvid, n);
+    if (mer > 0) poster.push(['mellomlegg', mer, 'mellomlegg']);
+    ny.utv300 = 1;
+  }
+  const betalt = Number(eid.nivaKr) || 0;
+  for (let l = NIVA_KR.hvert; l <= Math.min(Number(niva) || 0, NIVA_KR.til); l += NIVA_KR.hvert) if (l > betalt) { poster.push(['niva', NIVA_KR.per * l, 'niva:' + l]); ny.nivaKr = l; }
+  if (ny.utv300 === eid.utv300 && ny.nivaKr === eid.nivaKr) return null;
+  return { eid: ny, kr: poster.reduce((s, p) => s + p[1], 0), poster };
+}
 const SLOTTER = ['haar', 'skjegg', 'hatt', 'briller', 'hals', 'over', 'under', 'sko'];
 const tall = (x, ellers = 0) => (Number.isFinite(+x) ? Math.trunc(+x) : ellers);
 const tekst = (x, n = 40) => (typeof x === 'string' ? x.slice(0, n) : '');
 const farge = (x, ellers) => (typeof x === 'string' && /^#[0-9a-fA-F]{6}$/.test(x) ? x : ellers);
+/* Samme navn som VEGGM og GULVM i scripts/etasje/prototype.html */
+const monster = (x) => (['ens', 'stripe', 'panel', 'tapet', 'mur', 'flis', 'tommer', 'rute', 'planke', 'parkett', 'heller'].includes(x) ? x : undefined);
+/**
+ * Rommene i leiligheten (innervegger): et merke i et rom gir det rommet egen vegg og eget gulv ({ x, y, vegg?, veggM?,
+ * gulvF?, gulvM? }). Bare kjente verdier, inne i rommet, høyst 64.
+ */
+function rensSoner(s, nx, ny) {
+  return (Array.isArray(s) ? s : []).slice(-64).map((z) => {
+    const x = tall(z && z.x, -1), y = tall(z && z.y, -1);
+    if (x < 0 || y < 0 || x >= nx || y >= ny) return null;
+    const o = { x, y }, v = farge(z.vegg), g = farge(z.gulvF), vm = monster(z.veggM), gm = monster(z.gulvM);
+    if (v) o.vegg = v; if (vm) o.veggM = vm; if (g) o.gulvF = g; if (gm) o.gulvM = gm;
+    return Object.keys(o).length > 2 ? o : null;
+  }).filter(Boolean);
+}
 
 /** Startpakken: et lite rom med noen få gratis møbler, null vorskroner. */
 export function nyLeilighet() {
   return {
     saldo: 0,
-    eid: { mobler: { sofa: 1, bord: 1, lampe: 1, plante: 1 }, plagg: [], dans: [0, 1], dyr: [], nx: START, ny: START },
+    // Startmøblene hører til kontoen (fast): de kan ikke gis bort, byttes eller selges tilbake – ellers kunne nye kontoer
+    // brukes til å lage vorskroner (src/lib/leilighet.js tilbakePris, ledig() i sky/src/db.ts)
+    eid: { mobler: { sofa: 1, bord: 1, lampe: 1, plante: 1 }, fast: { sofa: 1, bord: 1, lampe: 1, plante: 1 }, plagg: [], dans: [0, 1], dyr: [], nx: START, ny: START, utv300: 1 },
     data: null,
   };
 }
@@ -88,6 +142,7 @@ export function lagre(rad, inn, titler) {
   for (const [k, n] of Object.entries(onsket)) {
     const nye = n - (eid.mobler[k] || 0);
     if (nye <= 0) continue;
+    if (utgatt(k)) return { feil: 'utgaatt' };
     for (let i = 0; i < nye; i++) { const f = kjop(VARER.mobler[k]); if (f) return { feil: f }; }
     eid.mobler[k] = n; kjopt[k] = nye;
   }
@@ -114,7 +169,10 @@ export function lagre(rad, inn, titler) {
     if (VARER.dyr[id] == null) return { feil: 'ugyldig' };
     pris += VARER.dyr[id]; eid.dyr.push(id);
   }
-  if (pris > rad.saldo) return { feil: 'saldo' };
+  // Mellomlegget for utvidelser til gammel pris, hvis det ikke er gitt ennå (vanligvis gjør frem() i api/konto/leilighet.ts det først)
+  const e = engangs(eid, 0), gave = e ? e.poster : [], tilgode = e ? e.kr : 0;
+  if (e) Object.assign(eid, e.eid);
+  if (pris > rad.saldo + tilgode) return { feil: 'saldo' };
   eid.nx = nx; eid.ny = ny;
 
   // Det som lagres, er serverens sannhet: saldo, eie og Sekken kommer herfra, ikke fra appen
@@ -128,10 +186,10 @@ export function lagre(rad, inn, titler) {
   const g = Array.isArray(inn.rom.gulv) ? inn.rom.gulv : [];
   const data = {
     v: 1, fig, prof: { tittel: Array.isArray(titler) && !titler.includes(tall(prof.tittel, 1)) ? 1 : tall(prof.tittel, 1), farge: farge(prof.farge, '#F2B632'), motto: tall(prof.motto), hylle, dans: (Array.isArray(prof.dans) ? prof.dans : []).map((i) => tall(i)).filter((i) => eid.dans.includes(i)).slice(0, 9), dyr },
-    rom: { nx, ny, vegg: farge(inn.rom.vegg, '#BFEFD8'), veggM: tekst(inn.rom.veggM, 10) || undefined, gulv: [farge(g[0], '#F6E3C3'), farge(g[1], '#EED3A8')], gulvF: farge(inn.rom.gulvF, undefined), gulvM: tekst(inn.rom.gulvM, 10) || undefined,
-      innredere: 'meg', dorL: ['apen', 'ringe', 'last'].includes(inn.rom.dorL) ? inn.rom.dorL : 'apen', ting, vegger },
+    rom: { nx, ny, vegg: farge(inn.rom.vegg, '#BFEFD8'), veggM: monster(inn.rom.veggM), gulv: [farge(g[0], '#F6E3C3'), farge(g[1], '#EED3A8')], gulvF: farge(inn.rom.gulvF, undefined), gulvM: monster(inn.rom.gulvM),
+      soner: rensSoner(inn.rom.soner, nx, ny), innredere: 'meg', dorL: ['apen', 'ringe', 'last'].includes(inn.rom.dorL) ? inn.rom.dorL : 'apen', ting, vegger },
   };
-  return { rad: { saldo: rad.saldo - pris, eid, data }, pris, kjopt };
+  return { rad: { saldo: rad.saldo + tilgode - pris, eid, data }, pris, kjopt, gave };
 }
 
 /** Det appen leser inn (APP.last): den lagrede leiligheten med saldo, klesskap, Sekk og dansetrinn fra serveren. */
@@ -173,8 +231,6 @@ export function tilGjest(rad) {
 export function rensRom(rom, dyr) {
   if (!rom || typeof rom !== 'object') return null;
   const nx = Math.min(VARER.maks, Math.max(START, tall(rom.nx, START))), ny = Math.min(VARER.maks, Math.max(START, tall(rom.ny, START)));
-  /* Samme navn som VEGGM og GULVM i scripts/etasje/prototype.html */
-  const monster = (x) => (['ens', 'stripe', 'panel', 'tapet', 'mur', 'flis', 'tommer', 'rute', 'planke', 'parkett', 'heller'].includes(x) ? x : undefined);
   const ting = [], vegger = [];
   for (const m of Array.isArray(rom.ting) ? rom.ting.slice(0, MAKS_TING) : []) {
     const k = tekst(m && m.k), x = tall(m && m.x, -1), y = tall(m && m.y, -1);
@@ -185,7 +241,7 @@ export function rensRom(rom, dyr) {
     if (w && w.t === 'v' && VARER.mobler[k] && a >= 0 && b > a && b <= VARER.maks && (w.v === 'x' || w.v === 'y')) vegger.push({ t: 'v', k, v: w.v, a, b, ...(w.av ? { av: 1 } : {}) });
   }
   const gulv = Array.isArray(rom.gulv) && rom.gulv.length === 2 ? [farge(rom.gulv[0], '#F6E3C3'), farge(rom.gulv[1], '#EED3A8')] : ['#F6E3C3', '#EED3A8'];
-  return { nx, ny, vegg: farge(rom.vegg, '#BFEFD8'), veggM: monster(rom.veggM), gulv, gulvF: farge(rom.gulvF, undefined), gulvM: monster(rom.gulvM), ting, vegger, ...(typeof dyr === 'string' && VARER.dyr[dyr] != null ? { dyr } : {}) };
+  return { nx, ny, vegg: farge(rom.vegg, '#BFEFD8'), veggM: monster(rom.veggM), gulv, gulvF: farge(rom.gulvF, undefined), gulvM: monster(rom.gulvM), soner: rensSoner(rom.soner, nx, ny), ting, vegger, ...(typeof dyr === 'string' && VARER.dyr[dyr] != null ? { dyr } : {}) };
 }
 
 /**

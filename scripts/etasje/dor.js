@@ -4,6 +4,11 @@
 let FREM = { niva: 0, xp: 0, fra: 0, til: 0, kvelder: 0, seire: 0 };
 /* Numrene dine på opplagstingene, fra serveren: { neon: { nr: [12], av: 250 } } */
 let OPPLAG = {};
+/* Kolleksjonene: siste dag i butikken ({ fest: '2027-03-01' }, fra serveren), og laget/brent per ting ({ dj: [120, 4] }) */
+let KOLSLUTT = {}, VARETALL = {};
+const utgaar = (k) => { const s = KOLSLUTT[kollAv(k)]; return s ? String(s) : ''; };
+const utgatt = (k) => { const s = utgaar(k); return !!s && new Date().toISOString().slice(0, 10) > s; };
+const datoTekst = (s) => { const d = new Date(s + 'T12:00:00Z'); return d.getUTCDate() + '. ' + ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'][d.getUTCMonth()]; };
 /* Folkene på lekebildene og i «Se en runde» (scripts/lag-lekebilder.mjs leser dem herfra): hver med sitt eget utseende */
 const DEMOFOLK = {
   ida: { hud: '#F2C6A0', haar: { t: 'lang', f: '#E8B84A' }, over: { t: 'kjole', f: F.rust }, under: { t: 'shorts', f: F.sort }, sko: { t: 'sko', f: F.sort }, vipper: 1 },
@@ -80,7 +85,8 @@ globalThis.APP = (() => {
       if (s !== statisk) { statisk = s; sv++; } if (f !== flatt) { flatt = f; fv++; }
       const vb = (__el.rom.__attr.viewBox || '0 0 600 500').split(' ').map(Number);
       const ly = APPLYD.splice(0);
-      return JSON.stringify({ vb: [vb[2], vb[3]], s: sv, f: fv, ly, m: __el.merke.innerHTML, k: APPUT.skilt,
+      /* me: der figuren din står (føttene), så appen kan følge den når rommet er zoomet inn */
+      return JSON.stringify({ vb: [vb[2], vb[3]], s: sv, f: fv, ly, m: __el.merke.innerHTML, k: APPUT.skilt, me: meg ? P(meg.x, meg.y, 0).map(Math.round) : null,
         d: APPUT.deler.map((t) => t.ref.__s === t.s ? [0, t.ref.__id, merkeAv(t.ref, c)] : [1, figNr(t.s), merkeAv(t.ref, c)]),
         st: __el.status.textContent, ti: naa === MITT ? 'Leiligheten din' : c.navn, mitt: naa === MITT ? 1 : 0, g: folk.some((x) => x.sti.length || x.navnTil > tid || (x.gest && tid < x.gest.til)) || dyrene.some((x) => x.sti && x.sti.length) ? 1 : 0, a: APPA, op: !__el.oppgang.hidden, ko: fkort ? fkort.id : '', rom: naa, inn: innred ? 1 : 0, by: bytte ? JSON.stringify([bytte.med, bytte.mitt, bytte.deres, bytte.kr, bytte.okMeg, bytte.okDem]) : '', saldo, v: valgtInfo(c), pr: (() => { const l = proveListe(c); return [l.length, l.reduce((n, [, k]) => n + k.pris, 0)]; })(), lik: [c.liker, LIKT.has(naa) ? 1 : 0], gave: GAVER.length ? FOLK[GAVER[0].fra].navn : '' });
     },
@@ -122,7 +128,7 @@ globalThis.APP = (() => {
           let id = MITT;
           if (!d.vertErMeg) { id = 'b:fest'; /* verten har ingen leilighet (nettgjest): startleiligheten */
             const r = d.rom && d.rom.nx ? d.rom : { nx: 5, ny: 5, ting: [{ k: 'sofa', x: 0, y: 1, rot: 1 }, { k: 'bord', x: 2, y: 2 }, { k: 'lampe', x: 0, y: 4 }, { k: 'plante', x: 4, y: 0 }] };
-            ROM[id] = { eier: '', etg: 0, navn: d.vertNavn ? `Hos ${d.vertNavn}` : 'Festen', nx: Math.min(10, Math.max(5, r.nx | 0)), ny: Math.min(10, Math.max(5, r.ny | 0)), gulv: r.gulv || ['#F6E3C3', '#EED3A8'], gulvF: r.gulvF, gulvM: r.gulvM, vegg: r.vegg || '#BFEFD8', veggM: r.veggM, dor: 1,
+            ROM[id] = { eier: '', etg: 0, navn: d.vertNavn ? `Hos ${d.vertNavn}` : 'Festen', nx: Math.min(ROMMAKS, Math.max(5, r.nx | 0)), ny: Math.min(ROMMAKS, Math.max(5, r.ny | 0)), gulv: r.gulv || ['#F6E3C3', '#EED3A8'], gulvF: r.gulvF, gulvM: r.gulvM, vegg: r.vegg || '#BFEFD8', veggM: r.veggM, soner: Array.isArray(r.soner) ? r.soner : [], dor: 1,
               vegger: (r.vegger || []).filter((w) => w.t === 'v' && vkat[w.k]), ting: (r.ting || []).filter((m) => kat[m.k]).map((m) => Object.assign(T(m.k, m.x, m.y, m.rot), m.av ? { av: m.av } : {})), gjester: [], dyr: DYRDEF[r.dyr] ? r.dyr : null, innredere: 'meg', dorL: 'apen', besok: 0, liker: 0 }; }
           if (innred) settModus(false);
           FEST = { nokkel, vert: d.vertErMeg ? meg.id : 'p:' + d.vert, pos: {}, tv: !!d.tv, megId: jeg ? String(jeg.id) : '' };
@@ -219,15 +225,18 @@ globalThis.APP = (() => {
       /* Hvordan den sjeldne tingen fås (reglene ligger på serveren: SJELDNE i src/lib/fremgang.js) */
       const KRAV = { gteppe: 'grunnlegger', gplakett: 'grunnlegger, 10 kvelder', gneon: 'grunnlegger, 50 kvelder', vinnerpokal: '25 seire', pokal: '100 seire', krone: '7 seire på rad',
         kule: '50 kvelder', gstatue: '150 kvelder', gullplate: 'vert 50 kvelder', drage: 'nivå 30', drageh: 'nivå 40' };
-      const varer = sokT ? alleV.filter((k) => k.sj < 2 && k.navn.toLowerCase().includes(sokT)) : fane === 'rom' ? [] : fane === 'sekk' ? Object.keys(sekk).filter((id) => sekk[id] > 0).map((id) => kat[id] || vkat[id]) : fane === 'rar' ? [...rare.filter((k) => harAnt(k.id) > 0), ...rare.filter((k) => harAnt(k.id) <= 0 && KRAV[k.id])] : alleV.filter((k) => k.sj < 2 && (fane === 'ny' ? k.ny : typeAv(k) === fane) && (!stil || k.tema === stil));
+      const varer = sokT ? alleV.filter((k) => k.sj < 2 && !utgatt(k) && k.navn.toLowerCase().includes(sokT)) : fane === 'rom' ? [] : fane === 'sekk' ? Object.keys(sekk).filter((id) => sekk[id] > 0).map((id) => kat[id] || vkat[id]) : fane === 'rar' ? [...rare.filter((k) => harAnt(k.id) > 0), ...rare.filter((k) => harAnt(k.id) <= 0 && KRAV[k.id])] : alleV.filter((k) => k.sj < 2 && !utgatt(k) && (fane === 'ny' ? k.ny : typeAv(k) === fane) && (!stil || k.tema === stil));
+      /* Kolleksjonsting: når den går ut av butikken, og hvor mange som finnes */
+      const kolTekst = (k) => { const s = utgaar(k); return s && !utgatt(k) ? ' · utgår ' + datoTekst(s) : ''; };
+      const tallTekst = (k) => { const t = kollAv(k) && VARETALL[k.id]; return t ? ` Laget: ${t[0]}. Finnes nå: ${Math.max(0, t[0] - t[1])}.` : ''; };
       const nrTekst = (id) => { const o = OPPLAG[id]; return o && Array.isArray(o.nr) && o.nr.length ? 'nr. ' + o.nr.join(', ') + ' av ' + o.av : ''; };
-      const under = (k) => fane === 'rar' && !sokT && harAnt(k.id) <= 0 ? 'Fås ved: ' + KRAV[k.id] : fane === 'rar' && !sokT ? `Du har ${harAnt(k.id)}${KRAV[k.id] ? ' · ' + KRAV[k.id] : ''}${nrTekst(k.id) ? ' · ' + nrTekst(k.id) : ''}` : fane === 'sekk' && !sokT ? `Du har ${sekk[k.id]} · settes ut gratis` : k.sj === 2 ? 'Spesialutgave' : `${k.pris} vorskroner${k.sj === 1 ? ' · sjelden' : ''}${sekk[k.id] > 0 ? ' · har ' + sekk[k.id] + ' i Sekken' : ''}`;
-      const vk = valgtVare && (kat[valgtVare] || vkat[valgtVare]), g0 = c.gulvF || c.gulv[0];
+      const under = (k) => fane === 'rar' && !sokT && harAnt(k.id) <= 0 ? 'Fås ved: ' + KRAV[k.id] : fane === 'rar' && !sokT ? `Du har ${harAnt(k.id)}${KRAV[k.id] ? ' · ' + KRAV[k.id] : ''}${nrTekst(k.id) ? ' · ' + nrTekst(k.id) : ''}` : fane === 'sekk' && !sokT ? `Du har ${sekk[k.id]} · settes ut gratis` : k.sj === 2 ? 'Spesialutgave' : `${k.pris} vorskroner${k.sj === 1 ? ' · sjelden' : ''}${kolTekst(k)}${sekk[k.id] > 0 ? ' · har ' + sekk[k.id] + ' i Sekken' : ''}`;
+      const vk = valgtVare && (kat[valgtVare] || vkat[valgtVare]), cs = valgtSone ? soneStil(c, ...valgtSone) : grunnStil(c), g0 = cs.g0;
       return JSON.stringify({ fane, stil, faner: TEMA.map(([id, n]) => [id, id === 'sekk' ? `${n} (${iSekk})` : n]), stiler: ['rar', 'sekk', 'rom'].includes(fane) || sokT ? [] : STIL,
         varer: varer.map((k) => ({ id: k.id, navn: k.navn, under: under(k), sj: k.sj, ny: k.ny ? 1 : 0, valgt: valgtVare === k.id ? 1 : 0, laast: fane === 'rar' && !sokT && harAnt(k.id) <= 0 ? 1 : 0 })),
         info: sokT ? `${varer.length} treff på «${sokT}» i hele katalogen.` : fane === 'rar' ? `Du har ${varer.filter((k) => harAnt(k.id) > 0).length} av ${rare.length} sjeldne ting. De kan ikke kjøpes, men de kan byttes og gis bort. De nedtonede får du når du når milepælen; resten er hemmelige.` : fane === 'sekk' && !varer.length ? 'Sekken er tom. Alt du kjøper, tar ned eller bytter til deg havner her.' : '',
-        vis: vk ? { id: vk.id, navn: vk.navn, tekst: `${vk.vegg ? `Henger på veggen, ${vk.w} ${vk.w === 1 ? 'rute' : 'ruter'} bred` : `${vk.w} × ${vk.d} ruter`}. Du har ${harAnt(vk.id)}, og ${sekk[vk.id] || 0} av dem ligger i Sekken.`, pris: vk.sj === 2 ? 0 : vk.pris } : null,
-        rom: fane === 'rom' && !sokT ? { nx: c.nx, ny: c.ny, utv: utvPris(c), vegg: c.vegg, veggF: VEGGF, veggM: c.veggM || 'ens', veggMV: VEGGM, gulv: g0, gulvF: GULVF, gulvM: c.gulvM || 'rute', gulvMV: GULVM, mitt: naa === MITT ? 1 : 0, innredere: c.innredere, dorL: c.dorL } : null });
+        vis: vk ? { id: vk.id, navn: vk.navn, tekst: `${vk.vegg ? `Henger på veggen, ${vk.w} ${vk.w === 1 ? 'rute' : 'ruter'} bred` : `${vk.w} × ${vk.d} ruter`}. Du har ${harAnt(vk.id)}, og ${sekk[vk.id] || 0} av dem ligger i Sekken.${kollAv(vk) ? ` Fra kolleksjonen ${KOLL[vk.tema]}${utgatt(vk) ? ', som er gått ut av butikken' : utgaar(vk) ? `, i butikken til ${datoTekst(utgaar(vk))}` : ''}.` : ''}${tallTekst(vk)}`, pris: vk.sj === 2 || utgatt(vk) ? 0 : vk.pris } : null,
+        rom: fane === 'rom' && !sokT ? { nx: c.nx, ny: c.ny, maks: ROMMAKS, utv: utvPris(c), vegg: cs.vegg, veggF: VEGGF, veggM: cs.veggM || 'ens', veggMV: VEGGM, gulv: g0, gulvF: GULVF, gulvM: cs.gulvM || 'rute', gulvMV: GULVM, sone: valgtSone ? 'rom' : SONEANT > 1 ? 'kan' : '', mitt: naa === MITT ? 1 : 0, innredere: c.innredere, dorL: c.dorL } : null });
     },
     /* Garderoben: figuren din, plaggene i fanen og det du prøver uten å eie */
     garderobe(f) { if (f) gfane = f; if (!gardFor) gardFor = klon();
@@ -263,7 +272,7 @@ globalThis.APP = (() => {
     /* Alt som er ditt, som tekst appen lagrer på telefonen – og leser inn igjen ved start */
     lagre() { const c = ROM[MITT]; APP.gardFerdig();
       return JSON.stringify({ v: 1, fig: meg0, eier: [...eier], saldo, sekk, prof: PROF, dans: DANSER.map((x) => x[1] ? 1 : 0), venner: [...VENNER], gaver: GAVER,
-        rom: ren({ nx: c.nx, ny: c.ny, utv: c.utv || 0, vegg: c.vegg, veggM: c.veggM, gulv: c.gulv, gulvF: c.gulvF, gulvM: c.gulvM, innredere: c.innredere, dorL: c.dorL, ting: c.ting.filter((m) => !m.prove).map((m) => ({ k: m.k, x: m.x, y: m.y, rot: m.rot, av: m.av })), vegger: c.vegger.filter((w) => !w.prove) }) }); },
+        rom: ren({ nx: c.nx, ny: c.ny, utv: c.utv || 0, vegg: c.vegg, veggM: c.veggM, gulv: c.gulv, gulvF: c.gulvF, gulvM: c.gulvM, soner: c.soner || [], innredere: c.innredere, dorL: c.dorL, ting: c.ting.filter((m) => !m.prove).map((m) => ({ k: m.k, x: m.x, y: m.y, rot: m.rot, av: m.av })), vegger: c.vegger.filter((w) => !w.prove) }) }); },
     /* Leser inn leiligheten: fra telefonen (det lagre() ga) eller fra serveren, som eier saldoen, skapet og Sekken */
     last(tekst) { let ok = '';
       try { const d = JSON.parse(tekst); if (d && d.v === 1) {
@@ -271,16 +280,17 @@ globalThis.APP = (() => {
         eier.clear(); (d.eier || []).forEach((x) => eier.add(x)); saldo = d.saldo | 0; for (const k of Object.keys(sekk)) delete sekk[k]; Object.assign(sekk, d.ny ? {} : d.sekk || {});   /* helt ny konto: startmøblene står alt ute i rommet */
         if (d.prof) Object.assign(PROF, d.prof); if (d.dyrEid) PROF.dyrEid = d.dyrEid; if (!PROF.dyrEid) PROF.dyrEid = {};
         (d.dans || []).forEach((har, i) => { if (har && DANSER[i]) DANSER[i][1] = 1; }); if (d.frem) APP.frem(JSON.stringify(d.frem)); VENNER = new Set(d.venner || []); GAVER = (d.gaver || []).filter((x) => FOLK[x.fra] && (kat[x.id] || vkat[x.id]));
+        if (d.kol && typeof d.kol === 'object') KOLSLUTT = d.kol; if (d.vare && typeof d.vare === 'object') VARETALL = d.vare;
         if (d.rom) { const r = d.rom; if (r.utv == null) r.utv = Math.max(0, r.nx + r.ny - 10);
           r.ting = (r.ting || []).filter((m) => kat[m.k]).map((m) => Object.assign(T(m.k, m.x, m.y, m.rot), m.av ? { av: m.av } : {})); r.vegger = (r.vegger || []).filter((w) => w.t !== 'v' || vkat[w.k]);
-          Object.assign(ROM[MITT], { veggM: undefined, gulvM: undefined, gulvF: undefined }, r); }
+          Object.assign(ROM[MITT], { veggM: undefined, gulvM: undefined, gulvF: undefined, soner: [] }, r); }
         ok = '1'; } } catch (e) { ok = ''; }
       for (const id of Object.keys(ROM)) if (id.startsWith('b:')) delete ROM[id];
       if (innred) settModus(false); visSaldo(); visGave(); byggRom(MITT, false); return ok; },
     /* På besøk: en annens leilighet slik serveren ga den. Du kan se og gå rundt, ikke innrede. */
     besokRom(tekst) {
       try { const d = JSON.parse(tekst), r = d && d.rom; if (!r || !d.pid) return ''; const id = 'b:' + d.pid;
-        ROM[id] = { eier: '', etg: 0, navn: d.navn ? `Hos ${d.navn}` : 'På besøk', nx: Math.min(10, Math.max(5, r.nx | 0)), ny: Math.min(10, Math.max(5, r.ny | 0)), gulv: r.gulv || ['#F6E3C3', '#EED3A8'], gulvF: r.gulvF, gulvM: r.gulvM, vegg: r.vegg || '#BFEFD8', veggM: r.veggM, dor: 1,
+        ROM[id] = { eier: '', etg: 0, navn: d.navn ? `Hos ${d.navn}` : 'På besøk', nx: Math.min(ROMMAKS, Math.max(5, r.nx | 0)), ny: Math.min(ROMMAKS, Math.max(5, r.ny | 0)), gulv: r.gulv || ['#F6E3C3', '#EED3A8'], gulvF: r.gulvF, gulvM: r.gulvM, vegg: r.vegg || '#BFEFD8', veggM: r.veggM, soner: Array.isArray(r.soner) ? r.soner : [], dor: 1,
           vegger: (r.vegger || []).filter((w) => w.t === 'v' && vkat[w.k]), ting: (r.ting || []).filter((m) => kat[m.k]).map((m) => Object.assign(T(m.k, m.x, m.y, m.rot), m.av ? { av: m.av } : {})), gjester: [],
           dyr: d.prof && DYRDEF[d.prof.dyr] ? d.prof.dyr : null, innredere: 'meg', dorL: 'apen', besok: d.besok | 0, liker: d.liker | 0 };
         if (d.likt) LIKT.add(id); else LIKT.delete(id);

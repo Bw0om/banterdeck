@@ -105,10 +105,20 @@ async function plussLegg(db: Db, u: string, ms: number, ekstra = '') {
   await db.prepare(`UPDATE pluss SET til = ?, oppdatert = ?${ekstra} WHERE user_id = ?`).bind(om(ms, fra), t, u).run();
 }
 // ---------- oppdrag og markedsplass (eier, 16. des 2026) ----------
+/**
+ * Økonomien i tall (migrering 0016): vorskroner som kom inn i spillet eller gikk ut, summert per uke – aldri per konto.
+ * Inn: lek, vert, oppdrag, niva, mellomlegg, selg. Ut: butikk, avgift. Telles ved siden av; feiler aldri det som skjedde.
+ */
+async function krLogg(db: Db, hva: string, kr: number) {
+  const n = Math.trunc(Number(kr) || 0); if (!n) return;
+  try { await db.prepare('INSERT INTO kr_logg (uke, hva, kr) VALUES (?, ?, ?) ON CONFLICT (uke, hva) DO UPDATE SET kr = kr + excluded.kr').bind(periode().uke, hva, n).run(); }
+  catch (e) { console.warn('kr_logg:', (e as Error).message); }
+}
 /** Vorskroner rett på saldoen (oppdrag, ukeskiste, invitasjon): utenom taket per dag for leker. */
-async function giKr(db: Db, u: string, kr: number) {
+async function giKr(db: Db, u: string, kr: number, hva = 'oppdrag') {
   if (!(await FUNKSJONER.leilighet_hent(db, { p_user: u, p_start: nyLeilighet() }))) return false;
   await db.prepare('UPDATE leilighet SET saldo = saldo + ?, versjon = versjon + 1, oppdatert = ? WHERE user_id = ?').bind(kr, naa(), u).run();
+  await krLogg(db, hva, kr);
   return true;
 }
 /** En beskjed om noe som er betalt: telefonen viser den én gang (oppdrag_nye) */
@@ -138,8 +148,8 @@ async function vervSammen(db: Db, u: string, med: Record<string, any>) {
   if (brukt && brukt.n >= OPPDRAG.vervMaaned) return;
   if (!(await db.prepare('UPDATE vervinger SET kr = ? WHERE vervet = ? AND kr IS NULL').bind(naa(), u).run()).meta.changes) return;
   const t = String(Date.now());
-  if (await giKr(db, v.verver, OPPDRAG.vervKr)) await meld(db, v.verver, 'verv', 'v:' + t, OPPDRAG.vervKr);
-  if (await giKr(db, u, OPPDRAG.vervKr)) await meld(db, u, 'verv', 'i:' + t, OPPDRAG.vervKr);
+  if (await giKr(db, v.verver, OPPDRAG.vervKr, 'verv')) await meld(db, v.verver, 'verv', 'v:' + t, OPPDRAG.vervKr);
+  if (await giKr(db, u, OPPDRAG.vervKr, 'verv')) await meld(db, u, 'verv', 'i:' + t, OPPDRAG.vervKr);
 }
 /** Finnes leiligheten akkurat slik vi nettopp skrev den? Brukes som vilkår, så flere skrivinger lykkes sammen eller ikke i det hele tatt. */
 const SKREVET = 'EXISTS (SELECT 1 FROM leilighet WHERE user_id = ? AND versjon = ? AND eid = ?)';
@@ -677,6 +687,7 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
         for (const [hvem, kr] of [[r.a, aKr], [r.b, bKr]] as [string, number][]) {
           if (kr > 0) await db.prepare('INSERT INTO kroner_sendt (user_id, dag, sum) VALUES (?, ?, ?) ON CONFLICT (user_id, dag) DO UPDATE SET sum = sum + excluded.sum').bind(hvem, dag, kr).run();
         }
+        await krLogg(db, 'avgift', avgiftAv(aKr, pst) + avgiftAv(bKr, pst));
         await FUNKSJONER.fremgang_tell(db, { p_user: r.a, p_bytter: 1 }); await FUNKSJONER.fremgang_tell(db, { p_user: r.b, p_bytter: 1 });
         return { ok: true, ferdig: true };
       }
@@ -731,6 +742,31 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
       db.prepare('INSERT INTO vorskroner_dag (user_id, dag, tjent) VALUES (?, ?, ?) ON CONFLICT (user_id, dag) DO UPDATE SET tjent = tjent + excluded.tjent').bind(a.p_user, dag, gi),
       db.prepare('UPDATE leilighet SET saldo = saldo + ?, versjon = versjon + 1, oppdatert = ? WHERE user_id = ?').bind(gi, naa(), a.p_user),
     ]);
+    await krLogg(db, 'lek', gi);
+    return gi;
+  },
+  /**
+   * Vertsbonusen (eier, 16. des 2026): høyst én om dagen, innenfor taket per dag. Bare når minst p_min andre kontoer som er
+   * p_dager dager gamle, var med i en lek som ble spilt ferdig hos verten (p_andre). Svaret er hvor mye verten fikk.
+   */
+  async vertsbonus_gi(db, a) {
+    const u = String(a.p_user || ''), andre = [...new Set((Array.isArray(a.p_andre) ? a.p_andre : []).map(String))].filter((x) => x && x !== u).slice(0, 40);
+    const min = Math.max(1, Number(a.p_min) || 3);
+    if (!u || andre.length < min) return 0;
+    const gamle = await db.prepare(`SELECT count(*) AS n FROM brukere WHERE laget <= ? AND id IN (${andre.map(() => '?').join(',')})`).bind(om(-(Number(a.p_dager) || 7) * DOGN), ...andre).first<any>();
+    if (!gamle || gamle.n < min) return 0;
+    const dag = naa().slice(0, 10);
+    await db.prepare('INSERT INTO vorskroner_dag (user_id, dag, tjent) VALUES (?, ?, 0) ON CONFLICT DO NOTHING').bind(u, dag).run();
+    const f = await db.prepare('SELECT tjent, vert FROM vorskroner_dag WHERE user_id = ? AND dag = ?').bind(u, dag).first<any>();
+    if (!f || f.vert) return 0;
+    const gi = Math.min(Math.max(0, Math.trunc(Number(a.p_sum) || 0)), Math.max(0, Math.trunc(Number(a.p_tak) || 0)) - (Number(f.tjent) || 0));
+    if (gi <= 0) return 0;
+    // Bonusen merkes bare hvis dagen står slik den ble lest – to kall samtidig gir ikke to bonuser (eller mer enn taket)
+    const r = await db.prepare('UPDATE vorskroner_dag SET vert = 1, tjent = tjent + ? WHERE user_id = ? AND dag = ? AND vert = 0 AND tjent = ?').bind(gi, u, dag, f.tjent).run();
+    if (!r.meta.changes || !(await FUNKSJONER.leilighet_hent(db, { p_user: u, p_start: a.p_start }))) return 0;
+    await db.prepare('UPDATE leilighet SET saldo = saldo + ?, versjon = versjon + 1, oppdatert = ? WHERE user_id = ?').bind(gi, naa(), u).run();
+    await krLogg(db, 'vert', gi);
+    await meld(db, u, 'gave', 'vert:' + dag, gi);
     return gi;
   },
 
@@ -879,6 +915,19 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
       sisteLek: await alle("SELECT ref, sum(antall) AS antall FROM rom_logg WHERE hva = 'siste' AND dag > ? GROUP BY ref HAVING sum(antall) > 0 ORDER BY antall DESC", fra),
       // Kortene som oftest hoppes over, blant dem som er vist minst fem ganger
       kortHoppet: await alle('SELECT lek, tekst, vist, hoppet FROM kort_stat WHERE vist >= 5 AND hoppet > 0 AND sist > ? ORDER BY hoppet * 1.0 / vist DESC, vist DESC LIMIT 30', fraTid).catch(() => []),
+      // Økonomien (eier, 16. des 2026): laget og brent per uke, saldoene, markedsprisene og tingene som er gått ut
+      okonomi: {
+        uker: await alle('SELECT uke, hva, kr FROM kr_logg WHERE uke >= ? ORDER BY uke, hva', periode(Date.now() - 7 * 7 * DOGN).uke).catch(() => []),
+        saldoMedian: await tall('SELECT saldo AS n FROM leilighet ORDER BY saldo LIMIT 1 OFFSET (SELECT count(*) / 2 FROM leilighet)'),
+        saldoSnitt: await tall('SELECT coalesce(round(avg(saldo)), 0) AS n FROM leilighet'),
+        saldoSum: await tall('SELECT coalesce(sum(saldo), 0) AS n FROM leilighet'),
+        marked: await alle('SELECT ting, round(avg(pris)) AS snitt, count(*) AS antall FROM marked WHERE status = 1 AND endret > ? GROUP BY ting ORDER BY antall DESC LIMIT 20', fraTid).catch(() => []),
+        utgatt: await (async () => {
+          const liste = (Array.isArray(a.p_utgatt) ? a.p_utgatt : []).map(String).slice(0, 200);
+          if (!liste.length) return [];
+          return alle(`SELECT ting, laget, brent FROM vare_tall WHERE ting IN (${liste.map(() => '?').join(',')}) ORDER BY laget - brent`, ...liste).catch(() => []);
+        })(),
+      },
     };
   },
 
@@ -1111,7 +1160,7 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
       ];
       if (m.nr != null) s.push(db.prepare(`UPDATE opplag SET eier = ? WHERE ting = ? AND nr = ? AND eier = ? AND ${solgt}`).bind(u, m.ting, m.nr, 'm' + id, id, u, t));
       const r = await db.batch(s);
-      if (r[1].meta.changes) return { ok: true, ting: m.ting, pris: m.pris };
+      if (r[1].meta.changes) { await krLogg(db, 'avgift', m.pris - faar); return { ok: true, ting: m.ting, pris: m.pris }; }
     }
     return { feil: 'server' };
   },
@@ -1133,7 +1182,50 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
       .map(([k, n]) => db.prepare('INSERT INTO kjopt (user_id, ting, antall, tid) VALUES (?, ?, ?, ?)').bind(u, k, Math.trunc(Number(n)), t));
     s.push(db.prepare('DELETE FROM kjopt WHERE user_id = ? AND tid < ?').bind(u, om(-7 * DOGN)));
     await db.batch(s);
+    // «Laget» per ting (vare_tall): hvor mange butikken har solgt i alt
+    try {
+      const t2 = Object.entries(a.p_ting && typeof a.p_ting === 'object' ? a.p_ting : {}).slice(0, 50).filter(([k, n]) => Number(n) > 0 && vareInfo(k))
+        .map(([k, n]) => db.prepare('INSERT INTO vare_tall (ting, laget) VALUES (?, ?) ON CONFLICT (ting) DO UPDATE SET laget = laget + excluded.laget').bind(k, Math.trunc(Number(n))));
+      if (t2.length) await db.batch(t2);
+    } catch (e) { console.warn('vare_tall:', (e as Error).message); }
     return true;
+  },
+  /**
+   * Vorskroner betalt i butikken eller gitt fra leiligheten (nivå, mellomlegg): til tallene i kr_logg. Med p_id får
+   * kontoen også en beskjed (samme som for oppdrag – oppdragTekst i src/lib/oppdrag.js).
+   */
+  async kr_logg(db, a) {
+    await krLogg(db, String(a.p_hva || '').slice(0, 12), Number(a.p_kr) || 0);
+    if (a.p_user && a.p_id) await meld(db, String(a.p_user), 'gave', String(a.p_id).slice(0, 40), Math.trunc(Number(a.p_kr) || 0));
+    return true;
+  },
+  /** Laget og brent per ting: { sofa: { laget, brent } } (bare tingene i p_ting) */
+  async vare_tall_hent(db, a) {
+    const liste = [...new Set((Array.isArray(a.p_ting) ? a.p_ting : []).map(String))].slice(0, 200);
+    if (!liste.length) return {};
+    try {
+      const r = await db.prepare(`SELECT ting, laget, brent FROM vare_tall WHERE ting IN (${liste.map(() => '?').join(',')})`).bind(...liste).all<any>();
+      return Object.fromEntries(r.results.map((x: any) => [x.ting, { laget: Number(x.laget) || 0, brent: Number(x.brent) || 0 }]));
+    } catch { return {}; }
+  },
+  /**
+   * Selg tilbake til butikken (eier, 16. des 2026): én ting fra Sekken for p_pris vorskroner. Tingen forsvinner for godt
+   * (vare_tall.brent). Prisen og hva som kan selges tilbake, avgjøres av den som kaller (src/pages/api/marked.ts).
+   */
+  async butikk_selg(db, a) {
+    const u = String(a.p_user || ''), k = String(a.p_ting || ''), pris = Math.max(0, Math.trunc(Number(a.p_pris) || 0));
+    if (!u || !vareInfo(k) || (OPPLAG as any)[k] || pris < 1) return { feil: 'ugyldig' };
+    for (let i = 0; i < 4; i++) {
+      const l = await lesLeil(db, u);
+      if (!l || (ledig(l)[k] || 0) < 1) return { feil: 'har-ikke' };
+      const eid = eieMed(l.eid, k, -1);
+      const r = await db.prepare('UPDATE leilighet SET eid = ?, saldo = saldo + ?, versjon = versjon + 1, oppdatert = ? WHERE user_id = ? AND versjon = ?').bind(JSON.stringify(eid), pris, naa(), u, l.versjon).run();
+      if (!r.meta.changes) continue;
+      await krLogg(db, 'selg', pris);
+      try { await db.prepare('INSERT INTO vare_tall (ting, brent) VALUES (?, 1) ON CONFLICT (ting) DO UPDATE SET brent = brent + 1').bind(k).run(); } catch { /* bare tallene */ }
+      return { ok: true, ting: k, pris };
+    }
+    return { feil: 'server' };
   },
 };
 

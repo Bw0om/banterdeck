@@ -4,7 +4,7 @@ import { kaaringer, hentRom, endreRom, handling, varsle, kveldForGjeng } from '.
 import { rpc } from './spilt';
 import { etterpaa } from './etterpaa';
 import { kveldInn } from './lovbok';
-import { nyLeilighet, KRONER } from './leilighet.js';
+import { nyLeilighet, KRONER, VERTSBONUS } from './leilighet.js';
 
 /** Etter kvelden: tell kvelden på hver konto (stua låser opp ting for verten etter antall kvelder). */
 export async function delUtPynt(kode: string, data: any) {
@@ -39,8 +39,10 @@ export async function delUtKroner(kode: string, slutt = false) {
     // Fremgangen på kontoene (nivå, merker, titler): leker som telte, og seier eller ikke i hver av dem, i rekkefølge
     // stor = leker med 5 eller flere (ukens oppdrag), med = andre kontoer i de samme lekene (invitasjoner)
     let frem: Record<string, { leker: number; res: number[]; skaal: number; quiz: number; stor: number; med: Record<string, number> }> = {};
+    // Vertsbonusen: verten og de andre kontoene i hver lek som ble spilt ferdig med nok andre
+    let vert: { id: string; konto: string; lister: string[][] } | null = null;
     const r: any = await endreRom(kode, (d) => {
-      gi = []; frem = {};
+      gi = []; frem = {}; vert = null;
       const k = d.kveld; if (!k || !k.spilt) return { feil: 'ingenting' };
       const betalt = d.kronerBetalt || (d.kronerBetalt = {});
       for (const p of d.spillere) {
@@ -52,11 +54,13 @@ export async function delUtKroner(kode: string, slutt = false) {
         if (sum) gi.push({ id: p.id, konto, sum });
       }
       // Seire: bare leker appen selv kåret (ikke vertens valg), med minst tre spillere
-      const telt = d.fremNr || 0;
+      const telt = d.fremNr || 0, vp = d.spillere.find((x: any) => x.id === d.vert), vertKonto = vp ? vp.konto || vp.bruker : null;
       for (const runde of k.runder || []) {
         if (!runde.nr || runde.nr <= telt || runde.manuell || !Array.isArray(runde.med) || runde.med.length < KRONER.minSpillere) continue;
         const vinnere: string[] = (runde.plass && runde.plass[0]) || [];
         const kontoer: string[] = runde.med.map((id: string) => { const p = d.spillere.find((x: any) => x.id === id); return p ? p.konto || p.bruker : null; }).filter(Boolean);
+        const andre = [...new Set(kontoer.filter((x) => x !== vertKonto))];
+        if (vertKonto && andre.length >= VERTSBONUS.andre) (vert || (vert = { id: vp.id, konto: vertKonto, lister: [] })).lister.push(andre);
         for (const id of runde.med) {
           const p = d.spillere.find((x: any) => x.id === id), konto = p && (p.konto || p.bruker); if (!konto) continue;
           const f = frem[konto] || (frem[konto] = { leker: 0, res: [], skaal: 0, quiz: 0, stor: 0, med: {} }), vant = vinnere.includes(id);
@@ -75,11 +79,18 @@ export async function delUtKroner(kode: string, slutt = false) {
     for (const [konto, f] of Object.entries(frem)) {
       try { await rpc('fremgang_tell', { p_user: konto, p_leker: f.leker, p_res: f.res, p_skaal: f.skaal, p_quiz: f.quiz, p_stor: f.stor, p_med: f.med }); } catch { /* fremgangen bor bare hos Cloudflare */ }
     }
-    if (!gi.length) return;
     const fikk: Record<string, number> = {};
     for (const g of gi) {
       try { const n = Number(await rpc('vorskroner_gi', { p_user: g.konto, p_sum: g.sum, p_tak: KRONER.dagstak, p_start: nyLeilighet() })) || 0; if (n) fikk[g.id] = n; }
       catch { /* leilighetene bor bare hos Cloudflare */ }
+    }
+    // Vertsbonusen etter lekenes vorskroner, så den holder seg innenfor taket (databasen gir den høyst én gang om dagen)
+    const v = vert as { id: string; konto: string; lister: string[][] } | null;
+    if (v) for (const andre of v.lister.slice(-5)) {
+      try {
+        const n = Number(await rpc('vertsbonus_gi', { p_user: v.konto, p_andre: andre, p_min: VERTSBONUS.andre, p_dager: VERTSBONUS.dager, p_sum: VERTSBONUS.kr, p_tak: KRONER.dagstak, p_start: nyLeilighet() })) || 0;
+        if (n) { fikk[v.id] = (fikk[v.id] || 0) + n; break; }
+      } catch { /* bare hos Cloudflare */ }
     }
     if (!Object.keys(fikk).length) return;
     const r2: any = await endreRom(kode, (d) => { const kr = d.kroner || (d.kroner = {}); for (const id in fikk) kr[id] = (kr[id] || 0) + fikk[id]; return { ok: true }; });

@@ -1031,11 +1031,27 @@ VK('hengeplante', 'Hengeplante', 'jungel', 80, 0, 1, (W) => { const [x1, y1] = W
   return W.f(.5, 88, `<rect x="-3" y="-4" width="6" height="8" rx="1.4" fill="#3A3A44" ${st(1.1)}/>`) + `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${B}" stroke-width="4.4" stroke-linecap="round"/><path d="M${x1} ${y1}L${x2} ${y2}" stroke="#3A3A44" stroke-width="2.2" stroke-linecap="round"/>`
     + W.s(.5, 84, .26, `<path d="M0 0l-7 13M0 0l7 13M0 0v13" fill="none" stroke="${B}" stroke-width="1"/><path d="M-5 20q${-6 + sv} 9 -4 20M5 20q${7 + sv} 10 3 24M-1 22q${-2 + sv} 12 1 30" fill="none" stroke="${G3[1]}" stroke-width="1.8" stroke-linecap="round"/>` + [[-8, 28], [-9.4, 36], [8.4, 30], [9, 40], [-1.4, 34], [0, 46], [-7, 41], [6.4, 45]].map(([x, y], i) => `<ellipse cx="${x + sv * .6}" cy="${y}" rx="2.6" ry="1.7" fill="${G3[i % 3]}" ${st(.6)}/>`).join('') + `<path d="M-8.4 12h16.8l-2.4 9.6h-12z" fill="${F.rust}" ${st(1.5)}/><path d="M-8.4 12h16.8" ${st(2.4)}/>` + lov(-4, 13, -40, .42, G3[0]) + lov(4, 13, 38, .42, G3[2]) + lov(0, 12, 0, .5, G3[1])); }, { ut: .3, hoyt: 1 });
 ['kontorstol', 'gyngestol', 'benk', 'kinostol', 'eggstol', 'sjeselong', 'spisebord', 'skrivepult', 'glassbord', 'pokerbord', 'nattbord', 'enkeltseng', 'himmelseng', 'futon', 'kommode', 'klesskap', 'vinreol', 'kandelaber', 'papirlykt', 'balpanne', 'kaktus', 'monstera', 'bambus', 'juletre', 'rutete', 'dormatte', 'bordtennis', 'trommer', 'gitar', 'karaoke', 'flipper', 'kaffe', 'olkran', 'pizzaovn', 'brus', 'isdisk', 'stupebrett', 'fontene', 'telt', 'badekar', 'toalett', 'vask', 'badeand', 'gullfisk', 'byste', 'snomann', 'kjegle', 'robot', 'lyslenke', 'plakatv', 'gitarv', 'tvvegg', 'hengeplante'].forEach((id) => { (kat[id] || vkat[id]).ny = 1; });
+/* Innervegger (eier, 16. des 2026): de står på kanten mellom to ruter, ikke på ruta. rot 0 = bakkanten (langs x), rot 1 =
+   venstre kant (langs y). Siden vi ser, vender mot ruta selv og får veggen til rommet der (soneStil). Lave, så alle ses. */
+const INNH = 48;
+function kantTegn(typ) { return (L) => {
+  const m = L.m, s = soneStil(ROM[naa], m.x, m.y), lang = !(m.rot % 2), h = typ === 'halv' ? 26 : INNH, f = lang ? s.vegg : mork(s.vegg, .93), cap = mork(s.vegg, .86);
+  const kl = (a0, a1, hh) => lang ? boksP(P, m.x + a0, m.y - .07, 0, a1 - a0, .14, hh, f) + polyg([P(m.x + a0, m.y + .07, hh), P(m.x + a1, m.y + .07, hh), P(m.x + a1, m.y + .07, 0), P(m.x + a0, m.y + .07, 0)], f, 2) + boksP(P, m.x + a0 - .02, m.y - .09, hh, a1 - a0 + .04, .18, 2.5, cap)
+    : boksP(P, m.x - .07, m.y + a0, 0, .14, a1 - a0, hh, f) + polyg([P(m.x + .07, m.y + a0, hh), P(m.x + .07, m.y + a1, hh), P(m.x + .07, m.y + a1, 0), P(m.x + .07, m.y + a0, 0)], f, 2) + boksP(P, m.x - .09, m.y + a0 - .02, hh, .18, a1 - a0 + .04, 2.5, cap);
+  if (typ === 'dor') return kl(0, .16, h) + kl(.84, 1, h);
+  /* mønsteret på siden vi ser: lånt fra ytterveggen og klippet til flata */
+  let mo = ''; if (s.veggM && s.veggM !== 'ens') { const o = lang ? P(m.x, m.y + .07) : P(m.x + .07, m.y), o0 = P(0, 0), id = `kk${m.x}_${m.y}_${m.rot & 1}`, q = lang ? [P(0, 0, h), P(1, 0, h), P(1, 0, 0), P(0, 0, 0)] : [P(0, 0, h), P(0, 1, h), P(0, 1, 0), P(0, 0, 0)];
+    mo = `<g transform="translate(${(o[0] - o0[0]).toFixed(1)} ${(o[1] - o0[1]).toFixed(1)})"><clipPath id="${id}"><polygon points="${pk(q)}"/></clipPath><g clip-path="url(#${id})">${veggMonster({ nx: lang ? 1 : 0, ny: lang ? 0 : 1, vegg: s.vegg }, s.veggM, true)}</g>${polyg(q, 'none', 2)}</g>`; }
+  return kl(0, 1, h) + mo;
+}; }
+K('innv', 'Innervegg', 'vors', 40, 0, 1, 1, kantTegn('hel'), { kant: 1, ny: 1 });
+K('innvd', 'Vegg med åpning', 'vors', 60, 0, 1, 1, kantTegn('dor'), { kant: 1, apen: 1, ny: 1 });
+K('innvh', 'Halvvegg', 'vors', 30, 0, 1, 1, kantTegn('halv'), { kant: 1, ny: 1 });
 // Katalogen sortert etter hva tingen er
 const TYPEKART = { sitte: 'sofa stol sekk tommer kubbe trone chester skinnstol pute krakk gullsofa gamestol kontorstol gyngestol benk kinostol eggstol sjeselong', bord: 'bord olbong eikebord tebord gaming spisebord skrivepult glassbord pokerbord', seng: 'seng hems enkeltseng himmelseng futon nattbord koye',
   lager: 'bokhylle safe pokalskap kiste ved kommode klesskap vinreol', lys: 'lampe lava lykt fakkel peis neon kule kandelaber papirlykt balpanne', plante: 'plante palme bonsai bregne banan sakura kaktus monstera bambus juletre', teppe: 'stripe rundt skinn filler loper perser rutete dormatte',
   spill: 'hoyttaler arkade dj jukeboks tv plate biljard slot fotball mikrofon flygel sjakk gong badeball bordtennis trommer gitar karaoke flipper', mat: 'kjoleskap champ tiki bar popcorn kjokken grill globus kassa kaffe olkran pizzaovn brus isdisk', ute: 'basseng parasoll flamingo boblebad koi solseng stupebrett fontene telt',
-  bad: 'badekar toalett vask badeand gulltoalett', skille: 'hekk gjerde shoji' };
+  bad: 'badekar toalett vask badeand gulltoalett', skille: 'innv innvd innvh hekk gjerde shoji' };
 const TYPEAV = {}; Object.entries(TYPEKART).forEach(([t, ids]) => ids.split(' ').forEach((id) => { TYPEAV[id] = t; }));
 const typeAv = (k) => k.vegg ? 'vegg' : k.flis ? 'gulv' : TYPEAV[k.id] || 'pynt';
 // Priser etter hvor ettertraktet tingen ventes å bli (en vanlig kveld gir rundt 130 vorskroner)
@@ -1497,6 +1513,12 @@ function flisTegn(Pf, m, k, nab, idk) {
   if (!nab(0, 1)) u += kant(Pf(x, y + 1, z), Pf(x + 1, y + 1, z)); if (!nab(1, 0)) u += kant(Pf(x + 1, y, z), Pf(x + 1, y + 1, z));
   return u;
 }
+/* Basis og kolleksjoner (eier, 16. des 2026): det som koster 150 eller mindre, og vanlige ting til stua (vors), står alltid
+   i butikken. Resten hører til en kolleksjon per stil. Hver kolleksjon er i butikken i 8 uker og går så ut for godt –
+   etterpå finnes den bare hos dem som har den, og på Markedet. Datoene settes på serveren (KOLLEKSJON_SLUTT i
+   src/lib/leilighet.js) og kommer hit med leiligheten (KOLSLUTT i dor.js). Jungel hører til bassengkolleksjonen. */
+const KOLL = { basseng: 'Ved bassenget', jungel: 'Ved bassenget', fest: 'Fest', hytte: 'Hytta', japan: 'Japan', old: 'Old money', rik: 'Rikmann' };
+const kollAv = (k) => (k && !(k.sj >= 2) && k.pris > 150 && KOLL[k.tema] ? (k.tema === 'jungel' ? 'basseng' : k.tema) : '');
 const STIL = [['', 'Alle stiler'], ['vors', 'Vors'], ['hytte', 'Hytte'], ['rik', 'Rikmann'], ['old', 'Old money'], ['basseng', 'Basseng'], ['japan', 'Japan'], ['fest', 'Fest'], ['jungel', 'Jungel']]; let stil = '';
 const TEMA = [['ny', 'Nyheter'], ['sitte', 'Sofaer og stoler'], ['bord', 'Bord'], ['seng', 'Senger'], ['lager', 'Hyller og skap'], ['lys', 'Lys og varme'], ['plante', 'Planter'], ['teppe', 'Tepper'], ['gulv', 'Gulv'], ['skille', 'Skillevegger'], ['vegg', 'På veggen'], ['spill', 'Spill og musikk'], ['mat', 'Kjøkken og bar'], ['bad', 'Bad'], ['ute', 'Ute og basseng'], ['pynt', 'Pynt og statuer'], ['rar', 'Sjeldne'], ['sekk', 'Sekken'], ['rom', 'Rommet']];
 const VEGGF = ['#BFEFD8', '#FFD9E6', '#FFE9A6', '#C9DAFB', '#FFF8EE', '#DDAA72', '#B9773F', '#C66A4A', '#F4B7A6', '#D9D9D9', '#2F5D50', '#2B3560', '#8E2430', '#1C1B1F'];
@@ -1556,12 +1578,13 @@ function visProve() {
   el.hidden = false; el.innerHTML = `<span>På prøve: ${l.length} ${l.length === 1 ? 'ting' : 'ting'} for ${sum} vorskroner. Ingenting er kjøpt ennå.</span><button data-p="alt">Kjøp alt</button><button data-p="bort">Fjern prøvene</button>`;
 }
 // Pris for å gjøre rommet én rute større: første utvidelse, og hvor mye dyrere hver neste blir (eierbordet endrer dette)
-const UTVID = [200, 100];
+const UTVID = [300, 0];   /* hver utvidelse koster det samme (eier, 16. des 2026) */
+const ROMMAKS = 16;
 const utvPris = (c) => UTVID[0] + UTVID[1] * (c.utv || 0);
 function maal() { const c = ROM[naa]; ox = 40 + c.ny * 32; oy = H + 34; svg.setAttribute('viewBox', `0 0 ${(c.nx + c.ny) * 32 + 80} ${oy + (c.nx + c.ny) * 16 + 30}`); }
 function utvid(akse) {
   const c = ROM[naa], p = utvPris(c);
-  if (c[akse] >= 10) return status('Rommet kan ikke bli større den veien.');
+  if (c[akse] >= ROMMAKS) return status('Rommet kan ikke bli større den veien.');
   if (saldo < p) return status('Du har ikke nok vorskroner.');
   saldo -= p; lyd('kjop'); c[akse]++; c.utv = (c.utv || 0) + 1; maal(); beregn(); nyStatisk(); visSaldo(); status(`Rommet er utvidet til ${c.nx} × ${c.ny} ruter.`);
 }
@@ -1578,6 +1601,12 @@ function passer(m, utenom) {
   hvorfor = '';
   const c = ROM[naa], k = kat[m.k], f = fot(m);
   if (f.some(([x, y]) => x < 0 || y < 0 || x >= c.nx || y >= c.ny)) return false;
+  if (k.kant) { const r = m.rot & 1, lin = r ? m.x : m.y, ann = r ? m.y : m.x;
+    if (lin < 1 || lin > (r ? c.nx : c.ny) - 1 || ann < 0 || ann >= (r ? c.ny : c.nx)) { hvorfor = 'Innervegger står mellom to ruter inne i rommet, ikke langs ytterveggen.'; return false; }
+    if (c.ting.some((o, i) => i !== utenom && kat[o.k].kant && kantNok(o.x, o.y, o.rot) === kantNok(m.x, m.y, m.rot))) { hvorfor = 'Det står allerede en vegg der.'; return false; }
+    const a = r ? [m.x - 1, m.y] : [m.x, m.y - 1], o = c.ting.find((o, i) => i !== utenom && !kat[o.k].kant && !kat[o.k].flat && [a, [m.x, m.y]].every(([x, y]) => fot(o).some(([p, q]) => p === x && q === y)));
+    if (o) { hvorfor = `${kat[o.k].navn} står over kanten der veggen skal stå.`; return false; }
+    return true; }
   if (k.flis) return !c.ting.some((o, i) => i !== utenom && kat[o.k].flis && o.x === m.x && o.y === m.y);
   const vannR = (x, y) => c.ting.some((o, i) => i !== utenom && (kat[o.k].vann || (k.liten && kat[o.k].vflate != null)) && fot(o).some(([a, b]) => a === x && b === y));
   if (k.kunvann && !f.every(([x, y]) => vannR(x, y))) { hvorfor = `${k.navn} må ligge i vann${k.liten ? ': i basseng, boblebad, badekar eller koidam' : '. Sett ut et basseng først, og legg den oppi'}.`; return false; }
@@ -1589,6 +1618,7 @@ function passer(m, utenom) {
   if (vsp(c).some(([x, y]) => f.some(([a, b]) => a === x && b === y))) return false;
   for (const [i, o] of c.ting.entries()) {
     if (i === utenom) continue; const ko = kat[o.k];
+    if (ko.kant) { const r = o.rot & 1, a = r ? [o.x - 1, o.y] : [o.x, o.y - 1]; if ([a, [o.x, o.y]].every(([x, y]) => f.some(([p, q]) => p === x && q === y))) { hvorfor = `${k.navn} får ikke plass over veggen.`; return false; } continue; }
     if (ko.flat && !ko.vann) continue;
     if (!fot(o).some(([x, y]) => f.some(([a, b]) => a === x && b === y))) continue;
     if (k.liten && ko.vflate != null) continue;
@@ -1605,9 +1635,11 @@ function beregn() {
     if (k.tele) kiosker.push(m);
     if (k.yoga) fot(m).forEach(([x, y]) => yogaP.add(nk(x, y)));
     if (k.flis) flisPaa[nk(m.x, m.y)] = m.k;
-    if (!k.flat && !k.gaa) fot(m).forEach(([x, y]) => sperret.add(nk(x, y)));
+    if (!k.flat && !k.gaa && !k.kant) fot(m).forEach(([x, y]) => sperret.add(nk(x, y)));
   }
   vsp(c).forEach(([x, y]) => sperret.add(nk(x, y)));
+  const sig0 = [...KANT].sort().join(); soneBeregn(c); if (valgtSone && (valgtSone[0] >= c.nx || valgtSone[1] >= c.ny)) valgtSone = null;
+  if ([...KANT].sort().join() !== sig0 && document.getElementById('statisk').innerHTML) nyStatisk();
   for (const m of c.ting) {
     const k = kat[m.k]; if (!k.sete) continue;
     for (const [su, sv, du = 0] of k.sete) {
@@ -1653,10 +1685,46 @@ function underVegg(c, m, w) {
 }
 /* Fugene er lysere enn flisene, men mørkere når flisene allerede er nesten hvite */
 const fuge = (hex, k) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) + ((n >> 8) & 255) + (n & 255)) / 3 > 200 ? mork(hex, .84) : mork(hex, k); };
+/* Rom i leiligheten (eier, 16. des 2026): innervegger (kat.kant) deler gulvet i rom. Hvert rom kan få egen vegg og eget
+   gulv: et merke i c.soner ({ x, y, vegg?, veggM?, gulvF?, gulvM? }) inni rommet gjelder hele rommet, det siste vinner.
+   Det merket ikke sier, og rom uten merke, følger valgene for hele leiligheten. Med bare ett rom gjelder ingen merker. */
+let SONE = {}, SONEANT = 1, KANT = new Set(), KANTSPERR = new Set(), valgtSone = null;
+const kantNok = (x, y, rot) => ((rot & 1) ? 'y:' : 'x:') + x + ',' + y;
+const kantMellom = (x, y, dx, dy) => dx === 1 ? kantNok(x + 1, y, 1) : dx === -1 ? kantNok(x, y, 1) : dy === 1 ? kantNok(x, y + 1, 0) : kantNok(x, y, 0);
+const grunnStil = (c) => ({ vegg: c.vegg, veggM: c.veggM, gulvM: c.gulvM, g0: c.gulvF || c.gulv[0], g1: c.gulvF ? mork(c.gulvF, .93) : c.gulv[1] });
+function soneStil(c, x, y) {
+  const s = grunnStil(c), r = SONE[nk(x, y)]; if (SONEANT < 2 || r == null) return s;
+  let o = null; for (const z of c.soner || []) if (SONE[nk(z.x, z.y)] === r) o = z;
+  if (o) { if (o.vegg) s.vegg = o.vegg; if (o.veggM) s.veggM = o.veggM; if (o.gulvM) s.gulvM = o.gulvM; if (o.gulvF) { s.g0 = o.gulvF; s.g1 = mork(o.gulvF, .93); } }
+  return s;
+}
+const soneNok = (s) => [s.vegg, s.veggM, s.g0, s.g1, s.gulvM].join('|');
+/* Rutene i hvert rom, funnet ved å fylle utover fra hver rute uten å krysse en innervegg */
+function soneBeregn(c) {
+  KANT = new Set(); KANTSPERR = new Set(); SONE = {}; SONEANT = 0;
+  for (const m of c.ting) if (kat[m.k] && kat[m.k].kant) { const n = kantNok(m.x, m.y, m.rot); KANT.add(n); if (!kat[m.k].apen) KANTSPERR.add(n); }
+  for (let x = 0; x < c.nx; x++) for (let y = 0; y < c.ny; y++) { if (SONE[nk(x, y)] != null) continue;
+    const r = SONEANT++, ko = [[x, y]]; SONE[nk(x, y)] = r;
+    while (ko.length) { const [a, b] = ko.pop(); for (const [dx, dy] of UT) { const q = [a + dx, b + dy]; if (q[0] < 0 || q[1] < 0 || q[0] >= c.nx || q[1] >= c.ny || SONE[nk(...q)] != null || KANT.has(kantMellom(a, b, dx, dy))) continue; SONE[nk(...q)] = r; ko.push(q); } } }
+  if (c.soner) c.soner = c.soner.filter((z) => z.x < c.nx && z.y < c.ny).slice(-64);
+}
+/* Endre vegg eller gulv: i rommet du har trykket på, eller i hele leiligheten */
+function settStil(k, x) {
+  const c = ROM[naa];
+  if (!valgtSone || !['vegg', 'veggM', 'gulvF', 'gulvM'].includes(k)) { c[k] = x; return; }
+  const r = SONE[nk(...valgtSone)], gml = (c.soner || []).filter((z) => SONE[nk(z.x, z.y)] === r).pop();
+  c.soner = (c.soner || []).filter((z) => SONE[nk(z.x, z.y)] !== r); c.soner.push({ ...(gml || {}), x: valgtSone[0], y: valgtSone[1], [k]: x });
+}
+function velgSone(til) {
+  if (SONEANT < 2) { valgtSone = null; return status('Sett opp innervegger først. Da kan hvert rom få sin egen vegg og sitt eget gulv.'); }
+  valgtSone = til; const r = SONE[nk(...til)], n = Object.values(SONE).filter((q) => q === r).length;
+  visButikk(); nyStatisk(); status(`Du endrer rommet du trykket på (${n} ruter). Velg vegg og gulv under, eller trykk «Hele leiligheten».`);
+}
 /* Mønsteret på begge veggene, tegnet i veggens eget plan. Strekene samles i få path-er så rommet er raskt å tegne. */
-function veggMonster(c, m) {
+function veggMonster(c, m, inni) {
   let ut = '';
   for (const [n, pt, sk] of [[c.ny, (u, z) => P(0, u, z), .93], [c.nx, (u, z) => P(u, 0, z), 1]]) {
+    if (!n) continue;
     const f = mork(c.vegg, sk), L = (u1, z1, u2, z2) => `M${pk([pt(u1, z1)])}L${pk([pt(u2, z2)])}`, fl = (u1, u2, z1, z2, farge) => polyg([pt(u1, z2), pt(u2, z2), pt(u2, z1), pt(u1, z1)], farge, 0);
     let d = '', d2 = '', fyll = '';
     if (m === 'mur' || m === 'flis') { const h = m === 'mur' ? 10 : 6.5, l = m === 'mur' ? .5 : .3;
@@ -1667,8 +1735,9 @@ function veggMonster(c, m) {
       ut += fyll + `<path d="${d}" fill="none" stroke="${mork(f, .6)}" stroke-width="1.8"/><path d="${d2}" fill="none" stroke="${mork(f, 1.15)}" stroke-width="2.6" stroke-linecap="round"/>`; }
     if (m === 'tapet') { for (let z = 20, r = 0; z < H - 6; z += 15, r++) for (let u = .25 + (r % 2) * .25; u < n - .05; u += .5) { const [a, b] = pt(u, z); d += `M${a.toFixed(1)} ${(b - 4.5).toFixed(1)}l3 4.5-3 4.5-3-4.5z`; }
       ut += `<path d="${d}" fill="${mork(f, .87)}"/>`; }
-    if (m === 'panel') { for (let u = .5; u < n; u += .5) d += L(u, 7, u, 43); ut += `<path d="${d}" fill="none" stroke="${B}" stroke-width="1" opacity=".22"/>` + polyg([pt(0, 48), pt(n, 48), pt(n, 43), pt(0, 43)], mork(f, .92), 1.4); }
-    ut += polyg([pt(0, H), pt(n, H), pt(n, 0), pt(0, 0)], 'none', 2.4);   /* kantene ligger over mønsteret */
+    if (m === 'stripe') for (let i = 0; i < n; i++) ut += fl(i + .25, Math.min(n, i + .75), 1, H - 1, mork(f, .88));
+    if (m === 'panel') { ut += polyg([pt(0, 44), pt(n, 44), pt(n, 0), pt(0, 0)], mork(f, .78), 1.6); for (let u = .5; u < n; u += .5) d += L(u, 7, u, 43); ut += `<path d="${d}" fill="none" stroke="${B}" stroke-width="1" opacity=".22"/>` + polyg([pt(0, 48), pt(n, 48), pt(n, 43), pt(0, 43)], mork(f, .92), 1.4); }
+    if (!inni) ut += polyg([pt(0, H), pt(n, H), pt(n, 0), pt(0, 0)], 'none', 2.4);   /* kantene ligger over mønsteret */
   }
   return ut;
 }
@@ -1690,10 +1759,16 @@ function gulvMonster(c, g0, g1) {
 }
 function vegger(c) {
   const vY = (x1, x2, z1, z2) => [P(x1, 0, z2), P(x2, 0, z2), P(x2, 0, z1), P(x1, 0, z1)], vX = (y1, y2, z1, z2) => [P(0, y1, z2), P(0, y2, z2), P(0, y2, z1), P(0, y1, z1)];
-  let v = polyg(vX(0, c.ny, 0, H), mork(c.vegg, .93), 2.4) + polyg(vY(0, c.nx, 0, H), c.vegg, 2.4);
-  if (c.veggM === 'stripe') { for (let i = 0; i < c.nx; i++) v += polyg(vY(i + .25, i + .75, 1, H - 1), mork(c.vegg, .88), 0); for (let i = 0; i < c.ny; i++) v += polyg(vX(i + .25, i + .75, 1, H - 1), mork(c.vegg, .82), 0); }
-  if (c.veggM === 'panel') v += polyg(vX(0, c.ny, 0, 44), mork(c.vegg, .72), 1.6) + polyg(vY(0, c.nx, 0, 44), mork(c.vegg, .78), 1.6) + veggMonster(c, 'panel');
-  else if (c.veggM && c.veggM !== 'stripe') v += veggMonster(c, c.veggM);
+  let v = '';
+  /* Hvert rom maler sin del av ytterveggene (en bit per rad med samme stil) */
+  for (const [len, y] of [[c.ny, false], [c.nx, true]]) for (let a = 0; a < len;) {
+    const s = y ? soneStil(c, a, 0) : soneStil(c, 0, a); let b = a + 1;
+    while (b < len && soneNok(y ? soneStil(c, b, 0) : soneStil(c, 0, b)) === soneNok(s)) b++;
+    const o = y ? P(a, 0) : P(0, a), o0 = P(0, 0);
+    v += `<g transform="translate(${(o[0] - o0[0]).toFixed(1)} ${(o[1] - o0[1]).toFixed(1)})">` + polyg(y ? vY(0, b - a, 0, H) : vX(0, b - a, 0, H), y ? s.vegg : mork(s.vegg, .93), 2.4)
+      + (s.veggM && s.veggM !== 'ens' ? veggMonster(y ? { nx: b - a, ny: 0, vegg: s.vegg } : { nx: 0, ny: b - a, vegg: s.vegg }, s.veggM) : '') + '</g>';
+    a = b;
+  }
   v += polyg(vX(0, c.ny, 0, 7), HVIT, 1.6) + polyg(vY(0, c.nx, 0, 7), HVIT, 1.6);
   c.vegger.forEach((w, vi) => {
     if (w.t === 'v' && !vkat[w.k].ut) v += w.prove ? `<g opacity=".6">${(w.av ? slukk(vkat[w.k].tegn(vlok(P, w)), w.k) : vkat[w.k].tegn(vlok(P, w)))}</g>` : (w.av ? slukk(vkat[w.k].tegn(vlok(P, w)), w.k) : vkat[w.k].tegn(vlok(P, w)));
@@ -1711,12 +1786,21 @@ function vegger(c) {
   return v;
 }
 function gulv(c) {
-  const g0 = c.gulvF || c.gulv[0], g1 = c.gulvF ? mork(c.gulvF, .93) : c.gulv[1]; let g = '';
-  const rute = !c.gulvM || c.gulvM === 'rute', grid = innred ? .45 : rute || c.gulvM === 'ens' ? .1 : 0;
-  for (let x = 0; x < c.nx; x++) for (let y = 0; y < c.ny; y++) g += `<polygon points="${pk([P(x, y), P(x + 1, y), P(x + 1, y + 1), P(x, y + 1)])}" fill="${rute && (x + y) % 2 ? g1 : g0}" stroke="${B}" stroke-opacity="${grid}" ${innred ? 'stroke-dasharray="3 3"' : ''}/>`;
-  g += gulvMonster(c, g0, g1);
+  let g = '', alleRute = true; const grupper = new Map();
+  for (let x = 0; x < c.nx; x++) for (let y = 0; y < c.ny; y++) { const st = soneStil(c, x, y), n = soneNok(st); if (!grupper.has(n)) grupper.set(n, { s: st, ruter: [] }); grupper.get(n).ruter.push([x, y]); }
+  let gi = 0;
+  for (const { s, ruter } of grupper.values()) {
+    const rute = !s.gulvM || s.gulvM === 'rute', grid = innred ? .45 : rute || s.gulvM === 'ens' ? .1 : 0, poly = (x, y) => pk([P(x, y), P(x + 1, y), P(x + 1, y + 1), P(x, y + 1)]);
+    if (!rute && s.gulvM !== 'ens') alleRute = false;
+    for (const [x, y] of ruter) g += `<polygon points="${poly(x, y)}" fill="${rute && (x + y) % 2 ? s.g1 : s.g0}" stroke="${B}" stroke-opacity="${grid}" ${innred ? 'stroke-dasharray="3 3"' : ''}/>`;
+    const mo = gulvMonster({ nx: c.nx, ny: c.ny, gulvM: s.gulvM }, s.g0, s.g1);
+    if (mo) g += grupper.size > 1 ? `<clipPath id="gk${gi}">${ruter.map(([x, y]) => `<polygon points="${poly(x, y)}"/>`).join('')}</clipPath><g clip-path="url(#gk${gi++})">${mo}</g>` : mo;
+  }
   /* Rutenettet i innredning ligger over mønsteret */
-  if (innred && !rute && c.gulvM !== 'ens') { let d = ''; for (let i = 1; i < c.nx; i++) d += `M${pk([P(i, 0)])}L${pk([P(i, c.ny)])}`; for (let j = 1; j < c.ny; j++) d += `M${pk([P(0, j)])}L${pk([P(c.nx, j)])}`; g += `<path d="${d}" fill="none" stroke="${B}" stroke-opacity=".45" stroke-dasharray="3 3"/>`; }
+  if (innred && !alleRute) { let d = ''; for (let i = 1; i < c.nx; i++) d += `M${pk([P(i, 0)])}L${pk([P(i, c.ny)])}`; for (let j = 1; j < c.ny; j++) d += `M${pk([P(0, j)])}L${pk([P(c.nx, j)])}`; g += `<path d="${d}" fill="none" stroke="${B}" stroke-opacity=".45" stroke-dasharray="3 3"/>`; }
+  /* Rommet du endrer under «Rommet» lyser opp */
+  if (innred && valgtSone && SONEANT > 1) { const r = SONE[nk(...valgtSone)]; for (const [k, q] of Object.entries(SONE)) if (q === r) { const [x, y] = k.split(',').map(Number); g += polyg([P(x, y), P(x + 1, y), P(x + 1, y + 1), P(x, y + 1)], F.mint, 0, 'fill-opacity=".28"'); } }
+  const g1 = grunnStil(c).g1;
   g += polyg([P(0, c.ny), P(c.nx, c.ny), P(c.nx, c.ny, -10), P(0, c.ny, -10)], mork(g1, .88)) + polyg([P(c.nx, 0), P(c.nx, c.ny), P(c.nx, c.ny, -10), P(c.nx, 0, -10)], mork(g1, .74)) + polyg([P(0, 0), P(c.nx, 0), P(c.nx, c.ny), P(0, c.ny)], 'none', 2.4);
   return g + polyg([P(c.dor + .15, .12), P(c.dor + .85, .12), P(c.dor + .85, .62), P(c.dor + .15, .62)], F.rust, 1.6);
 }
@@ -1740,7 +1824,7 @@ function sti(fra, til, unngaa) {
   while (ko.length) {
     const [x, y] = ko.shift();
     if (x === til[0] && y === til[1]) { const ut = []; let p = [x, y]; while (p && !(p[0] === fra[0] && p[1] === fra[1])) { ut.unshift(p); p = forr.get(nk(...p)); } return ut; }
-    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const q = [x + dx, y + dy]; if (fri(...q) && !forr.has(nk(...q))) { forr.set(nk(...q), [x, y]); ko.push(q); } }
+    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const q = [x + dx, y + dy]; if (fri(...q) && !forr.has(nk(...q)) && !KANTSPERR.has(kantMellom(x, y, dx, dy))) { forr.set(nk(...q), [x, y]); ko.push(q); } }
   }
   return null;
 }
@@ -1825,7 +1909,7 @@ function tegn() {
     if (k.flis) { fliser.push([m.x + m.y, `<g data-i="${i}"${pr}>${flisTegn(P, m, k, (dx, dy) => flisPaa[nk(m.x + dx, m.y + dy)] === m.k, i)}</g>`]); return; }
     const vert = k.liten ? c.ting.find((o) => o !== m && kat[o.k].vflate != null && fot(o).some(([x, y]) => x === m.x && y === m.y)) : null, hz = hoydeAv(m.x, m.y) + (vert ? kat[vert.k].vflate : 0), Pz = hz ? (x, y, z = 0) => P(x, y, z + hz) : P, s = `<g data-i="${i}"${pr}>${m.av ? slukk(bakSort(k.tegn(lok(Pz, m))), m.k) : bakSort(k.tegn(lok(Pz, m)))}</g>`;
     if (k.flat) { flatt += s; return; }
-    const w = m.rot % 2 ? k.d : k.w, d = m.rot % 2 ? k.w : k.d, boks = { x0: m.x, y0: m.y, x1: m.x + w, y1: m.y + d };
+    const w = m.rot % 2 ? k.d : k.w, d = m.rot % 2 ? k.w : k.d, boks = !k.kant ? { x0: m.x, y0: m.y, x1: m.x + w, y1: m.y + d } : m.rot % 2 ? { x0: m.x - .07, x1: m.x + .07, y0: m.y, y1: m.y + 1 } : { x0: m.x, x1: m.x + 1, y0: m.y - .07, y1: m.y + .07 };
     /* Noen sitter eller ligger her: møbelet deles, og det som er foran kroppen tegnes etter figurene */
     const opp = innred && !FEST ? [] : folk.filter((f) => f.sete && f.sete.m === m && !f.ov);
     if (opp.length) { DELMERK = true; const [sb, sf] = delOpp(bakSort(k.tegn(lok(Pz, m))), opp); DELMERK = false;
@@ -1924,9 +2008,9 @@ function visButikk() {
   if (vk) { const fakta = [vk.vegg ? `Henger på veggen, ${vk.w} ${vk.w === 1 ? 'rute' : 'ruter'} bred` : `${vk.w} × ${vk.d} ruter`, (TEMA.find(([id]) => id === typeAv(vk)) || [0, 'Pynt'])[1], 'stil: ' + (STIL.find(([id]) => id && id === vk.tema) || [0, 'blandet'])[1].toLowerCase()]; if (vk.stup) fakta.push('kan stupes fra'); if (vk.yoga) fakta.push('yoga når du står på den'); if (vk.bruk) fakta.push(vk.bruk.startsWith('drikk:') ? `gir deg ${TINGNAVN[vk.bruk.slice(6)]} i hånda` : 'kan brukes'); if (vk.sete) fakta.push(vk.ligg ? 'kan ligges på' : vk.bad ? 'kan bades i' : 'kan sittes på'); if (vk.flat || vk.flis) fakta.push('ligger på gulvet'); if (vk.tele) fakta.push('kan reises med'); if (vk.sj === 1) fakta.push('sjelden'); if (vk.sj === 2) fakta.push(`fra ${slipp(vk)}`, `opplag på ${opplagAv(vk)}`, 'kommer aldri tilbake');
     visEl.hidden = false; visEl.innerHTML = `${mini(vk)}<div><h3>${vk.navn}</h3><p>${fakta.concat(vk.kunvann ? ['må ligge i vann'] : vk.vedvann ? ['må stå inntil vann'] : []).join(' · ')}<br>Du har ${harAnt(vk.id)}, og ${sekk[vk.id] || 0} av dem ligger i Sekken.</p>${vk.sj >= 2 ? '' : `<button data-h="kjop">Kjøp til Sekken for ${vk.pris} vorskroner</button> <small>Omtrent ${Math.max(1, Math.round(vk.pris / 130))} ${vk.pris < 195 ? 'kveld' : 'kvelder'} med spilling.</small>`}</div>`; } else visEl.hidden = true;
   if (fane === 'rom') {
-    const c = ROM[naa], g0 = c.gulvF || c.gulv[0], sw = (liste, naaF, hva) => liste.map((f) => `<button class="farge${naaF === f ? ' pa' : ''}" style="background:${f}" data-rf="${hva}" data-x="${f}" aria-label="${hva} ${f}"></button>`).join('') + `<label class="egen"><input type="color" data-rc="${hva}" value="${naaF}">Egen farge</label>`;
+    const c = ROM[naa], cs = valgtSone ? soneStil(c, ...valgtSone) : grunnStil(c), g0 = cs.g0, sw = (liste, naaF, hva) => liste.map((f) => `<button class="farge${naaF === f ? ' pa' : ''}" style="background:${f}" data-rf="${hva}" data-x="${f}" aria-label="${hva} ${f}"></button>`).join('') + `<label class="egen"><input type="color" data-rc="${hva}" value="${naaF}">Egen farge</label>`;
     const ch = (liste, naaM, hva) => liste.map(([id, n]) => `<button class="chip${naaM === id ? ' pa' : ''}" data-rm="${hva}" data-x="${id}">${n}</button>`).join('');
-    document.getElementById('kort').innerHTML = `<div class="valg romvalg"><h3>Størrelse</h3><div class="chips" style="align-items:center"><b style="font-size:13px">Rommet er ${c.nx} × ${c.ny} ruter.</b>${[['nx', 'Bredere'], ['ny', 'Dypere']].map(([a, n]) => c[a] >= 10 ? '' : `<button class="chip" data-utv="${a}">${n} · ${utvPris(c)} vorskroner</button>`).join('')}</div><h3>Veggfarge</h3><div class="chips">${sw(VEGGF, c.vegg, 'vegg')}</div><h3>Veggmønster</h3><div class="chips">${ch(VEGGM, c.veggM || 'ens', 'veggM')}</div><h3>Gulvfarge</h3><div class="chips">${sw(GULVF, g0, 'gulvF')}</div><h3>Gulvmønster</h3><div class="chips">${ch(GULVM, c.gulvM || 'rute', 'gulvM')}</div><h3>Hvem får innrede her</h3>${naa === MITT ? `<div class="chips">${ch([['meg', 'Bare jeg'], ['venner', 'Venner'], ['alle', 'Alle']], c.innredere, 'innredere')}</div><h3>Døra</h3><div class="chips">${ch([['apen', 'Åpen'], ['ringe', 'Ringeklokke'], ['last', 'Låst']], c.dorL, 'dorL')}</div>` : `<p style="margin:0;font-size:14px">${{ meg: 'Bare eieren', venner: 'Eieren og vennene', alle: 'Alle' }[c.innredere]} får innrede her. Døra er ${{ apen: 'åpen', ringe: 'med ringeklokke', last: 'låst' }[c.dorL]}. Dette styrer du i ditt eget rom.</p>`}</div>`;
+    document.getElementById('kort').innerHTML = `<div class="valg romvalg"><h3>Størrelse</h3><div class="chips" style="align-items:center"><b style="font-size:13px">Rommet er ${c.nx} × ${c.ny} ruter.</b>${[['nx', 'Bredere'], ['ny', 'Dypere']].map(([a, n]) => c[a] >= ROMMAKS ? '' : `<button class="chip" data-utv="${a}">${n} · ${utvPris(c)} vorskroner</button>`).join('')}</div>${valgtSone ? '<p style="margin:8px 0 0"><b>Du endrer rommet du trykket på.</b> <button class="chip" data-sone="hele">Hele leiligheten</button></p>' : SONEANT > 1 ? '<p style="margin:8px 0 0">Trykk i et rom for å gi det egen vegg og eget gulv.</p>' : ''}<h3>Veggfarge</h3><div class="chips">${sw(VEGGF, cs.vegg, 'vegg')}</div><h3>Veggmønster</h3><div class="chips">${ch(VEGGM, cs.veggM || 'ens', 'veggM')}</div><h3>Gulvfarge</h3><div class="chips">${sw(GULVF, g0, 'gulvF')}</div><h3>Gulvmønster</h3><div class="chips">${ch(GULVM, cs.gulvM || 'rute', 'gulvM')}</div><h3>Hvem får innrede her</h3>${naa === MITT ? `<div class="chips">${ch([['meg', 'Bare jeg'], ['venner', 'Venner'], ['alle', 'Alle']], c.innredere, 'innredere')}</div><h3>Døra</h3><div class="chips">${ch([['apen', 'Åpen'], ['ringe', 'Ringeklokke'], ['last', 'Låst']], c.dorL, 'dorL')}</div>` : `<p style="margin:0;font-size:14px">${{ meg: 'Bare eieren', venner: 'Eieren og vennene', alle: 'Alle' }[c.innredere]} får innrede her. Døra er ${{ apen: 'åpen', ringe: 'med ringeklokke', last: 'låst' }[c.dorL]}. Dette styrer du i ditt eget rom.</p>`}</div>`;
     return;
   }
   const alleV = [...Object.values(kat), ...Object.values(vkat)], rare = alleV.filter((k) => k.sj === 2);
@@ -1938,7 +2022,7 @@ function visButikk() {
 function settModus(paa) {
   if (paa && !kanInnrede()) return status(ROM[naa].innredere === 'venner' ? `Bare venner av ${ROM[naa].navn} får innrede her. Legg til som venn på profilkortet.` : `Bare eieren får innrede i ${ROM[naa].navn}.`);
   const ryddet = paa ? 0 : ryddProve(ROM[naa]);
-  innred = paa; valgtVare = null; valgtTing = -1; valgtVegg = -1;
+  innred = paa; valgtVare = null; valgtTing = -1; valgtVegg = -1; valgtSone = null;
   document.getElementById('mInnred').classList.toggle('pa', paa); document.getElementById('mGaa').classList.toggle('pa', !paa);
   document.getElementById('butikk').hidden = !paa; visValgt(); nyStatisk();
   if (paa) { visButikk(); status('Velg et møbel under og trykk på en rute, eller trykk på et møbel i rommet for å flytte det. Det koster ingenting å prøve. Farger og utvidelse ligger under «Rommet».'); }
@@ -1949,18 +2033,19 @@ document.getElementById('mGaa').onclick = () => settModus(false);
 document.getElementById('butikk').addEventListener('click', (e) => {
   const f = e.target.closest('[data-fane]'), v = e.target.closest('[data-vare]'), rf = e.target.closest('[data-rf],[data-rm]');
   if (e.target.closest('.egen')) return;
-  if (rf) { ROM[naa][rf.dataset.rf || rf.dataset.rm] = rf.dataset.x; nyStatisk(); }
+  if (rf) { settStil(rf.dataset.rf || rf.dataset.rm, rf.dataset.x); nyStatisk(); }
+  if (e.target.closest('[data-sone]')) { valgtSone = null; nyStatisk(); }
   if (e.target.closest('.ksok')) return;
   if (e.target.closest('[data-h=kjop]')) return kjopSekk();
   if (e.target.closest('[data-stil]')) stil = e.target.closest('[data-stil]').dataset.stil;
   if (e.target.closest('[data-utv]')) utvid(e.target.closest('[data-utv]').dataset.utv);
   if (e.target.closest('[data-vinn]')) { const alle = [...Object.values(kat), ...Object.values(vkat)].filter((k) => k.sj === 2), k = alle[Math.floor(Math.random() * alle.length)]; sekk[k.id] = (sekk[k.id] || 0) + 1; status(`Du fikk ${k.navn} fra ${slipp(k)}! Den ligger i Sekken, og du har nå ${harAnt(k.id)}.`); visProfil(); }
-  if (f) { fane = f.dataset.fane; valgtVare = null; sokT = ''; document.getElementById('sok').value = ''; visValgt(); }
+  if (f) { fane = f.dataset.fane; valgtVare = null; if (valgtSone) { valgtSone = null; nyStatisk(); } sokT = ''; document.getElementById('sok').value = ''; visValgt(); }
   if (v && !sokT && (fane === 'sekk' || fane === 'rar') && !(sekk[v.dataset.vare] > 0)) return status('Alle du har av den står allerede ute i et rom. Ta en ned for å flytte den.');
   if (v) { valgtFraSekk = !sokT && (fane === 'sekk' || fane === 'rar'); valgtVare = valgtVare === v.dataset.vare ? null : v.dataset.vare; valgtTing = -1; if (valgtVegg >= 0) { valgtVegg = -1; nyStatisk(); } visValgt(); if (valgtVare) status(`${(kat[valgtVare] || vkat[valgtVare]).navn}: ${vkat[valgtVare] ? 'trykk på veggen der den skal henge' : 'trykk på ruta der den skal stå'}.`); }
   visButikk();
 });
-document.getElementById('butikk').addEventListener('input', (e) => { if (e.target.id === 'sok' || e.target.id === 'sorter') { sokT = document.getElementById('sok').value.trim().toLowerCase(); visButikk(); return; } const k = e.target.dataset.rc; if (k) { ROM[naa][k] = e.target.value; nyStatisk(); } });
+document.getElementById('butikk').addEventListener('input', (e) => { if (e.target.id === 'sok' || e.target.id === 'sorter') { sokT = document.getElementById('sok').value.trim().toLowerCase(); visButikk(); return; } const k = e.target.dataset.rc; if (k) { settStil(k, e.target.value); nyStatisk(); } });
 document.getElementById('valgt').addEventListener('click', (e) => {
   const h = e.target.closest('button'), c = ROM[naa], m = c.ting[valgtTing];
   if (h && valgtVegg >= 0) { const w = c.vegger[valgtVegg];
@@ -1968,7 +2053,8 @@ document.getElementById('valgt').addEventListener('click', (e) => {
     if (h.dataset.h === 'vfjern' && w) { c.vegger.splice(valgtVegg, 1); if (w.prove) status(`${vkat[w.k].navn} var bare på prøve og er tatt bort.`); else { if (w.t === 'v') { sekk[w.k] = (sekk[w.k] || 0) + 1; visButikk(); } status(w.t === 'v' ? `${vkat[w.k].navn} ligger i Sekken. Den er fortsatt din.` : 'Veggtingen er tatt ned.'); } }
     valgtVegg = -1; visValgt(); nyStatisk(); return; }
   if (!h || !m) return;
-  if (h.dataset.h === 'snu') { const g0 = m.rot || 0; let ok = false; for (let i = 1; i < 4 && !ok; i++) { m.rot = (g0 + i) % 4; ok = passer(m, valgtTing); } if (!ok) { m.rot = g0; status(hvorfor || 'Ikke plass til å snu den der.'); } else status(['Fronten peker mot høyre.', 'Fronten peker mot venstre.', 'Ryggen peker mot høyre.', 'Ryggen peker mot venstre.'][m.rot]); }
+  if (h.dataset.h === 'snu' && kat[m.k].kant) { m.rot = (m.rot & 1) ^ 1; if (!passer(m, valgtTing)) { m.rot ^= 1; status(hvorfor || 'Ikke plass til å snu den der.'); } else status('Veggen står nå på den andre kanten av ruta.'); }
+  else if (h.dataset.h === 'snu') { const g0 = m.rot || 0; let ok = false; for (let i = 1; i < 4 && !ok; i++) { m.rot = (g0 + i) % 4; ok = passer(m, valgtTing); } if (!ok) { m.rot = g0; status(hvorfor || 'Ikke plass til å snu den der.'); } else status(['Fronten peker mot høyre.', 'Fronten peker mot venstre.', 'Ryggen peker mot høyre.', 'Ryggen peker mot venstre.'][m.rot]); }
   if (h.dataset.h === 'kjopen') { const k = kat[m.k]; if (saldo < k.pris) return status('Du har ikke nok vorskroner.'); saldo -= k.pris; lyd('kjop'); delete m.prove; m.min = 1; visSaldo(); status(`${k.navn} er kjøpt og er din for alltid.`); }
   if (h.dataset.h === 'fjern') { const k = kat[m.k]; if ((k.vann || k.vflate != null) && c.ting.some((o) => (kat[o.k].kunvann || kat[o.k].vedvann) && !passerUten(o, c, m, { k: m.k, x: -9, y: -9 }))) return status('Ta opp det som flyter i eller står ved bassenget før du tar det bort.'); c.ting.splice(valgtTing, 1); valgtTing = -1; if (m.prove) status(`${k.navn} var bare på prøve og er tatt bort.`); else { sekk[k.id] = (sekk[k.id] || 0) + 1; status(`${k.navn} ligger i Sekken. Den er fortsatt din.`); } visButikk(); }
   if (h.dataset.h === 'ferdig') valgtTing = -1;
@@ -1981,27 +2067,30 @@ document.getElementById('prove').addEventListener('click', (e) => {
   else { ryddProve(c); valgtTing = -1; valgtVegg = -1; beregn(); status('Prøvene er ryddet bort. Du har ikke betalt noe.'); }
   visValgt(); nyStatisk(); visButikk();
 });
-function innredTrykk(e, til) {
+/* Kanten nærmest der du trykket: [x, y, rot] for en innervegg */
+const kantPaa = ([fx, fy]) => { const x = Math.floor(fx), y = Math.floor(fy), u = fx - x, v = fy - y; return [[v, x, y, 0], [u, x, y, 1], [1 - v, x, y + 1, 0], [1 - u, x + 1, y, 1]].sort((p, q) => p[0] - q[0])[0].slice(1); };
+function innredTrykk(e, til, fp) {
   const c = ROM[naa], el = e.target.closest && e.target.closest('[data-i]');
   if (valgtVegg >= 0) { valgtVegg = -1; visValgt(); nyStatisk(); }
   if (valgtVare && vkat[valgtVare]) return status('Trykk på en vegg for å henge den opp.');
+  if (!valgtVare && fane === 'rom') return velgSone(til);
   if (valgtVare) {
-    const k = kat[valgtVare], m = T(valgtVare, til[0], til[1]);
+    const k = kat[valgtVare], m = k.kant && fp ? T(valgtVare, ...kantPaa(fp)) : T(valgtVare, til[0], til[1]);
     if (!passer(m) && kat[m.k].vedvann) for (const rr of [1, 2, 3]) { m.rot = rr; if (passer(m)) break; } if (!passer(m)) return status(hvorfor || 'Ikke plass der. Prøv en annen rute.');
     c.ting.push(m);
     valgtTing = c.ting.indexOf(m); if (valgtFraSekk) { sekk[k.id]--; m.min = 1; } else m.prove = 1; valgtVare = null; lyd('sett'); visButikk(); beregn(); visValgt();
     return status(m.prove ? `${k.navn} står på prøve. Den er ikke kjøpt før du trykker «Kjøp».` : `${k.navn} er plassert. Snu, flytt eller fjern den med knappene.`);
   }
   if (el && +el.dataset.i !== valgtTing) { valgtTing = +el.dataset.i; visValgt(); return status(''); }
-  if (valgtTing < 0) { const rang = (m) => kat[m.k].flis ? 0 : kat[m.k].flat ? 1 : 2, i = c.ting.map((m, j) => [m, j]).filter(([m]) => fot(m).some(([x, y]) => x === til[0] && y === til[1])).sort((p, q) => rang(q[0]) - rang(p[0]) || q[1] - p[1])[0]; if (i) { valgtTing = i[1]; visValgt(); } return; }
-  const m = c.ting[valgtTing], gx = m.x, gy = m.y; m.x = til[0]; m.y = til[1];
-  if (!passer(m, valgtTing)) { m.x = gx; m.y = gy; status(hvorfor || 'Ikke plass der.'); } else { status(''); beregn(); }
+  if (valgtTing < 0) { const rang = (m) => kat[m.k].kant ? -1 : kat[m.k].flis ? 0 : kat[m.k].flat ? 1 : 2, i = c.ting.map((m, j) => [m, j]).filter(([m]) => fot(m).some(([x, y]) => x === til[0] && y === til[1])).sort((p, q) => rang(q[0]) - rang(p[0]) || q[1] - p[1])[0]; if (i) { valgtTing = i[1]; visValgt(); } return; }
+  const m = c.ting[valgtTing], gx = m.x, gy = m.y, gr = m.rot; if (kat[m.k].kant && fp) [m.x, m.y, m.rot] = kantPaa(fp); else { m.x = til[0]; m.y = til[1]; }
+  if (!passer(m, valgtTing)) { m.x = gx; m.y = gy; m.rot = gr; status(hvorfor || 'Ikke plass der.'); } else { status(''); beregn(); }
 }
 svg.addEventListener('pointerdown', (e) => {
   const c = ROM[naa], pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
   const a = (pt.x - ox) / 32, b = (pt.y - oy) / 16, rt = [Math.floor((a + b) / 2), Math.floor((b - a) / 2)];
   const paaVegg = !e.target.closest('[data-i]') && (rt[0] < 0 || rt[1] < 0) ? (a >= 0 ? { v: 'y', pos: a } : { v: 'x', pos: -a }) : null;
-  if (innred) return paaVegg ? veggTrykk(paaVegg) : innredTrykk(e, rt);
+  if (innred) return paaVegg ? veggTrykk(paaVegg) : innredTrykk(e, rt, [(a + b) / 2, (b - a) / 2]);
   megFri = false;
   const dEl = e.target.closest('[data-dyr]'); if (dEl) { const d = dyrene[+dEl.dataset.dyr]; if (d) { d.glad = 1.6; d.sti = []; d.modus = 'staa'; d.vent = 1.8; lyd('dyr', d.t); status(d.eier === meg ? `${DYRDEF[d.t].navn}en din ble glad for kos.` : `${DYRDEF[d.t].navn}en bor her og liker kos.`); } return; }
   const fEl = e.target.closest('[data-f]'); if (fEl) { const ff = folk.find((x) => x.id === fEl.dataset.f); if (ff) visNavn(ff); if (FEST) return; return aapneKort(fEl.dataset.f); }
