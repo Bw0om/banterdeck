@@ -193,12 +193,14 @@ struct LekDetalj: View {
 
 /// «Se en runde» øverst i ⓘ-arket: leken spilt av de faste figurene fra kjernen (DEMOFOLK i scripts/etasje/dor.js),
 /// i en løkke med stegene under og pause. Ingen video: figurene tegnes av den samme kjernen som i leiligheten.
-/// Lekene får en runde to og to (Pekeleken og Kategorikongen, så Skål-refleksen og Over eller under).
+/// Lekene får en runde to og to (Pekeleken og Kategorikongen, Skål-refleksen og Over eller under, Ring of Fire og Gjett året).
 /// Med «Reduser bevegelse» står den stille på slutten.
 struct SeEnRunde: View {
     let lek: String
     let en: Bool
-    static func finnes(_ id: String) -> Bool { ["pekeleken", "quiz", "skal", "overunder"].contains(id) }
+    static func finnes(_ id: String) -> Bool { ["pekeleken", "quiz", "skal", "overunder", "ring-of-fire", "gjettaret"].contains(id) }
+    /// Bildet som forklarer mest, der runden står stille med «Reduser bevegelse»
+    private static func slutt(_ id: String) -> Int { id == "pekeleken" ? 5 : id == "gjettaret" ? 3 : 4 }
 
     @State private var s: Int
     @State private var pause: Bool
@@ -210,7 +212,7 @@ struct SeEnRunde: View {
         self.lek = lek; self.en = en
         let rolig: Bool = UIAccessibility.isReduceMotionEnabled
         _pause = State(initialValue: rolig)
-        _s = State(initialValue: rolig ? (lek == "pekeleken" ? 5 : 4) : 0)
+        _s = State(initialValue: rolig ? Self.slutt(lek) : 0)
     }
 
     private func T(_ no: String, _ eng: String) -> String { en ? eng : no }
@@ -220,6 +222,8 @@ struct SeEnRunde: View {
         case "pekeleken": return [2200, 650, 650, 650, 1900, 2600, 700]
         case "skal": return [1600, 1700, 1100, 1900, 2400, 600]
         case "overunder": return [1500, 1400, 1900, 1400, 2600, 600]
+        case "ring-of-fire": return [1300, 1500, 2200, 1500, 2600, 600]
+        case "gjettaret": return [1800, 2200, 2400, 2600, 600]
         default: return [1100, 1100, 2600, 1800, 2400, 2600, 600]
         }
     }
@@ -228,6 +232,8 @@ struct SeEnRunde: View {
         case "pekeleken": return [T("Les høyt", "Read aloud"), T("Alle peker", "Everyone points"), T("Flest drikker", "Most drinks")]
         case "skal": return [T("Vent", "Wait"), T("SKÅL!", "CHEERS!"), T("Treigest drikker", "Slowest drinks")]
         case "overunder": return [T("Gjett", "Guess"), T("Potten vokser", "Pot grows"), T("Feil drikker", "Wrong drinks")]
+        case "ring-of-fire": return [T("Snurr", "Spin"), T("Dra ut kortet", "Pull the card"), T("Ringen ryker", "Ring breaks")]
+        case "gjettaret": return [T("Lytt", "Listen"), T("Skriv svar", "Write answers"), T("Poeng og slurker", "Points & sips")]
         default: return [T("Kategori", "Category"), T("Svar", "Answer"), T("Feil drikker", "Wrong drinks"), T("Konge", "King")]
         }
     }
@@ -236,6 +242,8 @@ struct SeEnRunde: View {
         case "pekeleken": return s <= 3 ? 0 : s == 4 ? 1 : 2
         case "skal": return s <= 1 ? 0 : s <= 3 ? 1 : 2
         case "overunder": return s == 2 ? 1 : s >= 4 ? 2 : 0
+        case "ring-of-fire": return s <= 1 ? 0 : s <= 3 ? 1 : 2
+        case "gjettaret": return min(s, 2)
         default: return s <= 1 ? 0 : s <= 3 ? 1 : s == 4 ? 2 : 3
         }
     }
@@ -252,6 +260,11 @@ struct SeEnRunde: View {
         case "overunder":
             return ["live": ("live", 0, ""), "live-pek": ("live", 0, pek), "live-glad": ("live", 0, glad),
                     "jonas": ("jonas", 1, ""), "jonas-pek": ("jonas", 1, pek), "jonas-drikk": ("jonas", 1, drikk)]
+        case "ring-of-fire":
+            return ["emil": ("emil", 0, ""), "emil-pek": ("emil", 0, pek), "ida": ("ida", 1, ""), "ida-pek": ("ida", 1, pek), "ida-drikk": ("ida", 1, drikk)]
+        case "gjettaret":
+            return ["nora": ("nora", 0, ""), "nora-glad": ("nora", 0, glad), "nora-pek": ("nora", 0, pek), "marius": ("marius", 0, ""), "marius-drikk": ("marius", 0, drikk),
+                    "sara": ("sara", 1, ""), "sara-oi": ("sara", 1, oi), "sara-drikk": ("sara", 1, drikk)]
         default:
             return ["nora": ("nora", 0, ""), "nora-glad": ("nora", 0, glad), "marius": ("marius", 0, ""), "marius-oi": ("marius", 0, oi),
                     "marius-drikk": ("marius", 0, drikk), "sara": ("sara", 1, ""), "sara-glad": ("sara", 1, glad)]
@@ -266,6 +279,8 @@ struct SeEnRunde: View {
                     case "pekeleken": pekeleken
                     case "skal": skal
                     case "overunder": overunder
+                    case "ring-of-fire": ringOfFire
+                    case "gjettaret": gjettAaret
                     default: quiz
                     }
                 }
@@ -444,6 +459,83 @@ struct SeEnRunde: View {
             Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.8)
                 .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
                 .frame(width: B).offset(y: H - 38 - 32)
+        }
+    }
+
+    // MARK: Ring of Fire: Emil snurrer og drar ut en knekt (lag en regel), Ida drar for hardt og ringen ryker
+    private var ringOfFire: some View {
+        let rot: Double = s == 0 ? 0 : s <= 2 ? 60 : 90   // ringen snurres
+        let lyser: Int = s >= 3 ? 9 : 10                   // kortet som står øverst etter snurringen
+        let r: CGFloat = s >= 4 ? 84 : 44                  // ryker ringen, flyr kortene ut
+        let chip: (String, Color) = {
+            switch s {
+            case 0, 1: return (T("Emil har tur: snurr ringen", "Emil's turn: spin the ring"), Color.white)
+            case 2: return (T("Knekt: lag en regel!", "Jack: make a rule!"), gul)
+            case 3: return (T("Ida drar for hardt …", "Ida pulls too hard …"), rosa)
+            default: return (T("Ringen røk! Ida drikker opp", "The ring broke! Ida finishes her drink"), rosa)
+            }
+        }()
+        return ZStack(alignment: .topLeading) {
+            Color(hex: "#FFC49B")
+            gulv(Color(hex: "#FFDDBE"))
+            person(s == 1 || s == 2 ? "emil-pek" : "emil", x: -4)
+            person(s >= 4 ? "ida-drikk" : s == 3 ? "ida-pek" : "ida", x: 246)
+            Glass(bobler: false, skum: true).frame(width: 26, height: 36).offset(x: B / 2 - 13, y: 82)
+            ZStack {
+                ForEach(0..<12, id: \.self) { i in
+                    let a: Double = (Double(i) * 30 - 90) * .pi / 180
+                    RoundedRectangle(cornerRadius: 3).fill(i == lyser && s >= 1 ? gul : kortRod)
+                        .overlay(RoundedRectangle(cornerRadius: 3).stroke(morkBlekk, lineWidth: 1.5))
+                        .frame(width: 16, height: 22)
+                        .rotationEffect(.degrees(Double(i) * 30 + (s >= 4 ? Double(i) * 17 : 0)))
+                        .offset(x: r * CGFloat(cos(a)), y: r * CGFloat(sin(a)))
+                        .opacity(i == 10 && s >= 2 ? 0 : 1)
+                }
+            }
+            .frame(width: 120, height: 120)
+            .rotationEffect(.degrees(rot))
+            .offset(x: B / 2 - 60, y: 40)
+            // Kortet Emil dro ut
+            Text("J♣").font(.archivo(20, vekt: 900)).frame(width: 40, height: 56).background(boks(8))
+                .offset(x: B / 2 - 20, y: s == 2 ? 0 : 30).opacity(s == 2 ? 1 : 0)
+            Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.8)
+                .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
+                .frame(width: B).offset(y: H - 38 - 32)
+        }
+    }
+
+    // MARK: Gjett året: sangen spilles, alle skriver artist og år, poengene, og 3 minus poengene i slurker
+    private var gjettAaret: some View {
+        let svar: [(String, String, CGFloat)] = [("a-ha", "1985", 29), ("a-ha", "1984", 131), ("Queen", "1986", 233)]
+        let poeng: [(String, Color)] = [(T("3 poeng", "3 points"), mint), (T("2 poeng", "2 points"), gul), (T("0 poeng", "0 points"), rosa)]
+        return ZStack(alignment: .topLeading) {
+            Color(hex: "#FFE07A")
+            gulv(Color(hex: "#FFEDB0"))
+            person(s == 3 ? "nora-pek" : s == 2 ? "nora-glad" : "nora", x: 20)
+            person(s == 3 ? "marius-drikk" : "marius", x: 122)
+            person(s == 3 ? "sara-drikk" : s == 2 ? "sara-oi" : "sara", x: 224)
+            // Sangen spilles
+            HStack(spacing: 10) {
+                Image(systemName: "music.note").font(.system(size: 20, weight: .heavy)).frame(width: 40, height: 40)
+                    .background(Circle().fill(gul)).overlay(Circle().stroke(morkBlekk, lineWidth: 2.5))
+                Text(T("Sangen spilles …", "The song is playing …")).font(.archivo(16, vekt: 800)).lineLimit(1).fixedSize()
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8).background(boks(14))
+            .frame(width: B).offset(y: s == 0 ? 20 : 8).opacity(s == 0 ? 1 : 0)
+            // Det hver skrev, og så poengene
+            ForEach(svar.indices, id: \.self) { i in
+                VStack(spacing: 0) {
+                    Text(s >= 2 ? poeng[i].0 : svar[i].0).font(.archivo(14, vekt: 900))
+                    if s < 2 { Text(svar[i].1).font(.archivo(12, vekt: 800)) }
+                }
+                .lineLimit(1).frame(width: 96, height: 42).background(boks(12, s >= 2 ? poeng[i].1 : Color.white))
+                .offset(x: svar[i].2, y: 28).opacity(s >= 1 && s <= 3 ? 1 : 0)
+            }
+            Text(s == 3 ? T("Nora deler ut 3 · Marius drikker 1 · Sara 3", "Nora hands out 3 · Marius drinks 1 · Sara 3")
+                        : T("Fasit: a-ha – Take On Me (1985)", "Answer: a-ha – Take On Me (1985)"))
+                .font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.75)
+                .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, s == 3 ? gul : Color.white))
+                .frame(width: B).offset(y: H - 38 - 32).opacity(s == 2 || s == 3 ? 1 : 0)
         }
     }
 
