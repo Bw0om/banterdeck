@@ -11,6 +11,14 @@ enum Lyd {
         didSet { if paa != oldValue { UserDefaults.standard.set(paa, forKey: "mv_lyd") } }
     }
 
+    /// Over nett: du er ikke i samme rom som verten/TV-en, så felleslyden (sangen i Gjett året, Kategorikongen,
+    /// kommentatoren i Veddeløpet) spilles på denne telefonen også. Hver telefon velger selv i Mer-menyen.
+    static var fjern: Bool = UserDefaults.standard.bool(forKey: "mv_fjern") {
+        didSet { if fjern != oldValue { UserDefaults.standard.set(fjern, forKey: "mv_fjern") } }
+    }
+    /// Spilles felleslyden her? På TV-en når den er koblet til, ellers hos verten – og hos alle som er med over nett.
+    static func felles(vert: Bool, tv: Bool) -> Bool { (vert && !tv) || fjern }
+
     /// Lydnavn → fil (LYDFIL i rom.js)
     private static let filer: [String: String] = [
         "tikk": "hjul", "grip": "trykk", "pek": "trykk", "tur": "tur", "pop": "kort", "svar": "kort", "ding": "kort", "knus": "knus", "bom": "bombe", "slurk": "slurk",

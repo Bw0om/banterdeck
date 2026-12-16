@@ -836,6 +836,11 @@ final class RomStyring {
         let a = UIAlertController(title: T("Rom ", "Room ") + rom.kode, message: nil, preferredStyle: .actionSheet)
         let lydTekst: String = Lyd.paa ? T("Slå av lyden", "Turn sound off") : T("Slå på lyden", "Turn sound on")
         a.addAction(UIAlertAction(title: lydTekst, style: .default) { _ in Lyd.paa.toggle() })
+        // Over nett: felleslyden (sangen, fasiten, kommentatoren) på denne telefonen også. Verten uten TV har den alt.
+        if !(t.jegErVert && (t.raa["skjermPin"]?.tekst ?? "").isEmpty) {
+            let fjernTekst: String = Lyd.fjern ? T("Over nett: slå av lyden fra leken her", "Online: stop the game sound here") : T("Ikke i samme rom? Spill lyden her", "Not in the same room? Play the sound here")
+            a.addAction(UIAlertAction(title: fjernTekst, style: .default) { _ in Lyd.fjern.toggle() })
+        }
         let iLek: Bool = t.spill != nil && t.spill != .null
         // Inviter ligger her: i festen åpner den avgangstavla med koden og TV-en, under en lek deler den lenka
         a.addAction(UIAlertAction(title: T("Inviter", "Invite"), style: .default) { [weak self] _ in

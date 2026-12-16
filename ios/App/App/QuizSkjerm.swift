@@ -341,7 +341,7 @@ final class QzModell: HarFigurer {
         let svart: Bool = { if let v = t.spill?["mittSvar"] { return v != .null } else { return false } }()
         defer { lydFase = noekkel; lydSvart = svart }
         guard !lydFase.isEmpty else { return }   // første gang: ingen lyd for det som alt var
-        let felles: Bool = t.vert == t.meg && (t.raa["skjermPin"]?.tekst ?? "").isEmpty
+        let felles: Bool = Lyd.felles(vert: t.vert == t.meg, tv: !(t.raa["skjermPin"]?.tekst ?? "").isEmpty)
         if noekkel != lydFase {
             if felles && fase == "spm" { kobling.lyd("qzspm") }
             if felles && fase == "svar" { kobling.lyd(t.spill?["nyKonge"]?.tekst != nil ? "qzkonge" : "qzfasit") }

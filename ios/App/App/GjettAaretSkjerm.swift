@@ -146,7 +146,9 @@ final class GyModell: HarFigurer {
     private func bygg() {
         hvaNaa.oppdater(koblet: kobling.direkte)
         guard let t = kobling.tilstand("gjettaret") else { return }
-        let ny = GyData(rom: t, hoder: kobling.hoder)
+        var ny = GyData(rom: t, hoder: kobling.hoder)
+        // Over nett (Mer-menyen): sangen spilles på denne telefonen også
+        if Lyd.fjern { ny.hoyttaler = true }
         if ny.sang != sang { sang = ny.sang; aar = 1995; artist = ""; tittel = "" }
         // Vertens telefon er høyttaleren når ingen TV er koblet til. Lot sangen seg ikke hente, prøves en annen.
         lyd.oppdater(spor: ny.hoyttaler ? ny.spor : 0, nr: ny.hoyttaler ? ny.spilt : 0) { [weak self] in self?.send(["handling": "gy-hopp"], "gy-hopp") }
@@ -293,7 +295,7 @@ struct GjettAaretSkjerm: View {
     /// Plata på oransje bunn, og hvor lyden kommer fra (bare verten trenger å vite det)
     private func scene(_ d: GyData) -> some View {
         let tekst: String = d.spilt > 0 && d.fase == "lytt" ? T(d, "Hør etter. Hvem er det, hva heter sangen, og når kom den ut?", "Listen. Who is it, what is the song, and when did it come out?") : T(d, "Artist, sang og riktig år gir ett poeng hver. Alle tre riktige: del ut tre.", "Artist, song and the right year give one point each. All three right: hand out three.")
-        let kilde: String = !d.vert ? "" : d.hoyttaler ? T(d, "Lyden kommer fra denne telefonen", "The sound plays from this phone") : T(d, "Lyden kommer fra TV-en", "The sound plays from the TV")
+        let kilde: String = !d.vert ? (d.hoyttaler ? T(d, "Lyden spilles her (over nett)", "The sound plays here (online)") : "") : d.hoyttaler ? T(d, "Lyden kommer fra denne telefonen", "The sound plays from this phone") : T(d, "Lyden kommer fra TV-en", "The sound plays from the TV")
         return VStack(spacing: 10) {
             plate(148, snurrer: d.spilt > 0)
             Text(tekst).font(.archivo(15, vekt: 800)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)

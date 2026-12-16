@@ -272,7 +272,7 @@ final class VlModell: HarFigurer {
             dict = VlData.fraRom(t, hoder: kobling.hoder, sist: sist, sats: sats, minne: &minne)
             if let s = t.spill, s["type"]?.tekst == "veddelopet" {
                 let tv: JSONVerdi = t.raa["skjermPin"] ?? .null
-                kommentator.oppdater(s, aktiv: Lyd.paa && t.jegErVert && tv == .null)
+                kommentator.oppdater(s, aktiv: Lyd.paa && Lyd.felles(vert: t.jegErVert, tv: tv != .null))
             }
         }
         if dict == nil, !sist.isEmpty { dict = sist }

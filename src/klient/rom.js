@@ -221,6 +221,18 @@ export function startRom(LEKNAVN, LANG) {
   }
   /* ---------- lyd: små effekter laget i nettleseren (ingen lydfiler) ---------- */
   var lyd = { ctx: null, paa: les('bd_lyd') !== false };
+  /* Over nett: du er ikke i samme rom som verten/TV-en, så felleslyden (sangen i Gjett året, Kategorikongen, kommentatoren
+     i Veddeløpet) spilles på din telefon også. Hver telefon velger selv – noen kan sitte sammen og én være med på avstand. */
+  var fjern = les('bd_fjern') === true, gySperret = false;
+  /** Spilles felleslyden på denne skjermen? TV-en, ellers verten – og alle som er med over nett. I appen spiller appen selv. */
+  function fellesLyd(d) { d = d || tilstand; return !!d && !harSkall() && ((d.vert === d.meg && !d.skjermPin) || fjern); }
+  /** «Ikke i samme rom? Spill lyden her» – for alle som ellers ikke hører felleslyden */
+  function fjernLenke() {
+    if (harSkall() || !tilstand || (tilstand.vert === tilstand.meg && !tilstand.skjermPin)) return '';
+    return '<p class="ja-vis"><button type="button" class="linkbtn" data-g="fjern" aria-pressed="' + fjern + '">' +
+      (fjern ? T('🔊 Lyden spilles her (over nett) · slå av', '🔊 Sound plays here (online) · turn off') : T('Ikke i samme rom? Spill lyden her', 'Not in the same room? Play the sound here')) + '</button>' +
+      (fjern && gySperret ? ' · <button type="button" class="linkbtn" data-g="fjern-hor">' + T('Trykk for å høre sangen', 'Tap to hear the song') + '</button>' : '') + '</p>';
+  }
   function lydCtx() {
     if (!lyd.ctx) {
       try { lyd.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
@@ -504,7 +516,7 @@ export function startRom(LEKNAVN, LANG) {
     // ikke på alle telefonene i kor. «Låst» spilles bare på din egen telefon og er lik for alle svar, så den røper ingenting.
     // I appen spiller den native skjermen lydene selv.
     if (tilstand && d.spill && d.spill.type === 'quiz' && !harSkall()) {
-      var qzFelles = d.vert === d.meg && !d.skjermPin;
+      var qzFelles = fellesLyd(d);
       if (fase !== sisteFase && qzFelles && d.spill.fase === 'spm') spillLyd('qzspm');
       if (fase !== sisteFase && qzFelles && d.spill.fase === 'svar') spillLyd(d.spill.nyKonge ? 'qzkonge' : 'qzfasit');
       if (d.spill.fase === 'spm' && fase === sisteFase && d.spill.mittSvar != null && tilstand.spill && tilstand.spill.mittSvar == null) spillLyd('qzlaast');
@@ -3724,7 +3736,7 @@ export function startRom(LEKNAVN, LANG) {
     if (s.fase === 'ferdig' && vlFaseSist !== 'ferdig') vlUtsettTil = Date.now() + 5500;   // alle venter med slurkene til jubelen er over
     vlFaseSist = s.fase;
     // Vertens telefon er høyttaleren – men ikke når en TV er koblet til, for da er det TV-en. Bare når lyden er på.
-    vlKom.oppdater(s, lyd.paa && erVert() && !tilstand.skjermPin);
+    vlKom.oppdater(s, lyd.paa && ((erVert() && !tilstand.skjermPin) || fjern));
   }
   /** Venter til kommentatoren er ferdig (høyst 15 s): drikkevarsler og fanfarer skal ikke snakke i munnen på ham */
   function etterKommentator(fn) {
@@ -5182,11 +5194,14 @@ export function startRom(LEKNAVN, LANG) {
     return jaTopp('Gjett året · ' + (s.fase === 'ferdig' ? T('ferdig', 'done') : s.fase === 'klar' ? mal : T('sang ', 'song ') + (s.i + 1) + ' · ' + mal), chip, gul, false);
   }
   function gyLyd(s) {
-    var spiller = !!s && erVert() && !tilstand.skjermPin && !harSkall();
+    var spiller = !!s && fellesLyd();
     if (!s && !window.mvSmakebit) return;
     smakebit(spiller ? s.spor : 0, spiller ? s.spilt : 0, function (hva) {
-      // Sangen lot seg ikke hente: prøv en annen (høyst tre på rad, så det ikke går i ring uten nett)
-      if (hva === 'mangler' && gyBom++ < 3) gjor({ handling: 'gy-hopp' }); else if (hva === 'sperret') toast(T('Trykk «Spill sangen» en gang til', 'Tap “Play the song” once more'));
+      // Sangen lot seg ikke hente: prøv en annen (høyst tre på rad, så det ikke går i ring uten nett). Bare verten hopper.
+      if (hva === 'mangler' && erVert() && gyBom++ < 3) gjor({ handling: 'gy-hopp' });
+      else if (hva === 'sperret' && erVert()) toast(T('Trykk «Spill sangen» en gang til', 'Tap “Play the song” once more'));
+      // Over nett: nettleseren slipper ikke lyd ut før du har trykket – da får du en knapp
+      else if (hva === 'sperret') { gySperret = true; tegn(); }
     });
   }
   function gyUtfall(r, du) {
@@ -7411,7 +7426,7 @@ export function startRom(LEKNAVN, LANG) {
     else {
       innhold = '<div class="rom-spill"><p class="rom-spillnavn">' + esc(s.navn) + (s.modus && s.modus !== '*' && s.type !== 'bingo' && s.lek !== 'ring-of-fire' ? ' · ' + esc(s.modus) : '') + '</p>' +
         ({ kort: kortSpill, forraeder: function (s) { return forraederSpill(s) + lhBenk(s); }, bingo: bingoSpill, en: enSpill, opus: opusSpill, overunder: overunderSpill,
-           veddelopet: veddelopetSpill, powerhour: powerhourSpill, tjueen: tjueenSpill, pyramiden: pyramidenSpill, dealer: dealerSpill, gris: grisSpill, president: presidentSpill, regelfabrikken: regelfabrikkenSpill, tosannheter: tosannheterSpill, bussruta: bussrutaSpill, yatzy: yatzySpill, nyhetsrunden: function (s) { return nyhetsrundenSpill(s) + nrBenk(s); }, quiz: quizSpill, gjettaret: gjettaretSpill, hvemskrev: hvemskrevSpill, bloff: bloffSpill, samme: sammeSpill, spion: spionSpill, pannekort: pannekortSpill, skal: skalSpill }[s.type] || function () { return ''; })(s) + slurkelinje() + reglerPanel(s) + '</div>';
+           veddelopet: veddelopetSpill, powerhour: powerhourSpill, tjueen: tjueenSpill, pyramiden: pyramidenSpill, dealer: dealerSpill, gris: grisSpill, president: presidentSpill, regelfabrikken: regelfabrikkenSpill, tosannheter: tosannheterSpill, bussruta: bussrutaSpill, yatzy: yatzySpill, nyhetsrunden: function (s) { return nyhetsrundenSpill(s) + nrBenk(s); }, quiz: quizSpill, gjettaret: gjettaretSpill, hvemskrev: hvemskrevSpill, bloff: bloffSpill, samme: sammeSpill, spion: spionSpill, pannekort: pannekortSpill, skal: skalSpill }[s.type] || function () { return ''; })(s) + (s.type === 'gjettaret' || s.type === 'quiz' || s.type === 'veddelopet' ? fjernLenke() : '') + slurkelinje() + reglerPanel(s) + '</div>';
       // Nyhetsrunden finnes bare på norsk
       if (EN && s.type === 'nyhetsrunden') innhold = innhold.replace('</p>', '</p><p class="small">🇳🇴 ' + T('', 'Questions are in Norwegian') + '</p>');
     }
@@ -7990,6 +8005,8 @@ export function startRom(LEKNAVN, LANG) {
     }
     if (g === 'avslutt-kvelden' || g === 'fortsett-kvelden') return gjor({ handling: g });
     if (g === 'velg-annen') { visAlle = true; if (erVert()) gjor({ handling: 'velg-annen' }); return tegn(); }
+    if (g === 'fjern') { fjern = !fjern; skriv('bd_fjern', fjern); gySperret = false; if (fjern) { lydCtx(); if (!window.mvSmakebit) smakebit(0, 0); } return tegn(); }
+    if (g === 'fjern-hor') { gySperret = false; if (window.mvSmakebit) window.mvSmakebit(0, 0); return tegn(); }
     if (g === 'lyd') { lyd.paa = !lyd.paa; skriv('bd_lyd', lyd.paa); if (lyd.paa) { lydCtx(); spillLyd('tur'); } return tegn(); }
     if (g === 'reak-mer') { reakMer = !reakMer; return tegn(); }
     if (g === 'reager') { if (!les('bd_intro_reak')) { skriv('bd_intro_reak', 1); var hh = document.querySelector('.reak-hint'); if (hh) hh.remove(); } return gjorAlltid({ handling: 'reager', e: b.dataset.e }); }
