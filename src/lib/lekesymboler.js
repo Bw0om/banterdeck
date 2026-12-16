@@ -106,6 +106,12 @@ const TEGNING = {
     <path d="M5 13 L23 27 L41 13" fill="none" ${S}/>
     <circle cx="36" cy="34" r="9" fill="${GUL}" ${S}/>
     <path d="M32.8 31.5 Q32.8 28 36 28 Q39.2 28 39.2 31 Q39.2 33 36 34 V35.5" fill="none" ${st(2.4)}/><circle cx="36" cy="39" r="1.4" fill="${INK}"/>`],
+  // Oppslagsbok: én betydning ringet inn som ekte, resten er skrøner
+  bloff: ['folk', `<path d="M24 12 Q14 7 4 10 V39 Q14 36 24 41 Z" fill="${LYS}" ${S}/>
+    <path d="M24 12 Q34 7 44 10 V39 Q34 36 24 41 Z" fill="${LYS}" ${S}/>
+    <path d="M8.5 17 H19.5 M8.5 23 H19.5 M8.5 29 H16" fill="none" ${st(2.2)}/>
+    <ellipse cx="34" cy="20" rx="8" ry="4.6" fill="${MINT}" ${st(2)}/>
+    <path d="M29.5 20 H38.5 M28.5 29 H39.5" fill="none" ${st(2.2)}/>`],
 };
 
 /** Lekesiden (slug) → rommets id, der de ikke heter det samme */
