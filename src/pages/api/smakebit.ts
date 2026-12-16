@@ -7,14 +7,18 @@
 import type { APIRoute } from 'astro';
 import { json } from '../../lib/konto';
 import { hentRom, finnSpiller, gyldigKode } from '../../lib/rom';
+import LAGRET from '../../data/smakebit-lyd.json';   // node scripts/hent-lydadresser.mjs
 export const prerender = false;
 
 async function adresse(id: string) {
-  const r = await fetch('https://itunes.apple.com/lookup?country=NO&id=' + id);
-  const j: any = r.ok ? await r.json() : null;
-  const u = j && j.results && j.results[0] && j.results[0].previewUrl;
+  // Apple avviser ofte serveren vår (delte Cloudflare-adresser): da brukes adressen vi har lagret
+  const ferskt = await fetch('https://itunes.apple.com/lookup?country=NO&id=' + id, { signal: AbortSignal.timeout(2500) })
+    .then((r) => (r.ok ? r.json() : null)).catch(() => null) as any;
+  const u = ferskt && ferskt.results && ferskt.results[0] && ferskt.results[0].previewUrl;
   // Bare Apples egne lydadresser sendes videre
-  return typeof u === 'string' && /^https:\/\/[a-z0-9.-]+\.apple\.com\//.test(u) ? u : null;
+  if (typeof u === 'string' && /^https:\/\/[a-z0-9.-]+\.apple\.com\//.test(u)) return u;
+  const lagret = (LAGRET as Record<string, string>)[id];
+  return lagret ? 'https://audio-ssl.itunes.apple.com/itunes-assets/' + lagret : null;
 }
 
 export const GET: APIRoute = async ({ url, request }) => {

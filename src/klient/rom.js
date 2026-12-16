@@ -5204,7 +5204,7 @@ export function startRom(LEKNAVN, LANG) {
     if (window.mvSmakebit) return window.mvSmakebit(spor, nr, feil);
     if (smLaster) return;
     smLaster = true;
-    var e = document.createElement('script'); e.src = '/smakebit.js?v=3'; e.onload = function () { window.mvSmakebit(spor, nr, feil); }; document.head.appendChild(e);
+    var e = document.createElement('script'); e.src = '/smakebit.js?v=4'; e.onload = function () { window.mvSmakebit(spor, nr, feil); }; document.head.appendChild(e);
   }
   function gyTopp(s, chip, gul) {
     var mal = T('først til ', 'first to ') + (s.mal || 10);

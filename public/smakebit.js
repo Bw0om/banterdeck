@@ -25,12 +25,19 @@
     // Apple svarer ikke nettlesere direkte (ingen CORS), så adressen hentes via vår egen server (src/pages/api/smakebit.ts)
     // Over nett får du ikke sporet (fasiten kunne slås opp): «r:KODE:…» ber serveren om sangen som spilles i rommet nå
     var rom = typeof spor === 'string' && spor.indexOf('r:') === 0 ? spor.split(':')[1] : '';
-    fetch(rom ? '/api/smakebit?rom=' + encodeURIComponent(rom) : '/api/smakebit?id=' + encodeURIComponent(spor), { headers: rom ? window.mvSmakebitHoder || {} : {} }).then(function (r) { return r.json(); }).then(function (j) {
-      if (naa !== sist) return;
-      var u = j && j.url;
-      if (!u) throw new Error('ingen smakebit');
-      sisteUrl = u;
-      spill(u, feil);
-    }).catch(function () { if (naa === sist && feil) feil('mangler'); });
+    // Ett nytt forsøk etter et lite øyeblikk før vi gir opp (da hopper verten til en annen sang)
+    (function hent(forsok) {
+      fetch(rom ? '/api/smakebit?rom=' + encodeURIComponent(rom) : '/api/smakebit?id=' + encodeURIComponent(spor), { headers: rom ? window.mvSmakebitHoder || {} : {} }).then(function (r) { return r.json(); }).then(function (j) {
+        if (naa !== sist) return;
+        var u = j && j.url;
+        if (!u) throw new Error('ingen smakebit');
+        sisteUrl = u;
+        spill(u, feil);
+      }).catch(function () {
+        if (naa !== sist) return;
+        if (!forsok) setTimeout(function () { if (naa === sist) hent(1); }, 1500);
+        else if (feil) feil('mangler');
+      });
+    })(0);
   };
 })();
