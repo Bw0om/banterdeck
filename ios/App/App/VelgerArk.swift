@@ -193,11 +193,12 @@ struct LekDetalj: View {
 
 /// «Se en runde» øverst i ⓘ-arket: leken spilt av de faste figurene fra kjernen (DEMOFOLK i scripts/etasje/dor.js),
 /// i en løkke med stegene under og pause. Ingen video: figurene tegnes av den samme kjernen som i leiligheten.
-/// Lekene får en runde to og to (Pekeleken og Kategorikongen først). Med «Reduser bevegelse» står den stille på slutten.
+/// Lekene får en runde to og to (Pekeleken og Kategorikongen, så Skål-refleksen og Over eller under).
+/// Med «Reduser bevegelse» står den stille på slutten.
 struct SeEnRunde: View {
     let lek: String
     let en: Bool
-    static func finnes(_ id: String) -> Bool { id == "pekeleken" || id == "quiz" }
+    static func finnes(_ id: String) -> Bool { ["pekeleken", "quiz", "skal", "overunder"].contains(id) }
 
     @State private var s: Int
     @State private var pause: Bool
@@ -212,28 +213,62 @@ struct SeEnRunde: View {
         _s = State(initialValue: rolig ? (lek == "pekeleken" ? 5 : 4) : 0)
     }
 
-    private var pek: Bool { lek == "pekeleken" }
     private func T(_ no: String, _ eng: String) -> String { en ? eng : no }
     /// Hvor lenge hvert bilde står (ms)
-    private var varighet: [Int] { pek ? [2200, 650, 650, 650, 1900, 2600, 700] : [1100, 1100, 2600, 1800, 2400, 2600, 600] }
-    private var stegNavn: [String] {
-        pek ? [T("Les høyt", "Read aloud"), T("Alle peker", "Everyone points"), T("Flest drikker", "Most drinks")]
-            : [T("Kategori", "Category"), T("Svar", "Answer"), T("Feil drikker", "Wrong drinks"), T("Konge", "King")]
+    private var varighet: [Int] {
+        switch lek {
+        case "pekeleken": return [2200, 650, 650, 650, 1900, 2600, 700]
+        case "skal": return [1600, 1700, 1100, 1900, 2400, 600]
+        case "overunder": return [1500, 1400, 1900, 1400, 2600, 600]
+        default: return [1100, 1100, 2600, 1800, 2400, 2600, 600]
+        }
     }
-    private var fase: Int { pek ? (s <= 3 ? 0 : s == 4 ? 1 : 2) : (s <= 1 ? 0 : s <= 3 ? 1 : s == 4 ? 2 : 3) }
+    private var stegNavn: [String] {
+        switch lek {
+        case "pekeleken": return [T("Les høyt", "Read aloud"), T("Alle peker", "Everyone points"), T("Flest drikker", "Most drinks")]
+        case "skal": return [T("Vent", "Wait"), T("SKÅL!", "CHEERS!"), T("Treigest drikker", "Slowest drinks")]
+        case "overunder": return [T("Gjett", "Guess"), T("Potten vokser", "Pot grows"), T("Feil drikker", "Wrong drinks")]
+        default: return [T("Kategori", "Category"), T("Svar", "Answer"), T("Feil drikker", "Wrong drinks"), T("Konge", "King")]
+        }
+    }
+    private var fase: Int {
+        switch lek {
+        case "pekeleken": return s <= 3 ? 0 : s == 4 ? 1 : 2
+        case "skal": return s <= 1 ? 0 : s <= 3 ? 1 : 2
+        case "overunder": return s == 2 ? 1 : s >= 4 ? 2 : 0
+        default: return s <= 1 ? 0 : s <= 3 ? 1 : s == 4 ? 2 : 3
+        }
+    }
     /// Figurene og posisjonene: navn → (folk, retning, positur)
     private var trengs: [String: (String, Int, String)] {
-        pek ? ["ida": ("ida", 0, ""), "ida-pek": ("ida", 0, "{\"h\":-90}"), "marius": ("marius", 0, ""), "marius-pek": ("marius", 0, "{\"h\":-90}"),
-               "emil": ("emil", 1, ""), "emil-oi": ("emil", 1, "{\"ut\":\"oi\"}"), "emil-drikk": ("emil", 1, "{\"ting\":\"ol\",\"h\":-150}"),
-               "sara": ("sara", 1, ""), "sara-pek": ("sara", 1, "{\"h\":-90}")]
-            : ["nora": ("nora", 0, ""), "nora-glad": ("nora", 0, "{\"h\":-165}"), "marius": ("marius", 0, ""), "marius-oi": ("marius", 0, "{\"ut\":\"oi\"}"),
-               "marius-drikk": ("marius", 0, "{\"ting\":\"ol\",\"h\":-150}"), "sara": ("sara", 1, ""), "sara-glad": ("sara", 1, "{\"h\":-165}")]
+        let pek = "{\"h\":-90}", oi = "{\"ut\":\"oi\"}", drikk = "{\"ting\":\"ol\",\"h\":-150}", glad = "{\"h\":-130}"   // armen opp; brattere enn -140 havner den bak kroppen
+        switch lek {
+        case "pekeleken":
+            return ["ida": ("ida", 0, ""), "ida-pek": ("ida", 0, pek), "marius": ("marius", 0, ""), "marius-pek": ("marius", 0, pek),
+                    "emil": ("emil", 1, ""), "emil-oi": ("emil", 1, oi), "emil-drikk": ("emil", 1, drikk), "sara": ("sara", 1, ""), "sara-pek": ("sara", 1, pek)]
+        case "skal":
+            return ["tobias": ("tobias", 0, ""), "tobias-oi": ("tobias", 0, oi), "tobias-pek": ("tobias", 0, pek), "mia": ("mia", 0, ""), "mia-pek": ("mia", 0, pek),
+                    "mia-glad": ("mia", 0, glad), "aksel": ("aksel", 1, ""), "aksel-pek": ("aksel", 1, pek), "aksel-drikk": ("aksel", 1, drikk)]
+        case "overunder":
+            return ["live": ("live", 0, ""), "live-pek": ("live", 0, pek), "live-glad": ("live", 0, glad),
+                    "jonas": ("jonas", 1, ""), "jonas-pek": ("jonas", 1, pek), "jonas-drikk": ("jonas", 1, drikk)]
+        default:
+            return ["nora": ("nora", 0, ""), "nora-glad": ("nora", 0, glad), "marius": ("marius", 0, ""), "marius-oi": ("marius", 0, oi),
+                    "marius-drikk": ("marius", 0, drikk), "sara": ("sara", 1, ""), "sara-glad": ("sara", 1, glad)]
+        }
     }
 
     var body: some View {
         VStack(spacing: 0) {
             GeometryReader { g in
-                Group { if pek { pekeleken } else { quiz } }
+                Group {
+                    switch lek {
+                    case "pekeleken": pekeleken
+                    case "skal": skal
+                    case "overunder": overunder
+                    default: quiz
+                    }
+                }
                     .frame(width: B, height: H, alignment: .topLeading)
                     .scaleEffect(g.size.width / B, anchor: .topLeading)
             }
@@ -347,6 +382,68 @@ struct SeEnRunde: View {
                 .font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.8)
                 .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, s == 5 ? gul : .white))
                 .frame(width: B).offset(y: H - 38 - 32).opacity(fasit ? 1 : 0)
+        }
+    }
+
+    // MARK: Skål-refleksen: glasset bobler, Tobias trykker for tidlig, SKÅL!, tidene, Aksel var treigest
+    private var skal: some View {
+        let tider: [(String, CGFloat, Color)] = [("✗", 45, rosa), ("0,31 s", 147, mint), ("0,58 s", 249, gul)]
+        return ZStack(alignment: .topLeading) {
+            Color(hex: "#FFC49B")
+            gulv(Color(hex: "#FFDDBE"))
+            person(s == 1 ? "tobias-oi" : s == 2 || s == 3 ? "tobias-pek" : "tobias", x: 20)
+            person(s == 4 ? "mia-glad" : s == 2 || s == 3 ? "mia-pek" : "mia", x: 122)
+            person(s == 4 ? "aksel-drikk" : s == 3 ? "aksel-pek" : "aksel", x: 224)
+            // Glasset bobler mens alle venter
+            Glass(bobler: true, skum: true).frame(width: 44, height: 60)
+                .offset(x: B / 2 - 22, y: 14).opacity(s <= 1 ? 1 : 0)
+            Text(T("SKÅL!", "CHEERS!")).font(.archivo(38, vekt: 900)).lineLimit(1).fixedSize()
+                .padding(.horizontal, 18).padding(.vertical, 6).background(boks(16, gul))
+                .rotationEffect(.degrees(-4)).scaleEffect(s == 2 ? 1 : 0.7)
+                .frame(width: B).offset(y: 18).opacity(s == 2 ? 1 : 0)
+            // Hvor fort hver trykket
+            ForEach(tider.indices, id: \.self) { i in
+                Text(tider[i].0).font(.archivo(16, vekt: 900)).lineLimit(1).fixedSize()
+                    .frame(width: 64, height: 36).background(boks(12, tider[i].2))
+                    .offset(x: tider[i].1, y: 34).opacity(s == 3 || s == 4 ? 1 : 0)
+            }
+            Text(s == 1 ? T("Tobias trykket for tidlig: 2 slurker", "Tobias tapped too early: 2 sips") : T("Aksel var treigest: 1 slurk", "Aksel was slowest: 1 sip"))
+                .font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.8)
+                .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, s == 1 ? rosa : gul))
+                .frame(width: B).offset(y: H - 38 - 32).opacity(s == 1 || s == 4 ? 1 : 0)
+        }
+    }
+
+    // MARK: Over eller under: Live gjetter over og har rett, Jonas gjetter under og drikker potten
+    private var overunder: some View {
+        let kort: (String, Bool) = s <= 1 ? ("7♥", true) : s <= 3 ? (T("D♠", "Q♠"), false) : ("K♦", true)
+        let chip: (String, Color) = {
+            switch s {
+            case 0, 1: return (T("Live har tur · potten: 2", "Live's turn · pot: 2"), Color.white)
+            case 2: return (T("Riktig! Potten: 3", "Right! Pot: 3"), mint)
+            case 3: return (T("Jonas har tur · potten: 3", "Jonas's turn · pot: 3"), Color.white)
+            default: return (T("Feil! Jonas drikker 3", "Wrong! Jonas drinks 3"), gul)
+            }
+        }()
+        return ZStack(alignment: .topLeading) {
+            Color(hex: "#FFE07A")
+            gulv(Color(hex: "#FFEDB0"))
+            person(s == 2 ? "live-glad" : s == 1 ? "live-pek" : "live", x: 30)
+            person(s >= 4 ? "jonas-drikk" : s == 3 ? "jonas-pek" : "jonas", x: 214)
+            // Kortet på bordet, og det neste som snus
+            Text(kort.0).font(.archivo(28, vekt: 900)).foregroundColor(kort.1 ? kortRod : morkBlekk)
+                .frame(width: 64, height: 90).background(boks(10))
+                .id(kort.0).transition(.scale(scale: 0.8).combined(with: .opacity))
+                .offset(x: B / 2 - 32, y: 40)
+            Text(T("Over ⬆", "Higher ⬆")).font(.archivo(16, vekt: 900)).lineLimit(1).fixedSize()
+                .frame(width: 92, height: 36).background(boks(12))
+                .offset(x: 41, y: 34).opacity(s == 1 ? 1 : 0)
+            Text(T("Under ⬇", "Lower ⬇")).font(.archivo(16, vekt: 900)).lineLimit(1).fixedSize()
+                .frame(width: 92, height: 36).background(boks(12))
+                .offset(x: 225, y: 34).opacity(s == 3 ? 1 : 0)
+            Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.8)
+                .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
+                .frame(width: B).offset(y: H - 38 - 32)
         }
     }
 
