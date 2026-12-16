@@ -148,10 +148,12 @@ final class GyModell: HarFigurer {
         guard let t = kobling.tilstand("gjettaret") else { return }
         var ny = GyData(rom: t, hoder: kobling.hoder)
         // Over nett (Mer-menyen): sangen spilles på denne telefonen også
+        let overNett: Bool = Lyd.fjern && !ny.hoyttaler
         if Lyd.fjern { ny.hoyttaler = true }
         if ny.sang != sang { sang = ny.sang; aar = 1995; artist = ""; tittel = "" }
         // Vertens telefon er høyttaleren når ingen TV er koblet til. Lot sangen seg ikke hente, prøves en annen.
-        lyd.oppdater(spor: ny.hoyttaler ? ny.spor : 0, nr: ny.hoyttaler ? ny.spilt : 0) { [weak self] in self?.send(["handling": "gy-hopp"], "gy-hopp") }
+        if overNett && ny.spor == 0 { lyd.oppdaterRom(sang: ny.fase == "klar" ? "" : ny.sang, nr: ny.spilt) }
+        else { lyd.oppdater(spor: ny.hoyttaler ? ny.spor : 0, nr: ny.hoyttaler ? ny.spilt : 0) { [weak self] in self?.send(["handling": "gy-hopp"], "gy-hopp") } }
         withAnimation(.spring(response: 0.42, dampingFraction: 0.8)) { d = ny }
     }
 
@@ -573,19 +575,27 @@ final class Smakebit {
     func glem() { stopp(); sist = nil; bom = 0 }
 
     func oppdater(spor: Int, nr: Int, mangler: @escaping @MainActor () -> Void) {
-        let naa: String = spor > 0 ? "\(spor):\(nr)" : ""
+        spill(nokkel: spor > 0 ? "\(spor)" : "", nr: nr, hent: { await Smakebit.adresse(spor) }, mangler: mangler)
+    }
+    /// Over nett: sporet kommer ikke hit (fasiten kunne slås opp). `sang` er sangens nummer i rommet; adressen kommer fra nettsiden.
+    func oppdaterRom(sang: String, nr: Int) {
+        spill(nokkel: sang.isEmpty ? "" : "r:" + sang, nr: nr, hent: { await RomKlient.delt.smakebit() }, mangler: {})
+    }
+
+    private func spill(nokkel: String, nr: Int, hent: @escaping @MainActor () async -> URL?, mangler: @escaping @MainActor () -> Void) {
+        let naa: String = nokkel.isEmpty ? "" : "\(nokkel):\(nr)"
         // Første blikk på rommet: ikke start midt i en sang som allerede er spilt
         guard let forrige = sist else { sist = naa; return }
         if naa == forrige { return }
         sist = naa
         stopp()
-        guard spor > 0, nr > 0 else { return }
+        guard !nokkel.isEmpty, nr > 0 else { return }
         henter = Task { @MainActor [weak self] in
-            let adresse: URL? = await Smakebit.adresse(spor)
+            let adresse: URL? = await hent()
             guard let self, !Task.isCancelled, self.sist == naa else { return }
             guard let adresse else {
                 self.bom += 1
-                SjekkLogg.skriv("smakebit: fant ikke spor \(spor)")
+                SjekkLogg.skriv("smakebit: fant ikke \(nokkel)")
                 if self.bom <= 3 { mangler() }
                 return
             }

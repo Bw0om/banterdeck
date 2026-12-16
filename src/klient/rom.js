@@ -246,9 +246,9 @@ export function startRom(LEKNAVN, LANG) {
   /** «Ikke i samme rom? Spill lyden her» – for alle som ellers ikke hører felleslyden */
   function fjernLenke() {
     if (harSkall() || !tilstand || (tilstand.vert === tilstand.meg && !tilstand.skjermPin)) return '';
-    return '<p class="ja-vis"><button type="button" class="linkbtn" data-g="fjern" aria-pressed="' + fjern + '">' +
+    return '<p class="ja-vis"><button type="button" class="linkbtn" data-g="over-nett" aria-pressed="' + fjern + '">' +
       (fjern ? T('🔊 Lyden spilles her (over nett) · slå av', '🔊 Sound plays here (online) · turn off') : T('Ikke i samme rom? Spill lyden her', 'Not in the same room? Play the sound here')) + '</button>' +
-      (fjern && gySperret ? ' · <button type="button" class="linkbtn" data-g="fjern-hor">' + T('Trykk for å høre sangen', 'Tap to hear the song') + '</button>' : '') + '</p>';
+      (fjern && gySperret ? ' · <button type="button" class="linkbtn" data-g="over-nett-hor">' + T('Trykk for å høre sangen', 'Tap to hear the song') + '</button>' : '') + '</p>';
   }
   function lydCtx() {
     if (!lyd.ctx) {
@@ -5204,7 +5204,7 @@ export function startRom(LEKNAVN, LANG) {
     if (window.mvSmakebit) return window.mvSmakebit(spor, nr, feil);
     if (smLaster) return;
     smLaster = true;
-    var e = document.createElement('script'); e.src = '/smakebit.js?v=2'; e.onload = function () { window.mvSmakebit(spor, nr, feil); }; document.head.appendChild(e);
+    var e = document.createElement('script'); e.src = '/smakebit.js?v=3'; e.onload = function () { window.mvSmakebit(spor, nr, feil); }; document.head.appendChild(e);
   }
   function gyTopp(s, chip, gul) {
     var mal = T('først til ', 'first to ') + (s.mal || 10);
@@ -5213,7 +5213,10 @@ export function startRom(LEKNAVN, LANG) {
   function gyLyd(s) {
     var spiller = !!s && fellesLyd();
     if (!s && !window.mvSmakebit) return;
-    smakebit(spiller ? s.spor : 0, spiller ? s.spilt : 0, function (hva) {
+    // Over nett får du ikke sporet (da kunne fasiten slås opp): serveren finner sangen ut fra romkoden og hvem du er
+    var spor = spiller ? s.spor : 0;
+    if (spiller && !spor && fjern && s.fase !== 'klar' && meg) { spor = 'r:' + kode + ':' + (s.runde || 1) + '.' + (s.i || 0) + '.' + (s.nr || 1); window.mvSmakebitHoder = { 'x-spiller': meg.id, 'x-pollett': meg.pollett }; }
+    smakebit(spor, spiller ? s.spilt : 0, function (hva) {
       // Sangen lot seg ikke hente: prøv en annen (høyst tre på rad, så det ikke går i ring uten nett). Bare verten hopper.
       if (hva === 'mangler' && erVert() && gyBom++ < 3) gjor({ handling: 'gy-hopp' });
       else if (hva === 'sperret' && erVert()) toast(T('Trykk «Spill sangen» en gang til', 'Tap “Play the song” once more'));
@@ -8022,8 +8025,8 @@ export function startRom(LEKNAVN, LANG) {
     }
     if (g === 'avslutt-kvelden' || g === 'fortsett-kvelden') return gjor({ handling: g });
     if (g === 'velg-annen') { visAlle = true; if (erVert()) gjor({ handling: 'velg-annen' }); return tegn(); }
-    if (g === 'fjern') { fjern = !fjern; skriv('bd_fjern', fjern); gySperret = false; if (fjern) { lydCtx(); laasOppLyd(); if (!window.mvSmakebit) smakebit(0, 0); } else if (window.mvLydEl) window.mvLydEl.pause(); return tegn(); }
-    if (g === 'fjern-hor') { gySperret = false; laasOppLyd(); if (window.mvSmakebitIgjen) window.mvSmakebitIgjen(); return tegn(); }
+    if (g === 'over-nett') { fjern = !fjern; skriv('bd_fjern', fjern); gySperret = false; if (fjern) { lydCtx(); laasOppLyd(); if (!window.mvSmakebit) smakebit(0, 0); } else if (window.mvLydEl) window.mvLydEl.pause(); return tegn(); }
+    if (g === 'over-nett-hor') { gySperret = false; laasOppLyd(); if (window.mvSmakebitIgjen) window.mvSmakebitIgjen(); return tegn(); }
     if (g === 'lyd') { lyd.paa = !lyd.paa; skriv('bd_lyd', lyd.paa); if (lyd.paa) { lydCtx(); spillLyd('tur'); } return tegn(); }
     if (g === 'reak-mer') { reakMer = !reakMer; return tegn(); }
     if (g === 'reager') { if (!les('bd_intro_reak')) { skriv('bd_intro_reak', 1); var hh = document.querySelector('.reak-hint'); if (hh) hh.remove(); } return gjorAlltid({ handling: 'reager', e: b.dataset.e }); }

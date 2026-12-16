@@ -309,6 +309,14 @@ final class RomKlient {
     }
 
     /// Henter rommet nå (svarer ingenting nytt når versjonen er den samme)
+    /// Gjett året over nett: sporet kommer ikke til deg (da kunne fasiten slås opp), så nettsiden gir lydadressen
+    /// til sangen som spilles i rommet nå (src/pages/api/smakebit.ts). x-spiller og x-pollett viser at du er med.
+    func smakebit() async -> URL? {
+        guard !kode.isEmpty, let d = try? await be("GET", "api/smakebit", query: [URLQueryItem(name: "rom", value: kode)]),
+              let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any], let s = j["url"] as? String else { return nil }
+        return URL(string: s)
+    }
+
     func hent() async {
         guard aktiv else { return }
         if henter { henteIgjen = true; return }

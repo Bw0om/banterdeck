@@ -1049,7 +1049,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
       if (window.mvSmakebit) return window.mvSmakebit(spor, nr);
       if (!g || smLaster) return;
       smLaster = true;
-      var e = document.createElement('script'); e.src = '/smakebit.js?v=2'; e.onload = function () { window.mvSmakebit(spor, nr); }; document.head.appendChild(e);
+      var e = document.createElement('script'); e.src = '/smakebit.js?v=3'; e.onload = function () { window.mvSmakebit(spor, nr); }; document.head.appendChild(e);
     }
     function gyScene(d, s) {
       var g = s.gy, alle = d.spillere || [], har = g.harSvart || [], sum = {};
