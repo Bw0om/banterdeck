@@ -174,6 +174,8 @@ struct LekSymbol: View {
         "powerhour": ("Én slurk hvert minutt", "One sip every minute"),
         "tjueen": ("Trill mot 21 – men ikke over", "Roll towards 21 – but not over"),
         "pekeleken": ("Pek på den kortet passer på", "Point at who the card fits"),
+        "jeg-har-aldri": ("Har du gjort det? Drikk", "Done it? Drink"),
+        "enten-eller": ("Velg side – mindretallet drikker", "Pick a side – the minority drinks"),
     ]
 }
 
@@ -231,9 +233,9 @@ struct LekDetalj: View {
 struct SeEnRunde: View {
     let lek: String
     let en: Bool
-    static func finnes(_ id: String) -> Bool { ["pekeleken", "quiz", "skal", "overunder", "ring-of-fire", "gjettaret", "dealer", "veddelopet", "tjueen", "gris", "nyhetsrunden", "forraeder", "powerhour"].contains(id) }
+    static func finnes(_ id: String) -> Bool { ["pekeleken", "quiz", "skal", "overunder", "ring-of-fire", "gjettaret", "dealer", "veddelopet", "tjueen", "gris", "nyhetsrunden", "forraeder", "powerhour", "jeg-har-aldri", "enten-eller"].contains(id) }
     /// Bildet som forklarer mest, der runden står stille med «Reduser bevegelse»
-    private static func slutt(_ id: String) -> Int { id == "pekeleken" ? 5 : id == "gjettaret" || id == "nyhetsrunden" || id == "powerhour" ? 3 : 4 }
+    private static func slutt(_ id: String) -> Int { id == "pekeleken" ? 5 : id == "gjettaret" || id == "nyhetsrunden" || id == "powerhour" || id == "jeg-har-aldri" ? 3 : 4 }
 
     @State private var s: Int
     @State private var pause: Bool
@@ -264,6 +266,8 @@ struct SeEnRunde: View {
         case "nyhetsrunden": return [1800, 1600, 1300, 2600, 600]
         case "forraeder": return [1600, 1600, 2000, 1500, 2600, 600]
         case "powerhour": return [1600, 1500, 1500, 2400, 2000, 600]
+        case "jeg-har-aldri": return [1900, 1700, 1700, 2600, 600]
+        case "enten-eller": return [1700, 1700, 1600, 2400, 2600, 600]
         default: return [1100, 1100, 2600, 1800, 2400, 2600, 600]
         }
     }
@@ -281,6 +285,8 @@ struct SeEnRunde: View {
         case "nyhetsrunden": return [T("Spørsmålet", "The question"), T("Svar før tiden", "Answer in time"), T("Riktig deler ut", "Right hands out")]
         case "forraeder": return [T("Se kortet", "See the card"), T("Fortell", "Tell"), T("Sant eller løgn?", "True or lie?")]
         case "powerhour": return [T("Hvert minutt", "Every minute"), T("Skål og trykk", "Cheers & tap"), T("Rekka", "The streak")]
+        case "jeg-har-aldri": return [T("Kortet", "The card"), T("Svar i hemmelighet", "Answer in secret"), T("De som har, drikker", "Those who have drink")]
+        case "enten-eller": return [T("Velg side", "Pick a side"), T("Alene? Forsvar!", "Alone? Defend!"), T("Overtalt drikker", "Convinced drinks")]
         default: return [T("Kategori", "Category"), T("Svar", "Answer"), T("Feil drikker", "Wrong drinks"), T("Konge", "King")]
         }
     }
@@ -298,6 +304,8 @@ struct SeEnRunde: View {
         case "nyhetsrunden": return s == 0 ? 0 : s <= 2 ? 1 : 2
         case "forraeder": return s <= 1 ? 0 : s == 2 ? 1 : 2
         case "powerhour": return s == 0 ? 0 : s <= 2 ? 1 : 2
+        case "jeg-har-aldri": return s == 0 ? 0 : s <= 2 ? 1 : 2
+        case "enten-eller": return s <= 1 ? 0 : s <= 3 ? 1 : 2
         default: return s <= 1 ? 0 : s <= 3 ? 1 : s == 4 ? 2 : 3
         }
     }
@@ -338,6 +346,12 @@ struct SeEnRunde: View {
         case "powerhour":
             return ["emil": ("emil", 0, ""), "emil-drikk": ("emil", 0, drikk), "emil-pek": ("emil", 0, pek), "mia": ("mia", 0, ""), "mia-drikk": ("mia", 0, drikk),
                     "mia-pek": ("mia", 0, pek), "aksel": ("aksel", 1, ""), "aksel-drikk": ("aksel", 1, drikk), "aksel-oi": ("aksel", 1, oi)]
+        case "jeg-har-aldri":
+            return ["nora": ("nora", 0, ""), "nora-drikk": ("nora", 0, drikk), "tobias": ("tobias", 0, ""), "tobias-glad": ("tobias", 0, glad),
+                    "mia": ("mia", 1, ""), "mia-oi": ("mia", 1, oi), "mia-drikk": ("mia", 1, drikk)]
+        case "enten-eller":
+            return ["aksel": ("aksel", 0, ""), "aksel-glad": ("aksel", 0, glad), "live": ("live", 0, ""), "live-pek": ("live", 0, pek), "live-glad": ("live", 0, glad),
+                    "jonas": ("jonas", 1, ""), "jonas-oi": ("jonas", 1, oi), "jonas-drikk": ("jonas", 1, drikk)]
         default:
             return ["nora": ("nora", 0, ""), "nora-glad": ("nora", 0, glad), "marius": ("marius", 0, ""), "marius-oi": ("marius", 0, oi),
                     "marius-drikk": ("marius", 0, drikk), "sara": ("sara", 1, ""), "sara-glad": ("sara", 1, glad)]
@@ -361,6 +375,8 @@ struct SeEnRunde: View {
                     case "nyhetsrunden": nyhetsrunden
                     case "forraeder": forraeder
                     case "powerhour": powerhour
+                    case "jeg-har-aldri": jegHarAldri
+                    case "enten-eller": entenEller
                     default: quiz
                     }
                 }
@@ -896,6 +912,95 @@ struct SeEnRunde: View {
                 Text(bobler[i].0).font(.archivo(15, vekt: 900)).lineLimit(1).fixedSize()
                     .frame(width: 76, height: 34).background(boks(12, bobler[i].1))
                     .offset(x: 39 + CGFloat(i) * 102, y: 34).opacity(s >= 2 ? 1 : 0)
+            }
+            Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.65)
+                .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
+                .frame(width: B).offset(y: H - 36)
+        }
+    }
+
+    // MARK: Jeg har aldri: kortet, alle svarer i hemmelighet, svarene vises, Nora og Mia har – de drikker
+    private var jegHarAldri: some View {
+        let svar: [(String, String, CGFloat)] = [(T("Jeg har", "I have"), "har", 31), (T("Aldri", "Never"), "aldri", 133), (T("Jeg har", "I have"), "har", 235)]
+        let chip: (String, Color) = {
+            switch s {
+            case 0: return (T("Kortet kommer opp på alle telefonene", "The card shows up on every phone"), Color.white)
+            case 1: return (T("«Jeg har» eller «Aldri» – ingen ser det ennå", "“I have” or “Never” – nobody sees it yet"), Color.white)
+            case 2: return (T("Alle har svart – svarene vises", "Everyone has answered – the answers show"), Color.white)
+            default: return (T("Nora og Mia har gjort det – de drikker 1", "Nora and Mia have done it – they drink 1"), gul)
+            }
+        }()
+        return ZStack(alignment: .topLeading) {
+            Color(hex: "#FFC49B")
+            gulv(Color(hex: "#FFDDBE"))
+            person(s >= 3 ? "nora-drikk" : "nora", x: 20, k: 0.9)
+            person(s >= 3 ? "tobias-glad" : "tobias", x: 122, k: 0.9)
+            person(s >= 3 ? "mia-drikk" : s == 2 ? "mia-oi" : "mia", x: 224, k: 0.9)
+            // Kortet
+            VStack(spacing: 2) {
+                Text(T("JEG HAR ALDRI …", "NEVER HAVE I EVER …")).font(.archivo(11, vekt: 900)).opacity(0.6)
+                Text(T("sovnet på en fest", "fallen asleep at a party")).font(.archivo(17, vekt: 900)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8).frame(width: 250).background(boks(14))
+            .frame(width: B).offset(y: 6)
+            // Svarene: skjult til alle har svart
+            ForEach(svar.indices, id: \.self) { i in
+                let har: Bool = svar[i].1 == "har"
+                Text(s >= 2 ? svar[i].0 : "✓").font(.archivo(15, vekt: 900)).lineLimit(1).frame(width: 80, height: 30)
+                    .background(boks(10, s >= 2 && har ? mint : Color.white))
+                    .offset(x: svar[i].2, y: 58).opacity(s >= 1 ? 1 : 0)
+            }
+            Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.65)
+                .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
+                .frame(width: B).offset(y: H - 36)
+        }
+    }
+
+    // MARK: Enten eller: velg side i det skjulte, Live står alene og forsvarer seg, Jonas blir overtalt og drikker
+    private var entenEller: some View {
+        let side: [(String, CGFloat)] = [(T("Strand", "Beach"), 28), (T("Fjell", "Mountain"), 130), (s >= 4 ? T("Fjell", "Mountain") : T("Strand", "Beach"), 232)]
+        let klokke: [CGFloat] = [1, 0.45, 0, 0, 0, 0]
+        let tid: CGFloat = klokke[min(s, 5)]
+        let chip: (String, Color) = {
+            switch s {
+            case 0: return (T("Kortet har to valg", "The card has two options"), Color.white)
+            case 1: return (T("Velg side på telefonen – ingen ser det før klokka er ute", "Pick a side on your phone – hidden until the clock runs out"), Color.white)
+            case 2: return (T("Live står helt alene!", "Live stands all alone!"), rosa)
+            case 3: return (T("Live får 20 sekunder til å forsvare valget", "Live gets 20 seconds to defend her pick"), Color.white)
+            default: return (T("Jonas ble overtalt – han drikker", "Jonas was won over – he drinks"), gul)
+            }
+        }()
+        return ZStack(alignment: .topLeading) {
+            Color(hex: "#9FEBC7")
+            gulv(Color(hex: "#C9F5DE"))
+            person(s >= 4 ? "aksel-glad" : "aksel", x: 20, k: 0.85)
+            person(s >= 4 ? "live-glad" : s == 3 ? "live-pek" : "live", x: 122, k: 0.85)
+            person(s >= 4 ? "jonas-drikk" : s == 3 ? "jonas-oi" : "jonas", x: 224, k: 0.85)
+            // Kortet med de to valgene og klokka
+            VStack(spacing: 6) {
+                HStack(spacing: 8) {
+                    Text(T("Strand", "Beach")).font(.archivo(16, vekt: 900)).frame(maxWidth: .infinity).padding(.vertical, 6).background(boks(10, gul, strek: 2))
+                    Text(T("ELLER", "OR")).font(.archivo(11, vekt: 900)).opacity(0.6)
+                    Text(T("Fjell", "Mountain")).font(.archivo(16, vekt: 900)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity).padding(.vertical, 6).background(boks(10, mint, strek: 2))
+                }
+                Capsule().fill(morkBlekk.opacity(0.15)).frame(height: 6)
+                    .overlay(alignment: .leading) { Capsule().fill(tid > 0.35 ? mint : rust).frame(width: 236 * tid) }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8).frame(width: 260).background(boks(12))
+            .frame(width: B).offset(y: 6).opacity(s == 3 ? 0 : 1)
+            // Live forsvarer valget
+            HStack(spacing: 8) {
+                Text("0:20").font(.archivo(13, vekt: 900)).padding(.horizontal, 6).padding(.vertical, 3).background(Capsule().fill(gul)).overlay(Capsule().stroke(morkBlekk, lineWidth: 2))
+                Text(T("«Fjellet har utsikt OG øl!»", "“The mountain has a view AND beer!”")).font(.archivo(15, vekt: 800)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 10).frame(width: 300).background(boks(14))
+            .frame(width: B).offset(y: 14).opacity(s == 3 ? 1 : 0)
+            // Sidene over hodene: skjult til klokka er ute
+            ForEach(side.indices, id: \.self) { i in
+                let fjell: Bool = side[i].0 == T("Fjell", "Mountain")
+                Text(s >= 2 ? side[i].0 : "✓").font(.archivo(15, vekt: 900)).lineLimit(1).minimumScaleFactor(0.8).frame(width: 80, height: 30)
+                    .background(boks(10, s >= 2 ? (fjell ? mint : gul) : Color.white))
+                    .offset(x: side[i].1, y: 68).opacity(s >= 1 ? 1 : 0)
             }
             Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.65)
                 .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))

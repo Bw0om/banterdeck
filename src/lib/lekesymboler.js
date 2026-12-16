@@ -76,6 +76,18 @@ const TEGNING = {
     <rect x="17" y="34.5" width="10.5" height="6.5" rx="3.2" fill="${LYS}" ${S}/>
     <rect x="15" y="13" width="29" height="8" rx="4" fill="${LYS}" ${S}/>
     <path d="M9 22 Q13 24 13 29" fill="none" ${st(2.2)}/>`],
+  // Løftet hånd: «jeg har» – den som har gjort det, drikker
+  'jeg-har-aldri': ['folk', `<rect x="12.5" y="9" width="6" height="22" rx="3" fill="${LYS}" ${S}/>
+    <rect x="19" y="5" width="6" height="24" rx="3" fill="${LYS}" ${S}/>
+    <rect x="25.5" y="6.5" width="6" height="23" rx="3" fill="${LYS}" ${S}/>
+    <rect x="32" y="11" width="5.5" height="19" rx="2.75" fill="${LYS}" ${S}/>
+    <rect x="5" y="23" width="6" height="15" rx="3" fill="${LYS}" ${S} transform="rotate(-35 8 30)"/>
+    <path d="M12 26 H37.5 V34 Q37.5 44 27 44 H21 Q12 44 12 35 Z" fill="${LYS}" ${S}/>`],
+  // Veiskilt med to piler: velg side
+  'enten-eller': ['folk', `<rect x="21.5" y="6" width="5" height="37" rx="1.5" fill="${LYS}" ${S}/>
+    <path d="M8 9 H31 V19 H8 L3 14 Z" fill="${GUL}" ${S}/>
+    <path d="M17 23 H40 L45 28 L40 33 H17 Z" fill="${MINT}" ${S}/>
+    <path d="M14 43 H34" fill="none" ${S}/>`],
 };
 
 /** Lekesiden (slug) → rommets id, der de ikke heter det samme */
