@@ -226,6 +226,23 @@ export function startRom(LEKNAVN, LANG) {
   var fjern = les('bd_fjern') === true, gySperret = false;
   /** Spilles felleslyden på denne skjermen? TV-en, ellers verten – og alle som er med over nett. I appen spiller appen selv. */
   function fellesLyd(d) { d = d || tilstand; return !!d && !harSkall() && ((d.vert === d.meg && !d.skjermPin) || fjern); }
+  /** Telefonen slipper bare ut lyd som starter i et trykk. Over nett starter sangen når verten trykker – på en annen telefon.
+      Derfor spilles et lite øyeblikk stillhet i avspilleren mens du trykker; da er den låst opp, og sangen kan spilles i den senere. */
+  function laasOppLyd() {
+    var a = window.mvLydEl;
+    if (!a) { a = window.mvLydEl = new Audio(); a.preload = 'auto'; }
+    if (!a.paused) return;   // en sang spilles alt
+    if (!laasOppLyd.stille) {   // 0,1 s stillhet som WAV (8 kHz, 8 bit)
+      var n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer), t = function (o, x) { for (var i = 0; i < 4; i++) b[o + i] = x.charCodeAt(i); };
+      t(0, 'RIFF'); v.setUint32(4, 36 + n, true); t(8, 'WAVE'); t(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); t(36, 'data'); v.setUint32(40, n, true);
+      for (var i = 44; i < 44 + n; i++) b[i] = 128;
+      var bin = ''; for (var j = 0; j < b.length; j++) bin += String.fromCharCode(b[j]);
+      laasOppLyd.stille = 'data:audio/wav;base64,' + btoa(bin);
+    }
+    a.src = laasOppLyd.stille;
+    var p = a.play(); if (p && p.catch) p.catch(function () {});
+  }
   /** «Ikke i samme rom? Spill lyden her» – for alle som ellers ikke hører felleslyden */
   function fjernLenke() {
     if (harSkall() || !tilstand || (tilstand.vert === tilstand.meg && !tilstand.skjermPin)) return '';
@@ -246,7 +263,7 @@ export function startRom(LEKNAVN, LANG) {
     return lyd.ctx;
   }
   // Telefoner krever et trykk før lyd kan spilles – lås opp ved første berøring
-  document.addEventListener('pointerdown', function () { if (lyd.paa) lydCtx(); }, { passive: true });
+  document.addEventListener('pointerdown', function () { if (lyd.paa) lydCtx(); if (fjern && !(window.mvLydEl && window.mvLydEl.dataset.laast)) { laasOppLyd(); if (window.mvLydEl) window.mvLydEl.dataset.laast = '1'; } }, { passive: true });
   function tone(f, t0, varighet, type, volum, tilF, vibrato) {
     var c = lyd.ctx; if (!c) return;
     var o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter(), t = c.currentTime + t0;
@@ -5187,7 +5204,7 @@ export function startRom(LEKNAVN, LANG) {
     if (window.mvSmakebit) return window.mvSmakebit(spor, nr, feil);
     if (smLaster) return;
     smLaster = true;
-    var e = document.createElement('script'); e.src = '/smakebit.js'; e.onload = function () { window.mvSmakebit(spor, nr, feil); }; document.head.appendChild(e);
+    var e = document.createElement('script'); e.src = '/smakebit.js?v=2'; e.onload = function () { window.mvSmakebit(spor, nr, feil); }; document.head.appendChild(e);
   }
   function gyTopp(s, chip, gul) {
     var mal = T('først til ', 'first to ') + (s.mal || 10);
@@ -8005,8 +8022,8 @@ export function startRom(LEKNAVN, LANG) {
     }
     if (g === 'avslutt-kvelden' || g === 'fortsett-kvelden') return gjor({ handling: g });
     if (g === 'velg-annen') { visAlle = true; if (erVert()) gjor({ handling: 'velg-annen' }); return tegn(); }
-    if (g === 'fjern') { fjern = !fjern; skriv('bd_fjern', fjern); gySperret = false; if (fjern) { lydCtx(); if (!window.mvSmakebit) smakebit(0, 0); } return tegn(); }
-    if (g === 'fjern-hor') { gySperret = false; if (window.mvSmakebit) window.mvSmakebit(0, 0); return tegn(); }
+    if (g === 'fjern') { fjern = !fjern; skriv('bd_fjern', fjern); gySperret = false; if (fjern) { lydCtx(); laasOppLyd(); if (!window.mvSmakebit) smakebit(0, 0); } else if (window.mvLydEl) window.mvLydEl.pause(); return tegn(); }
+    if (g === 'fjern-hor') { gySperret = false; laasOppLyd(); if (window.mvSmakebitIgjen) window.mvSmakebitIgjen(); return tegn(); }
     if (g === 'lyd') { lyd.paa = !lyd.paa; skriv('bd_lyd', lyd.paa); if (lyd.paa) { lydCtx(); spillLyd('tur'); } return tegn(); }
     if (g === 'reak-mer') { reakMer = !reakMer; return tegn(); }
     if (g === 'reager') { if (!les('bd_intro_reak')) { skriv('bd_intro_reak', 1); var hh = document.querySelector('.reak-hint'); if (hh) hh.remove(); } return gjorAlltid({ handling: 'reager', e: b.dataset.e }); }
