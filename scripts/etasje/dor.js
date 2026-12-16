@@ -4,6 +4,19 @@
 let FREM = { niva: 0, xp: 0, fra: 0, til: 0, kvelder: 0, seire: 0 };
 /* Numrene dine på opplagstingene, fra serveren: { neon: { nr: [12], av: 250 } } */
 let OPPLAG = {};
+/* Folkene på lekebildene og i «Se en runde» (scripts/lag-lekebilder.mjs leser dem herfra): hver med sitt eget utseende */
+const DEMOFOLK = {
+  ida: { hud: '#F2C6A0', haar: { t: 'lang', f: '#E8B84A' }, over: { t: 'kjole', f: F.rust }, under: { t: 'shorts', f: F.sort }, sko: { t: 'sko', f: F.sort }, vipper: 1 },
+  marius: { hud: '#C68E62', haar: { t: 'kort', f: F.sort }, over: { t: 'skjorte', f: F.bla }, under: { t: 'bukse', f: F.sort }, sko: { t: 'stovler', f: F.brun }, skjegg: 'full' },
+  sara: { hud: '#8A5A3A', haar: { t: 'bolle', f: F.sort }, over: { t: 'topp', f: F.gul }, under: { t: 'skjort', f: F.rosa }, sko: { t: 'sko', f: HVIT }, briller: 'briller' },
+  emil: { hud: '#E9B58E', haar: { t: 'kort', f: F.brun }, over: { t: 'tee', f: HVIT }, under: { t: 'shorts', f: F.graa }, sko: { t: 'sko', f: HVIT } },
+  nora: { hud: '#E9B58E', haar: { t: 'hestehale', f: '#B5651D' }, over: { t: 'hette', f: F.mint }, under: { t: 'bukse', f: F.jeans }, sko: { t: 'sko', f: HVIT }, vipper: 1 },
+  jonas: { hud: '#F2C6A0', haar: { t: 'krus', f: '#E8B84A' }, over: { t: 'hawaii', f: F.rosa }, under: { t: 'shorts', f: F.sort }, sko: { t: 'sko', f: HVIT } },
+  aksel: { hud: '#5A3A26', haar: { t: 'kortkrus', f: F.sort }, over: { t: 'polo', f: F.gronn }, under: { t: 'bukse', f: F.jeans }, sko: { t: 'sko', f: HVIT }, skjegg: 'stubb' },
+  live: { hud: '#F7D7BD', haar: { t: 'bob', f: '#FF9CC2' }, over: { t: 'strikk', f: F.marine }, under: { t: 'skjort', f: F.sort }, sko: { t: 'sko', f: F.sort }, vipper: 1 },
+  tobias: { hud: '#C68E62', haar: { t: 'side', f: '#7A4A2A' }, over: { t: 'jakke', f: F.rust }, under: { t: 'bukse', f: F.sort }, sko: { t: 'sko', f: HVIT }, skjegg: 'bart' },
+  mia: { hud: '#F2C6A0', haar: { t: 'fletter', f: '#B5651D' }, over: { t: 'singlet', f: F.rosa }, under: { t: 'bukse', f: F.jeans }, sko: { t: 'sko', f: HVIT }, vipper: 1 },
+};
 function APPM(m, deler, lag) {
   const hva = deler.join('|'); let anim = APPANIM[hva];
   if (anim === undefined) { const t0 = tid, a = lag(); tid = t0 + .37; const b = lag(); tid = t0; anim = APPANIM[hva] = a !== b; }
@@ -230,6 +243,10 @@ globalThis.APP = (() => {
         const les = (t) => { try { return t ? JSON.parse(t) : null; } catch (e) { return null; } };
         return fig(portrettFig(les(fj), nokkel, les(pj)), 0, 0, false, 0, ut ? { ut: String(ut) } : null);
       } catch (e) { return ''; }
+    },
+    /* «Se en runde» i lekvelgeren: en av DEMOFOLK i en positur. r: 0 mot høyre, 1 mot venstre. pj: positur som JSON ({ h, ut, ting }) */
+    demo(navn, r, pj) {
+      try { const o = DEMOFOLK[navn]; return o ? fig(JSON.parse(JSON.stringify(o)), r | 0, 0, false, 0, pj ? JSON.parse(pj) : null) : ''; } catch (e) { return ''; }
     },
     /* Alt som er ditt, som tekst appen lagrer på telefonen – og leser inn igjen ved start */
     lagre() { const c = ROM[MITT]; APP.gardFerdig();

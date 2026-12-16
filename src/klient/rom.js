@@ -1371,7 +1371,7 @@ export function startRom(LEKNAVN, LANG) {
     if (rest.length) grupper.push({ navn: T('Kortstokker med spørsmål', 'Question decks'), leker: rest.map(en) });
     if (pluss.length) grupper.push({ navn: '✨ ' + T('Med Pluss', 'With Pluss'), leker: pluss.map(en) });
     var n = t.spillere.length, anbefalt = anbefalteIder(n);
-    return { tittel: T('Velg lek', 'Pick a game'), anbefalt: anbefalt, spillere: n, grupper: grupper, senere: T('Når dere er flere', 'Once more of you are in'), anbefaltNavn: T('Anbefalt nå', 'Recommended now'), start: T('Start', 'Start'), minst: T('Minst', 'At least'), spillereOrd: T('spillere', 'players'), plussTekst: T('Krever Pluss', 'Needs Pluss') };
+    return { en: !!EN, tittel: T('Velg lek', 'Pick a game'), anbefalt: anbefalt, spillere: n, grupper: grupper, senere: T('Når dere er flere', 'Once more of you are in'), anbefaltNavn: T('Anbefalt nå', 'Recommended now'), start: T('Start', 'Start'), minst: T('Minst', 'At least'), spillereOrd: T('spillere', 'players'), plussTekst: T('Krever Pluss', 'Needs Pluss') };
   }
   window.__mvLobby = {
     leker: lekerForVelger,

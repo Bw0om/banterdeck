@@ -341,6 +341,16 @@ final class EtasjeMotor {
         }
     }
 
+    /// En av de faste figurene (DEMOFOLK) i en positur, til «Se en runde» i lekvelgeren. `pose`: JSON som { "h": -90 } eller "".
+    /// Venter på kjernen, som portrett. nil = kjernen svarte ikke.
+    func demo(_ navn: String, r: Int, pose: String) -> UIImage? {
+        ko.sync { () -> UIImage? in
+            let svg: String = self.tekstFra("demo", [navn, r, pose])
+            if svg.isEmpty { return nil }
+            return SvgListe(svg).bilde(rute: CGRect(x: -40, y: -108, width: 80, height: 112), tetthet: 3)?.bilde
+        }
+    }
+
     /// En figur (SVG fra kjernen) som bilde til profilkortet
     static func figurbilde(_ svg: String) -> UIImage? {
         SvgListe(svg).bilde(rute: CGRect(x: -38, y: -132, width: 76, height: 146), tetthet: 4)?.bilde

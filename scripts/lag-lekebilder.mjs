@@ -25,19 +25,8 @@ const mork = (h, k = .72) => K(`mork(${JSON.stringify(h)}, ${k})`);
 const st = (w = 2.3) => `stroke="${B}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
 const tone = (d, o = .16) => `<path d="${d}" fill="${B}" opacity="${o}"/>`;
 
-// Folkene: hver med sitt eget utseende, så ingen to bilder ser like ut. Plagg settes som i garderoben.
-const P = {
-  ida: { hud: '#F2C6A0', haar: { t: 'lang', f: '#E8B84A' }, over: { t: 'kjole', f: F.rust }, under: { t: 'shorts', f: F.sort }, sko: { t: 'sko', f: F.sort }, vipper: 1 },
-  marius: { hud: '#C68E62', haar: { t: 'kort', f: F.sort }, over: { t: 'skjorte', f: F.bla }, under: { t: 'bukse', f: F.sort }, sko: { t: 'stovler', f: F.brun }, skjegg: 'full' },
-  sara: { hud: '#8A5A3A', haar: { t: 'bolle', f: F.sort }, over: { t: 'topp', f: F.gul }, under: { t: 'skjort', f: F.rosa }, sko: { t: 'sko', f: HVIT }, briller: 'briller' },
-  emil: { hud: '#E9B58E', haar: { t: 'kort', f: F.brun }, over: { t: 'tee', f: HVIT }, under: { t: 'shorts', f: F.graa }, sko: { t: 'sko', f: HVIT } },
-  nora: { hud: '#E9B58E', haar: { t: 'hestehale', f: '#B5651D' }, over: { t: 'hette', f: F.mint }, under: { t: 'bukse', f: F.jeans }, sko: { t: 'sko', f: HVIT }, vipper: 1 },
-  jonas: { hud: '#F2C6A0', haar: { t: 'krus', f: '#E8B84A' }, over: { t: 'hawaii', f: F.rosa }, under: { t: 'shorts', f: F.sort }, sko: { t: 'sko', f: HVIT } },
-  aksel: { hud: '#5A3A26', haar: { t: 'kortkrus', f: F.sort }, over: { t: 'polo', f: F.gronn }, under: { t: 'bukse', f: F.jeans }, sko: { t: 'sko', f: HVIT }, skjegg: 'stubb' },
-  live: { hud: '#F7D7BD', haar: { t: 'bob', f: '#FF9CC2' }, over: { t: 'strikk', f: F.marine }, under: { t: 'skjort', f: F.sort }, sko: { t: 'sko', f: F.sort }, vipper: 1 },
-  tobias: { hud: '#C68E62', haar: { t: 'side', f: '#7A4A2A' }, over: { t: 'jakke', f: F.rust }, under: { t: 'bukse', f: F.sort }, sko: { t: 'sko', f: HVIT }, skjegg: 'bart' },
-  mia: { hud: '#F2C6A0', haar: { t: 'fletter', f: '#B5651D' }, over: { t: 'singlet', f: F.rosa }, under: { t: 'bukse', f: F.jeans }, sko: { t: 'sko', f: HVIT }, vipper: 1 },
-};
+// Folkene: hver med sitt eget utseende, så ingen to bilder ser like ut. Ligger i kjernen (DEMOFOLK), så «Se en runde» i appen bruker de samme.
+const P = K('DEMOFOLK');
 /** En figur fra kjernen. x = midten, i verdensenheter; føttene står under bildekanten (beskåret ved knærne).
     r: 0 mot deg mot høyre, 1 mot deg mot venstre, 2/3 ryggen til. ekstra: plagg som legges oppå (hatt, briller, hals). */
 function fig(navn, x, r = 0, pose = null, ekstra = null, y = FOT) {
