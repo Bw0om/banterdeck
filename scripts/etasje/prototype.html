@@ -516,14 +516,18 @@ function bakSort(t) {
    En del ligger foran hvis den står nærmere oss enn figuren (større x eller y) og rekker høyere enn setet,
    eller er merket med L.foran. Alt annet (setet, ryggen, beina på stolen) ligger bak. Tekst uten merke følger delen før. */
 let DELMERK = false;
-function delOpp(t, opp) {
+/* Setet figuren sitter i, eller er godt på vei ned i eller opp fra, så møbelet deles også mens den setter seg og reiser seg
+   (ikke helt i starten og slutten, da står den ennå foran møbelet) */
+const seteAv = (f) => !f.ov ? f.sete : f.ov.ned ? (f.ov.t > .25 ? f.sete : null) : f.ov.t < .75 ? f.ov.s0 || null : null;
+function delOpp(t, opp, andre = []) {
   const bakD = [], foranD = []; let i = 0, sist = bakD;
   while (i < t.length) {
     const a = t.indexOf('\x04', i); sist.push(t.slice(i, a < 0 ? t.length : a)); if (a < 0) break;
     const m5 = t.indexOf('\x05', a), e = t.indexOf('\x06', m5), hode = t.slice(a + 1, m5), inn = t.slice(m5 + 1, e);
     let foran = hode === 'F';
-    if (!foran) { const [x0, y0, x1, y1, , z1] = hode.split(',').map(Number);
-      foran = opp.every((f) => { const s = f.sete, [cx, cy] = s.midt || [s.fx + .5, s.fy + .5], R = .12, E = .02, zs = s.loft;
+    if (!foran) { const [x0, y0, x1, y1, , z1] = hode.split(',').map(Number), E2 = .02;
+      /* Deler som hører til et annet sete i samme møbel (puta ved siden av), ligger bak den som sitter */
+      foran = !andre.some((s) => x0 >= s.rute[0] - E2 && x1 <= s.rute[0] + 1 + E2 && y0 >= s.rute[1] - E2 && y1 <= s.rute[1] + 1 + E2) && opp.every((f) => { const s = seteAv(f), [cx, cy] = s.midt || [s.fx + .5, s.fy + .5], R = .12, E = .02, zs = s.loft;
         return z1 > zs + 6 && (x0 >= cx + R - E || y0 >= cy + R - E) && !(x1 <= cx - R + E || y1 <= cy - R + E); }); }
     sist = foran ? foranD : bakD; sist.push(inn); i = e + 1;
   }
@@ -925,9 +929,9 @@ K('bordtennis', 'Bordtennisbord', 'fest', 500, 0, 2, 1, (L) => { const s = Math.
   return bordben(L, 2, 1, 16, F.sort) + L.b(0, .02, 16, 2, .96, 3, F.bla) + L.fl([[.03, .05, 19.1], [1.97, .05, 19.1], [1.97, .95, 19.1], [.03, .95, 19.1]], 'none', 1, 'stroke="#fff"') + L.fl([[.03, .49, 19.1], [1.97, .49, 19.1], [1.97, .51, 19.1], [.03, .51, 19.1]], '#fff', 0)
     + L.syl(.36, .74, 19, 3.6, 1, F.rod, .9) + L.b(.4, .8, 19, .05, .14, 1, F.eik) + L.b(.99, 0, 19, .02, 1, 6, '#fff') + L.f(.99, 1, 19, '') + L.syl(1.62, .26, 19, 3.6, 1, F.sort, .9) + `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2" fill="${F.rust}" ${st(.8)}/>`; });
 K('trommer', 'Trommesett', 'fest', 600, 0, 1, 1, (L) => { const [ka, kb] = L.p(.52, .72, 13), [ca, cb] = L.p(.16, .3, 42), [ha, hb] = L.p(.9, .62, 30), sl = Math.sin(L.t * 8) * 1.2;
-  return L.syl(.5, .16, 0, 5, 12, F.sort) + `<path d="M${ca} ${cb}v40" ${st(1.8)}/><ellipse cx="${ca}" cy="${cb}" rx="10" ry="${(3.6 + sl * .3).toFixed(1)}" fill="${F.gull}" ${st(1.3)}/><circle cx="${ca}" cy="${cb}" r="1.2" fill="${B}"/>` + L.syl(.72, .36, 22, 6, 6, F.rod) + L.syl(.3, .4, 22, 5.4, 6, F.rod)
+  return L.syl(.5, .12, 0, 1.2, 15, F.graa, 1) + L.syl(.5, .12, 15, 6.4, 4, HVIT, 1.4) + L.syl(.86, .22, 0, 5, 12, F.sort) + `<path d="M${ca} ${cb}v40" ${st(1.8)}/><ellipse cx="${ca}" cy="${cb}" rx="10" ry="${(3.6 + sl * .3).toFixed(1)}" fill="${F.gull}" ${st(1.3)}/><circle cx="${ca}" cy="${cb}" r="1.2" fill="${B}"/>` + L.syl(.72, .36, 22, 6, 6, F.rod) + L.syl(.3, .4, 22, 5.4, 6, F.rod)
     + `<ellipse cx="${ka - 3}" cy="${kb}" rx="12" ry="13" fill="${mork(F.rod, .8)}" ${st()}/><ellipse cx="${ka}" cy="${kb}" rx="12" ry="13" fill="${HVIT}" ${st()}/><ellipse cx="${ka}" cy="${kb}" rx="9.4" ry="10.4" fill="none" stroke="${F.rod}" stroke-width="1.6"/><path d="M${ka - 3.4} ${kb + 2}l3.4 -7 3.4 7zM${ka - 1.6} ${kb}h3.2" fill="none" ${st(1.1)}/><path d="M${ka - 10} ${kb + 11}l-3 4M${ka + 9} ${kb + 11}l3 4" ${st(1.8)}/>`
-    + L.syl(.2, .74, 0, 1.2, 15, F.graa, 1) + L.syl(.2, .74, 15, 6.4, 4, HVIT, 1.4) + `<path d="M${ha} ${hb}v30" ${st(1.6)}/><ellipse cx="${ha}" cy="${hb}" rx="7.4" ry="2.6" fill="${F.gull}" ${st(1.2)}/><ellipse cx="${ha}" cy="${hb + 2.4}" rx="7.4" ry="2.6" fill="${F.gull}" ${st(1.2)}/>`; });
+    + `<path d="M${ha} ${hb}v30" ${st(1.6)}/><ellipse cx="${ha}" cy="${hb}" rx="7.4" ry="2.6" fill="${F.gull}" ${st(1.2)}/><ellipse cx="${ha}" cy="${hb + 2.4}" rx="7.4" ry="2.6" fill="${F.gull}" ${st(1.2)}/>`; });
 K('gitar', 'Gitar på stativ', 'fest', 180, 0, 1, 1, (L) => { const [a, b] = L.p(.5, .5);
   return `<path d="M${a - 11} ${b + 3}l11 -22l11 22M${a} ${b - 19}v20" fill="none" ${st(2.2)}/><g transform="rotate(-7 ${a} ${b - 20})"><rect x="${a - 2.2}" y="${b - 68}" width="4.4" height="36" fill="${F.brun}" ${st(1.2)}/><path d="M${a - 3.4} ${b - 77}h6.8l1 9h-8.8z" fill="${F.sort}" ${st(1.2)}/>` + [0, 1, 2].map((i) => `<circle cx="${a - 4.6}" cy="${b - 75 + i * 3}" r="1" fill="${F.graa}"/><circle cx="${a + 4.6}" cy="${b - 75 + i * 3}" r="1" fill="${F.graa}"/>`).join('')
     + `<path d="M${a} ${b - 36}q-9 0 -9 8q0 4 2.4 6q-5 3 -5 10q0 11 11.6 11t11.6 -11q0 -7 -5 -10q2.4 -2 2.4 -6q0 -8 -9 -8z" fill="${F.rust}" ${st()}/><path d="M${a + 4} ${b - 34}q5 2 5 7q0 4 -2.4 6q5 3 5 9q0 6 -4 9q2 -8 -1 -13q-3 -4 -1 -9q2 -5 -1.6 -9z" fill="${B}" opacity=".16"/><circle cx="${a}" cy="${b - 21}" r="3.6" fill="#241410" ${st(1)}/><rect x="${a - 4.4}" y="${b - 10}" width="8.8" height="2.4" fill="${F.sort}"/><path d="M${a - 1.2} ${b - 68}v60M${a + 1.2} ${b - 68}v60" stroke="#fff" stroke-width=".5" opacity=".8"/></g>`; });
@@ -1151,6 +1155,7 @@ function poseAv(f) {
   /* Det som gjentar seg (dans, spilling, pusting) går i appens løkke (APPLOOP), så hvert bilde tegnes bare én gang */
   const t = (typeof APPLOOP === 'function' ? APPLOOP() : tid) + f.x * 1.7 + f.y, pust = `translate(0 0) scale(1 ${(1 + Math.sin(t * 2) * .014).toFixed(4)})`;
   const loop = (p) => { if (typeof APPA !== 'undefined') APPA = 1; return p; };
+  if (f.sete && kat[f.sete.m.k].bruk) return loop(brukPose(f, t, kat[f.sete.m.k].bruk));
   if (f.sete) return f.sete.m.k === 'pute' ? loop({ arm: { h: -30, v: 30 }, tf: pust, zen: 1, lukk: 1 }) : f.sete.m.k === 'eggstol' ? { kryss: 1 } : {};
   if (f.bruker) return loop(brukPose(f, t));
   const her = nk(...rute(f)), fl = flisPaa[her];
@@ -1179,6 +1184,8 @@ const gaaTilStup = (f, m) => { for (const q of brettPlass(m)) if (!vannet.has(nk
 // --- Runde 17: kjæledyr, bruk av møbler, ting i hånda, lyd, yogamatte, dyner ---
 K('yogamatte', 'Yogamatte', 'japan', 60, 0, 1, 2, (L) => L.fl([[.14, .06], [.86, .06], [.86, 1.94], [.14, 1.94]], F.mint) + L.fl([[.2, .12], [.8, .12], [.8, 1.88], [.2, 1.88]], 'none', 1, `stroke="${mork(F.mint, .75)}"`) + [.5, .9, 1.3].map((v) => L.fl([[.3, v], [.7, v], [.7, v + .04], [.3, v + .04]], mork(F.mint, .8), 0)).join('') + L.fl([[.12, 1.8], [.88, 1.8], [.88, 1.98], [.12, 1.98]], mork(F.mint, .85), 1.4) + L.fl([[.42, .2], [.58, .2], [.58, .36], [.42, .36]], HVIT, .8), { flat: 1, yoga: 1, ny: 1 });
 TYPEAV.yogamatte = 'teppe';
+/* Instrumenter med krakk: man setter seg på krakken og spiller (flygelet vendt mot tangentene, trommene bak settet) */
+Object.assign(kat.flygel, { sete: [[0, 1, .5, .39, [0, -1]]], loft: 2 }); Object.assign(kat.trommer, { sete: [[0, 0, 0, -.38]], loft: 5 });
 kat.badeand.liten = 1; kat.boblebad.vflate = 20; kat.badekar.vflate = 20; if (kat.koi) kat.koi.vflate = 1;
 Object.entries({ arkade: 'spill', flipper: 'spill', slot: 'spill', bordtennis: 'sving', biljard: 'sving', fotball: 'sving', trommer: 'trommer', gitar: 'gitar', flygel: 'flygel', karaoke: 'karaoke', dj: 'dj', jukeboks: 'jukeboks',
   kjoleskap: 'drikk:brus', bar: 'drikk:drink', tiki: 'drikk:drink', gullbar: 'drikk:drink', olkran: 'drikk:ol', kaffe: 'drikk:kaffe', brus: 'drikk:brus', vinreol: 'drikk:vin', globus: 'drikk:drink', isdisk: 'drikk:is', champ: 'drikk:vin', popcorn: 'drikk:popcorn' }).forEach(([id, b]) => { if (kat[id]) kat[id].bruk = b; });
@@ -1352,7 +1359,7 @@ function lyd(hva, x) {
 const SKALA = [262, 294, 330, 392, 440, 523, 587, 659];
 function musikk(dt) {
   if (!lydPaa || !AC || innred || !meg) return;
-  const br = meg.bruker && meg.bruker.t, danser = !meg.sti.length && !meg.ov && !meg.sete && !meg.stup && flisPaa[nk(...rute(meg))] === 'disko';
+  const br = meg.bruker ? meg.bruker.t : meg.sete && !meg.ov ? kat[meg.sete.m.k].bruk : null, danser = !meg.sti.length && !meg.ov && !meg.sete && !meg.stup && flisPaa[nk(...rute(meg))] === 'disko';
   if (!danser && !{ trommer: 1, gitar: 1, flygel: 1, karaoke: 1, dj: 1, jukeboks: 1, spill: 1 }[br]) { mTid = 0; return; }
   mTid += dt; if (mTid < .25) return; mTid -= .25; const i = mSteg++ % 16, kick = () => tone(130, .16, 'sine', .14, 0, 48), skarp = () => stoy(.1, .07, 0, 4200), hatt = () => stoy(.03, .03, 0, 9000);
   if (br === 'spill') { if (i % 2 === 0) tone([523, 659, 784, 1047][Math.floor(Math.random() * 4)], .06, 'square', .03); return; }
@@ -1374,16 +1381,17 @@ function brukStart(f) {
   f.retning = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3);
   if (k.bruk.startsWith('drikk:')) { const t = k.bruk.slice(6); f.haand = { t, til: tid + 50 }; if (f.meg) { lyd('klirr'); status(`Du tok ${TINGNAVN[t]} fra ${k.navn.toLowerCase()}. Den følger med deg en stund.`); } return; }
   f.bruker = { m, t: k.bruk }; f.vent = 7 + Math.random() * 6;
-  if (f.meg) { lyd('blip'); status({ spill: `Du spiller på ${k.navn.toLowerCase()}.`, sving: `Du spiller ${k.navn.toLowerCase()}.`, trommer: 'Du spiller trommer.', gitar: 'Du spiller gitar.', flygel: 'Du spiller flygel.', karaoke: 'Du synger karaoke.', dj: 'Du står bak DJ-bordet.', jukeboks: 'Du satte på en låt.' }[k.bruk] + ' Gå et annet sted for å slutte.'); }
+  if (f.meg) spillTekst(k);
 }
-function brukPose(f, t) {
+function spillTekst(k) { lyd('blip'); status({ spill: `Du spiller på ${k.navn.toLowerCase()}.`, sving: `Du spiller ${k.navn.toLowerCase()}.`, trommer: 'Du spiller trommer.', gitar: 'Du spiller gitar.', flygel: 'Du spiller flygel.', karaoke: 'Du synger karaoke.', dj: 'Du står bak DJ-bordet.', jukeboks: 'Du satte på en låt.' }[k.bruk] + ' Gå et annet sted for å slutte.'); }
+function brukPose(f, t, b = f.bruker.t) {
   /* Grunntakt 8 og bare heltall, så det går i løkke uten hopp (se dansPose) */
-  const w = t * 8, b = f.bruker.t;
+  const w = t * 8;
   if (b === 'spill') return { arm: { h: -58 + Math.sin(t * 10) * 12, v: 58 + Math.sin(t * 13) * 12 } };
   if (b === 'sving') return { arm: { h: -74 + Math.sin(t * 6) * 62, v: 14 }, tf: `translate(${(Math.sin(t * 3) * 3).toFixed(1)} 0)` };
-  if (b === 'trommer') return { arm: { h: -72 + Math.sin(t * 9) * 44, v: 72 + Math.sin(t * 9 + 1.6) * 44 }, note: 1 };
+  if (b === 'trommer') return { arm: { h: -62 + Math.sin(w) * 20, v: 62 + Math.sin(w + Math.PI) * 20 }, note: 1 };
   if (b === 'gitar') return { arm: { h: -42 + Math.sin(t * 10) * 18, v: 78 }, note: 1, tf: `rotate(${(Math.sin(w * .25) * 3).toFixed(1)})` };
-  if (b === 'flygel') return { arm: { h: -56 + Math.sin(w) * 10, v: 56 + Math.sin(w + 2) * 10 }, note: 1 };
+  if (b === 'flygel') return { arm: { h: -26 + Math.sin(w) * 5, v: 26 + Math.sin(w + 2) * 5 }, note: 1 };
   if (b === 'karaoke') return { arm: { h: -128, v: 24 + Math.sin(w * .5) * 12 }, note: 1, tf: `rotate(${(Math.sin(w * .25) * 5).toFixed(1)})` };
   if (b === 'dj') return { arm: { h: -60 + Math.sin(w) * 10, v: 150 + Math.sin(w * .5) * 14 }, note: 1, tf: `translate(0 ${(-Math.abs(Math.sin(w * .5)) * 3).toFixed(1)})` };
   return { gaar: 1, fase: w, note: 1, tf: `translate(${(Math.sin(w * .5) * 3).toFixed(1)} 0)` };
@@ -1642,10 +1650,12 @@ function beregn() {
   if ([...KANT].sort().join() !== sig0 && document.getElementById('statisk').innerHTML) nyStatisk();
   for (const m of c.ting) {
     const k = kat[m.k]; if (!k.sete) continue;
-    for (const [su, sv, du = 0] of k.sete) {
+    for (const [su, sv, du = 0, dv = .17, vend] of k.sete) {
       const R = m.rot || 0, sw = R % 2, bk = R > 1, sg = bk ? -1 : 1, su2 = bk ? k.w - 1 - su : su, sv2 = bk ? k.d - 1 - sv : sv, du2 = bk ? -du : du, tx = m.x + (sw ? sv2 : su2), ty = m.y + (sw ? su2 : sv2);
       const foran = sw ? [tx + sg, ty] : [tx, ty + sg], alle = [foran, [tx + 1, ty], [tx, ty + 1], [tx - 1, ty], [tx, ty - 1]];
-      seter.push({ m, rute: [tx, ty], fx: k.fri ? tx + .1 : sw ? tx + .17 * sg : tx + du2, fy: k.fri ? ty + .1 : sw ? ty + du2 : ty + .17 * sg, retning: [1, 0, 3, 2][R], bak: bk && !k.fri, adk: k.fri ? alle : [foran], loft: k.loft == null ? 3 : k.loft, fri: k.fri });
+      /* vend: hvilken vei den som sitter ser, i møbelets egne retninger ([0, -1] = innover, mot tangentene) */
+      const ret = vend ? ((a, b) => a > 0 ? 0 : a < 0 ? 2 : b > 0 ? 1 : 3)(...[vend, [vend[1], vend[0]], [-vend[0], -vend[1]], [-vend[1], -vend[0]]][R]) : [1, 0, 3, 2][R];
+      seter.push({ m, rute: [tx, ty], fx: k.fri ? tx + .1 : sw ? tx + dv * sg : tx + du2, fy: k.fri ? ty + .1 : sw ? ty + du2 : ty + dv * sg, retning: ret, bak: bk && !k.fri, adk: k.fri ? alle : [foran], loft: k.loft == null ? 3 : k.loft, fri: k.fri });
       const sx = seter[seter.length - 1], rundt = () => fot(m).flatMap(([x, y]) => [[x, y + 1], [x + 1, y], [x - 1, y], [x, y - 1]]);
       if (k.bad) Object.assign(sx, { bad: k.bad, fri: 1, bak: false, fx: tx, fy: ty, adk: rundt(), retning: sw ? 0 : 1 });
       if (k.ligg) { const [fu, fv, ak] = k.ligg[k.sete.findIndex((q) => q[0] === su && q[1] === sv)]; let X = bk ? k.w - fu : fu, Y = bk ? k.d - fv : fv, dx = ak === 'u' ? -sg : 0, dy = ak === 'u' ? 0 : -sg; if (sw) { [X, Y] = [Y, X]; [dx, dy] = [dy, dx]; }
@@ -1829,12 +1839,12 @@ function sti(fra, til, unngaa) {
   return null;
 }
 const rute = (f) => [Math.round(f.x), Math.round(f.y)];
-function settDeg(f) { const s = f.vilSete; f.vilSete = null; if (!s || (s.opptatt && s.opptatt !== f)) return; s.opptatt = f; f.fra = rute(f); f.sete = s; f.retning = s.retning; f.fase = 0; f.liggV = s.ligg == null ? null : s.ligg; f.badS = s.bad || false; f.ov = { ned: true, fra: [f.x, f.y], til: [s.fx, s.fy], t: 0, loft: s.loft }; }
+function settDeg(f) { const s = f.vilSete; f.vilSete = null; if (!s || (s.opptatt && s.opptatt !== f)) return; s.opptatt = f; f.fra = rute(f); f.sete = s; f.retning = s.retning; f.fase = 0; f.liggV = s.ligg == null ? null : s.ligg; f.badS = s.bad || false; f.ov = { ned: true, fra: [f.x, f.y], til: [s.fx, s.fy], t: 0, loft: s.loft }; if (f.meg && kat[s.m.k].bruk) spillTekst(kat[s.m.k]); }
 function gaaTil(f, til, sete, tele) {
   if (f.tp) return false;
   const fra = f.sete ? f.fra : f.ov ? f.ov.til : f.sti.length ? f.sti[0] : rute(f), s = sti(fra, til);
   if (!s) return false;
-  if (f.sete) { f.ov = { ned: false, fra: [f.x, f.y], til: fra, t: 0, loft: f.hz || 0, q0: f.q || 0 }; f.sete.opptatt = null; f.sete = null; }
+  if (f.sete) { f.ov = { ned: false, fra: [f.x, f.y], til: fra, t: 0, loft: f.hz || 0, q0: f.q || 0, s0: f.sete }; f.sete.opptatt = null; f.sete = null; }
   f.sti = f.ov ? s : f.sti.length ? [f.sti[0], ...s] : s; f.vilSete = sete || null; f.vilTele = tele || null; f.vilStup = null; f.vilBruk = null; f.bruker = null; return true;
 }
 const foranKiosk = (m) => { const [dx, dy] = [[0, 1], [1, 0], [0, -1], [-1, 0]][m.rot || 0]; return [m.x + dx, m.y + dy]; };
@@ -1843,7 +1853,7 @@ const gaaTilSete = (f, s) => !(s.opptatt && s.opptatt !== f) && s.adk.some((a) =
 function rusle(f) {
   const c = ROM[naa], ledige = seter.filter((s) => !s.opptatt);
   if (kiosker.length > 1 && Math.random() < .12) { const m = kiosker[Math.floor(Math.random() * kiosker.length)]; if (gaaTil(f, foranKiosk(m), null, m)) return; }
-  const brukbare = c.ting.filter((m) => kat[m.k].bruk); if (brukbare.length && Math.random() < .22 && gaaTilBruk(f, brukbare[Math.floor(Math.random() * brukbare.length)])) return;
+  const brukbare = c.ting.filter((m) => kat[m.k].bruk && !kat[m.k].sete); if (brukbare.length && Math.random() < .22 && gaaTilBruk(f, brukbare[Math.floor(Math.random() * brukbare.length)])) return;
   const brett = c.ting.filter((m) => kat[m.k].stup); if (brett.length && Math.random() < .14 && gaaTilStup(f, brett[Math.floor(Math.random() * brett.length)])) return;
   if (ledige.length && Math.random() < .35) { if (gaaTilSete(f, ledige[Math.floor(Math.random() * ledige.length)])) f.vent = 6 + Math.random() * 8; }
   else gaaTil(f, [Math.floor(Math.random() * c.nx), Math.floor(Math.random() * c.ny)]);
@@ -1911,8 +1921,8 @@ function tegn() {
     if (k.flat) { flatt += s; return; }
     const w = m.rot % 2 ? k.d : k.w, d = m.rot % 2 ? k.w : k.d, boks = !k.kant ? { x0: m.x, y0: m.y, x1: m.x + w, y1: m.y + d } : m.rot % 2 ? { x0: m.x - .07, x1: m.x + .07, y0: m.y, y1: m.y + 1 } : { x0: m.x, x1: m.x + 1, y0: m.y - .07, y1: m.y + .07 };
     /* Noen sitter eller ligger her: møbelet deles, og det som er foran kroppen tegnes etter figurene */
-    const opp = innred && !FEST ? [] : folk.filter((f) => f.sete && f.sete.m === m && !f.ov);
-    if (opp.length) { DELMERK = true; const [sb, sf] = delOpp(bakSort(k.tegn(lok(Pz, m))), opp); DELMERK = false;
+    const opp = innred && !FEST ? [] : folk.filter((f) => { const s = seteAv(f); return s && s.m === m; });
+    if (opp.length) { DELMERK = true; const [sb, sf] = delOpp(bakSort(k.tegn(lok(Pz, m))), opp, seter.filter((s) => s.m === m && !opp.some((f) => seteAv(f) === s))); DELMERK = false;
       const g = (x) => `<g data-i="${i}"${pr}>${m.av ? slukk(x, m.k) : x}</g>`;
       liste.push({ ref: m, ...boks, s: g(sb), etter: vert || null });
       if (sf) liste.push({ ref: { foran: m }, ...boks, s: g(sf), etterL: opp });
@@ -1950,7 +1960,7 @@ function tegn() {
     if (sk < .04) return;
     const [tx, ty] = rute(f), fid = flisPaa[nk(tx, ty)];
     const grop = (g) => { if (!fid || kat[fid].h >= 0 || (f.gh || 0) > -3) return g; const X1 = flisPaa[nk(tx + 1, ty)] === fid ? tx + 30 : tx + 1, Y1 = flisPaa[nk(tx, ty + 1)] === fid ? ty + 30 : ty + 1; return `<clipPath id="kg${i}"><polygon points="${pk([P(X1, Y1), P(X1, -40), P(-40, -40), P(-40, Y1)])}"/></clipPath><g clip-path="url(#kg${i})">${g}</g>`; };
-    liste.push({ ref: f, fig: 1, etter: f.stup ? (f.stup.t < 1.7 ? f.stup.m : null) : f.tp ? (f.tp.byttet ? f.tp.til : f.tp.inn) : f.sete ? f.sete.m : null, x0: f.x + .15, y0: f.y + .15, x1: f.x + .85, y1: f.y + .85, s: grop(`<g transform="translate(${a.toFixed(1)} ${b.toFixed(1)}) scale(${(KS * sk).toFixed(3)})"${f.meg ? ' data-meg="1"' : ` data-f="${f.id}"`}>${kropp}</g>`) + (f.sete && f.sete.dyne && lg > .5 ? bakSort(f.sete.dyne(lok(P, f.sete.m))) : '') });
+    liste.push({ ref: f, fig: 1, etter: f.stup ? (f.stup.t < 1.7 ? f.stup.m : null) : f.tp ? (f.tp.byttet ? f.tp.til : f.tp.inn) : f.sete ? f.sete.m : seteAv(f) ? seteAv(f).m : null, x0: f.x + .15, y0: f.y + .15, x1: f.x + .85, y1: f.y + .85, s: grop(`<g transform="translate(${a.toFixed(1)} ${b.toFixed(1)}) scale(${(KS * sk).toFixed(3)})"${f.meg ? ' data-meg="1"' : ` data-f="${f.id}"`}>${kropp}</g>`) + (f.sete && f.sete.dyne && lg > .5 ? bakSort(f.sete.dyne(lok(P, f.sete.m))) : '') });
     { const utkast = f.meg && f.skriver != null, naaB = utkast ? { l: bobLinjer(f.skriver) } : f.sier && tid < f.sier.til ? f.sier : null, gml = f.sagt && tid < f.sagt.til ? f.sagt : null;
       if ((naaB || gml) && sk > .5) { if (bobTid !== tid) { bobTid = tid; bobler = []; }
         let bunn = b - (lg ? 58 : 102 - 10 * (f.q || 0)); const lag = [];
@@ -2104,7 +2114,7 @@ svg.addEventListener('pointerdown', (e) => {
     if (mm && kat[mm.k].tele) { vilDor = false; if (kiosker.length < 2) return status('Du trenger to telefonkiosker for å reise.'); const fr = foranKiosk(mm); if (gaaTil(meg, fr, null, mm)) mot = fr; return; }
     if (mm && kat[mm.k].lys) { mm.av = !mm.av; lyd('klikk'); return status(`${kat[mm.k].navn} er slått ${mm.av ? 'av' : 'på'}.`); }
     if (mm && kat[mm.k].vunnet) status(kat[mm.k].vunnet + '.');
-    if (mm && kat[mm.k].bruk) { vilDor = false; const q = gaaTilBruk(meg, mm); if (q) mot = q; else status('Du kommer ikke bort dit.'); return; }
+    if (mm && kat[mm.k].bruk && !kat[mm.k].sete) { vilDor = false; const q = gaaTilBruk(meg, mm); if (q) mot = q; else status('Du kommer ikke bort dit.'); return; }
     if (mm && kat[mm.k].stup) { vilDor = false; const q = gaaTilStup(meg, mm); if (q) mot = q; else status('Du kommer ikke bort til stupebrettet.'); return; }
     if (mm) sete = seter.filter((q) => q.m === mm && !(q.opptatt && q.opptatt !== meg)).sort((p1, p2) => avst(p1) - avst(p2))[0] || null;
     if (!sete) sete = seter.find((q) => q.rute[0] === til[0] && q.rute[1] === til[1]) || null;
