@@ -113,7 +113,7 @@ function kroneGlitter() {
   return k === 0 ? stj(-13, -93, 1) : k === 1 ? stj(-13, -93, .6) + stj(12.6, -96, 1) : k === 2 ? stj(12.6, -96, .6) + stj(0, -99, 1.1) : k === 3 ? stj(0, -99, .6) : '';
 }
 function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
-  const PH = pose ? pose.h : null, PV = pose ? pose.v : null, UT = (pose && pose.ut) || '', LAG = !!(pose && pose.lag); /* LAG: stua-klassene (arm-ro, oyne, pupiller, munn-s) som CSS-bevegelsene på nettsiden styrer. UT: '' | 'oi' (store øyne, åpen munn) | 'flat' – brukes av portrettene i spillene */
+  const PH = pose ? pose.h : null, PV = pose ? pose.v : null, BH = pose && pose.hb, BV = pose && pose.vb, UT = (pose && pose.ut) || '', LAG = !!(pose && pose.lag); /* LAG: stua-klassene (arm-ro, oyne, pupiller, munn-s) som CSS-bevegelsene på nettsiden styrer. UT: '' | 'oi' (store øyne, åpen munn) | 'flat' – brukes av portrettene i spillene */
   const bak = retning >= 2, snu = retning === 1 || retning === 2;
   const s = gaar ? Math.sin(fase) : 0, hopp = gaar ? -Math.abs(Math.cos(fase)) * 1.8 : 0;
   const S = (w = 2.3) => st(w);
@@ -149,7 +149,16 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
     return `<g transform="translate(0 ${-loftB}) rotate(${v} ${x + 4} -30)">${u}</g>`;
   };
   const erme = ERME[ov.t];
-  const arm = (x, v) => {
+  /* b: albuen bøyd (grader): overarmen ned til albuen, underarmen dreid rundt den */
+  const arm = (x, v, b) => {
+    if (b) {
+      const E = -42, ned = erme ? Math.min(erme, 13) : 0;
+      let ov2 = r(x, -55, 6, 14, o.hud, 3) + (ned ? r(x, -55, 6, ned + (erme > 13 ? 1 : 0), ov.t === 'bunad' ? HVIT : ov.f, 2) : '');
+      let un2 = r(x, E - 1, 6, 12, o.hud, 3);
+      if (erme > 13) un2 += r(x, E - 1, 6, Math.min(12, erme - 12), ov.t === 'bunad' ? HVIT : ov.f, erme > 20 ? 3 : 2);
+      if (erme > 20) un2 += `<rect x="${x}" y="${E + 7.5}" width="6" height="5.5" rx="2.7" fill="${o.hud}" ${S()}/>`;
+      return `<g transform="rotate(${v} ${x + 3} -53)"><g transform="rotate(${b} ${x + 3} ${E + 1})">${un2}</g>${ov2}</g>`;
+    }
     let u = r(x, -55, 6, 24, o.hud, 3);
     if (erme) u += r(x, -55, 6, erme, ov.t === 'bunad' ? HVIT : ov.f, erme > 20 ? 3 : 2);
     if (ov.t === 'trening' || ov.t === 'russ') u += `<path d="M${x + 3} -53.5v19" stroke="${HVIT}" stroke-width="1.5" stroke-linecap="round"/>`;
@@ -177,7 +186,7 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
   }
   u += bak ? bein(-9, s * 24, 0) + bein(1, -s * 24, 0) : bein(2, -s * 4, 1.5 + Math.max(0, -s) * 5) + bein(-8, s * 4, Math.max(0, s) * 5);
   const ro = (x, k) => (LAG ? `<g class="arm-ro ${k}">${x}</g>` : x);
-  let kr = bak ? arm(-15.5, PV ?? -s * 26) : ro(arm(8, PH ?? s * 13), 'arm-ro-h');
+  let kr = bak ? arm(-15.5, PV ?? -s * 26, BV) : ro(arm(8, PH ?? s * 13, BH), 'arm-ro-h');
   if (!bak && ov.t === 'hette') kr += r(c - 10, -61, 20, 9, ov.f, 4.5);
   if (!bak && (ov.t === 'boble' || ov.t === 'allvaer' || ov.t === 'trening')) kr += r(c - 7.5, -60, 15, 7, ov.f, 3.5);
   if (kjole) kr += `<path d="M-9 -56h18q2 0 2 2v21l5 14q.6 2-1.5 2h-29q-2.1 0-1.5-2l5-14v-21q0-2 2-2z" fill="${ov.f}" ${S()}/><path d="${bak ? 'M5 -55h4q1.5 0 1.5 1.5v20.5l4.6 13h-6z' : 'M-5 -55h-4q-1.5 0-1.5 1.5v20.5l-4.6 13h6z'}" fill="${B}" opacity=".16"/><path d="M-11 -37h22" ${S(1.6)}/>`;
@@ -217,7 +226,7 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
     kr += '</g>';
   } else if (ov.t === 'hette') kr += r(-8.5, -60, 17, 11, ov.f, 5.5);
   else if (ov.t === 'boble' || ov.t === 'allvaer' || ov.t === 'trening') kr += r(-7.5, -60, 15, 7, ov.f, 3.5);
-  kr += bak ? arm(9.5, PH ?? s * 26) : ro(arm(-14, PV ?? -s * 13), 'arm-ro-v');
+  kr += bak ? arm(9.5, PH ?? s * 26, BH) : ro(arm(-14, PV ?? -s * 13, BV), 'arm-ro-v');
   kr += `<rect x="${c - 3.5}" y="-60" width="7" height="6" fill="${o.hud}" ${S()}/>`;
   /* Rundt halsen: festes til halsen og følger kroppen i alle retninger */
   if (hals) {
@@ -518,7 +527,10 @@ function bakSort(t) {
 let DELMERK = false;
 /* Setet figuren sitter i, eller er godt på vei ned i eller opp fra, så møbelet deles også mens den setter seg og reiser seg
    (ikke helt i starten og slutten, da står den ennå foran møbelet) */
-const seteAv = (f) => !f.ov ? f.sete : f.ov.ned ? (f.ov.t > .25 ? f.sete : null) : f.ov.t < .75 ? f.ov.s0 || null : null;
+const seteAv = (f) => { if (!f.ov) return f.sete; const s = f.ov.ned ? f.sete : f.ov.s0, ligg = !!s && s.ligg != null;
+  /* Køyer og senger: først når figuren nesten ligger (den vipper ferdig på vei ned) */
+  const g = ligg ? .5 : s.m.k === 'eggstol' ? .4 : .25;
+  return !s ? null : f.ov.ned ? (f.ov.t > g ? s : null) : f.ov.t < 1 - g ? s : null; };
 function delOpp(t, opp, andre = []) {
   const bakD = [], foranD = []; let i = 0, sist = bakD;
   while (i < t.length) {
@@ -1150,7 +1162,9 @@ let plask = [];
 /* Positur for en figur som står stille: dans på diskogulv, yoga på tatami, zen på sittepute */
 function poseAv(f) {
   if (f.stup) return f.stup.t < 1 ? { gaar: 1 } : f.stup.t > 1.7 ? { arm: { h: -172, v: 172 } } : { arm: { h: -150, v: 150 } };
-  if (f.sti.length || f.ov || f.tp) return {};
+  /* På vei inn i eggstolen: bena i kryss idet kanten legger seg over, så kroppen passer i egget */
+  if (f.ov) { const s = seteAv(f); return s && s.m.k === 'eggstol' ? { kryss: 1 } : {}; }
+  if (f.sti.length || f.tp) return {};
   if (f.gest && tid < f.gest.til && f.liggV == null) return gestPose(f, tid);
   /* Det som gjentar seg (dans, spilling, pusting) går i appens løkke (APPLOOP), så hvert bilde tegnes bare én gang */
   const t = (typeof APPLOOP === 'function' ? APPLOOP() : tid) + f.x * 1.7 + f.y, pust = `translate(0 0) scale(1 ${(1 + Math.sin(t * 2) * .014).toFixed(4)})`;
@@ -1387,13 +1401,13 @@ function spillTekst(k) { lyd('blip'); status({ spill: `Du spiller på ${k.navn.t
 function brukPose(f, t, b = f.bruker.t) {
   /* Grunntakt 8 og bare heltall, så det går i løkke uten hopp (se dansPose) */
   const w = t * 8;
-  if (b === 'spill') return { arm: { h: -58 + Math.sin(t * 10) * 12, v: 58 + Math.sin(t * 13) * 12 } };
+  if (b === 'spill') return { arm: { h: -22, hb: 78 + Math.sin(w) * 10, v: 22, vb: -78 + Math.sin(w + 2) * 10 } };
   if (b === 'sving') return { arm: { h: -74 + Math.sin(t * 6) * 62, v: 14 }, tf: `translate(${(Math.sin(t * 3) * 3).toFixed(1)} 0)` };
-  if (b === 'trommer') return { arm: { h: -62 + Math.sin(w) * 20, v: 62 + Math.sin(w + Math.PI) * 20 }, note: 1 };
-  if (b === 'gitar') return { arm: { h: -42 + Math.sin(t * 10) * 18, v: 78 }, note: 1, tf: `rotate(${(Math.sin(w * .25) * 3).toFixed(1)})` };
-  if (b === 'flygel') return { arm: { h: -26 + Math.sin(w) * 5, v: 26 + Math.sin(w + 2) * 5 }, note: 1 };
-  if (b === 'karaoke') return { arm: { h: -128, v: 24 + Math.sin(w * .5) * 12 }, note: 1, tf: `rotate(${(Math.sin(w * .25) * 5).toFixed(1)})` };
-  if (b === 'dj') return { arm: { h: -60 + Math.sin(w) * 10, v: 150 + Math.sin(w * .5) * 14 }, note: 1, tf: `translate(0 ${(-Math.abs(Math.sin(w * .5)) * 3).toFixed(1)})` };
+  if (b === 'trommer') return { arm: { h: -34 + Math.sin(w) * 8, hb: 112 + Math.sin(w) * 26, v: 34 + Math.sin(w) * 8, vb: -112 + Math.sin(w) * 26 }, note: 1 };
+  if (b === 'gitar') return { arm: { h: -18, hb: 70 + Math.sin(w) * 16, v: 52, vb: -58 }, note: 1, tf: `rotate(${(Math.sin(w * .25) * 3).toFixed(1)})` };
+  if (b === 'flygel') return { arm: { h: -18 + Math.sin(w * .5) * 4, hb: 72 + Math.sin(w) * 6, v: 18 + Math.sin(w * .5) * 4, vb: -72 + Math.sin(w + 2) * 6 }, note: 1 };
+  if (b === 'karaoke') return { arm: { h: -64, hb: 150, v: 24 + Math.sin(w * .5) * 12 }, note: 1, tf: `rotate(${(Math.sin(w * .25) * 5).toFixed(1)})` };
+  if (b === 'dj') return { arm: { h: -26, hb: 66 + Math.sin(w) * 14, v: 150 + Math.sin(w * .5) * 14 }, note: 1, tf: `translate(0 ${(-Math.abs(Math.sin(w * .5)) * 3).toFixed(1)})` };
   return { gaar: 1, fase: w, note: 1, tf: `translate(${(Math.sin(w * .5) * 3).toFixed(1)} 0)` };
 }
 
@@ -1936,11 +1950,11 @@ function tegn() {
     if (FEST && FEST.tv && f.meg) return;   /* TV-en er tilskuer: ingen egen figur i rommet */
     const sv = f.sete && !f.ov && kat[f.sete.m.k].svai ? kat[f.sete.m.k].svai(typeof APPLOOP === 'function' ? APPLOOP() : tid) : null, [a0, b00] = P(f.x + .5, f.y + .5), a = a0 + (sv ? sv[0] : 0), b0 = b00 + (sv ? sv[1] : 0), dyp = f.dyp || 0, sk = f.sk == null ? 1 : f.sk, b = b0 - (f.hz || 0) - (f.gh || 0) + dyp * (f.badS === 2 ? 34 : f.badS ? 46 : 22) * KS, o = FOLK[f.id], navn = (f.meg ? 'Deg' : o.navn) + (f.id === VERT || (FEST && f.id === FEST.vert) ? ' · vert' : ''), bw = navn.length * 6.6 + 16;
     if (sv && typeof APPA !== 'undefined') APPA = 1;
-    const lg = f.liggV != null ? (f.q || 0) : 0, ps = poseAv(f);
+    const lg = f.liggV != null ? Math.min(1, (f.q || 0) / .6) : 0, ps = poseAv(f);
     if (f.haand && tid > f.haand.til) f.haand = null;
     const holder = !!f.haand && !lg && !f.stup && !ps.arm, slurk = holder ? Math.max(0, Math.sin((typeof APPLOOP === 'function' ? APPLOOP() : tid) + f.x * 3) - .8) * 5 : 0;
     if (holder && typeof APPA !== 'undefined') APPA = 1;
-    const pz = { h: holder ? -26 - 96 * slurk : ps.arm ? ps.arm.h : null, v: ps.arm ? ps.arm.v : null, ting: ps.ting || (holder ? f.haand.t : null), lukk: !!ps.lukk || lg > .8 };
+    const pz = { h: holder ? -26 - 96 * slurk : ps.arm ? ps.arm.h : null, v: ps.arm ? ps.arm.v : null, hb: ps.arm ? ps.arm.hb : null, vb: ps.arm ? ps.arm.vb : null, ting: ps.ting || (holder ? f.haand.t : null), lukk: !!ps.lukk || lg > .8 };
     let kropp = fig(o, ps.retning ?? f.retning, ps.fase ?? f.fase, !!ps.gaar || (f.sti.length > 0 && !f.ov && !f.tp), lg || f.badS || ps.zen || ps.kryss ? 0 : (ps.sitt ?? (f.q || 0)), pz);
     /* Bena i kryss: på sittepute (zen) og i eggstolen (kryss) */
     if (ps.zen || ps.kryss) { const un = o.under || { t: 'shorts', f: F.graa }, bf = { bukse: 1, jogge: 1, russ: 1 }[un.t] ? un.f : o.hud, sf = (o.sko || { f: HVIT }).f;

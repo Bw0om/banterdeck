@@ -15,7 +15,7 @@ function kroneGlitter() {
   return k === 0 ? stj(-13, -93, 1) : k === 1 ? stj(-13, -93, .6) + stj(12.6, -96, 1) : k === 2 ? stj(12.6, -96, .6) + stj(0, -99, 1.1) : k === 3 ? stj(0, -99, .6) : '';
 }
 function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
-  const PH = pose ? pose.h : null, PV = pose ? pose.v : null, UT = (pose && pose.ut) || '', LAG = !!(pose && pose.lag); /* LAG: stua-klassene (arm-ro, oyne, pupiller, munn-s) som CSS-bevegelsene på nettsiden styrer. UT: '' | 'oi' (store øyne, åpen munn) | 'flat' – brukes av portrettene i spillene */
+  const PH = pose ? pose.h : null, PV = pose ? pose.v : null, BH = pose && pose.hb, BV = pose && pose.vb, UT = (pose && pose.ut) || '', LAG = !!(pose && pose.lag); /* LAG: stua-klassene (arm-ro, oyne, pupiller, munn-s) som CSS-bevegelsene på nettsiden styrer. UT: '' | 'oi' (store øyne, åpen munn) | 'flat' – brukes av portrettene i spillene */
   const bak = retning >= 2, snu = retning === 1 || retning === 2;
   const s = gaar ? Math.sin(fase) : 0, hopp = gaar ? -Math.abs(Math.cos(fase)) * 1.8 : 0;
   const S = (w = 2.3) => st(w);
@@ -51,7 +51,16 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
     return `<g transform="translate(0 ${-loftB}) rotate(${v} ${x + 4} -30)">${u}</g>`;
   };
   const erme = ERME[ov.t];
-  const arm = (x, v) => {
+  /* b: albuen bøyd (grader): overarmen ned til albuen, underarmen dreid rundt den */
+  const arm = (x, v, b) => {
+    if (b) {
+      const E = -42, ned = erme ? Math.min(erme, 13) : 0;
+      let ov2 = r(x, -55, 6, 14, o.hud, 3) + (ned ? r(x, -55, 6, ned + (erme > 13 ? 1 : 0), ov.t === 'bunad' ? HVIT : ov.f, 2) : '');
+      let un2 = r(x, E - 1, 6, 12, o.hud, 3);
+      if (erme > 13) un2 += r(x, E - 1, 6, Math.min(12, erme - 12), ov.t === 'bunad' ? HVIT : ov.f, erme > 20 ? 3 : 2);
+      if (erme > 20) un2 += `<rect x="${x}" y="${E + 7.5}" width="6" height="5.5" rx="2.7" fill="${o.hud}" ${S()}/>`;
+      return `<g transform="rotate(${v} ${x + 3} -53)"><g transform="rotate(${b} ${x + 3} ${E + 1})">${un2}</g>${ov2}</g>`;
+    }
     let u = r(x, -55, 6, 24, o.hud, 3);
     if (erme) u += r(x, -55, 6, erme, ov.t === 'bunad' ? HVIT : ov.f, erme > 20 ? 3 : 2);
     if (ov.t === 'trening' || ov.t === 'russ') u += `<path d="M${x + 3} -53.5v19" stroke="${HVIT}" stroke-width="1.5" stroke-linecap="round"/>`;
@@ -79,7 +88,7 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
   }
   u += bak ? bein(-9, s * 24, 0) + bein(1, -s * 24, 0) : bein(2, -s * 4, 1.5 + Math.max(0, -s) * 5) + bein(-8, s * 4, Math.max(0, s) * 5);
   const ro = (x, k) => (LAG ? `<g class="arm-ro ${k}">${x}</g>` : x);
-  let kr = bak ? arm(-15.5, PV ?? -s * 26) : ro(arm(8, PH ?? s * 13), 'arm-ro-h');
+  let kr = bak ? arm(-15.5, PV ?? -s * 26, BV) : ro(arm(8, PH ?? s * 13, BH), 'arm-ro-h');
   if (!bak && ov.t === 'hette') kr += r(c - 10, -61, 20, 9, ov.f, 4.5);
   if (!bak && (ov.t === 'boble' || ov.t === 'allvaer' || ov.t === 'trening')) kr += r(c - 7.5, -60, 15, 7, ov.f, 3.5);
   if (kjole) kr += `<path d="M-9 -56h18q2 0 2 2v21l5 14q.6 2-1.5 2h-29q-2.1 0-1.5-2l5-14v-21q0-2 2-2z" fill="${ov.f}" ${S()}/><path d="${bak ? 'M5 -55h4q1.5 0 1.5 1.5v20.5l4.6 13h-6z' : 'M-5 -55h-4q-1.5 0-1.5 1.5v20.5l-4.6 13h6z'}" fill="${B}" opacity=".16"/><path d="M-11 -37h22" ${S(1.6)}/>`;
@@ -119,7 +128,7 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
     kr += '</g>';
   } else if (ov.t === 'hette') kr += r(-8.5, -60, 17, 11, ov.f, 5.5);
   else if (ov.t === 'boble' || ov.t === 'allvaer' || ov.t === 'trening') kr += r(-7.5, -60, 15, 7, ov.f, 3.5);
-  kr += bak ? arm(9.5, PH ?? s * 26) : ro(arm(-14, PV ?? -s * 13), 'arm-ro-v');
+  kr += bak ? arm(9.5, PH ?? s * 26, BH) : ro(arm(-14, PV ?? -s * 13, BV), 'arm-ro-v');
   kr += `<rect x="${c - 3.5}" y="-60" width="7" height="6" fill="${o.hud}" ${S()}/>`;
   /* Rundt halsen: festes til halsen og følger kroppen i alle retninger */
   if (hals) {
