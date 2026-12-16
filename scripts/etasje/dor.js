@@ -17,11 +17,21 @@ const DEMOFOLK = {
   tobias: { hud: '#C68E62', haar: { t: 'side', f: '#7A4A2A' }, over: { t: 'jakke', f: F.rust }, under: { t: 'bukse', f: F.sort }, sko: { t: 'sko', f: HVIT }, skjegg: 'bart' },
   mia: { hud: '#F2C6A0', haar: { t: 'fletter', f: '#B5651D' }, over: { t: 'singlet', f: F.rosa }, under: { t: 'bukse', f: F.jeans }, sko: { t: 'sko', f: HVIT }, vipper: 1 },
 };
+/* Møbler tegnes én gang og huskes. De som rører seg, går i appens løkke (APPLOOP): hvert av de APP_N bildene tegnes
+   én gang og får sitt eget nummer, så appen bare bytter mellom ferdige bilder når løkka går rundt igjen. */
 function APPM(m, deler, lag) {
   const hva = deler.join('|'); let anim = APPANIM[hva];
-  if (anim === undefined) { const t0 = tid, a = lag(); tid = t0 + .37; const b = lag(); tid = t0; anim = APPANIM[hva] = a !== b; }
-  const n = anim ? hva + '|' + Math.floor(tid * 5) : hva;
-  if (m.__n !== n) { if (m.__id) delete APPSVG[m.__id]; m.__n = n; m.__s = lag(); m.__id = APPN++; APPSVG[m.__id] = m.__s; }
+  if (anim === undefined) { const t0 = tid; tid = 0; const a = lag(); tid = .37; const b = lag(); tid = 1.1; const c = lag(); tid = t0; anim = APPANIM[hva] = a !== b || b !== c; }
+  if (m.__n !== hva) {
+    if (m.__b) { for (const k in m.__b) delete APPSVG[m.__b[k].id]; } else if (m.__id) delete APPSVG[m.__id];
+    m.__n = hva; m.__b = anim ? {} : null;
+    if (!anim) { m.__s = lag(); m.__id = APPN++; APPSVG[m.__id] = m.__s; }
+  }
+  if (!anim) return m.__s;
+  APPA = 1;
+  const nr = APPNR(); let b = m.__b[nr];
+  if (!b) { const t0 = tid; tid = nr * APP_DT; const s = lag(); tid = t0; b = m.__b[nr] = { s, id: APPN++ }; APPSVG[b.id] = s; }
+  m.__s = b.s; m.__id = b.id;
   return m.__s;
 }
 /* Hovedsiden er din egen leilighet, uten andre til stede. De som er i lobbyen, bor i hver sin leilighet du kan besøke. */
@@ -62,15 +72,16 @@ globalThis.APP = (() => {
     steg(ms) {
       /* Lange steg (når appen tegner sjeldnere fordi alt står stille) deles opp, så tida går like fort */
       let igjen = ms; APPHOPP = 1; while (igjen > 50) { __klokke += 50; tidere(); bilde(__klokke); igjen -= 50; } APPHOPP = 0;
-      __klokke += igjen; tidere(); bilde(__klokke);
-      if (figId.size > 240) { for (const x of figId.values()) delete APPSVG[x]; figId.clear(); }
+      __klokke += igjen; tidere(); APPA = 0; bilde(__klokke);
+      /* Plass til en hel dans-løkke for flere figurer, så bildene kan brukes om igjen */
+      if (figId.size > 900) { for (const x of figId.values()) delete APPSVG[x]; figId.clear(); }
       const c = ROM[naa], s = __el.statisk.innerHTML, f = __el.flatt.innerHTML;
       if (s !== statisk) { statisk = s; sv++; } if (f !== flatt) { flatt = f; fv++; }
       const vb = (__el.rom.__attr.viewBox || '0 0 600 500').split(' ').map(Number);
       const ly = APPLYD.splice(0);
       return JSON.stringify({ vb: [vb[2], vb[3]], s: sv, f: fv, ly, m: __el.merke.innerHTML, k: APPUT.skilt,
         d: APPUT.deler.map((t) => t.ref.__s === t.s ? [0, t.ref.__id, merkeAv(t.ref, c)] : [1, figNr(t.s), merkeAv(t.ref, c)]),
-        st: __el.status.textContent, ti: naa === MITT ? 'Leiligheten din' : c.navn, mitt: naa === MITT ? 1 : 0, g: folk.some((x) => x.sti.length || x.navnTil > tid) ||dyrene.some((x) => x.sti && x.sti.length) ? 1 : 0, op: !__el.oppgang.hidden, ko: fkort ? fkort.id : '', rom: naa, inn: innred ? 1 : 0, by: bytte ? JSON.stringify([bytte.med, bytte.mitt, bytte.deres, bytte.kr, bytte.okMeg, bytte.okDem]) : '', saldo, v: valgtInfo(c), pr: (() => { const l = proveListe(c); return [l.length, l.reduce((n, [, k]) => n + k.pris, 0)]; })(), lik: [c.liker, LIKT.has(naa) ? 1 : 0], gave: GAVER.length ? FOLK[GAVER[0].fra].navn : '' });
+        st: __el.status.textContent, ti: naa === MITT ? 'Leiligheten din' : c.navn, mitt: naa === MITT ? 1 : 0, g: folk.some((x) => x.sti.length || x.navnTil > tid || (x.gest && tid < x.gest.til)) || dyrene.some((x) => x.sti && x.sti.length) ? 1 : 0, a: APPA, op: !__el.oppgang.hidden, ko: fkort ? fkort.id : '', rom: naa, inn: innred ? 1 : 0, by: bytte ? JSON.stringify([bytte.med, bytte.mitt, bytte.deres, bytte.kr, bytte.okMeg, bytte.okDem]) : '', saldo, v: valgtInfo(c), pr: (() => { const l = proveListe(c); return [l.length, l.reduce((n, [, k]) => n + k.pris, 0)]; })(), lik: [c.liker, LIKT.has(naa) ? 1 : 0], gave: GAVER.length ? FOLK[GAVER[0].fra].navn : '' });
     },
     svg(id) { return APPSVG[id] || ''; },
     lag(hva) { return hva === 's' ? statisk : flatt; },

@@ -55,6 +55,8 @@ struct EtasjeBilde {
     var mitt: Bool = true
     /// Noen går, eller en figur ser annerledes ut enn i forrige bilde: da tegnes det ofte. Ellers sjelden.
     var rorer: Bool = false
+    /// Noe går i løkka (møbler som rører seg, dans, spilling): da tegnes det 24 ganger i sekundet, med ferdige bilder
+    var anim: Bool = false
     var deler: [EtasjeDel] = []
     var status: String = ""
     /// Lydene kjernen ba om siden forrige bilde (kjøp, sett ned, bytt …)
@@ -183,6 +185,31 @@ final class EtasjeMotor {
         return v.isString ? v.toString() : ""
     }
 
+    /// Ferdige bilder huskes så lenge de får plass (rundt 80 MB), så en løkke som går rundt igjen ikke tegnes på nytt.
+    /// Blir det for mye, kastes de som er brukt minst nylig – aldri noe som står på skjermen nå.
+    private var sistBrukt: [Int: Int] = [:]
+    private var storrelse: [Int: Int] = [:]
+    private var sumByte: Int = 0
+    private var flattHusk: [String: UIImage] = [:]
+    private var tellBilde: Int = 0
+    private static let maksByte: Int = 80 * 1024 * 1024
+
+    private static func byte(_ bilde: UIImage?) -> Int {
+        guard let cg = bilde?.cgImage else { return 256 }
+        return cg.bytesPerRow * cg.height + 256
+    }
+
+    private func ryddFaste(_ brukt: Set<Int>) {
+        if sumByte <= Self.maksByte && faste.count <= 3000 { return }
+        let gamle: [Int] = faste.keys.filter { !brukt.contains($0) }.sorted { (sistBrukt[$0] ?? 0) < (sistBrukt[$1] ?? 0) }
+        for id in gamle {
+            if sumByte <= Self.maksByte * 3 / 4 && faste.count <= 2200 { break }
+            faste.removeValue(forKey: id)
+            sumByte -= storrelse.removeValue(forKey: id) ?? 0
+            sistBrukt.removeValue(forKey: id)
+        }
+    }
+
     private func lagBilde(_ ms: Double, bareNytt: Bool = false) -> EtasjeBilde? {
         let tekst: String = tekstFra("steg", [ms])
         if bareNytt {
@@ -201,7 +228,16 @@ final class EtasjeMotor {
         let fv: Int = (d["f"] as? NSNumber)?.intValue ?? 0
         if fv != flattV {
             flattV = fv
-            flatt = SvgListe(tekstFra("lag", ["f"])).bilde(rute: helt, tetthet: tetthet)?.bilde
+            // Diskogulvet skifter farge i ring: de siste gulvene huskes, så samme gulv ikke tegnes på nytt
+            let tekst: String = tekstFra("lag", ["f"])
+            let nokkel: String = "\(Int(helt.width))x\(Int(helt.height))|" + tekst
+            if let kjent = flattHusk[nokkel] {
+                flatt = kjent
+            } else {
+                flatt = SvgListe(tekst).bilde(rute: helt, tetthet: tetthet)?.bilde
+                if flattHusk.count >= 8 { flattHusk.removeAll() }
+                if let f = flatt { flattHusk[nokkel] = f }
+            }
         }
         b.statisk = statisk
         b.flatt = flatt
@@ -219,6 +255,7 @@ final class EtasjeMotor {
             guard rad.count == 3, let type = (rad[0] as? NSNumber)?.intValue, let id = (rad[1] as? NSNumber)?.intValue, let merke = rad[2] as? String else { continue }
             brukt.insert(id)
             if type == 1 { figurer.append(id) }
+            sistBrukt[id] = tellBilde
             if let f = faste[id] {
                 b.deler.append(f.merke == merke ? f : EtasjeDel(id: id, merke: merke, liste: f.liste, bilde: f.bilde, rute: f.rute))
             } else {
@@ -226,12 +263,18 @@ final class EtasjeMotor {
                 let ferdig = liste.bilde(tetthet: tetthet)
                 let del = EtasjeDel(id: id, merke: merke, liste: liste, bilde: ferdig?.bilde, rute: ferdig?.rute ?? liste.ramme)
                 faste[id] = del
+                let n: Int = Self.byte(del.bilde)
+                storrelse[id] = n
+                sumByte += n
                 b.deler.append(del)
             }
         }
-        b.rorer = figurer != forrigeFigurer || (d["g"] as? NSNumber)?.intValue == 1
+        tellBilde += 1
+        b.anim = (d["a"] as? NSNumber)?.intValue == 1
+        // Bytter en figur bilde fordi den danser i løkka, er det ikke «rører seg»: da holder løkkas 24 bilder i sekundet
+        b.rorer = (d["g"] as? NSNumber)?.intValue == 1 || (!b.anim && figurer != forrigeFigurer)
         forrigeFigurer = figurer
-        if faste.count > 220 { faste = faste.filter { brukt.contains($0.key) } }
+        ryddFaste(brukt)
 
         b.status = d["st"] as? String ?? ""
         b.lyder = d["ly"] as? [String] ?? []

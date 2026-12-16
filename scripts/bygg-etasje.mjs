@@ -43,6 +43,12 @@ globalThis.setTimeout = function (f, ms) { var id = __tid++; __tidere.push({ id:
 globalThis.clearTimeout = function (id) { __tidere = __tidere.filter(function (q) { return q.id !== id; }); };
 globalThis.DOMPoint = function (x, y) { this.x = x; this.y = y; }; globalThis.DOMPoint.prototype.matrixTransform = function () { return this; };
 var APPUT = { deler: [], skilt: '' }, APPSVG = {}, APPN = 1, APPANIM = {}, APPHOPP = 0, APPLYD = [];
+/* Løkka: alt som gjentar seg (møbler som rører seg, dans, spilling) går rundt på 2π sekunder, delt i APP_N bilder
+   (24 i sekundet). Bevegelsene i kjernen bruker bare heltall-takter, så løkka går rundt uten hopp. APPA = noe gikk i
+   løkka i dette bildet: da tegner appen 24 bilder i sekundet. */
+var APP_N = 151, APP_DT = 2 * Math.PI / 151, APPA = 0;
+function APPNR() { return Math.floor(tid / APP_DT) % APP_N; }
+function APPLOOP() { return APPNR() * APP_DT; }
 `;
 
 const ETTER = '\n' + readFileSync(new URL('./etasje/dor.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');

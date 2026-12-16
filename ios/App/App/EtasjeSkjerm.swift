@@ -306,6 +306,8 @@ final class EtasjeStyring {
     @ObservationIgnored private var raskTil: CFTimeInterval = 0
     /// Hvor mange steg på rad kjernen har gitt nøyaktig samme bilde
     @ObservationIgnored private var likeBilder: Int = 0
+    /// Noe i rommet går i kjernens løkke (24 bilder i sekundet, alle ferdigtegnet etter første runde)
+    @ObservationIgnored private var animerer: Bool = false
     @ObservationIgnored private var siste: EtasjeBilde?
     @ObservationIgnored private var kortId: String = ""
     @ObservationIgnored private var henterBesok: Bool = false
@@ -381,7 +383,8 @@ final class EtasjeStyring {
     }
 
     /// Klokka går bare så fort som det trengs – det er dette som holder telefonen kald: 30 bilder i sekundet mens noen
-    /// går eller rører seg, 10 når noe endrer seg, 2 når bildet har vært helt likt en stund, og ingenting når rommet
+    /// går eller rører seg, 24 når noe går i løkka (dans, møbler som rører seg), 10 når noe annet endrer seg,
+    /// 2 når bildet har vært helt likt en stund, og ingenting når rommet
     /// ikke er på skjermen. Et trykk (vekk) eller noe nytt i bildet setter farten opp igjen med en gang.
     private func tikk() {
         klokke = nil
@@ -397,10 +400,10 @@ final class EtasjeStyring {
         let ms: Double = forrige == 0 ? 33 : min(600, (naa - forrige) * 1000)
         let tatt: Bool = motor.steg(ms) { [weak self] b in
             guard let self else { return }
-            if let b { self.likeBilder = 0; self.ta(b) } else { self.likeBilder += 1 }
+            if let b { self.likeBilder = 0; self.animerer = b.anim; self.ta(b) } else { self.likeBilder += 1 }
         }
         if tatt { forrige = naa }
-        planlegg(naa < raskTil ? 1.0 / 30.0 : likeBilder >= 5 ? 0.5 : 1.0 / 10.0)
+        planlegg(naa < raskTil ? 1.0 / 30.0 : animerer && likeBilder < 5 ? 1.0 / 24.0 : likeBilder >= 5 ? 0.5 : 1.0 / 10.0)
     }
 
     /// Kjernens lyder → lydene appen har fra før (Lyd.swift). Bare egne, åpne handlinger og det alle i rommet ser.
