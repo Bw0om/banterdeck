@@ -198,9 +198,9 @@ struct LekDetalj: View {
 struct SeEnRunde: View {
     let lek: String
     let en: Bool
-    static func finnes(_ id: String) -> Bool { ["pekeleken", "quiz", "skal", "overunder", "ring-of-fire", "gjettaret", "dealer", "veddelopet", "tjueen", "gris", "nyhetsrunden", "forraeder"].contains(id) }
+    static func finnes(_ id: String) -> Bool { ["pekeleken", "quiz", "skal", "overunder", "ring-of-fire", "gjettaret", "dealer", "veddelopet", "tjueen", "gris", "nyhetsrunden", "forraeder", "powerhour"].contains(id) }
     /// Bildet som forklarer mest, der runden står stille med «Reduser bevegelse»
-    private static func slutt(_ id: String) -> Int { id == "pekeleken" ? 5 : id == "gjettaret" || id == "nyhetsrunden" ? 3 : 4 }
+    private static func slutt(_ id: String) -> Int { id == "pekeleken" ? 5 : id == "gjettaret" || id == "nyhetsrunden" || id == "powerhour" ? 3 : 4 }
 
     @State private var s: Int
     @State private var pause: Bool
@@ -230,6 +230,7 @@ struct SeEnRunde: View {
         case "gris": return [1600, 1400, 1300, 1700, 2600, 600]
         case "nyhetsrunden": return [1800, 1600, 1300, 2600, 600]
         case "forraeder": return [1600, 1600, 2000, 1500, 2600, 600]
+        case "powerhour": return [1600, 1500, 1500, 2400, 2000, 600]
         default: return [1100, 1100, 2600, 1800, 2400, 2600, 600]
         }
     }
@@ -246,6 +247,7 @@ struct SeEnRunde: View {
         case "gris": return [T("Send kort", "Pass cards"), T("Trykk på trynet", "Tap the snout"), T("GRIS = shot", "PIGS = shot")]
         case "nyhetsrunden": return [T("Spørsmålet", "The question"), T("Svar før tiden", "Answer in time"), T("Riktig deler ut", "Right hands out")]
         case "forraeder": return [T("Se kortet", "See the card"), T("Fortell", "Tell"), T("Sant eller løgn?", "True or lie?")]
+        case "powerhour": return [T("Hvert minutt", "Every minute"), T("Skål og trykk", "Cheers & tap"), T("Rekka", "The streak")]
         default: return [T("Kategori", "Category"), T("Svar", "Answer"), T("Feil drikker", "Wrong drinks"), T("Konge", "King")]
         }
     }
@@ -262,6 +264,7 @@ struct SeEnRunde: View {
         case "gris": return s <= 1 ? 0 : s == 2 ? 1 : 2
         case "nyhetsrunden": return s == 0 ? 0 : s <= 2 ? 1 : 2
         case "forraeder": return s <= 1 ? 0 : s == 2 ? 1 : 2
+        case "powerhour": return s == 0 ? 0 : s <= 2 ? 1 : 2
         default: return s <= 1 ? 0 : s <= 3 ? 1 : s == 4 ? 2 : 3
         }
     }
@@ -299,6 +302,9 @@ struct SeEnRunde: View {
         case "forraeder":
             return ["ida": ("ida", 0, ""), "ida-pek": ("ida", 0, pek), "ida-drikk": ("ida", 0, drikk), "sara": ("sara", 0, ""), "sara-oi": ("sara", 0, oi),
                     "sara-glad": ("sara", 0, glad), "jonas": ("jonas", 1, ""), "jonas-pek": ("jonas", 1, pek)]
+        case "powerhour":
+            return ["emil": ("emil", 0, ""), "emil-drikk": ("emil", 0, drikk), "emil-pek": ("emil", 0, pek), "mia": ("mia", 0, ""), "mia-drikk": ("mia", 0, drikk),
+                    "mia-pek": ("mia", 0, pek), "aksel": ("aksel", 1, ""), "aksel-drikk": ("aksel", 1, drikk), "aksel-oi": ("aksel", 1, oi)]
         default:
             return ["nora": ("nora", 0, ""), "nora-glad": ("nora", 0, glad), "marius": ("marius", 0, ""), "marius-oi": ("marius", 0, oi),
                     "marius-drikk": ("marius", 0, drikk), "sara": ("sara", 1, ""), "sara-glad": ("sara", 1, glad)]
@@ -321,6 +327,7 @@ struct SeEnRunde: View {
                     case "gris": gris
                     case "nyhetsrunden": nyhetsrunden
                     case "forraeder": forraeder
+                    case "powerhour": powerhour
                     default: quiz
                     }
                 }
@@ -809,6 +816,54 @@ struct SeEnRunde: View {
                 .offset(x: 41, y: 34).opacity(s >= 3 ? 1 : 0)
             Text(T("Løgn", "Lie")).font(.archivo(16, vekt: 900)).frame(width: 72, height: 36).background(boks(12, s >= 4 ? mint : Color.white))
                 .offset(x: 245, y: 34).opacity(s >= 3 ? 1 : 0)
+            Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.65)
+                .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
+                .frame(width: B).offset(y: H - 38 - 32)
+        }
+    }
+
+    // MARK: Power hour: klokka går, skål hvert minutt, alle trykker «Drukket» – Aksel glemmer, og rekka hans ryker
+    private var powerhour: some View {
+        let bobler: [(String, Color)] = {
+            switch s {
+            case 2: return [("✓ 12", mint), ("✓ 12", mint), ("…", Color.white)]
+            case 3: return [("🔥 13", mint), ("🔥 13", mint), ("🔥 0", rosa)]
+            default: return [("🔥 13", mint), (T("💧 pause", "💧 break"), gul), ("🔥 0", rosa)]
+            }
+        }()
+        let chip: (String, Color) = {
+            switch s {
+            case 0: return (T("Musikken på – minutt 12 av 60", "Music on – minute 12 of 60"), Color.white)
+            case 1: return (T("Hvert minutt: én slurk", "Every minute: one sip"), gul)
+            case 2: return (T("Trykk «Drukket» før neste skål", "Tap “Done” before the next cheers"), Color.white)
+            case 3: return (T("Aksel trykket ikke: rekka røk, men han er med", "Aksel didn't tap: streak broken, but he's still in"), rosa)
+            default: return (T("Trenger du pause? «Jeg står over»", "Need a break? “I am sitting out”"), Color.white)
+            }
+        }()
+        return ZStack(alignment: .topLeading) {
+            Color(hex: "#FFE07A")
+            gulv(Color(hex: "#FFEDB0"))
+            person(s == 1 ? "emil-drikk" : s == 2 ? "emil-pek" : "emil", x: 20)
+            person(s == 1 ? "mia-drikk" : s == 2 ? "mia-pek" : "mia", x: 122)
+            person(s == 1 ? "aksel-drikk" : s == 2 || s == 3 ? "aksel-oi" : "aksel", x: 224)
+            // Klokka: ett minutt om gangen
+            ZStack {
+                Circle().stroke(morkBlekk.opacity(0.15), lineWidth: 7)
+                Circle().trim(from: 0, to: 0.72).stroke(rust, style: StrokeStyle(lineWidth: 7, lineCap: .round)).rotationEffect(.degrees(-90))
+                Text("12").font(.archivo(24, vekt: 900))
+            }
+            .frame(width: 66, height: 66).padding(6).background(Circle().fill(Color.white)).overlay(Circle().stroke(morkBlekk, lineWidth: 2.5))
+            .offset(x: B / 2 - 39, y: 6).opacity(s == 0 ? 1 : 0)
+            Text(T("SKÅL!", "CHEERS!")).font(.archivo(38, vekt: 900)).lineLimit(1).fixedSize()
+                .padding(.horizontal, 18).padding(.vertical, 6).background(boks(16, gul))
+                .rotationEffect(.degrees(-4)).scaleEffect(s == 1 ? 1 : 0.7)
+                .frame(width: B).offset(y: 14).opacity(s == 1 ? 1 : 0)
+            // Rekka til hver
+            ForEach(bobler.indices, id: \.self) { i in
+                Text(bobler[i].0).font(.archivo(15, vekt: 900)).lineLimit(1).fixedSize()
+                    .frame(width: 76, height: 34).background(boks(12, bobler[i].1))
+                    .offset(x: 39 + CGFloat(i) * 102, y: 34).opacity(s >= 2 ? 1 : 0)
+            }
             Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.65)
                 .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
                 .frame(width: B).offset(y: H - 38 - 32)
