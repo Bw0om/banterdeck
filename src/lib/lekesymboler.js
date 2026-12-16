@@ -1,6 +1,7 @@
-// Symbolene i lekvelgeren i festen: én enkel ting per lek (glass med lyn, grisetryne, målflagg …), samme ramme
+// Symbolene til romlekene: én enkel ting per lek (glass med lyn, grisetryne, målflagg …), samme ramme
 // og strek på alle, og fargen sier hva slags lek det er. Animasjonen av hvordan leken spilles ligger i ⓘ («Se en runde»).
-// bygg-leker.mjs tegner dem som ios/App/App/Leker/symbol-<rom-id>.png (eier valgte dette 16. des 2026).
+// Samme symboler overalt (eier valgte dette 16. des 2026): scripts/bygg-leker.mjs tegner dem som
+// ios/App/App/Leker/symbol-<rom-id>.png til appen, og klistremerker.js bruker dem på nettsiden og TV-en.
 const INK = '#16120F', LYS = '#FFF8EE', GUL = '#FFD23F', ORA = '#FF5B1F', MINT = '#63E2A8', ROSA = '#FF9CC2', ROD = '#D7263D';
 const st = (w = 2.6) => `stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
 const S = st();
@@ -77,6 +78,21 @@ const TEGNING = {
     <path d="M9 22 Q13 24 13 29" fill="none" ${st(2.2)}/>`],
 };
 
-/** Rom-id → hele symbolet som SVG (56×56: farget flis med strek, tegningen inni) */
-export const SYMBOLER = Object.fromEntries(Object.entries(TEGNING).map(([id, [gruppe, tegning]]) => [id,
-  `<svg viewBox="0 0 56 56" xmlns="http://www.w3.org/2000/svg"><rect x="1.3" y="1.3" width="53.4" height="53.4" rx="14" fill="${FARGE[gruppe]}" stroke="${INK}" stroke-width="2.6"/><g transform="translate(4 4)">${tegning}</g></svg>`]));
+/** Lekesiden (slug) → rommets id, der de ikke heter det samme */
+const FRA_SLUG = { 'skal-refleksen': 'skal', 'over-eller-under': 'overunder', 'fuck-the-dealer': 'dealer', 'gjett-aret': 'gjettaret', 'power-hour': 'powerhour', '21-med-terninger': 'tjueen', kategorikongen: 'quiz' };
+
+/** Rommets id for en lek med symbol (tar også lekens slug), ellers '' */
+export function symbolId(idEllerSlug) {
+  const id = FRA_SLUG[idEllerSlug] || idEllerSlug;
+  return TEGNING[id] ? id : '';
+}
+
+/** Innholdet i <svg viewBox="0 0 56 56">: farget flis med strek, tegningen inni */
+export function symbolInnhold(id) {
+  const [gruppe, tegning] = TEGNING[id];
+  return `<rect x="1.3" y="1.3" width="53.4" height="53.4" rx="14" fill="${FARGE[gruppe]}" stroke="${INK}" stroke-width="2.6"/><g transform="translate(4 4)">${tegning}</g>`;
+}
+
+/** Rom-id → hele symbolet som frittstående SVG */
+export const SYMBOLER = Object.fromEntries(Object.keys(TEGNING).map((id) => [id,
+  `<svg viewBox="0 0 56 56" xmlns="http://www.w3.org/2000/svg">${symbolInnhold(id)}</svg>`]));

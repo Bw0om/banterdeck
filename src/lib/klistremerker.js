@@ -1,5 +1,6 @@
 // Klistremerker: lekeikoner tegnet med tykk svart strek og flate farger (stua-designet).
 // Hvert merke er innholdet i en <svg viewBox="0 0 64 64">. Bruk klistremerke(slug) for ferdig SVG.
+import { symbolId, symbolInnhold } from './lekesymboler.js';
 const B = '#16120F';
 const S = `stroke="${B}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"`;
 const O = '#FF5B1F', G = '#FFD23F', M = '#63E2A8', R = '#FF9CC2', P = '#FFF8EE', H = '#F2B98B';
@@ -70,8 +71,10 @@ const LEK = {
 /** Navnet på merket som hører til en lek (eller et generelt glass). */
 export function merkeFor(slug) { return LEK[slug] || 'glass'; }
 
-/** Ferdig SVG for et merke eller en lek. */
+/** Ferdig SVG for et merke eller en lek. Romlekene får symbolet sitt (lekesymboler.js), det samme som i appen. */
 export function klistremerke(navnEllerSlug, klasse = 'merke') {
+  const sym = symbolId(navnEllerSlug);
+  if (sym) return `<svg class="${klasse} lek-symbol" data-a="symbol" viewBox="0 0 56 56" aria-hidden="true" focusable="false">${symbolInnhold(sym)}</svg>`;
   const navn = MERKER[navnEllerSlug] ? navnEllerSlug : merkeFor(navnEllerSlug);
   return `<svg class="${klasse}" data-a="${navn}" viewBox="0 0 64 64" aria-hidden="true" focusable="false">${MERKER[navn]}</svg>`;
 }

@@ -9,7 +9,7 @@ import sharp from 'sharp';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SYMBOLER } from './lekesymboler.mjs';
+import { SYMBOLER } from '../src/lib/lekesymboler.js';
 
 const ROT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const UT = join(ROT, 'ios', 'App', 'App', 'Leker');
