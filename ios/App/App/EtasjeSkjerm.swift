@@ -204,6 +204,8 @@ struct EtasjeRomvalg {
     var nx: Int = 0, ny: Int = 0, utvPris: Int = 0
     var vegg: String = "", veggM: String = "", gulv: String = "", gulvM: String = "", innredere: String = "", dor: String = ""
     var veggF: [String] = [], gulvF: [String] = []
+    /// Mønstrene kommer fra kjernen, så nye mønstre ikke trenger en ny app
+    var veggMV: [EtasjeValg] = [], gulvMV: [EtasjeValg] = []
     var mitt: Bool = false
 }
 
@@ -253,6 +255,11 @@ struct EtasjeKatalog {
             valg.innredere = tekst("innredere"); valg.dor = tekst("dorL")
             valg.veggF = r["veggF"] as? [String] ?? []
             valg.gulvF = r["gulvF"] as? [String] ?? []
+            func parR(_ k: String) -> [EtasjeValg] {
+                let rader: [[String]] = r[k] as? [[String]] ?? []
+                return rader.compactMap { (p: [String]) -> EtasjeValg? in p.count == 2 ? EtasjeValg(id: p[0], navn: p[1]) : nil }
+            }
+            valg.veggMV = parR("veggMV"); valg.gulvMV = parR("gulvMV")
             valg.mitt = tall("mitt") == 1
             rom = valg
         }
@@ -1480,8 +1487,8 @@ struct EtasjeSkjerm: View {
     }
 
     private func romvalg(_ r: EtasjeRomvalg) -> some View {
-        let monsterVegg: [EtasjeValg] = [EtasjeValg(id: "ens", navn: "Ensfarget"), EtasjeValg(id: "stripe", navn: "Striper"), EtasjeValg(id: "panel", navn: "Brystpanel")]
-        let monsterGulv: [EtasjeValg] = [EtasjeValg(id: "rute", navn: "Ruter"), EtasjeValg(id: "planke", navn: "Planker"), EtasjeValg(id: "ens", navn: "Ensfarget")]
+        let monsterVegg: [EtasjeValg] = r.veggMV
+        let monsterGulv: [EtasjeValg] = r.gulvMV
         let hvem: [EtasjeValg] = [EtasjeValg(id: "meg", navn: "Bare jeg"), EtasjeValg(id: "venner", navn: "Venner"), EtasjeValg(id: "alle", navn: "Alle")]
         let dorer: [EtasjeValg] = [EtasjeValg(id: "apen", navn: "Åpen"), EtasjeValg(id: "ringe", navn: "Ringeklokke"), EtasjeValg(id: "last", navn: "Låst")]
         return VStack(alignment: .leading, spacing: 10) {

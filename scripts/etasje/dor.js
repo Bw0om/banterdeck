@@ -227,7 +227,7 @@ globalThis.APP = (() => {
         varer: varer.map((k) => ({ id: k.id, navn: k.navn, under: under(k), sj: k.sj, ny: k.ny ? 1 : 0, valgt: valgtVare === k.id ? 1 : 0, laast: fane === 'rar' && !sokT && harAnt(k.id) <= 0 ? 1 : 0 })),
         info: sokT ? `${varer.length} treff på «${sokT}» i hele katalogen.` : fane === 'rar' ? `Du har ${varer.filter((k) => harAnt(k.id) > 0).length} av ${rare.length} sjeldne ting. De kan ikke kjøpes, men de kan byttes og gis bort. De nedtonede får du når du når milepælen; resten er hemmelige.` : fane === 'sekk' && !varer.length ? 'Sekken er tom. Alt du kjøper, tar ned eller bytter til deg havner her.' : '',
         vis: vk ? { id: vk.id, navn: vk.navn, tekst: `${vk.vegg ? `Henger på veggen, ${vk.w} ${vk.w === 1 ? 'rute' : 'ruter'} bred` : `${vk.w} × ${vk.d} ruter`}. Du har ${harAnt(vk.id)}, og ${sekk[vk.id] || 0} av dem ligger i Sekken.`, pris: vk.sj === 2 ? 0 : vk.pris } : null,
-        rom: fane === 'rom' && !sokT ? { nx: c.nx, ny: c.ny, utv: utvPris(c), vegg: c.vegg, veggF: VEGGF, veggM: c.veggM || 'ens', gulv: g0, gulvF: GULVF, gulvM: c.gulvM || 'rute', mitt: naa === MITT ? 1 : 0, innredere: c.innredere, dorL: c.dorL } : null });
+        rom: fane === 'rom' && !sokT ? { nx: c.nx, ny: c.ny, utv: utvPris(c), vegg: c.vegg, veggF: VEGGF, veggM: c.veggM || 'ens', veggMV: VEGGM, gulv: g0, gulvF: GULVF, gulvM: c.gulvM || 'rute', gulvMV: GULVM, mitt: naa === MITT ? 1 : 0, innredere: c.innredere, dorL: c.dorL } : null });
     },
     /* Garderoben: figuren din, plaggene i fanen og det du prøver uten å eie */
     garderobe(f) { if (f) gfane = f; if (!gardFor) gardFor = klon();

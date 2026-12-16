@@ -1499,8 +1499,11 @@ function flisTegn(Pf, m, k, nab, idk) {
 }
 const STIL = [['', 'Alle stiler'], ['vors', 'Vors'], ['hytte', 'Hytte'], ['rik', 'Rikmann'], ['old', 'Old money'], ['basseng', 'Basseng'], ['japan', 'Japan'], ['fest', 'Fest'], ['jungel', 'Jungel']]; let stil = '';
 const TEMA = [['ny', 'Nyheter'], ['sitte', 'Sofaer og stoler'], ['bord', 'Bord'], ['seng', 'Senger'], ['lager', 'Hyller og skap'], ['lys', 'Lys og varme'], ['plante', 'Planter'], ['teppe', 'Tepper'], ['gulv', 'Gulv'], ['skille', 'Skillevegger'], ['vegg', 'På veggen'], ['spill', 'Spill og musikk'], ['mat', 'Kjøkken og bar'], ['bad', 'Bad'], ['ute', 'Ute og basseng'], ['pynt', 'Pynt og statuer'], ['rar', 'Sjeldne'], ['sekk', 'Sekken'], ['rom', 'Rommet']];
-const VEGGF = ['#BFEFD8', '#FFD9E6', '#FFE9A6', '#C9DAFB', '#FFF8EE', '#DDAA72', '#F4B7A6', '#D9D9D9', '#2F5D50', '#2B3560', '#8E2430', '#1C1B1F'];
-const GULVF = ['#F6E3C3', '#FFF1E4', '#E9E4DC', '#D2AC84', '#C89A6A', '#B8793A', '#F4B7A6', '#8FD3A8', '#9BB8E8', '#3A3A44'];
+const VEGGF = ['#BFEFD8', '#FFD9E6', '#FFE9A6', '#C9DAFB', '#FFF8EE', '#DDAA72', '#B9773F', '#C66A4A', '#F4B7A6', '#D9D9D9', '#2F5D50', '#2B3560', '#8E2430', '#1C1B1F'];
+const GULVF = ['#F6E3C3', '#FFF1E4', '#E9E4DC', '#D2AC84', '#C89A6A', '#B8793A', '#7A4A2A', '#B9B4AA', '#F4B7A6', '#8FD3A8', '#9BB8E8', '#3A3A44'];
+/* Mønstrene under «Rommet» er gratis. Appen leser listene herfra; serveren har de samme navnene i src/lib/leilighet.js. */
+const VEGGM = [['ens', 'Ensfarget'], ['stripe', 'Striper'], ['panel', 'Brystpanel'], ['tapet', 'Tapet'], ['mur', 'Murstein'], ['flis', 'Fliser'], ['tommer', 'Tømmer']];
+const GULVM = [['rute', 'Ruter'], ['planke', 'Planker'], ['parkett', 'Parkett'], ['flis', 'Fliser'], ['heller', 'Steinheller'], ['ens', 'Ensfarget']];
 
 const T = (k, x, y, rot = 0) => ({ k, x, y, rot });
 const ROM = {
@@ -1582,6 +1585,7 @@ function passer(m, utenom) {
   if ((k.vann || k.vflate != null) && utenom >= 0) { const gml = c.ting[utenom]; if (c.ting.some((o) => (kat[o.k].kunvann || kat[o.k].vedvann) && !passerUten(o, c, gml, m))) { hvorfor = 'Ta opp det som flyter i vannet eller står ved bassenget før du flytter det.'; return false; } }
   if (k.flat && !k.vann) return true;
   if (f.some(([x, y]) => x === c.dor && y === 0)) return false;
+  const over = c.vegger.find((w) => underVegg(c, m, w)); if (over) { hvorfor = `${k.navn} er for høy til å stå under ${veggNavn(over).toLowerCase()}.`; return false; }
   if (vsp(c).some(([x, y]) => f.some(([a, b]) => a === x && b === y))) return false;
   for (const [i, o] of c.ting.entries()) {
     if (i === utenom) continue; const ko = kat[o.k];
@@ -1621,11 +1625,75 @@ function beregn() {
     FEST.pos = {}; }
 }
 const veggAv = (w) => w.t === 'hylle' ? 'x' : w.v === 'x' ? 'x' : 'y';
+/* Målt fra tegningene (scripts/etasje/maal-hoyder.mjs): hvor høyt hvert møbel rekker der det står inntil veggen,
+   og hvor høyt hver veggting henger [fra, til]. Rommet er 118 høyt. Nye ting uten mål regnes som høye. */
+const HOY = {sofa:36,stol:36,bord:23,olbong:23,plante:39,hoyttaler:49,lampe:84,sekk:13,kjoleskap:66,peis:81,tommer:32,ved:28,kubbe:3,bjorn:56,trone:59,champ:38,safe:42,gullbar:13,chester:36,skinnstol:36,eikebord:20,globus:54,bokhylle:72,gulvur:78,sjakk:20,solseng:27,parasoll:73,palme:77,flamingo:24,tiki:31,badeball:6,arkade:60,dj:30,pokalskap:57,kiste:39,kassa:47,gris:23,tau:17,drage:81,lykt:43,bonsai:53,tebord:3,pute:0,koi:20,katt:32,kiosk:72,jukeboks:49,pokal:58,koye:27,fakkel:63,hekk:21,gjerde:26,shoji:51,tv:47,lava:38,plate:50,krakk:17,bar:37,biljard:22,popcorn:50,slot:51,kule:54,neon:42,gullsofa:36,svane:30,krone:43,gullkiosk:72,bregne:10,banan:62,papegoye:58,soyle:35,seng:35,gaming:40,gamestol:49,kjokken:32,akvarium:46,hems:60,ski:61,flygel:47,rustning:58,grill:36,boblebad:18,fotball:24,mikrofon:54,ballong:71,sakura:60,gong:51,totem:60,gulltoalett:35,kontorstol:39,gyngestol:40,benk:31,kinostol:37,eggstol:90,sjeselong:30,spisebord:20,skrivepult:30,glassbord:13,pokerbord:20,nattbord:19,enkeltseng:29,himmelseng:79,futon:4,kommode:47,klesskap:67,vinreol:59,kandelaber:72,papirlykt:47,balpanne:36,kaktus:44,monstera:69,bambus:71,juletre:62,bordtennis:19,trommer:38,gitar:62,karaoke:66,flipper:52,kaffe:42,olkran:41,pizzaovn:52,brus:59,isdisk:60,stupebrett:26,fontene:29,telt:27,badekar:21,toalett:30,vask:62,badeand:5,gullfisk:30,byste:67,snomann:51,kjegle:18,robot:44,gullskal:73,gstatue:81,gullbong:20,gullflaske:73,vinnerpokal:40};
+const VZ = {blader:[19,104],liane:[37,112],foss:[-7,105],elg:[49,103],maleri:[52,90],klokke:[61,83],dart:[57,83],sverdfisk:[61,82],gullplate:[50,82],drageh:[48,72],hylle:[57,69],bokv:[55,73],basket:[56,89],gjokur:[40,89],fakkelv:[50,75],speil:[47,91],neonv:[63,80],lyslenke:[85,98],plakatv:[49,90],gitarv:[32,105],tvvegg:[55,84],hengeplante:[36,86],gneon:[53,82],gplakett:[42,98]};
+const veggZ = (w) => w.t === 'v' ? VZ[w.k] || [30, 100] : { vindu: [44, 100], tv: [40, 92], plakat: [46, 98], hylle: [58, 80] }[w.t] || [0, 0];
+const veggUt = (w) => w.t === 'v' ? vkat[w.k].ut || 0 : w.t === 'hylle' ? .3 : 0;
+const veggNavn = (w) => w.t === 'v' ? vkat[w.k].navn : VNAVN[w.t] || 'Lysene';
+/* Løse ting som henger over andre: lianer og lyslenker kan gå over det meste, blader kan henge over møbler */
+const LOS = { liane: 2, lyslenke: 2, blader: 1 };
+/* Henger veggtingen w oppå en annen veggting? Ulike høyder går fint, og i hjørnet møtes ting som stikker ut. */
+function veggKrasj(c, w, utenom) {
+  const [z0, z1] = veggZ(w), inn = (p, q) => veggUt(p) > 0 && q.a < veggUt(p) && p.a < Math.max(veggUt(q), .01);
+  for (const [i, o] of c.vegger.entries()) {
+    if (i === utenom || o.a == null || LOS[w.k] === 2 || LOS[o.k] === 2) continue;
+    const [q0, q1] = veggZ(o); if (q0 >= z1 - 4 || z0 >= q1 - 4) continue;
+    if (veggAv(o) === veggAv(w) ? o.a < w.b - .05 && w.a < o.b - .05 : inn(w, o) || inn(o, w)) return `Det henger allerede noe der: ${veggNavn(o).toLowerCase()}.`;
+  }
+  return '';
+}
+const veggMobel = (c, w) => { const m = c.ting.find((o) => underVegg(c, o, w)); return m ? `${veggNavn(w)} ville hengt inn i ${kat[m.k].navn.toLowerCase()}.` : ''; };
+/* Rekker møbelet m opp i noe som stikker ut fra veggen over det? */
+function underVegg(c, m, w) {
+  const ut = veggUt(w); if (!ut || LOS[w.k] || kat[m.k].flat) return false;
+  const y = veggAv(w) === 'y', topp = (HOY[m.k] ?? 90) + hoydeAv(m.x, m.y);
+  return topp > veggZ(w)[0] + 3 && fot(m).some(([x, yy]) => (y ? yy : x) < ut && (y ? x : yy) + 1 > w.a + .05 && (y ? x : yy) < w.b - .05);
+}
+/* Fugene er lysere enn flisene, men mørkere når flisene allerede er nesten hvite */
+const fuge = (hex, k) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) + ((n >> 8) & 255) + (n & 255)) / 3 > 200 ? mork(hex, .84) : mork(hex, k); };
+/* Mønsteret på begge veggene, tegnet i veggens eget plan. Strekene samles i få path-er så rommet er raskt å tegne. */
+function veggMonster(c, m) {
+  let ut = '';
+  for (const [n, pt, sk] of [[c.ny, (u, z) => P(0, u, z), .93], [c.nx, (u, z) => P(u, 0, z), 1]]) {
+    const f = mork(c.vegg, sk), L = (u1, z1, u2, z2) => `M${pk([pt(u1, z1)])}L${pk([pt(u2, z2)])}`, fl = (u1, u2, z1, z2, farge) => polyg([pt(u1, z2), pt(u2, z2), pt(u2, z1), pt(u1, z1)], farge, 0);
+    let d = '', d2 = '', fyll = '';
+    if (m === 'mur' || m === 'flis') { const h = m === 'mur' ? 10 : 6.5, l = m === 'mur' ? .5 : .3;
+      for (let z = 7, r = 0; z < H - .1; z += h, r++) { const z2 = Math.min(H, z + h); if (z2 < H) d += L(0, z2, n, z2);
+        for (let u = (r % 2) * l / 2; u < n; u += l) { if (u > 0) d += L(u, z, u, z2); if (m === 'mur' && (r * 7 + Math.round(u / l) * 3) % 5 === 0) fyll += fl(u, Math.min(n, u + l), z, z2, mork(f, .9)); } }
+      ut += fyll + `<path d="${d}" fill="none" stroke="${fuge(f, m === 'mur' ? 1.25 : 1.32)}" stroke-width="${m === 'mur' ? 1.8 : 1.3}"/>`; }
+    if (m === 'tommer') { for (let z = 7; z < H - 2; z += 12) { fyll += fl(0, n, z, z + 3.5, mork(f, .86)); d += L(0, z, n, z); if (z + 8.5 < H - 1) d2 += L(0, z + 8.5, n, z + 8.5); }
+      ut += fyll + `<path d="${d}" fill="none" stroke="${mork(f, .6)}" stroke-width="1.8"/><path d="${d2}" fill="none" stroke="${mork(f, 1.15)}" stroke-width="2.6" stroke-linecap="round"/>`; }
+    if (m === 'tapet') { for (let z = 20, r = 0; z < H - 6; z += 15, r++) for (let u = .25 + (r % 2) * .25; u < n - .05; u += .5) { const [a, b] = pt(u, z); d += `M${a.toFixed(1)} ${(b - 4.5).toFixed(1)}l3 4.5-3 4.5-3-4.5z`; }
+      ut += `<path d="${d}" fill="${mork(f, .87)}"/>`; }
+    if (m === 'panel') { for (let u = .5; u < n; u += .5) d += L(u, 7, u, 43); ut += `<path d="${d}" fill="none" stroke="${B}" stroke-width="1" opacity=".22"/>` + polyg([pt(0, 48), pt(n, 48), pt(n, 43), pt(0, 43)], mork(f, .92), 1.4); }
+    ut += polyg([pt(0, H), pt(n, H), pt(n, 0), pt(0, 0)], 'none', 2.4);   /* kantene ligger over mønsteret */
+  }
+  return ut;
+}
+/* Mønsteret på gulvet, oppå rutene. g1 er den andre gulvfargen. */
+function gulvMonster(c, g0, g1) {
+  const m = c.gulvM, L = (x1, y1, x2, y2) => `M${pk([P(x1, y1)])}L${pk([P(x2, y2)])}`, fl = (x1, y1, x2, y2) => polyg([P(x1, y1), P(x2, y1), P(x2, y2), P(x1, y2)], g1, 0);
+  let d = '', d2 = '', fyll = '';
+  if (m === 'planke') { for (let i = 0; i < c.nx * 4; i++) { const x = i / 4; if (i) d += L(x, 0, x, c.ny); if (i % 3 === 1) fyll += fl(x, 0, x + .25, c.ny); for (let y = (i * .37) % 1 + .15; y < c.ny - .1; y += 1.3) d2 += L(x, y, x + .25, y); }
+    return fyll + `<path d="${d}" fill="none" stroke="${mork(g0, .62)}" stroke-width="1.1"/><path d="${d2}" fill="none" stroke="${mork(g0, .62)}" stroke-width="1"/>`; }
+  if (m === 'parkett') { for (let qi = 0; qi < c.nx * 2; qi++) for (let qj = 0; qj < c.ny * 2; qj++) { const x = qi / 2, y = qj / 2, p = (qi + qj) % 2; if (p) fyll += fl(x, y, x + .5, y + .5);
+      for (const t of [1 / 6, 1 / 3]) d += p ? L(x, y + t, x + .5, y + t) : L(x + t, y, x + t, y + .5); }
+    for (let i = 1; i < c.nx * 2; i++) d2 += L(i / 2, 0, i / 2, c.ny); for (let j = 1; j < c.ny * 2; j++) d2 += L(0, j / 2, c.nx, j / 2);
+    return fyll + `<path d="${d}" fill="none" stroke="${mork(g0, .7)}" stroke-width=".8"/><path d="${d2}" fill="none" stroke="${mork(g0, .6)}" stroke-width="1.2"/>`; }
+  if (m === 'flis') { for (let i = 1; i < c.nx * 3; i++) d += L(i / 3, 0, i / 3, c.ny); for (let j = 1; j < c.ny * 3; j++) d += L(0, j / 3, c.nx, j / 3);
+    return `<path d="${d}" fill="none" stroke="${fuge(g0, 1.2)}" stroke-width="1.6"/><path d="${d}" fill="none" stroke="${mork(g0, .8)}" stroke-width=".5" transform="translate(0 1)"/>`; }
+  if (m === 'heller') { for (let j = 0; j < c.ny * 2; j++) { const y = j / 2; if (j) d += L(0, y, c.nx, y); for (let x = (j % 2) * .5; x < c.nx; x += 1) { if (x > 0) d += L(x, y, x, y + .5); if ((j * 5 + Math.round(x * 2) * 3) % 7 < 2) fyll += fl(x, y, Math.min(c.nx, x + 1), y + .5); } }
+    return fyll + `<path d="${d}" fill="none" stroke="${mork(g0, .66)}" stroke-width="1.8"/>`; }
+  return '';
+}
 function vegger(c) {
   const vY = (x1, x2, z1, z2) => [P(x1, 0, z2), P(x2, 0, z2), P(x2, 0, z1), P(x1, 0, z1)], vX = (y1, y2, z1, z2) => [P(0, y1, z2), P(0, y2, z2), P(0, y2, z1), P(0, y1, z1)];
   let v = polyg(vX(0, c.ny, 0, H), mork(c.vegg, .93), 2.4) + polyg(vY(0, c.nx, 0, H), c.vegg, 2.4);
   if (c.veggM === 'stripe') { for (let i = 0; i < c.nx; i++) v += polyg(vY(i + .25, i + .75, 1, H - 1), mork(c.vegg, .88), 0); for (let i = 0; i < c.ny; i++) v += polyg(vX(i + .25, i + .75, 1, H - 1), mork(c.vegg, .82), 0); }
-  if (c.veggM === 'panel') v += polyg(vX(0, c.ny, 0, 44), mork(c.vegg, .72), 1.6) + polyg(vY(0, c.nx, 0, 44), mork(c.vegg, .78), 1.6);
+  if (c.veggM === 'panel') v += polyg(vX(0, c.ny, 0, 44), mork(c.vegg, .72), 1.6) + polyg(vY(0, c.nx, 0, 44), mork(c.vegg, .78), 1.6) + veggMonster(c, 'panel');
+  else if (c.veggM && c.veggM !== 'stripe') v += veggMonster(c, c.veggM);
   v += polyg(vX(0, c.ny, 0, 7), HVIT, 1.6) + polyg(vY(0, c.nx, 0, 7), HVIT, 1.6);
   c.vegger.forEach((w, vi) => {
     if (w.t === 'v' && !vkat[w.k].ut) v += w.prove ? `<g opacity=".6">${(w.av ? slukk(vkat[w.k].tegn(vlok(P, w)), w.k) : vkat[w.k].tegn(vlok(P, w)))}</g>` : (w.av ? slukk(vkat[w.k].tegn(vlok(P, w)), w.k) : vkat[w.k].tegn(vlok(P, w)));
@@ -1644,7 +1712,11 @@ function vegger(c) {
 }
 function gulv(c) {
   const g0 = c.gulvF || c.gulv[0], g1 = c.gulvF ? mork(c.gulvF, .93) : c.gulv[1]; let g = '';
-  for (let x = 0; x < c.nx; x++) for (let y = 0; y < c.ny; y++) g += `<polygon points="${pk([P(x, y), P(x + 1, y), P(x + 1, y + 1), P(x, y + 1)])}" fill="${(c.gulvM === 'ens' ? 0 : c.gulvM === 'planke' ? x % 2 : (x + y) % 2) ? g1 : g0}" stroke="${B}" stroke-opacity="${innred ? .45 : .1}" ${innred ? 'stroke-dasharray="3 3"' : ''}/>`;
+  const rute = !c.gulvM || c.gulvM === 'rute', grid = innred ? .45 : rute || c.gulvM === 'ens' ? .1 : 0;
+  for (let x = 0; x < c.nx; x++) for (let y = 0; y < c.ny; y++) g += `<polygon points="${pk([P(x, y), P(x + 1, y), P(x + 1, y + 1), P(x, y + 1)])}" fill="${rute && (x + y) % 2 ? g1 : g0}" stroke="${B}" stroke-opacity="${grid}" ${innred ? 'stroke-dasharray="3 3"' : ''}/>`;
+  g += gulvMonster(c, g0, g1);
+  /* Rutenettet i innredning ligger over mønsteret */
+  if (innred && !rute && c.gulvM !== 'ens') { let d = ''; for (let i = 1; i < c.nx; i++) d += `M${pk([P(i, 0)])}L${pk([P(i, c.ny)])}`; for (let j = 1; j < c.ny; j++) d += `M${pk([P(0, j)])}L${pk([P(c.nx, j)])}`; g += `<path d="${d}" fill="none" stroke="${B}" stroke-opacity=".45" stroke-dasharray="3 3"/>`; }
   g += polyg([P(0, c.ny), P(c.nx, c.ny), P(c.nx, c.ny, -10), P(0, c.ny, -10)], mork(g1, .88)) + polyg([P(c.nx, 0), P(c.nx, c.ny), P(c.nx, c.ny, -10), P(c.nx, 0, -10)], mork(g1, .74)) + polyg([P(0, 0), P(c.nx, 0), P(c.nx, c.ny), P(0, c.ny)], 'none', 2.4);
   return g + polyg([P(c.dor + .15, .12), P(c.dor + .85, .12), P(c.dor + .85, .62), P(c.dor + .15, .62)], F.rust, 1.6);
 }
@@ -1854,7 +1926,7 @@ function visButikk() {
   if (fane === 'rom') {
     const c = ROM[naa], g0 = c.gulvF || c.gulv[0], sw = (liste, naaF, hva) => liste.map((f) => `<button class="farge${naaF === f ? ' pa' : ''}" style="background:${f}" data-rf="${hva}" data-x="${f}" aria-label="${hva} ${f}"></button>`).join('') + `<label class="egen"><input type="color" data-rc="${hva}" value="${naaF}">Egen farge</label>`;
     const ch = (liste, naaM, hva) => liste.map(([id, n]) => `<button class="chip${naaM === id ? ' pa' : ''}" data-rm="${hva}" data-x="${id}">${n}</button>`).join('');
-    document.getElementById('kort').innerHTML = `<div class="valg romvalg"><h3>Størrelse</h3><div class="chips" style="align-items:center"><b style="font-size:13px">Rommet er ${c.nx} × ${c.ny} ruter.</b>${[['nx', 'Bredere'], ['ny', 'Dypere']].map(([a, n]) => c[a] >= 10 ? '' : `<button class="chip" data-utv="${a}">${n} · ${utvPris(c)} vorskroner</button>`).join('')}</div><h3>Veggfarge</h3><div class="chips">${sw(VEGGF, c.vegg, 'vegg')}</div><h3>Veggmønster</h3><div class="chips">${ch([['ens', 'Ensfarget'], ['stripe', 'Striper'], ['panel', 'Brystpanel']], c.veggM || 'ens', 'veggM')}</div><h3>Gulvfarge</h3><div class="chips">${sw(GULVF, g0, 'gulvF')}</div><h3>Gulvmønster</h3><div class="chips">${ch([['rute', 'Ruter'], ['planke', 'Planker'], ['ens', 'Ensfarget']], c.gulvM || 'rute', 'gulvM')}</div><h3>Hvem får innrede her</h3>${naa === MITT ? `<div class="chips">${ch([['meg', 'Bare jeg'], ['venner', 'Venner'], ['alle', 'Alle']], c.innredere, 'innredere')}</div><h3>Døra</h3><div class="chips">${ch([['apen', 'Åpen'], ['ringe', 'Ringeklokke'], ['last', 'Låst']], c.dorL, 'dorL')}</div>` : `<p style="margin:0;font-size:14px">${{ meg: 'Bare eieren', venner: 'Eieren og vennene', alle: 'Alle' }[c.innredere]} får innrede her. Døra er ${{ apen: 'åpen', ringe: 'med ringeklokke', last: 'låst' }[c.dorL]}. Dette styrer du i ditt eget rom.</p>`}</div>`;
+    document.getElementById('kort').innerHTML = `<div class="valg romvalg"><h3>Størrelse</h3><div class="chips" style="align-items:center"><b style="font-size:13px">Rommet er ${c.nx} × ${c.ny} ruter.</b>${[['nx', 'Bredere'], ['ny', 'Dypere']].map(([a, n]) => c[a] >= 10 ? '' : `<button class="chip" data-utv="${a}">${n} · ${utvPris(c)} vorskroner</button>`).join('')}</div><h3>Veggfarge</h3><div class="chips">${sw(VEGGF, c.vegg, 'vegg')}</div><h3>Veggmønster</h3><div class="chips">${ch(VEGGM, c.veggM || 'ens', 'veggM')}</div><h3>Gulvfarge</h3><div class="chips">${sw(GULVF, g0, 'gulvF')}</div><h3>Gulvmønster</h3><div class="chips">${ch(GULVM, c.gulvM || 'rute', 'gulvM')}</div><h3>Hvem får innrede her</h3>${naa === MITT ? `<div class="chips">${ch([['meg', 'Bare jeg'], ['venner', 'Venner'], ['alle', 'Alle']], c.innredere, 'innredere')}</div><h3>Døra</h3><div class="chips">${ch([['apen', 'Åpen'], ['ringe', 'Ringeklokke'], ['last', 'Låst']], c.dorL, 'dorL')}</div>` : `<p style="margin:0;font-size:14px">${{ meg: 'Bare eieren', venner: 'Eieren og vennene', alle: 'Alle' }[c.innredere]} får innrede her. Døra er ${{ apen: 'åpen', ringe: 'med ringeklokke', last: 'låst' }[c.dorL]}. Dette styrer du i ditt eget rom.</p>`}</div>`;
     return;
   }
   const alleV = [...Object.values(kat), ...Object.values(vkat)], rare = alleV.filter((k) => k.sj === 2);
@@ -1962,7 +2034,8 @@ function veggTrykk(h) {
   if (valgtVare && vkat[valgtVare]) {
     const k = vkat[valgtVare], a0 = snapp(k.w);
     if (vedDor(a0, k.w)) return status('Ikke plass ved døra.');
-    const nw = { t: 'v', k: k.id, v: h.v, a: a0, b: a0 + k.w }; c.vegger.push(nw); if (valgtFraSekk) { sekk[k.id]--; nw.min = 1; } else nw.prove = 1; valgtVegg = c.vegger.length - 1; valgtTing = -1; valgtVare = null; visButikk(); visValgt(); nyStatisk();
+    const nw = { t: 'v', k: k.id, v: h.v, a: a0, b: a0 + k.w }, feil = veggKrasj(c, nw, -1) || veggMobel(c, nw); if (feil) return status(feil);
+    c.vegger.push(nw); if (valgtFraSekk) { sekk[k.id]--; nw.min = 1; } else nw.prove = 1; valgtVegg = c.vegger.length - 1; valgtTing = -1; valgtVare = null; visButikk(); visValgt(); nyStatisk();
     return status(nw.prove ? `${k.navn} henger på prøve. Den er ikke kjøpt før du trykker «Kjøp».` : `${k.navn} henger på veggen. Trykk et annet sted på veggen for å flytte den.`);
   }
   if (valgtVare) return status('Den må stå på gulvet.');
@@ -1971,6 +2044,7 @@ function veggTrykk(h) {
   const w = c.vegger[valgtVegg]; if (!w) return;
   if (w.t !== 'v' && veggAv(w) !== h.v) return status('Den kan bare flyttes langs sin egen vegg.');
   const br = w.b - w.a, a0 = snapp(br); if (vedDor(a0, br)) return status('Ikke plass ved døra.');
+  const ny = { ...w, v: w.t === 'v' ? h.v : w.v, a: a0, b: a0 + br }, feil = veggKrasj(c, ny, valgtVegg) || veggMobel(c, ny); if (feil) return status(feil);
   if (w.t === 'v') w.v = h.v; w.a = a0; w.b = a0 + br; nyStatisk();
 }
 /* ---------- Bytting: begge legger inn, begge må godta ---------- */

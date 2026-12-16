@@ -173,7 +173,8 @@ export function tilGjest(rad) {
 export function rensRom(rom, dyr) {
   if (!rom || typeof rom !== 'object') return null;
   const nx = Math.min(VARER.maks, Math.max(START, tall(rom.nx, START))), ny = Math.min(VARER.maks, Math.max(START, tall(rom.ny, START)));
-  const monster = (x) => (['ens', 'stripe', 'panel', 'rute', 'planke'].includes(x) ? x : undefined);
+  /* Samme navn som VEGGM og GULVM i scripts/etasje/prototype.html */
+  const monster = (x) => (['ens', 'stripe', 'panel', 'tapet', 'mur', 'flis', 'tommer', 'rute', 'planke', 'parkett', 'heller'].includes(x) ? x : undefined);
   const ting = [], vegger = [];
   for (const m of Array.isArray(rom.ting) ? rom.ting.slice(0, MAKS_TING) : []) {
     const k = tekst(m && m.k), x = tall(m && m.x, -1), y = tall(m && m.y, -1);
