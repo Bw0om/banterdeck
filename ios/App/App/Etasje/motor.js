@@ -1837,6 +1837,10 @@ function flytt(f, dt) {
     if (f.vilStup) { stupStart(f); return; }
     if (f.vilSete) { settDeg(f); return; }
     if (f.vilTele) { const m = f.vilTele; f.vilTele = null; teleStart(f, m); return; }
+    /* Festen: den andre snudde seg på telefonen sin, og står slik når figuren er fremme */
+    if (f.vilR != null) { if (!f.sete) f.retning = f.vilR; f.vilR = null; }
+    /* Festen: den andre har gått og står nå i døra – ut */
+    if (f.gaarUt) { folk = folk.filter((x) => x !== f); return; }
     if (!f.styrt && (!f.meg || megFri)) { f.vent -= dt; if (f.vent < 0) { f.vent = 3 + Math.random() * 5; rusle(f); } }
     return;
   }
@@ -2337,7 +2341,10 @@ globalThis.APP = (() => {
         for (const p of andre) { const o = portrettFig(p.fig || null, String(p.nokkel || p.id), p.pynt || null); o.navn = String(p.navn || '').slice(0, 20); FOLK['p:' + p.id] = o; }
         const gaa = (f, q) => { const c = ROM[naa], x = Math.max(0, Math.min(c.nx - 1, q[0] | 0)), y = Math.max(0, Math.min(c.ny - 1, q[1] | 0));
           const s = seter.find((z) => z.rute[0] === x && z.rute[1] === y && !(z.opptatt && z.opptatt !== f));
-          if (s) { if (s !== f.sete && s !== f.vilSete) gaaTilSete(f, s); } else if (!gaaTil(f, [x, y])) gaaTil(f, ledigNaer(x, y)); };
+          if (s) { if (s !== f.sete && s !== f.vilSete) gaaTilSete(f, s); }
+          else { const her = rute(f); if ((her[0] !== x || her[1] !== y || f.sete) && !gaaTil(f, [x, y])) gaaTil(f, ledigNaer(x, y)); }
+          /* Tredje tall: retningen den andre står i (de snudde seg ved å trykke på figuren sin) */
+          if (q.length > 2 && !s) f.vilR = (q[2] | 0) & 3; };
         /* Du innreder hjemme: gjestene kommer inn (og går) uten at rommet bygges på nytt, så du mister ikke det du holder på med */
         let ny = !FEST || FEST.nokkel !== nokkel;
         if (ny && d.vertErMeg && innred && naa === MITT) { FEST = { nokkel, vert: meg.id, pos: {}, tv: false, megId: jeg ? String(jeg.id) : '' }; megFri = false; ny = false; }
@@ -2355,10 +2362,12 @@ globalThis.APP = (() => {
             f.styrt = true; visNavn(f, 3.5); const q = pos[f.id.slice(2)]; if (q) { const [x, y] = ledigNaer(q[0] | 0, q[1] | 0); f.x = x; f.y = y; gaa(f, q); } }
         } else {
           const c = ROM[naa], ider = new Set(andre.map((p) => 'p:' + p.id));
-          for (const f of folk) if (!f.meg && !ider.has(f.id)) { if (f.sete) f.sete.opptatt = null; if (fkort && fkort.id === f.id) fkort = null; }
-          folk = folk.filter((f) => f.meg || ider.has(f.id));
+          /* Gikk, eller mistet linja: figuren går ut døra (og forsvinner der). Kan den ikke gå dit, forsvinner den med en gang. */
+          for (const f of folk) if (!f.meg && !ider.has(f.id) && !f.gaarUt) { if (fkort && fkort.id === f.id) fkort = null; f.gaarUt = true; f.vilSete = null; f.vilR = null; if (!gaaTil(f, [c.dor, 0])) { f.borte = true; if (f.sete) f.sete.opptatt = null; } }
+          folk = folk.filter((f) => f.meg || ider.has(f.id) || (f.gaarUt && !f.borte));
           for (const p of andre) { const id = 'p:' + p.id, q = pos[p.id]; let f = folk.find((x) => x.id === id);
-            if (!f) {   /* ny gjest: kommer inn døra */
+            if (f && f.gaarUt) { f.gaarUt = false; gaa(f, q || ledigNaer(c.dor, 1)); }   /* snudde i døra: kom tilbake */
+            else if (!f) {   /* ny gjest: kommer inn døra */
               f = { id, x: c.dor, y: 0, retning: 1, fase: 0, sti: [], vent: 1, styrt: true }; folk.push(f); visNavn(f, 3.5);   /* så alle får hilst */
               gaa(f, q || ledigNaer(1 + folk.length % Math.max(1, c.nx - 2), 1 + (folk.length * 2) % Math.max(1, c.ny - 2)));
             } else if (q && String(q) !== String(FEST.pos[p.id] || '')) gaa(f, q); }
@@ -2400,7 +2409,10 @@ globalThis.APP = (() => {
         (g[0] || []).map(av).filter(Boolean).forEach((f, i) => { const o = SPRE[i % SPRE.length]; send(f, 1 + o[0], c.ny - 2 + o[1]); });
         (g[1] || []).map(av).filter(Boolean).forEach((f, i) => { const o = SPRE[i % SPRE.length]; send(f, c.nx - 2 - o[0], 1 - o[1]); }); } },
     /* Ruta du er på vei til (eller står på) – appen sender den til de andre */
-    festMaal() { if (!FEST || !meg) return ''; const s = meg.vilSete || meg.sete, t = s ? s.rute : meg.sti.length ? meg.sti[meg.sti.length - 1] : rute(meg); return JSON.stringify([t[0] | 0, t[1] | 0]); },
+    /* medR: når du står stille, kommer retningen med som tredje tall, så de andre ser det når du snur deg */
+    festMaal(medR) { if (!FEST || !meg) return ''; const s = meg.vilSete || meg.sete, t = s ? s.rute : meg.sti.length ? meg.sti[meg.sti.length - 1] : rute(meg);
+      const stille = !s && !meg.sti.length && !meg.ov && !meg.tp;
+      return JSON.stringify(medR && stille ? [t[0] | 0, t[1] | 0, meg.retning & 3] : [t[0] | 0, t[1] | 0]); },
     /* Festen er over (eller du gikk): hjem til din egen leilighet, alene */
     festSlutt() { if (!FEST) return; const myk = innred && naa === MITT; FEST = null;
       if (myk) { for (const f of folk) if (!f.meg && f.sete) f.sete.opptatt = null; folk = folk.filter((f) => f.meg); if (fkort && String(fkort.id).startsWith('p:')) fkort = null; } for (const id of Object.keys(FOLK)) if (id.startsWith('p:')) delete FOLK[id]; for (const id of Object.keys(ROM)) if (id.startsWith('b:')) delete ROM[id];

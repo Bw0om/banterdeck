@@ -369,7 +369,9 @@ function stuaVisning(data: any, meg: any) {
   const stil = rensStil(st.stil);
   // Festen foregår i vertens leilighet: rutene folk har gått til, og rommet slik gjestene ser det (ikke under en lek – da tegnes det ikke)
   const lpos: any = {}; Object.keys(st.lpos || {}).forEach((id) => { if (ider.has(id)) lpos[id] = st.lpos[id]; });
-  return { lpos, leil: data.leil || null, pos, sofa: (data.sofa || []).map((p: any) => ({ id: p.id, navn: p.navn, slurker: p.slurker || 0 })), tema: temaFor(st.tema).id, ekstra: Array.isArray(st.ekstra) ? st.ekstra : [],
+  // De som har mistet linja til romverten: figuren deres går ut av festen, men plassen (lpos) huskes til de er tilbake
+  const borte = (Array.isArray(data.borte) ? data.borte : []).filter((id: string) => ider.has(id));
+  return { lpos, borte, leil: data.leil || null, pos, sofa: (data.sofa || []).map((p: any) => ({ id: p.id, navn: p.navn, slurker: p.slurker || 0 })), tema: temaFor(st.tema).id, ekstra: Array.isArray(st.ekstra) ? st.ekstra : [],
     gulv: stil.gulv, lys: stil.lys, ute: (Array.isArray(st.ute) ? st.ute : []).filter((id: string) => ider.has(id)),
     ekstraLov: meg && meg.id === data.vert ? ROM_EKSTRA.map((e: any) => e.id).filter((id: string) => ekstraLov(id, vert, data.historikk)) : [], straff: st.straff || null, plager: meg && st.plag && st.plag[meg.id] ? st.plag[meg.id].filter((t: number) => naa - t < 60000).length : 0, grense: STUA_PLAG };
 }
@@ -1576,7 +1578,9 @@ function handlingInne(data: any, meg: any, h: any) {
       meg.sistL = naa;
       const st = data.stua = data.stua || { pos: {} };
       st.lpos = st.lpos || {};
-      st.lpos[meg.id] = [x, y];
+      // Står du stille, kommer retningen med (du snudde deg ved å trykke på figuren din)
+      const r = Math.trunc(Number(h.r));
+      st.lpos[meg.id] = r >= 0 && r <= 3 ? [x, y, r] : [x, y];
       return { ok: true };
     }
     case 'stua-flytt': {

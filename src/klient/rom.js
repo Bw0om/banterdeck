@@ -7686,7 +7686,7 @@ export function startRom(LEKNAVN, LANG) {
       leilEl = document.createElement('div'); leilEl.className = 'rom-leil';
       leil = lagLeilighet(leilEl, {
         merkelapp: T('Leiligheten til verten med alle i rommet. Trykk på gulvet for å gå dit.', 'The host’s apartment with everyone in the room. Tap the floor to walk there.'),
-        maal: function (r) { gjorAlltid({ handling: 'leil-gaa', x: r[0], y: r[1] }); },
+        maal: function (r) { var h = { handling: 'leil-gaa', x: r[0], y: r[1] }; if (r.length > 2) h.r = r[2]; gjorAlltid(h); },
       });
       var tips = document.createElement('p'); tips.className = 'rom-stua-tips';
       tips.innerHTML = '<button type="button" class="linkbtn" data-g="figur-ark">' + T('Figuren din', 'Your figure') + '</button>' +

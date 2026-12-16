@@ -1899,6 +1899,10 @@ function flytt(f, dt) {
     if (f.vilStup) { stupStart(f); return; }
     if (f.vilSete) { settDeg(f); return; }
     if (f.vilTele) { const m = f.vilTele; f.vilTele = null; teleStart(f, m); return; }
+    /* Festen: den andre snudde seg på telefonen sin, og står slik når figuren er fremme */
+    if (f.vilR != null) { if (!f.sete) f.retning = f.vilR; f.vilR = null; }
+    /* Festen: den andre har gått og står nå i døra – ut */
+    if (f.gaarUt) { folk = folk.filter((x) => x !== f); return; }
     if (!f.styrt && (!f.meg || megFri)) { f.vent -= dt; if (f.vent < 0) { f.vent = 3 + Math.random() * 5; rusle(f); } }
     return;
   }

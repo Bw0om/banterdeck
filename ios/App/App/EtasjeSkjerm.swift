@@ -650,8 +650,11 @@ final class EtasjeStyring {
         guard let jeg = t.meg, !jeg.isEmpty else { return }
         if hjemFest || !hjemPid.isEmpty { hjemUt() }   // en ekte fest går foran
         var folk: [[String: Any]] = []
+        // De som har mistet linja til rommet, går ut av festen (du selv blir alltid stående)
+        let borte: Set<String> = Set((t.raa["stua"]?["borte"]?.liste ?? []).compactMap { $0.tekst })
         for p in t.raa["spillere"]?.liste ?? [] {
             guard let id = p["id"]?.tekst, !id.isEmpty else { continue }
+            if borte.contains(id) && id != jeg { continue }
             var rad: [String: Any] = ["id": id, "navn": p["navn"]?.tekst ?? "", "nokkel": p["figur"]?.tekst ?? id, "meg": id == jeg]
             if let f = p["fig"], f.objekt != nil { rad["fig"] = f.somAny }
             if let py = p["pynt"], py.objekt != nil { rad["pynt"] = py.somAny }
@@ -715,9 +718,10 @@ final class EtasjeStyring {
     /// Ruta du står på eller er på vei til, sendes til de andre når den endrer seg
     private func meldMaal() {
         guard iFest, flater.allObjects.contains(where: { $0.synlig }) else { return }
-        motor.kall("festMaal") { [weak self] tekst in
+        // true: står du stille, kommer retningen med som tredje tall, så de andre ser at du snudde deg
+        motor.kall("festMaal", [true]) { [weak self] tekst in
             guard let hva = self, hva.iFest, !tekst.isEmpty, tekst != hva.festSendt,
-                  let data = tekst.data(using: .utf8), let p = (try? JSONSerialization.jsonObject(with: data)) as? [NSNumber], p.count == 2 else { return }
+                  let data = tekst.data(using: .utf8), let p = (try? JSONSerialization.jsonObject(with: data)) as? [NSNumber], p.count >= 2 else { return }
             hva.festSendt = tekst
             if hva.hjemFest {
                 let pid: String = hva.hjemPid
@@ -726,7 +730,8 @@ final class EtasjeStyring {
                 Task { @MainActor in let _: [String: Any] = await Konto.delt.api("api/hjem", post: kropp) }
                 return
             }
-            let h: [String: Any] = ["handling": "leil-gaa", "x": p[0].intValue, "y": p[1].intValue]
+            var h: [String: Any] = ["handling": "leil-gaa", "x": p[0].intValue, "y": p[1].intValue]
+            if p.count > 2 { h["r"] = p[2].intValue }
             Task { @MainActor in _ = try? await RomKlient.delt.gjor(h) }
         }
     }

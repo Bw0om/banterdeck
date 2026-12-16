@@ -59,8 +59,14 @@ import { denne } from './erstatt/vercel';
 
 type Env = { ROM: DurableObjectNamespace<Romvert>; DB: D1Database };
 type Rom = { kode: string; data: any; versjon: number };
-/** Det verten husker om en linje mens den sover: hvem som er i andre enden. */
-type Linje = { id: string };
+/** Det verten husker om en linje mens den sover: hvem som er i andre enden, og når de meldte seg. */
+type Linje = { id: string; t?: number };
+/** Telefonene pinger hvert 25. sekund. Den som ikke har gjort det på 70 sekunder, har mistet linja. */
+const BORTE_ETTER = 70_000;
+/** En linje som lukkes, gir noen sekunder til å koble til igjen før figuren går ut (nettet hakker, appen bytter nett) */
+const NAADE = 12_000;
+/** Så ofte verten ser etter døde linjer mens noen er koblet til */
+const SJEKK = 30_000;
 
 const DOGN = 24 * 60 * 60 * 1000;
 const MAKS_BODY = 512 * 1024;
@@ -93,6 +99,7 @@ export class Romvert extends DurableObject<Env> {
     if (await this.les()) return false;
     this.rom = { kode, data, versjon: 1 };
     await this.ctx.storage.put('rom', this.rom);
+    await this.ctx.storage.put('slutt', Date.now() + DOGN);
     await this.ctx.storage.setAlarm(Date.now() + DOGN);   // rom forsvinner etter ett døgn
     return true;
   }
@@ -127,14 +134,83 @@ export class Romvert extends DurableObject<Env> {
     // Den som venter på å bli sluppet inn, får også en linje – den sier bare fra at noe har skjedd
     const venter = !meg && finnVenter(rom.data, id, pollett);
     if (!meg && !venter) { ws.send(JSON.stringify({ feil: 'ikke-med', melding: melding('ikke-med', rensLang(d.lang)) })); return; }
-    ws.serializeAttachment({ id } satisfies Linje);
-    if (meg) ws.send(JSON.stringify(this.svar(rom, meg, true)));
+    ws.serializeAttachment({ id, t: Date.now() } satisfies Linje);
+    if (!meg) return;
+    // Tilbake etter å ha falt ut: figuren kommer inn døra igjen og går dit den sto
+    await this.endreBorte([], [id]);
+    const naa = await this.les();
+    if (naa) ws.send(JSON.stringify(this.svar(naa, meg, true)));
+    await this.planlegg(Date.now() + SJEKK);
   }
 
-  webSocketClose(ws: WebSocket) { try { ws.close(); } catch { /* alt lukket */ } }
+  async webSocketClose(ws: WebSocket) { try { ws.close(); } catch { /* alt lukket */ } await this.lukket(ws); }
+  async webSocketError(ws: WebSocket) { await this.lukket(ws); }
 
-  /** Ett døgn er gått: rommet og linjene ryddes bort. */
+  /** En linje ble borte. Kobler de ikke til igjen innen NAADE, går figuren ut av festen (se alarm). */
+  private async lukket(ws: WebSocket) {
+    const l = ws.deserializeAttachment() as Linje | null;
+    if (!l || !l.id) return;
+    const liste = ((await this.ctx.storage.get<{ id: string; t: number }[]>('lukket')) || []).filter((x) => x.id !== l.id);
+    liste.push({ id: l.id, t: Date.now() });
+    await this.ctx.storage.put('lukket', liste.slice(-50));
+    await this.planlegg(Date.now() + NAADE);
+  }
+
+  /** Når rommet forsvinner. Rom laget før dette fantes, har bare alarmen: den huskes før den flyttes. */
+  private async slutt() {
+    let s = await this.ctx.storage.get<number>('slutt');
+    if (!s) { const a = await this.ctx.storage.getAlarm(); if (a) { s = a; await this.ctx.storage.put('slutt', s); } }
+    return s || 0;
+  }
+  /** Vekk verten senest ved `naar` (aldri etter at rommet er over) */
+  private async planlegg(naar: number) {
+    const slutt = await this.slutt();
+    if (!slutt) return;
+    const neste = Math.min(slutt, naar), na = await this.ctx.storage.getAlarm();
+    if (!na || na > neste) await this.ctx.storage.setAlarm(neste);
+  }
+
+  /** Hvem som har en levende linje: meldt seg eller pinget nylig */
+  private tilstede() {
+    const naa = Date.now(), paa = new Set<string>(), doede: WebSocket[] = [];
+    for (const ws of this.ctx.getWebSockets()) {
+      const l = ws.deserializeAttachment() as Linje | null;
+      if (!l || !l.id) continue;
+      const ping = this.ctx.getWebSocketAutoResponseTimestamp(ws);
+      const sist = Math.max(l.t || 0, ping ? ping.getTime() : 0);
+      if (naa - sist < BORTE_ETTER) paa.add(l.id); else doede.push(ws);
+    }
+    return { paa, doede };
+  }
+
+  /** Figurene til dem som har mistet linja, går ut av festen. Plassen deres (stua.lpos) står igjen til de er tilbake. */
+  private async endreBorte(inn: string[], ut: string[]) {
+    const rom = await this.les();
+    if (!rom || !Array.isArray(rom.data.spillere)) return;
+    const { paa } = this.tilstede(), kjent = new Set(rom.data.spillere.map((p: any) => p.id));
+    const foer: string[] = Array.isArray(rom.data.borte) ? rom.data.borte : [];
+    const ny = [...new Set(foer.concat(inn.filter((id) => !paa.has(id))))].filter((id) => kjent.has(id) && !ut.includes(id));
+    if (ny.length === foer.length && ny.every((id) => foer.includes(id))) return;
+    this.rom = { kode: rom.kode, data: { ...rom.data, borte: ny }, versjon: rom.versjon + 1 };
+    await this.ctx.storage.put('rom', this.rom);
+    this.kringkast(this.rom);
+  }
+
+  /** Ett døgn er gått: rommet og linjene ryddes bort. Før det: se etter linjer som er døde. */
   async alarm() {
+    const slutt = await this.ctx.storage.get<number>('slutt');
+    if (slutt && Date.now() < slutt - 1000) {
+      const naa = Date.now(), { doede } = this.tilstede();
+      const ut = doede.map((ws) => { const l = ws.deserializeAttachment() as Linje; try { ws.close(1001, 'borte'); } catch { /* alt lukket */ } return l.id; });
+      const liste = (await this.ctx.storage.get<{ id: string; t: number }[]>('lukket')) || [];
+      const moden = liste.filter((x) => naa - x.t >= NAADE - 500);
+      await this.ctx.storage.put('lukket', liste.filter((x) => !moden.includes(x)));
+      await this.endreBorte(ut.concat(moden.map((x) => x.id)), []);
+      const igjen = liste.length > moden.length;
+      await this.ctx.storage.setAlarm(Math.min(slutt, naa + (igjen ? NAADE : SJEKK)));
+      if (!igjen && !this.ctx.getWebSockets().length) await this.ctx.storage.setAlarm(slutt);
+      return;
+    }
     for (const ws of this.ctx.getWebSockets()) { try { ws.close(1000, 'rommet er over'); } catch { /* alt lukket */ } }
     this.rom = null;
     await this.ctx.storage.deleteAll();

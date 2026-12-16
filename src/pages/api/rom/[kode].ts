@@ -158,7 +158,9 @@ export const POST: APIRoute = async ({ params, request }) => {
         if (!navn) return { feil: 'navn', melding: 'Skriv inn et navn.', en: 'Enter a name.' };
         if (d._venter) { const v: any = venteInn(data, navn, bLang); vent = v.spiller; return { ok: true }; }
         // Medlem som allerede er i rommet (f.eks. på en annen telefon): samme plass igjen
-        const fra = d._konto ? data.spillere.find((p: any) => p.konto === d._konto) : null;
+        // Innlogget og falt ut (appen ble lukket, nettet borte): samme figur, samme plass og samme slurker igjen
+        const fra = d._konto ? data.spillere.find((p: any) => p.konto === d._konto)
+          : d._bruker ? data.spillere.find((p: any) => p.bruker === d._bruker) : null;
         if (fra) { meg = fra; ny = fra; if (d._pynt) fra.pynt = d._pynt; if (d._fig) fra.fig = d._fig; return { ok: true }; }
         const r: any = blimed(data, navn, bLang);
         if (!r.feil && d._konto) { r.spiller.konto = d._konto; startSaldoFor(data, r.spiller.id, d._startKr); }
