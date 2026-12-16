@@ -88,6 +88,15 @@ const TEGNING = {
     <path d="M8 9 H31 V19 H8 L3 14 Z" fill="${GUL}" ${S}/>
     <path d="M17 23 H40 L45 28 L40 33 H17 Z" fill="${MINT}" ${S}/>
     <path d="M14 43 H34" fill="none" ${S}/>`],
+  // Flamme: den varme stolen – nødt eller sannhet
+  'nodt-eller-sannhet': ['folk', `<path d="M24 44 C13 44 8 37 8 29 C8 19 17 15 18 4 C25 9 25 16 25 16 C27 13 28 10 28 7 C36 13 40 21 40 29 C40 37 35 44 24 44 Z" fill="${ORA}" ${S}/>
+    <path d="M24 41 C19 41 16 38 16 34 C16 28 21 26 22 20 C28 25 32 29 32 34 C32 38 29 41 24 41 Z" fill="${GUL}" ${S}/>`],
+  // Bombe med lunte: bomba går rundt mens dere sier noe i kategorien
+  kategorier: ['tempo', `<rect x="25" y="11" width="9" height="8" rx="1.5" fill="${INK}" ${S} transform="rotate(45 29.5 15)"/>
+    <circle cx="21" cy="29" r="14" fill="${INK}" ${S}/>
+    <path d="M13 27 Q14 21 19.5 19" fill="none" stroke="${LYS}" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M33 11 Q36 5 41 7" fill="none" ${S}/>
+    <path d="M42 1.5 L43.6 5.4 L47.5 7 L43.6 8.6 L42 12.5 L40.4 8.6 L36.5 7 L40.4 5.4 Z" fill="${GUL}" ${st(2)}/>`],
 };
 
 /** Lekesiden (slug) → rommets id, der de ikke heter det samme */

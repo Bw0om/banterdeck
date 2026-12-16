@@ -176,6 +176,8 @@ struct LekSymbol: View {
         "pekeleken": ("Pek på den kortet passer på", "Point at who the card fits"),
         "jeg-har-aldri": ("Har du gjort det? Drikk", "Done it? Drink"),
         "enten-eller": ("Velg side – mindretallet drikker", "Pick a side – the minority drinks"),
+        "nodt-eller-sannhet": ("Gjør det, svar ærlig – eller drikk 3", "Do it, answer honestly – or drink 3"),
+        "kategorier": ("Si noe før bomba smeller", "Say one before the bomb goes off"),
     ]
 }
 
@@ -233,7 +235,7 @@ struct LekDetalj: View {
 struct SeEnRunde: View {
     let lek: String
     let en: Bool
-    static func finnes(_ id: String) -> Bool { ["pekeleken", "quiz", "skal", "overunder", "ring-of-fire", "gjettaret", "dealer", "veddelopet", "tjueen", "gris", "nyhetsrunden", "forraeder", "powerhour", "jeg-har-aldri", "enten-eller"].contains(id) }
+    static func finnes(_ id: String) -> Bool { ["pekeleken", "quiz", "skal", "overunder", "ring-of-fire", "gjettaret", "dealer", "veddelopet", "tjueen", "gris", "nyhetsrunden", "forraeder", "powerhour", "jeg-har-aldri", "enten-eller", "nodt-eller-sannhet", "kategorier"].contains(id) }
     /// Bildet som forklarer mest, der runden står stille med «Reduser bevegelse»
     private static func slutt(_ id: String) -> Int { id == "pekeleken" ? 5 : id == "gjettaret" || id == "nyhetsrunden" || id == "powerhour" || id == "jeg-har-aldri" ? 3 : 4 }
 
@@ -268,6 +270,8 @@ struct SeEnRunde: View {
         case "powerhour": return [1600, 1500, 1500, 2400, 2000, 600]
         case "jeg-har-aldri": return [1900, 1700, 1700, 2600, 600]
         case "enten-eller": return [1700, 1700, 1600, 2400, 2600, 600]
+        case "nodt-eller-sannhet": return [1600, 1500, 2000, 1700, 2600, 600]
+        case "kategorier": return [1600, 1400, 1400, 1700, 2600, 600]
         default: return [1100, 1100, 2600, 1800, 2400, 2600, 600]
         }
     }
@@ -287,6 +291,8 @@ struct SeEnRunde: View {
         case "powerhour": return [T("Hvert minutt", "Every minute"), T("Skål og trykk", "Cheers & tap"), T("Rekka", "The streak")]
         case "jeg-har-aldri": return [T("Kortet", "The card"), T("Svar i hemmelighet", "Answer in secret"), T("De som har, drikker", "Those who have drink")]
         case "enten-eller": return [T("Velg side", "Pick a side"), T("Alene? Forsvar!", "Alone? Defend!"), T("Overtalt drikker", "Convinced drinks")]
+        case "nodt-eller-sannhet": return [T("I stolen", "Hot seat"), T("Nødt eller sannhet", "Truth or dare"), T("Godkjent eller juks", "Approved or cheat")]
+        case "kategorier": return [T("Si noe", "Say one"), T("Sagt før?", "Said before?"), T("Bomba smeller", "The bomb goes off")]
         default: return [T("Kategori", "Category"), T("Svar", "Answer"), T("Feil drikker", "Wrong drinks"), T("Konge", "King")]
         }
     }
@@ -306,6 +312,8 @@ struct SeEnRunde: View {
         case "powerhour": return s == 0 ? 0 : s <= 2 ? 1 : 2
         case "jeg-har-aldri": return s == 0 ? 0 : s <= 2 ? 1 : 2
         case "enten-eller": return s <= 1 ? 0 : s <= 3 ? 1 : 2
+        case "nodt-eller-sannhet": return s == 0 ? 0 : s <= 2 ? 1 : 2
+        case "kategorier": return s <= 2 ? 0 : s == 3 ? 1 : 2
         default: return s <= 1 ? 0 : s <= 3 ? 1 : s == 4 ? 2 : 3
         }
     }
@@ -349,6 +357,12 @@ struct SeEnRunde: View {
         case "jeg-har-aldri":
             return ["nora": ("nora", 0, ""), "nora-drikk": ("nora", 0, drikk), "tobias": ("tobias", 0, ""), "tobias-glad": ("tobias", 0, glad),
                     "mia": ("mia", 1, ""), "mia-oi": ("mia", 1, oi), "mia-drikk": ("mia", 1, drikk)]
+        case "nodt-eller-sannhet":
+            return ["emil": ("emil", 0, ""), "emil-pek": ("emil", 0, pek), "sara": ("sara", 0, ""), "sara-oi": ("sara", 0, oi), "sara-glad": ("sara", 0, glad),
+                    "sara-drikk": ("sara", 0, drikk), "marius": ("marius", 1, ""), "marius-pek": ("marius", 1, pek)]
+        case "kategorier":
+            return ["nora": ("nora", 0, ""), "nora-pek": ("nora", 0, pek), "aksel": ("aksel", 0, ""), "aksel-pek": ("aksel", 0, pek), "aksel-glad": ("aksel", 0, glad),
+                    "mia": ("mia", 1, ""), "mia-pek": ("mia", 1, pek), "mia-oi": ("mia", 1, oi), "mia-drikk": ("mia", 1, drikk)]
         case "enten-eller":
             return ["aksel": ("aksel", 0, ""), "aksel-glad": ("aksel", 0, glad), "live": ("live", 0, ""), "live-pek": ("live", 0, pek), "live-glad": ("live", 0, glad),
                     "jonas": ("jonas", 1, ""), "jonas-oi": ("jonas", 1, oi), "jonas-drikk": ("jonas", 1, drikk)]
@@ -377,6 +391,8 @@ struct SeEnRunde: View {
                     case "powerhour": powerhour
                     case "jeg-har-aldri": jegHarAldri
                     case "enten-eller": entenEller
+                    case "nodt-eller-sannhet": nodtEllerSannhet
+                    case "kategorier": kategorier
                     default: quiz
                     }
                 }
@@ -1006,6 +1022,100 @@ struct SeEnRunde: View {
                 .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
                 .frame(width: B).offset(y: H - 36)
         }
+    }
+
+    // MARK: Nødt eller sannhet: Sara i stolen velger nødt, synger, Emil og Marius sier juks – Sara drikker 2
+    private var nodtEllerSannhet: some View {
+        let dom: [(String, CGFloat)] = [(T("Juks!", "Cheat!"), 31), (T("Juks!", "Cheat!"), 235)]
+        let chip: (String, Color) = {
+            switch s {
+            case 0: return (T("Appen setter Sara i stolen", "The app puts Sara in the hot seat"), Color.white)
+            case 1: return (T("Sara velger nødt på telefonen", "Sara picks dare on her phone"), Color.white)
+            case 2: return (T("Gjør det – eller feig ut og drikk 3", "Do it – or chicken out and drink 3"), Color.white)
+            case 3: return (T("De andre dømmer: godkjent eller juks?", "The others judge: approved or cheat?"), Color.white)
+            default: return (T("Flertallet sa juks – Sara drikker 2", "The majority said cheat – Sara drinks 2"), gul)
+            }
+        }()
+        return ZStack(alignment: .topLeading) {
+            Color(hex: "#FFC49B")
+            gulv(Color(hex: "#FFDDBE"))
+            person(s == 3 ? "emil-pek" : "emil", x: 20, k: 0.9)
+            person(s >= 4 ? "sara-drikk" : s == 2 ? "sara-glad" : s == 3 ? "sara-oi" : "sara", x: 122, k: 0.9)
+            person(s == 3 ? "marius-pek" : "marius", x: 224, k: 0.9)
+            // Kortet: valget først, så nøden
+            Group {
+                if s <= 1 {
+                    HStack(spacing: 8) {
+                        Text(T("Nødt", "Dare")).font(.archivo(16, vekt: 900)).frame(maxWidth: .infinity).padding(.vertical, 6).background(boks(10, s == 1 ? gul : Color.white, strek: 2))
+                        Text(T("Sannhet", "Truth")).font(.archivo(16, vekt: 900)).frame(maxWidth: .infinity).padding(.vertical, 6).background(boks(10, .white, strek: 2))
+                    }
+                } else {
+                    VStack(spacing: 2) {
+                        Text(T("NØDT", "DARE")).font(.archivo(11, vekt: 900)).opacity(0.6)
+                        Text(T("Syng refrenget av en julesang", "Sing the chorus of a Christmas song")).font(.archivo(16, vekt: 900)).lineLimit(1).minimumScaleFactor(0.75)
+                    }
+                }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8).frame(width: 280).background(boks(14))
+            .id(s <= 1).transition(.opacity)
+            .frame(width: B).offset(y: 6)
+            // Dommen fra de to andre
+            ForEach(dom.indices, id: \.self) { i in
+                Text(dom[i].0).font(.archivo(15, vekt: 900)).lineLimit(1).frame(width: 80, height: 30)
+                    .background(boks(10, rosa))
+                    .offset(x: dom[i].1, y: 58).opacity(s >= 3 ? 1 : 0)
+            }
+            Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.65)
+                .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
+                .frame(width: B).offset(y: H - 36)
+        }
+    }
+
+    // MARK: Kategorier: bomba går rundt, «Volvo» blir sagt to ganger, og bomba smeller hos Mia
+    private var kategorier: some View {
+        let holder: [CGFloat] = [51, 153, 255, 255, 255, 255]
+        let chip: (String, Color) = {
+            switch s {
+            case 0: return (T("Bomba går rundt – si noe i kategorien", "The bomb goes around – say one in the category"), Color.white)
+            case 1: return (T("Nora: «Volvo!» – Sagt!", "Nora: “Volvo!” – Said it!"), Color.white)
+            case 2: return (T("Aksel: «Tesla!» – Sagt!", "Aksel: “Tesla!” – Said it!"), Color.white)
+            case 3: return (T("Mia: «Volvo!» – de andre trykker «Sagt før!»", "Mia: “Volvo!” – the others tap “Said before!”"), rosa)
+            default: return (T("Bomba smalt hos Mia – hun drikker 2", "The bomb went off on Mia – she drinks 2"), gul)
+            }
+        }()
+        return ZStack(alignment: .topLeading) {
+            Color(hex: "#FFE07A")
+            gulv(Color(hex: "#FFEDB0"))
+            person(s == 1 ? "nora-pek" : "nora", x: 20, k: 0.9)
+            person(s == 2 ? "aksel-pek" : s >= 4 ? "aksel-glad" : "aksel", x: 122, k: 0.9)
+            person(s >= 4 ? "mia-drikk" : s == 3 ? "mia-oi" : "mia", x: 224, k: 0.9)
+            // Kategorien
+            VStack(spacing: 2) {
+                Text(T("KATEGORI", "CATEGORY")).font(.archivo(11, vekt: 900)).opacity(0.6)
+                Text(T("Bilmerker", "Car brands")).font(.archivo(18, vekt: 900))
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8).frame(width: 200).background(boks(14))
+            .frame(width: B).offset(y: 6)
+            // Bomba over den som har den
+            bombe.offset(x: holder[min(s, 5)], y: 54).opacity(s >= 4 ? 0 : 1)
+            Text("BOOM!").font(.archivo(22, vekt: 900)).lineLimit(1).fixedSize()
+                .padding(.horizontal, 10).padding(.vertical, 4).background(boks(12, gul))
+                .rotationEffect(.degrees(-6)).scaleEffect(s >= 4 ? 1 : 0.6)
+                .offset(x: 236, y: 56).opacity(s >= 4 ? 1 : 0)
+            Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.65)
+                .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
+                .frame(width: B).offset(y: H - 36)
+        }
+    }
+    /// Bomba i Kategorier: svart kule med lunte og gnist (som symbolet)
+    private var bombe: some View {
+        ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 2).fill(morkBlekk).frame(width: 9, height: 8).rotationEffect(.degrees(45)).offset(x: 22, y: 3)
+            Circle().fill(morkBlekk).frame(width: 30, height: 30).offset(x: 2, y: 8)
+            Circle().trim(from: 0.55, to: 0.72).stroke(lys, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).frame(width: 20, height: 20).offset(x: 7, y: 13)
+            Circle().fill(gul).overlay(Circle().stroke(morkBlekk, lineWidth: 1.5)).frame(width: 10, height: 10).offset(x: 29, y: 0)
+        }
+        .frame(width: 40, height: 40, alignment: .topLeading)
     }
 
     /// En terning med prikker
