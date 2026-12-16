@@ -308,6 +308,57 @@ sjekk('bors_egen_logg: samme tekst telles én rad', x.length === 1 && x[0].antal
   sjekk('statistikk: økonomien', x.okonomi && x.okonomi.uker.some((u) => u.hva === 'selg') && x.okonomi.utgatt.some((u) => u.ting === 'dj') && typeof x.okonomi.saldoMedian === 'number', x.okonomi);
 }
 
+// auksjon på Markedet (eier, 16. des 2026)
+{
+  const DB = p.env.DB, ny = () => 'bruker-' + crypto.randomUUID();
+  const les = async (u) => rpc('leilighet_hent', { p_user: u });
+  const gml = new Date(Date.now() - 30 * 864e5).toISOString();
+  const lag = async (saldo, mobler) => { const u = ny(); await DB.prepare('INSERT INTO brukere (id, laget) VALUES (?, ?)').bind(u, gml).run();
+    await DB.prepare('INSERT INTO fremgang (user_id, leker) VALUES (?, 20)').bind(u).run();
+    await rpc('leilighet_hent', { p_user: u, p_start: { saldo, eid: { mobler, plagg: [], dans: [0, 1], dyr: [], nx: 5, ny: 5 } } });
+    await DB.prepare('UPDATE leilighet SET data = ? WHERE user_id = ?').bind(JSON.stringify({ rom: { ting: [], vegger: [] } }), u).run(); return u; };
+  const S = await lag(100, { stol: 2 }), A = await lag(500, {}), B = await lag(500, {});
+  let x = await rpc('marked_legg', { p_user: S, p_ting: 'stol', p_pris: 0, p_start: 50, p_timer: 24 });
+  const id = x.id;
+  sjekk('auksjon: legges ut, depositum 2 % × 2 = 2', x.ok && x.depositum === 2 && (await les(S)).saldo === 98 && (await les(S)).eid.mobler.stol === 1, x);
+  sjekk('auksjon: feil varighet avvises', (await rpc('marked_legg', { p_user: S, p_ting: 'stol', p_pris: 0, p_start: 50, p_timer: 5 })).feil === 'ugyldig');
+  sjekk('auksjon: for lavt bud', (await rpc('marked_by', { p_user: A, p_id: id, p_bud: 40 })).min === 50);
+  sjekk('auksjon: kan ikke by på egen', (await rpc('marked_by', { p_user: S, p_id: id, p_bud: 60 })).feil === 'egen');
+  x = await rpc('marked_by', { p_user: A, p_id: id, p_bud: 50 });
+  sjekk('auksjon: A byr 50, holdes av', x.ok && (await les(A)).saldo === 450, x);
+  sjekk('auksjon: neste bud minst 53', (await rpc('marked_by', { p_user: B, p_id: id, p_bud: 52 })).min === 53);
+  x = await rpc('marked_by', { p_user: B, p_id: id, p_bud: 60 });
+  sjekk('auksjon: B byr 60, A får 50 tilbake og beskjed', x.ok && (await les(B)).saldo === 440 && (await les(A)).saldo === 500 && (await rpc('oppdrag_nye', { p_user: A })).some((b) => b.id.startsWith('bud:stol:') && b.kr === 50), x);
+  x = await rpc('marked_by', { p_user: B, p_id: id, p_bud: 70 });
+  sjekk('auksjon: B øker eget bud, betaler bare forskjellen', x.ok && (await les(B)).saldo === 430, x);
+  sjekk('auksjon: med bud kan den ikke trekkes', (await rpc('marked_trekk', { p_user: S, p_id: id })).feil === 'har-bud');
+  // Tida er ute: B vinner, S får 70 − 7 + 2
+  await DB.prepare('UPDATE marked SET slutt = ? WHERE id = ?').bind(new Date(Date.now() - 1000).toISOString(), id).run();
+  sjekk('auksjon: bud etter slutt avvises', (await rpc('marked_by', { p_user: A, p_id: id, p_bud: 100 })).feil === 'borte');
+  await rpc('marked_avslutt', {});
+  sjekk('auksjon: vinneren får stolen, selgeren 65', (await les(B)).eid.mobler.stol === 1 && (await les(S)).saldo === 98 + 65 && (await rpc('oppdrag_nye', { p_user: B })).some((b) => b.id.startsWith('vant:stol:')));
+  sjekk('auksjon: selgeren får beskjed om salget', (await rpc('marked_solgt_nye', { p_user: S })).some((v) => v.ting === 'stol' && v.faar === 65));
+  // Kjøp nå: A kjøper, B (som har høyeste bud) får budet tilbake
+  const id2 = (await rpc('marked_legg', { p_user: S, p_ting: 'stol', p_pris: 120, p_start: 30, p_timer: 12 })).id;
+  await rpc('marked_by', { p_user: B, p_id: id2, p_bud: 40 });
+  const bFor = (await les(B)).saldo;
+  x = await rpc('marked_by', { p_user: A, p_id: id2, p_bud: 150 });
+  sjekk('auksjon: bud over «kjøp nå» er et kjøp', x.ok && x.pris === 120 && (await les(A)).eid.mobler.stol === 1 && (await les(A)).saldo === 380 && (await les(B)).saldo === bFor + 40, x);
+  // Ingen bud: tingen tilbake, depositumet borte
+  await DB.prepare('UPDATE leilighet SET eid = ? WHERE user_id = ?').bind(JSON.stringify({ mobler: { stol: 1 }, plagg: [], dans: [0, 1], dyr: [], nx: 5, ny: 5 }), A).run();
+  const id3 = (await rpc('marked_legg', { p_user: A, p_ting: 'stol', p_pris: 0, p_start: 100, p_timer: 48 })).id;
+  const aFor = (await les(A)).saldo;
+  await DB.prepare('UPDATE marked SET slutt = ? WHERE id = ?').bind(new Date(Date.now() - 1000).toISOString(), id3).run();
+  await rpc('marked_avslutt', {});
+  sjekk('auksjon: uten bud tilbake i Sekken, depositumet (8) er borte', (await les(A)).eid.mobler.stol === 1 && (await les(A)).saldo === aFor && aFor === 380 - 8 && (await rpc('oppdrag_nye', { p_user: A })).some((b) => b.id.startsWith('utlopt:stol:')));
+  // Forlengelse
+  const id4 = (await rpc('marked_legg', { p_user: A, p_ting: 'stol', p_pris: 0, p_start: 10, p_timer: 12 })).id;
+  await DB.prepare('UPDATE marked SET slutt = ? WHERE id = ?').bind(new Date(Date.now() + 60000).toISOString(), id4).run();
+  await rpc('marked_by', { p_user: B, p_id: id4, p_bud: 10 });
+  const sl = (await DB.prepare('SELECT slutt FROM marked WHERE id = ?').bind(id4).first()).slutt;
+  sjekk('auksjon: bud siste minutter forlenger til 5 min', Date.parse(sl) - Date.now() > 4.5 * 60000, sl);
+}
+
 let kastet = false; try { await rpc('finnes_ikke', {}); } catch { kastet = true; }
 sjekk('ukjent funksjon gir feil', kastet);
 console.log(feilet ? feilet + ' FEILET' : 'Alt gikk.');

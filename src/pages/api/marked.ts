@@ -2,6 +2,8 @@
 // Telefonene ser aldri konto-id-er: selgeren vises med brukernavn.
 //   GET                               annonsene, dine annonser, det du kan selge fra Sekken, saldoen og kravene
 //   POST { hva: 'legg', ting, pris, nr? }   legg ut én ting (den tas ut av Sekken til den selges eller trekkes)
+//        { hva: 'legg', ting, start, timer, pris? }  auksjon: startbud, 12/24/48 timer, valgfri «kjøp nå» (pris)
+//        { hva: 'by', id, bud }             by på en auksjon (budet holdes av fra saldoen)
 //        { hva: 'trekk', id }               ta ned en annonse (tingen går tilbake i Sekken)
 //        { hva: 'kjop', id }                kjøp: du betaler prisen, selgeren får prisen minus avgiften
 //        { hva: 'tilbake', ting }           selg tilbake til butikken for halv pris (tingen forsvinner for godt)
@@ -9,7 +11,7 @@
 import type { APIRoute } from 'astro';
 import { rpc } from '../../lib/spilt';
 import { json, innloggetBruker } from '../../lib/konto';
-import { nyLeilighet, tilEier, kanGis, medNavn, vareInfo, tilbakePris, MARKED, OPPLAG } from '../../lib/leilighet.js';
+import { nyLeilighet, tilEier, kanGis, medNavn, vareInfo, tilbakePris, MARKED, AUKSJON, OPPLAG } from '../../lib/leilighet.js';
 export const prerender = false;
 
 const MELDING: Record<string, [string, string, number]> = {
@@ -23,11 +25,16 @@ const MELDING: Record<string, [string, string, number]> = {
   borte: ['Den er solgt eller tatt ned.', 'It has been sold or taken down.', 409],
   egen: ['Det er din egen annonse.', 'That’s your own listing.', 400],
   'kr-saldo': ['Du har ikke nok vorskroner.', 'You don’t have enough vorskroner.', 409],
+  'kr-depositum': ['Du har ikke nok vorskroner til depositumet.', 'You don’t have enough vorskroner for the deposit.', 409],
+  'fullt-auksjon': [`Du kan ha ${AUKSJON.maks} auksjoner om gangen.`, `You can have ${AUKSJON.maks} auctions at a time.`, 409],
+  'pris-kjop': ['«Kjøp nå» må være høyere enn startbudet.', '“Buy now” must be higher than the starting bid.', 400],
+  'har-bud': ['Noen har budt på den, så den kan ikke tas ned.', 'Someone has bid on it, so it can’t be taken down.', 409],
+  bud: ['Budet er for lavt.', 'The bid is too low.', 400],
   server: ['Noe gikk galt. Prøv igjen.', 'Something went wrong. Try again.', 503],
 };
 function feil(kode: string, request: Request, ekstra: any = {}) {
   const m = MELDING[kode] || MELDING.server, en = request.headers.get('x-lang') === 'en';
-  const tekst = kode === 'pris' && ekstra.maks ? (en ? `The price must be between 1 and ${ekstra.maks}.` : `Prisen må være mellom 1 og ${ekstra.maks}.`) : en ? m[1] : m[0];
+  const tekst = kode === 'bud' && ekstra.min ? (en ? `The bid must be at least ${ekstra.min}.` : `Budet må være minst ${ekstra.min}.`) : kode === 'pris' && ekstra.maks ? (en ? `The price must be between 1 and ${ekstra.maks}.` : `Prisen må være mellom 1 og ${ekstra.maks}.`) : en ? m[1] : m[0];
   return json({ feil: kode, melding: tekst }, m[2]);
 }
 const navnPaa = (k: string) => (medNavn({ [k]: 1 })[0] || { navn: k }).navn;
@@ -35,8 +42,9 @@ const navnPaa = (k: string) => (medNavn({ [k]: 1 })[0] || { navn: k }).navn;
 const maksFor = (k: string, s: any) => { const v = vareInfo(k); return s ? s.snitt * MARKED.ganger : v && v.pris > 0 ? v.pris * MARKED.ganger : MARKED.maksPris; };
 
 async function alt(u: string) {
-  const [liste, mine, kan, rad]: any[] = await Promise.all([
-    rpc('marked_liste', { p_user: u }), rpc('marked_mine', { p_user: u }), rpc('marked_kan', { p_user: u }),
+  const liste: any = await rpc('marked_liste', { p_user: u });   // avslutter også auksjoner som har gått ut
+  const [mine, budMine, kan, rad]: any[] = await Promise.all([
+    rpc('marked_mine', { p_user: u }), rpc('marked_bud_mine', { p_user: u }).catch(() => []), rpc('marked_kan', { p_user: u }),
     rpc('leilighet_hent', { p_user: u, p_start: nyLeilighet() }),
   ]);
   const nr: any = rad ? await rpc('opplag_mine', { p_user: u }) : {};
@@ -46,10 +54,11 @@ async function alt(u: string) {
   return {
     annonser: liste.annonser.map((x: any) => ({ ...x, ...info(x.ting), ...((OPPLAG as any)[x.ting] && x.nr != null ? { av: (OPPLAG as any)[x.ting] } : {}) })),
     mine: mine.map((x: any) => ({ ...x, ...info(x.ting) })),
+    bud: (budMine || []).map((x: any) => ({ ...x, ...info(x.ting) })),
     sekk: sekk.map((t: any) => ({ ...t, ...info(t.id), kan: Math.max(0, t.n - (kan.holdt[t.id] || 0)), maks: maksFor(t.id, snitt[t.id]), tilbake: tilbakePris(t.id) })),
     saldo: rad ? rad.saldo : 0,
     kan: { ok: kan.ok, dager: kan.dager, leker: kan.leker, minDager: MARKED.minDager, minLeker: MARKED.minLeker },
-    avgift: MARKED.avgift, holdDager: MARKED.holdDager,
+    avgift: MARKED.avgift, holdDager: MARKED.holdDager, auksjon: AUKSJON,
     leilighet: rad ? tilEier(rad) : null,
   };
 }
@@ -72,7 +81,8 @@ export const POST: APIRoute = async ({ request }) => {
   try {
     const u = await innloggetBruker(request);
     if (!u) return feil('logg-inn', request);
-    const r: any = d.hva === 'legg' ? await rpc('marked_legg', { p_user: u.id, p_ting: String(d.ting || ''), p_pris: d.pris, p_nr: d.nr })
+    const r: any = d.hva === 'legg' ? await rpc('marked_legg', { p_user: u.id, p_ting: String(d.ting || ''), p_pris: d.pris, p_nr: d.nr, ...(d.start != null ? { p_start: d.start, p_timer: d.timer } : {}) })
+      : d.hva === 'by' ? await rpc('marked_by', { p_user: u.id, p_id: d.id, p_bud: d.bud })
       : d.hva === 'trekk' ? await rpc('marked_trekk', { p_user: u.id, p_id: d.id })
       : d.hva === 'kjop' ? await rpc('marked_kjop', { p_user: u.id, p_id: d.id })
       : d.hva === 'tilbake' ? (tilbakePris(String(d.ting || '')) ? await rpc('butikk_selg', { p_user: u.id, p_ting: String(d.ting), p_pris: tilbakePris(String(d.ting)) }) : { feil: 'ugyldig' })

@@ -56,6 +56,8 @@ export const GET: APIRoute = async ({ request }) => {
   try {
     const u = await innloggetBruker(request);
     if (!u) return json({ feil: 'logg-inn' }, 401);
+    // Auksjoner som har gått ut, avsluttes først, så en vunnet ting ligger i Sekken
+    try { await rpc('marked_avslutt', {}); } catch { /* neste gang */ }
     const rad = await hent(u.id);
     return rad ? json(svar(rad, await frem(u.id, rad), await vareTall())) : json({ feil: 'server' }, 503);
   } catch (e) {

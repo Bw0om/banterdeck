@@ -970,6 +970,9 @@ private struct Vare: Identifiable {
     let nr: Int?, av: Int
     let pris: Int, snitt: Int, butikk: Int, sjelden: Int
     let min: Bool, solgt: Bool, faar: Int
+    /// Auksjon (nil = fast pris): startbud, høyeste bud (0 = ingen), slutt, om du leder, og minste neste bud
+    let auksjon: Auksjon?
+    struct Auksjon { let start: Int, bud: Int, minste: Int; let slutt: Date?; let leder: Bool }
 
     init(_ x: [String: Any]) {
         id = oTall(x["id"]); ting = x["ting"] as? String ?? ""; navn = x["navn"] as? String ?? ting
@@ -977,6 +980,19 @@ private struct Vare: Identifiable {
         nr = (x["nr"] as? NSNumber)?.intValue; av = oTall(x["av"])
         pris = oTall(x["pris"]); snitt = oTall(x["snitt"]); butikk = oTall(x["butikk"]); sjelden = oTall(x["sjelden"])
         min = oSann(x["min"]); solgt = oSann(x["solgt"]); faar = oTall(x["faar"])
+        if let a = x["auksjon"] as? [String: Any] {
+            auksjon = Auksjon(start: oTall(a["start"]), bud: oTall(a["bud"]), minste: oTall(a["minste"]), slutt: Vare.dato(a["slutt"] as? String), leder: oSann(a["leder"]))
+        } else { auksjon = nil }
+    }
+    private static let iso: ISO8601DateFormatter = { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f }()
+    static func dato(_ s: String?) -> Date? { s.flatMap { iso.date(from: $0) } }
+    /// «slutter om 3 t» / «slutter om 12 min» / «slutter straks»
+    var igjen: String {
+        guard let a = auksjon, let s = a.slutt else { return "" }
+        let sek: Double = s.timeIntervalSinceNow
+        if sek < 60 { return "slutter straks" }
+        if sek < 3600 { return "slutter om \(Int(sek / 60)) min" }
+        return "slutter om \(Int(sek / 3600)) t"
     }
     var etasjeTing: EtasjeTing {
         var t = EtasjeTing(id: ting, navn: navn, n: 1)
@@ -1011,17 +1027,20 @@ struct MarkedArk: View {
     @State private var kjop: Vare? = nil
     @State private var selg: SelgVare? = nil
     @State private var tilbake: SelgVare? = nil
+    @State private var by: Vare? = nil
     @Environment(\.dismiss) private var lukk
 
     private var saldo: Int { oTall(d["saldo"]) }
     private var annonser: [Vare] {
         let alle: [Vare] = (d["annonser"] as? [[String: Any]] ?? []).map { Vare($0) }
         switch filter {
-        case 1: return alle.filter { $0.sjelden > 0 }
-        case 2: return alle.filter { $0.sjelden == 0 }
+        case 1: return alle.filter { $0.auksjon != nil }
+        case 2: return alle.filter { $0.sjelden > 0 }
+        case 3: return alle.filter { $0.sjelden == 0 }
         default: return alle
         }
     }
+    private var mineBud: [Vare] { (d["bud"] as? [[String: Any]] ?? []).map { Vare($0) } }
     private var mine: [Vare] { (d["mine"] as? [[String: Any]] ?? []).map { Vare($0) } }
     private var sekk: [SelgVare] { (d["sekk"] as? [[String: Any]] ?? []).map { SelgVare($0) }.filter { !$0.t.id.isEmpty } }
 
@@ -1045,6 +1064,7 @@ struct MarkedArk: View {
                     Text(d["melding"] as? String ?? "Fikk ikke hentet markedet. Prøv igjen.").font(.archivo(15, vekt: 800))
                 } else {
                     tilSalgs
+                    if !mineBud.isEmpty { budKort }
                     if !mine.isEmpty { mineAnnonser }
                     selgKort
                     if sekk.contains(where: { $0.tilbake > 0 }) { tilbakeKort }
@@ -1068,11 +1088,14 @@ struct MarkedArk: View {
             Text("Butikken gir halv pris, og tingen forsvinner for godt." + (s.snitt > s.tilbake ? " På Markedet er snittprisen \(s.snitt)." : ""))
         }
         .sheet(item: $selg) { s in
-            SelgArk(vare: s, avgift: oTall(d["avgift"])) { pris, nr in
-                var kropp: [String: Any] = ["hva": "legg", "ting": s.t.id, "pris": pris]
-                if let nr { kropp["nr"] = nr }
-                return await send(kropp, ok: { n in n + " er lagt ut for \(pris) vorskroner." })
+            SelgArk(vare: s, avgift: oTall(d["avgift"]), maksAuksjoner: oTall((d["auksjon"] as? [String: Any])?["maks"])) { ekstra, tekst in
+                var kropp: [String: Any] = ["hva": "legg", "ting": s.t.id]
+                for (k, v) in ekstra { kropp[k] = v }
+                return await send(kropp, ok: { n in n + tekst })
             }
+        }
+        .sheet(item: $by) { v in
+            BudArk(vare: v, saldo: saldo) { kropp, tekst in await send(kropp, ok: { n in tekst + n + "." }) }
         }
     }
 
@@ -1100,8 +1123,8 @@ struct MarkedArk: View {
         VennKort {
             VStack(alignment: .leading, spacing: 10) {
                 kortTittel("TIL SALGS")
-                HStack(spacing: 8) {
-                    ForEach(Array(["Alt", "Sjeldne", "Møbler"].enumerated()), id: \.offset) { i, navn in
+                ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) {
+                    ForEach(Array(["Alt", "Auksjoner", "Sjeldne", "Møbler"].enumerated()), id: \.offset) { i, navn in
                         Button(action: { Haptikk.valg(); filter = i }) {
                             Text(navn).font(.archivo(14, vekt: 900)).padding(.horizontal, 14).frame(height: 36)
                                 .background(Capsule().fill(filter == i ? Tema.gul : Color.white))
@@ -1109,7 +1132,7 @@ struct MarkedArk: View {
                         }
                         .buttonStyle(.plain).accessibilityAddTraits(filter == i ? .isSelected : [])
                     }
-                }
+                }.padding(2) }
                 let liste: [Vare] = annonser
                 if liste.isEmpty {
                     Text(filter == 0 ? "Ingenting til salgs akkurat nå. Bli den første!" : "Ingenting her akkurat nå.")
@@ -1119,13 +1142,13 @@ struct MarkedArk: View {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 8) {
                             TingRad(t: v.etasjeTing)
-                            VMynt(tekst: "\(v.pris)")
+                            if let a = v.auksjon { VMynt(tekst: "\(a.bud > 0 ? a.bud : a.start)") } else { VMynt(tekst: "\(v.pris)") }
                         }
                         Text(underTekst(v)).font(.archivo(12, vekt: 700)).opacity(0.65).lineLimit(1).minimumScaleFactor(0.8)
                             .padding(.leading, 54)
                     }
                     .contentShape(Rectangle())
-                    .onTapGesture { if !v.min && !opptatt { Haptikk.valg(); kjop = v } }
+                    .onTapGesture { if !v.min && !opptatt { Haptikk.valg(); melding = ""; if v.auksjon != nil { by = v } else { kjop = v } } }
                     .opacity(v.min ? 0.6 : 1)
                     .accessibilityAddTraits(v.min ? [] : .isButton)
                     .accessibilityIdentifier("marked-" + String(v.id))
@@ -1136,6 +1159,13 @@ struct MarkedArk: View {
 
     private func underTekst(_ v: Vare) -> String {
         var deler: [String] = [v.min ? "Din annonse" : (v.selger.isEmpty ? "Selges" : "Selges av " + v.selger)]
+        if let a = v.auksjon {
+            deler[0] = (v.min ? "Din auksjon" : "Auksjon") + (v.selger.isEmpty || v.min ? "" : " · " + v.selger)
+            deler.append(a.leder ? "du leder" : (a.bud > 0 ? "bud \(a.bud)" : "start \(a.start)"))
+            if v.pris > 0 { deler.append("kjøp nå \(v.pris)") }
+            deler.append(v.igjen)
+            return deler.joined(separator: " · ")
+        }
         if v.snitt > 0 { deler.append("snitt \(v.snitt)") }
         else if v.butikk > 0 { deler.append("butikk \(v.butikk)") }
         return deler.joined(separator: " · ")
@@ -1152,6 +1182,17 @@ struct MarkedArk: View {
                             Text("Solgt").font(.archivo(13, vekt: 900)).padding(.horizontal, 8).padding(.vertical, 3)
                                 .background(Capsule().fill(Tema.mint)).overlay(Capsule().stroke(Tema.morkBlekk, lineWidth: 1.5)).fixedSize()
                             VMynt(tekst: "+\(v.faar)")
+                        } else if let a = v.auksjon {
+                            VStack(alignment: .trailing, spacing: 2) {
+                                VMynt(tekst: "\(a.bud > 0 ? a.bud : a.start)")
+                                Text((a.bud > 0 ? "bud" : "ingen bud") + " · " + v.igjen).font(.archivo(11, vekt: 700)).opacity(0.7).lineLimit(1)
+                            }
+                            if a.bud == 0 {
+                                Button(action: { Task { await send(["hva": "trekk", "id": v.id], ok: { n in n + " er tatt ned og ligger i Sekken igjen. Depositumet får du ikke tilbake." }) } }) {
+                                    Text("Ta ned").font(.archivo(13, vekt: 800)).underline().frame(minHeight: 40)
+                                }
+                                .buttonStyle(.plain).disabled(opptatt)
+                            }
                         } else {
                             VMynt(tekst: "\(v.pris)")
                             Button(action: { Task { await send(["hva": "trekk", "id": v.id], ok: { n in n + " er tatt ned og ligger i Sekken igjen." }) } }) {
@@ -1161,6 +1202,26 @@ struct MarkedArk: View {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /// Auksjonene du leder akkurat nå
+    private var budKort: some View {
+        VennKort {
+            VStack(alignment: .leading, spacing: 10) {
+                kortTittel("DINE BUD")
+                ForEach(mineBud) { v in
+                    Button(action: { Haptikk.valg(); melding = ""; by = v }) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 8) { TingRad(t: v.etasjeTing); VMynt(tekst: "\(v.auksjon?.bud ?? 0)") }
+                            Text("Du leder · " + v.igjen).font(.archivo(12, vekt: 700)).opacity(0.65).padding(.leading, 54)
+                        }
+                    }
+                    .buttonStyle(.plain).disabled(opptatt)
+                }
+                Text("Budet ditt er holdt av. Blir du overbydd, får du det tilbake med en gang.")
+                    .font(.archivo(13, vekt: 600)).opacity(0.7).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -1212,20 +1273,116 @@ struct MarkedArk: View {
 }
 
 /// Sett pris på én ting fra Sekken. Viser snittprisen, høyeste pris, avgiften og hva du får.
+/// Byr på en auksjon, eller kjøper med en gang når selgeren har satt «kjøp nå»
+private struct BudArk: View {
+    let vare: Vare
+    let saldo: Int
+    /// Sender handlingen (kroppen, og teksten foran navnet når det gikk); svaret er feilmeldingen, eller tomt
+    let send: ([String: Any], String) async -> String
+    @State private var bud: String = ""
+    @State private var feil: String = ""
+    @State private var sender: Bool = false
+    @Environment(\.dismiss) private var lukk
+
+    private var a: Vare.Auksjon { vare.auksjon ?? Vare.Auksjon(start: 0, bud: 0, minste: 0, slutt: nil, leder: false) }
+    private var tall: Int { Int(bud.filter { $0.isNumber }.prefix(7)) ?? 0 }
+    /// Leder du allerede, holdes bare økningen av
+    private var trengs: Int { a.leder ? tall - a.bud : tall }
+    private var gyldig: Bool { tall >= a.minste && trengs <= saldo }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                ArkTopp(tittel: "AUKSJON", lukk: { lukk() })
+                VennKort {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) { TingRad(t: vare.etasjeTing); VMynt(tekst: "\(a.bud > 0 ? a.bud : a.start)") }
+                        Text(a.leder ? "Du leder" : (a.bud > 0 ? "Høyeste bud: \(a.bud)" : "Ingen bud ennå. Startbud: \(a.start)"))
+                            .font(.archivo(15, vekt: 900))
+                        Text((vare.selger.isEmpty ? "" : "Selges av \(vare.selger) · ") + vare.igjen).font(.archivo(13, vekt: 700)).opacity(0.7)
+                        if vare.snitt > 0 { Text("Snittpris siste uke: \(vare.snitt)").font(.archivo(13, vekt: 700)).opacity(0.7) }
+                    }
+                }
+                VennKort {
+                    VStack(alignment: .leading, spacing: 10) {
+                        kortTittel("DITT BUD")
+                        TextField("Minst \(a.minste)", text: $bud)
+                            .font(.archivo(22, vekt: 900)).keyboardType(.numberPad)
+                            .padding(.horizontal, 12).frame(height: 52)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
+                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Tema.morkBlekk, lineWidth: 2.5))
+                            .accessibilityIdentifier("marked-bud")
+                        HStack { Text("Du har").font(.archivo(14, vekt: 700)); Spacer(); VMynt(tekst: "\(saldo)") }
+                        if tall > 0 && trengs > saldo {
+                            Text("Du har ikke nok vorskroner til dette budet.").font(.archivo(13, vekt: 800)).foregroundColor(Tema.kortRod)
+                        }
+                        Text("Budet holdes av fra saldoen din. Blir du overbydd, får du det tilbake med en gang. Bud i de siste 5 minuttene forlenger auksjonen.")
+                            .font(.archivo(13, vekt: 600)).opacity(0.75).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                if !feil.isEmpty { Text(feil).font(.archivo(14, vekt: 800)).fixedSize(horizontal: false, vertical: true) }
+                Button(action: { gjor(["hva": "by", "id": vare.id, "bud": tall], "Du leder nå på ") }) {
+                    Text(tall > 0 ? "By \(tall)" : "By").font(.archivo(17, vekt: 900))
+                        .frame(maxWidth: .infinity).frame(height: 54)
+                        .background(RoundedRectangle(cornerRadius: 14).fill(gyldig ? Tema.gul : Color.white.opacity(0.6)))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.morkBlekk, lineWidth: 2.5))
+                }
+                .buttonStyle(.plain).disabled(!gyldig || sender).accessibilityIdentifier("marked-by")
+                if vare.pris > 0 {
+                    let mangler: Int = a.leder ? vare.pris - a.bud : vare.pris
+                    Button(action: { gjor(["hva": "kjop", "id": vare.id], "Du kjøpte ") }) {
+                        Text("Kjøp nå for \(vare.pris)").font(.archivo(16, vekt: 900))
+                            .frame(maxWidth: .infinity).frame(height: 50)
+                            .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
+                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.morkBlekk, lineWidth: 2.5))
+                    }
+                    .buttonStyle(.plain).disabled(sender || mangler > saldo).accessibilityIdentifier("marked-kjop-naa")
+                }
+            }
+            .padding(.horizontal, 16).padding(.bottom, 28)
+        }
+        .background(Tema.oransje.ignoresSafeArea())
+        .foregroundColor(Tema.morkBlekk)
+        .onAppear { if bud.isEmpty { bud = String(a.minste) } }
+    }
+
+    private func gjor(_ kropp: [String: Any], _ tekst: String) {
+        guard !sender else { return }
+        sender = true
+        Task {
+            let svar: String = await send(kropp, tekst)
+            sender = false
+            if svar.isEmpty { lukk() } else { feil = svar }
+        }
+    }
+}
+
 private struct SelgArk: View {
     let vare: SelgVare
     let avgift: Int
-    /// Sender annonsen; svaret er feilmeldingen, eller tomt når det gikk
-    let legg: (Int, Int?) async -> String
+    let maksAuksjoner: Int
+    /// Sender annonsen (feltene i kroppen, og teksten etter navnet når det gikk); svaret er feilmeldingen, eller tomt
+    let legg: ([String: Any], String) async -> String
     @State private var pris: String = ""
+    /// Som på WoW: fast pris, eller auksjon med startbud, valgfri «kjøp nå» og 12, 24 eller 48 timer
+    @State private var auksjon: Bool = false
+    @State private var start: String = ""
+    @State private var timer: Int = 24
     @State private var nr: Int? = nil
     @State private var feil: String = ""
     @State private var sender: Bool = false
     @Environment(\.dismiss) private var lukk
 
     private var tall: Int { Int(pris.filter { $0.isNumber }.prefix(7)) ?? 0 }
+    private var startTall: Int { Int(start.filter { $0.isNumber }.prefix(7)) ?? 0 }
     private var trekk: Int { (tall * avgift + 99) / 100 }
-    private var gyldig: Bool { tall >= 1 && (vare.maks <= 0 || tall <= vare.maks) }
+    /// Samme regel som depositum() i src/lib/leilighet.js: 2 % av startbudet per 12 timer, minst 1
+    private var depositum: Int { max(1, Int((Double(startTall) * 0.02 * Double(timer) / 12).rounded(.up))) }
+    private var innenfor: (Int) -> Bool { { n in vare.maks <= 0 || n <= vare.maks } }
+    private var gyldig: Bool {
+        auksjon ? startTall >= 1 && innenfor(startTall) && (tall == 0 || (tall > startTall && innenfor(tall)))
+            : tall >= 1 && innenfor(tall)
+    }
 
     var body: some View {
         ScrollView {
@@ -1252,6 +1409,17 @@ private struct SelgArk: View {
                         if vare.maks > 0 { Text("Høyeste pris: \(vare.maks)").font(.archivo(13, vekt: 700)).opacity(0.7) }
                     }
                 }
+                HStack(spacing: 8) {
+                    ForEach([false, true], id: \.self) { a in
+                        Button(action: { Haptikk.valg(); if a && !auksjon && start.isEmpty { start = pris; pris = "" }; auksjon = a; feil = "" }) {
+                            Text(a ? "Auksjon" : "Fast pris").font(.archivo(15, vekt: 900)).frame(maxWidth: .infinity).frame(height: 42)
+                                .background(Capsule().fill(auksjon == a ? Tema.gul : Color.white))
+                                .overlay(Capsule().stroke(Tema.morkBlekk, lineWidth: 2))
+                        }
+                        .buttonStyle(.plain).accessibilityAddTraits(auksjon == a ? .isSelected : [])
+                    }
+                }
+                if auksjon { auksjonKort } else {
                 VennKort {
                     VStack(alignment: .leading, spacing: 10) {
                         kortTittel("PRIS I VORSKRONER")
@@ -1268,15 +1436,16 @@ private struct SelgArk: View {
                         }
                     }
                 }
+                }
                 if !feil.isEmpty { Text(feil).font(.archivo(14, vekt: 800)).fixedSize(horizontal: false, vertical: true) }
                 Button(action: leggUt) {
-                    Text(tall > 0 ? "Legg ut for \(tall)" : "Legg ut").font(.archivo(17, vekt: 900))
+                    Text(auksjon ? (startTall > 0 ? "Start auksjon fra \(startTall)" : "Start auksjon") : (tall > 0 ? "Legg ut for \(tall)" : "Legg ut")).font(.archivo(17, vekt: 900))
                         .frame(maxWidth: .infinity).frame(height: 54)
                         .background(RoundedRectangle(cornerRadius: 14).fill(gyldig ? Tema.gul : Color.white.opacity(0.6)))
                         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.morkBlekk, lineWidth: 2.5))
                 }
                 .buttonStyle(.plain).disabled(!gyldig || sender).accessibilityIdentifier("marked-legg-ut")
-                Text("Tingen tas ut av Sekken mens den er til salgs. Du kan ta den ned når som helst.")
+                Text(auksjon ? "Tingen tas ut av Sekken mens auksjonen går. Du kan ta den ned bare så lenge ingen har bydd." : "Tingen tas ut av Sekken mens den er til salgs. Du kan ta den ned når som helst.")
                     .font(.archivo(13, vekt: 600)).opacity(0.7).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 16).padding(.bottom, 28)
@@ -1286,12 +1455,60 @@ private struct SelgArk: View {
         .onAppear { if pris.isEmpty, vare.snitt > 0 { pris = String(vare.snitt) } }
     }
 
+    private func pengefelt(_ tittel: String, _ verdi: Binding<String>, id: String) -> some View {
+        TextField(tittel, text: verdi)
+            .font(.archivo(22, vekt: 900)).keyboardType(.numberPad)
+            .padding(.horizontal, 12).frame(height: 52)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Tema.morkBlekk, lineWidth: 2.5))
+            .accessibilityIdentifier(id)
+    }
+
+    /// Startbud, valgfri «kjøp nå», varighet og depositum
+    private var auksjonKort: some View {
+        VennKort {
+            VStack(alignment: .leading, spacing: 10) {
+                kortTittel("STARTBUD")
+                pengefelt("Startbud", $start, id: "marked-start")
+                kortTittel("KJØP NÅ (VALGFRITT)")
+                pengefelt("Ingen", $pris, id: "marked-kjop-naa")
+                if tall > 0 && tall <= startTall {
+                    Text("«Kjøp nå» må være høyere enn startbudet.").font(.archivo(13, vekt: 800)).foregroundColor(Tema.kortRod)
+                }
+                if vare.maks > 0 && (startTall > vare.maks || tall > vare.maks) {
+                    Text("Prisen kan være høyst \(vare.maks).").font(.archivo(13, vekt: 800)).foregroundColor(Tema.kortRod)
+                }
+                kortTittel("VARIGHET")
+                HStack(spacing: 8) {
+                    ForEach([12, 24, 48], id: \.self) { t in
+                        Button(action: { Haptikk.valg(); timer = t }) {
+                            Text("\(t) t").font(.archivo(14, vekt: 900)).frame(maxWidth: .infinity).frame(height: 38)
+                                .background(Capsule().fill(timer == t ? Tema.gul : Color.white))
+                                .overlay(Capsule().stroke(Tema.morkBlekk, lineWidth: 2))
+                        }
+                        .buttonStyle(.plain).accessibilityAddTraits(timer == t ? .isSelected : [])
+                    }
+                }
+                HStack { Text("Depositum nå").font(.archivo(14, vekt: 700)); Spacer(); Text(startTall > 0 ? "−\(depositum)" : "–").font(.archivo(14, vekt: 800)) }
+                Text("Depositumet får du tilbake hvis tingen blir solgt. Selges den ikke, er det borte. Ved salg går \(avgift) % av prisen bort i avgift.")
+                    .font(.archivo(13, vekt: 600)).opacity(0.75).fixedSize(horizontal: false, vertical: true)
+                if maksAuksjoner > 0 { Text("Du kan ha opptil \(maksAuksjoner) auksjoner samtidig.").font(.archivo(13, vekt: 600)).opacity(0.75) }
+            }
+        }
+    }
+
     private func leggUt() {
         guard gyldig, !sender else { return }
         sender = true
-        let p: Int = tall, valgt: Int? = vare.t.egne.isEmpty ? nil : (nr ?? vare.t.egne.last)
+        var kropp: [String: Any] = ["pris": tall]
+        if let valgt = vare.t.egne.isEmpty ? nil : (nr ?? vare.t.egne.last) { kropp["nr"] = valgt }
+        let tekst: String
+        if auksjon {
+            kropp["start"] = startTall; kropp["timer"] = timer
+            tekst = " er lagt ut på auksjon i \(timer) timer."
+        } else { tekst = " er lagt ut for \(tall) vorskroner." }
         Task {
-            let svar: String = await legg(p, valgt)
+            let svar: String = await legg(kropp, tekst)
             sender = false
             if svar.isEmpty { lukk() } else { feil = svar }
         }

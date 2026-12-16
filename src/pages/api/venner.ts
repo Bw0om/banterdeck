@@ -57,6 +57,16 @@ async function kanSendeKr(u: string) {
 }
 const minLeilighet = async (u: string) => { const rad: any = await rpc('leilighet_hent', { p_user: u, p_start: nyLeilighet() }); return rad ? tilEier(rad) : null; };
 
+/** Beskjeder fra auksjonene (id «vant:ting:id», «bud:ting:id:tid», «kjopt:ting:id», «utlopt:ting:id») */
+function auksjonTekst(x: any, en: boolean, navn: (k: string) => string) {
+  const [hva, ting] = String(x.id || '').split(':');
+  if (hva === 'vant') return en ? `You won the auction for ${navn(ting)} (${x.kr} vorskroner). It’s in your bag.` : `Du vant auksjonen på ${navn(ting)} for ${x.kr} vorskroner. Den ligger i Sekken.`;
+  if (hva === 'bud') return en ? `Someone outbid you on ${navn(ting)}. You got your ${x.kr} vorskroner back.` : `Du ble overbydd på ${navn(ting)}. Du har fått tilbake ${x.kr} vorskroner.`;
+  if (hva === 'kjopt') return en ? `Someone bought ${navn(ting)} for the buy-now price. You got your ${x.kr} vorskroner back.` : `Noen kjøpte ${navn(ting)} for «kjøp nå»-prisen. Du har fått tilbake ${x.kr} vorskroner.`;
+  if (hva === 'utlopt') return en ? `Nobody bid on ${navn(ting)}. It’s back in your bag.` : `Ingen bød på ${navn(ting)}. Den ligger i Sekken igjen.`;
+  return '';
+}
+
 export const GET: APIRoute = async ({ request }) => {
   try {
     const u = await innloggetBruker(request);
@@ -65,12 +75,13 @@ export const GET: APIRoute = async ({ request }) => {
     if (id) return json({ bytte: bytteUt(await bytteHent(u.id, Number(id) || 0)) });
     // Det som ligger i Sekken og kan gis bort (ingenting før leiligheten er lagret første gang: da står startmøblene ute)
     if (q.get('sekk')) { const rad: any = await rpc('leilighet_hent', { p_user: u.id, p_start: nyLeilighet() }); return json({ sekk: medNavn(rad && rad.data ? kanGis(rad) : {}, await rpc('opplag_mine', { p_user: u.id })) }); }
+    try { await rpc('marked_avslutt', {}); } catch { /* auksjonene avsluttes neste gang */ }
     const [liste, gaver, bytte, nye, solgt]: any[] = await Promise.all([rpc('venner_liste', { p_user: u.id }), rpc('gaver_nye', { p_user: u.id }), bytteHent(u.id),
       rpc('oppdrag_nye', { p_user: u.id }).catch(() => []), rpc('marked_solgt_nye', { p_user: u.id }).catch(() => [])]);
     // Beskjeder om vorskroner som er betalt siden sist: oppdrag, ukeskista, invitasjoner og salg på markedet
     const en = request.headers.get('x-lang') === 'en', navn = (k: string) => (medNavn({ [k]: 1 })[0] || { navn: k }).navn;
     const varsler = [
-      ...(nye || []).map((x: any) => `${oppdragTekst(x.id, en)}: +${x.kr} vorskroner`),
+      ...(nye || []).map((x: any) => auksjonTekst(x, en, navn) || `${oppdragTekst(x.id, en)}: +${x.kr} vorskroner`),
       ...(solgt || []).map((x: any) => en ? `${navn(x.ting)} sold: +${x.faar} vorskroner` : `${navn(x.ting)} er solgt: +${x.faar} vorskroner`),
     ];
     return json({ ...liste, gaver: (gaver || []).map((g: any) => ({ fra: g.fra, ...(g.fra ? {} : { premie: true }), ...(medNavn({ [g.ting]: 1 })[0] || { id: g.ting, navn: g.ting, n: 1 }) })), bytte: bytteUt(bytte), varsler });

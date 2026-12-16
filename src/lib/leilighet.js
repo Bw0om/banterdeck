@@ -24,6 +24,15 @@ export const KR_BYTTE = { avgift: 10, dagmaks: 500, minNiva: 5, minDager: 14 };
  * snittet siste 7 dager (uten salg: 10 ganger butikkprisen, ellers maksPris).
  */
 export const MARKED = { avgift: 10, minDager: 7, minLeker: 10, holdDager: 3, ganger: 10, maksPris: 50000, maksAnnonser: 20, snittDager: 7 };
+/**
+ * Auksjon (eier, 16. des 2026, «slik som på WoW»): selgeren velger fast pris eller auksjon med startbud, valgfri «kjøp nå»
+ * og 12, 24 eller 48 timer. Depositum: 2 % av startbudet per 12 timer (minst 1) – tilbake ved salg, borte ellers.
+ * Hvert bud minst 5 % (og minst 1) over det forrige; budet holdes av fra saldoen. Bud de siste 5 minuttene forlenger
+ * auksjonen med 5 minutter. En auksjon med bud kan ikke trekkes. Høyst 3 auksjoner om gangen per selger.
+ */
+export const AUKSJON = { timer: [12, 24, 48], depositumPst: 2, okning: 5, forleng: 5, maks: 3 };
+export const depositum = (start, timer) => Math.max(1, Math.ceil(start * AUKSJON.depositumPst / 100 * (timer / 12)));
+export const minsteBud = (start, bud) => (bud ? Math.max(bud + 1, Math.ceil(bud * (100 + AUKSJON.okning) / 100)) : start);
 /** Butikkprisen til en ting (0 = kan ikke kjøpes i butikken), og om den er sjelden (1 = sjelden, 2 = fås bare på andre måter) */
 export function vareInfo(k) { const v = VARER.mobler[k]; return v ? { pris: v[1] >= 2 ? 0 : v[0], sjelden: v[1] } : null; }
 /**
