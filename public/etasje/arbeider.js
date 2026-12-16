@@ -463,12 +463,11 @@ function bakSort(t) {
    En del ligger foran hvis den står nærmere oss enn figuren (større x eller y) og rekker høyere enn setet,
    eller er merket med L.foran. Alt annet (setet, ryggen, beina på stolen) ligger bak. Tekst uten merke følger delen før. */
 let DELMERK = false;
-/* Setet figuren sitter i, eller er godt på vei ned i eller opp fra, så møbelet deles også mens den setter seg og reiser seg
-   (ikke helt i starten og slutten, da står den ennå foran møbelet) */
-const seteAv = (f) => { if (!f.ov) return f.sete; const s = f.ov.ned ? f.sete : f.ov.s0, ligg = !!s && s.ligg != null;
-  /* Køyer og senger: først når figuren nesten ligger (den vipper ferdig på vei ned) */
-  const g = ligg ? .5 : s.m.k === 'eggstol' ? .4 : .25;
-  return !s ? null : f.ov.ned ? (f.ov.t > g ? s : null) : f.ov.t < 1 - g ? s : null; };
+/* Setet figuren sitter i, eller hopper inn i eller ut av. Som i Habbo: figuren har sittestillingen hele hoppet,
+   så møbelet deles fra første bilde og det finnes ingen halvveis stilling som kanten kan kutte */
+const seteAv = (f) => { if (!f.ov) return f.sete; const s = f.ov.ned ? f.sete : f.ov.s0;
+  /* Køyer og senger: figuren bytter fra stående foran til liggende i senga midt i hoppet */
+  return s && s.ligg != null && (f.ov.t < .5) === f.ov.ned ? null : s; };
 function delOpp(t, opp, andre = []) {
   const bakD = [], foranD = []; let i = 0, sist = bakD;
   while (i < t.length) {
@@ -1811,8 +1810,9 @@ function rusle(f) {
   else gaaTil(f, [Math.floor(Math.random() * c.nx), Math.floor(Math.random() * c.ny)]);
 }
 function flytt(f, dt) {
-  const iVann = (vannet.has(nk(...rute(f))) && !f.sete) || !!(f.sete && f.sete.bad && !f.ov);
-  if (f.stup) { stupSteg(f, dt); return; } f.dyp = (f.dyp || 0) + ((iVann ? 1 : 0) - (f.dyp || 0)) * Math.min(1, dt * 9);
+  /* Badekar og boblebad: figuren synker ned allerede under hoppet inn, og fort, så den ikke står oppå vannet */
+  const iVann = (vannet.has(nk(...rute(f))) && !f.sete) || !!(f.sete && f.sete.bad), kar = !!(f.sete && f.sete.bad);
+  if (f.stup) { stupSteg(f, dt); return; } f.dyp = (f.dyp || 0) + ((iVann ? 1 : 0) - (f.dyp || 0)) * Math.min(1, dt * (kar ? 30 : 9));
   f.gh = (f.gh || 0) + (hoydeAv(...rute(f)) - (f.gh || 0)) * Math.min(1, dt * 12);
   if (f.tp) {
     const o = f.tp; o.t += dt / 1.3;
@@ -1823,9 +1823,10 @@ function flytt(f, dt) {
     return;
   }
   if (f.ov) {
-    const o = f.ov; o.t = Math.min(1, o.t + dt / .45); const e = o.t * o.t * (3 - 2 * o.t);
+    /* Et lite hopp (0,12 s) i sluttstillingen: inn i setet, eller ut på ruta foran */
+    const o = f.ov; o.t = Math.min(1, o.t + dt / .12); const ligg = f.liggV != null, e = ligg ? (o.t < .5 ? 0 : 1) : o.t * o.t * (3 - 2 * o.t);
     f.x = o.fra[0] + (o.til[0] - o.fra[0]) * e; f.y = o.fra[1] + (o.til[1] - o.fra[1]) * e;
-    f.q = o.ned ? e : o.q0 * (1 - e); f.hz = Math.sin(Math.PI * o.t) * 8 + (o.ned ? o.loft * e : o.loft * (1 - e));
+    const i = !ligg || (o.t < .5) !== o.ned; f.q = i ? (o.ned ? 1 : o.q0) : 0; f.hz = Math.sin(Math.PI * o.t) * 5 + (i ? o.loft : 0);
     if (o.t >= 1) { f.ov = null; if (!o.ned) { f.q = 0; f.hz = 0; f.liggV = null; f.badS = false; } }
     return;
   }
