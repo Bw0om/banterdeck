@@ -9,6 +9,7 @@ import sharp from 'sharp';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SYMBOLER } from './lekesymboler.mjs';
 
 const ROT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const UT = join(ROT, 'ios', 'App', 'App', 'Leker');
@@ -51,10 +52,6 @@ for (const lang of ['no', 'en']) {
   const uteHref = new Set([...rom, ...app, ...regler].filter((x) => UTE.has(x.slug)).map((x) => x.href));
   const alle = [...rom, ...app, ...regler].filter((x) => !UTE.has(x.slug));
   const medHref = new Map(alle.map((x) => [x.href, x]));
-  // Romleker uten lekeside i appen får likevel bildet sitt i lekvelgeren i festen (LekeData.romBilde):
-  // Kategorikongen («quiz») låner bildet til Kategorier, og Pekeleken har sitt eget
-  // (de kan være skjult som lekesider, så bildet hentes rett fra slugen)
-  for (const slug of ['kategorier', 'pekeleken']) bildeFor({ slug });
   // Leker med egen side på nettet (ikke den vanlige regelsiden) åpnes fortsatt der
   const vanlig = (x) => x.href === P.path(lang, `/drinking-games/${x.slug}`);
   const sider = {};
@@ -83,11 +80,17 @@ for (const [navn, fil] of [...bilder].sort()) {
   writeFileSync(join(UT, navn + '.png'), png);
   bildeBytes += png.length;
 }
+// Symbolene i lekvelgeren i festen (LekeData.romSymbol): 64 pt på det meste, tegnet i 3x
+for (const [id, svg] of Object.entries(SYMBOLER)) {
+  const png = await sharp(Buffer.from(svg), { density: 72 * 192 / 56 }).resize(192, 192).png({ palette: true, compressionLevel: 9, effort: 10 }).toBuffer();
+  writeFileSync(join(UT, 'symbol-' + id + '.png'), png);
+  bildeBytes += png.length;
+}
 const json = JSON.stringify(ut);
 writeFileSync(join(UT, 'leker.json'), json + '\n');
 
 const kb = (n) => (n / 1024).toFixed(0) + ' kB';
 console.log(`Leker/leker.json: ${ut.no.leker.length} leker på norsk, ${ut.en.leker.length} på engelsk (${kb(statSync(join(UT, 'leker.json')).size)})`);
-console.log(`Leker/*.png: ${bilder.size} bilder (${kb(bildeBytes)})`);
+console.log(`Leker/*.png: ${bilder.size} bilder og ${Object.keys(SYMBOLER).length} symboler (${kb(bildeBytes)})`);
 const nett = ut.no.leker.filter((l) => !l.side).map((l) => l.slug);
 if (nett.length) console.log('Åpnes fortsatt på nettsiden (egen side): ' + nett.join(', '));

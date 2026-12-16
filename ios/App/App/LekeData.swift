@@ -59,8 +59,8 @@ enum LekeData {
         let liste = (paa("no")["leker"] as? [[String: Any]]) ?? []
         return liste.first { ($0["slug"] as? String) == slug }
     }
-    /// Bildet til en lek i rommet (det samme som i Leker-fanen)
-    static func romBilde(_ id: String) -> UIImage? { bilde("lek-" + (romSlug[id] ?? id)) }
+    /// Symbolet til en lek i rommet (scripts/lekesymboler.mjs, tegnet i 3x)
+    static func romSymbol(_ id: String) -> UIImage? { bilde("symbol-" + id, skala: 3) }
     /// «3+» – hvor mange leken trenger
     static func romSpillere(_ id: String) -> String { (romLek(id)?["pl"] as? String) ?? (id == "quiz" ? "3+" : "2+") }
     static func romMin(_ id: String) -> Int { (romLek(id)?["min"] as? Int) ?? (id == "quiz" ? 3 : 2) }
@@ -78,11 +78,11 @@ enum LekeData {
 
     // MARK: Bildene
     private static let buffer: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 120; return c }()
-    static func bilde(_ navn: String?) -> UIImage? {
+    static func bilde(_ navn: String?, skala: CGFloat = 2) -> UIImage? {
         guard let n: String = navn, !n.isEmpty else { return nil }
         if let b = buffer.object(forKey: n as NSString) { return b }
         guard let url: URL = Bundle.main.url(forResource: n, withExtension: "png", subdirectory: "Leker"),
-              let data: Data = try? Data(contentsOf: url), let img = UIImage(data: data, scale: 2) else { return nil }
+              let data: Data = try? Data(contentsOf: url), let img = UIImage(data: data, scale: skala) else { return nil }
         buffer.setObject(img, forKey: n as NSString)
         return img
     }

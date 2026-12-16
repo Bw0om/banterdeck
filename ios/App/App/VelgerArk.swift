@@ -65,7 +65,8 @@ struct VelgerArk: View {
                 if !m.senere.isEmpty {
                     Section(header: etikett(m.senereNavn)) {
                         ForEach(m.senere) { l in
-                            HStack {
+                            HStack(spacing: 12) {
+                                LekSymbol(id: l.id, navn: l.navn).opacity(0.45)
                                 Text(l.navn).font(.archivo(18, vekt: 800)).opacity(0.45)
                                 Spacer()
                                 Text("👥 \(m.minstOrd) \(l.minst)").font(.archivo(14, vekt: 600)).opacity(0.6)
@@ -91,18 +92,23 @@ struct VelgerArk: View {
 
     private func etikett(_ t: String) -> some View { Text(t).font(.archivo(13, vekt: 800)).textCase(nil) }
 
-    /// En lek i lista: bildet, navnet og én linje om hva den går ut på – så du skjønner leken før du trykker
+    /// En lek i lista: symbolet, navnet og én kort linje om hva den går ut på – så du skjønner leken før du trykker
     private func rad(_ l: Lek) -> some View {
         HStack(spacing: 10) {
             Button(action: { trykk(l) }) {
                 HStack(spacing: 12) {
-                    symbol(l)
+                    LekSymbol(id: l.id, navn: l.navn)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 8) {
                             Text(l.navn).font(.archivo(18, vekt: 800)).foregroundColor(.primary)
                             if l.pluss { Text(l.laast ? "🔒 Pluss" : "✨ Pluss").font(.archivo(12, vekt: 800)).padding(.horizontal, 7).padding(.vertical, 3).background(Capsule().fill(gul.opacity(l.laast ? 0.35 : 1))).foregroundColor(.black) }
                         }
-                        if !l.om.isEmpty { Text(l.om).font(.archivo(13, vekt: 500)).foregroundColor(.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
+                        // Én kort linje – hele forklaringen og runden står i ⓘ
+                        if let k = LekSymbol.kort(l.id, en: m.en) {
+                            Text(k).font(.archivo(13, vekt: 500)).foregroundColor(.secondary).lineLimit(1)
+                        } else if !l.om.isEmpty {
+                            Text(l.om).font(.archivo(13, vekt: 500)).foregroundColor(.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     Spacer(minLength: 0)
                 }
@@ -111,22 +117,6 @@ struct VelgerArk: View {
             .buttonStyle(.plain)
             info(l)
         }
-    }
-
-    /// Lekebildet (det samme som i Leker-fanen), eller forbokstaven på gult når leken ikke har bilde
-    private func symbol(_ l: Lek) -> some View {
-        ZStack {
-            if let b = LekeData.romBilde(l.id) {
-                Image(uiImage: b).resizable().aspectRatio(contentMode: .fill)
-            } else {
-                gul
-                Text(String(l.navn.prefix(1))).font(.archivo(20, vekt: 900)).foregroundColor(morkBlekk)
-            }
-        }
-        .frame(width: 56, height: 40)
-        .clipShape(RoundedRectangle(cornerRadius: 9))
-        .overlay(RoundedRectangle(cornerRadius: 9).stroke(morkBlekk, lineWidth: 1.5))
-        .accessibilityHidden(true)
     }
 
     /// ⓘ: hva leken går ut på, reglene, og Start
@@ -142,6 +132,49 @@ struct VelgerArk: View {
         Haptikk.trykk(.medium)
         m.velg?(l)
     }
+}
+
+/// Symbolet til en lek i festen (Leker/symbol-<id>.png fra scripts/lekesymboler.mjs): én enkel ting per lek,
+/// og fargen sier hva slags lek det er. Brukes i lekvelgeren i lobbyen og i ark-lista. Uten symbol: forbokstaven på gult.
+struct LekSymbol: View {
+    let id: String, navn: String
+    var storrelse: CGFloat = 44
+
+    var body: some View {
+        Group {
+            if let b = LekeData.romSymbol(id) {
+                Image(uiImage: b).resizable().interpolation(.high)
+            } else {
+                Text(String(navn.prefix(1))).font(.archivo(storrelse * 0.45, vekt: 900)).foregroundColor(morkBlekk)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(RoundedRectangle(cornerRadius: storrelse * 0.25).fill(gul))
+                    .overlay(RoundedRectangle(cornerRadius: storrelse * 0.25).stroke(morkBlekk, lineWidth: 1.5))
+            }
+        }
+        .frame(width: storrelse, height: storrelse)
+        .accessibilityHidden(true)
+    }
+
+    /// Én kort linje om leken til lista (hele forklaringen står i ⓘ)
+    static func kort(_ id: String, en: Bool) -> String? {
+        guard let t = linjer[id] else { return nil }
+        return en ? t.1 : t.0
+    }
+    private static let linjer: [String: (String, String)] = [
+        "skal": ("Raskest til å trykke når det står SKÅL", "First to tap when it says CHEERS"),
+        "overunder": ("Gjett om neste kort er høyere eller lavere", "Guess if the next card is higher or lower"),
+        "gris": ("Fire like – og ta på nesa", "Four of a kind – touch your nose"),
+        "nyhetsrunden": ("Spørsmål om ukas nyheter", "Questions about this week’s news"),
+        "quiz": ("Svar i kategorien – og bli konge", "Answer the category – and be king"),
+        "veddelopet": ("Vedd på en hest og se løpet", "Bet on a horse and watch the race"),
+        "ring-of-fire": ("Trekk kort fra ringen rundt glasset", "Draw cards from the ring around the glass"),
+        "dealer": ("Gjett kortet dealeren trekker", "Guess the card the dealer draws"),
+        "forraeder": ("Lyver hen? Resten stemmer", "Lying or not? The rest vote"),
+        "gjettaret": ("Hør sangen, gjett året", "Hear the song, guess the year"),
+        "powerhour": ("Én slurk hvert minutt", "One sip every minute"),
+        "tjueen": ("Trill mot 21 – men ikke over", "Roll towards 21 – but not over"),
+        "pekeleken": ("Pek på den kortet passer på", "Point at who the card fits"),
+    ]
 }
 
 struct LekDetalj: View {
