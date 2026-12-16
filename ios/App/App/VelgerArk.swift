@@ -411,10 +411,10 @@ struct SeEnRunde: View {
             person(s == 4 ? "sara-glad" : "sara", x: 224)
             // Vifta med kategorier: Geografi trekkes
             ZStack(alignment: .topLeading) {
-                kategori(T("Film", "Movies"), nil, .white, morkBlekk).frame(width: 76, height: 96).rotationEffect(.degrees(-12)).offset(x: B / 2 - 118, y: 22)
-                kategori(T("Fester", "Parties"), T("Drøy", "Spicy"), kortRod, lys).frame(width: 76, height: 96).rotationEffect(.degrees(12)).offset(x: B / 2 + 42, y: 22)
-                kategori(T("Geografi", "Geography"), nil, s == 1 ? gul : .white, morkBlekk).frame(width: 80, height: 100)
-                    .scaleEffect(s == 1 ? 1.08 : 1).offset(x: B / 2 - 40, y: s == 1 ? 12 : 22)
+                kategori(T("Film", "Movies"), nil, .white, morkBlekk).frame(width: 62, height: 78).rotationEffect(.degrees(-12)).offset(x: B / 2 - 100, y: 8)
+                kategori(T("Fester", "Parties"), T("Drøy", "Spicy"), kortRod, lys).frame(width: 62, height: 78).rotationEffect(.degrees(12)).offset(x: B / 2 + 38, y: 8)
+                kategori(T("Geografi", "Geography"), nil, s == 1 ? gul : .white, morkBlekk).frame(width: 66, height: 82)
+                    .scaleEffect(s == 1 ? 1.08 : 1).offset(x: B / 2 - 33, y: s == 1 ? 2 : 8)
             }
             .opacity(s <= 1 ? 1 : 0)
             // Spørsmålet med fire svar
@@ -443,7 +443,7 @@ struct SeEnRunde: View {
             Text(s == 5 ? T("Nora er kongen av Geografi", "Nora is King of Geography") : T("Riktig: B Canberra · Marius drikker 1", "Correct: B Canberra · Marius drinks 1"))
                 .font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.8)
                 .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, s == 5 ? gul : .white))
-                .frame(width: B).offset(y: H - 38 - 32).opacity(fasit ? 1 : 0)
+                .frame(width: B).offset(y: H - 36).opacity(fasit ? 1 : 0)
         }
     }
 
@@ -472,7 +472,7 @@ struct SeEnRunde: View {
             Text(s == 1 ? T("Tobias trykket for tidlig: 2 slurker", "Tobias tapped too early: 2 sips") : T("Aksel var treigest: 1 slurk", "Aksel was slowest: 1 sip"))
                 .font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.8)
                 .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, s == 1 ? rosa : gul))
-                .frame(width: B).offset(y: H - 38 - 32).opacity(s == 1 || s == 4 ? 1 : 0)
+                .frame(width: B).offset(y: H - 36).opacity(s == 1 || s == 4 ? 1 : 0)
         }
     }
 
@@ -505,7 +505,7 @@ struct SeEnRunde: View {
                 .offset(x: 225, y: 34).opacity(s == 3 ? 1 : 0)
             Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.8)
                 .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
-                .frame(width: B).offset(y: H - 38 - 32)
+                .frame(width: B).offset(y: H - 36)
         }
     }
 
@@ -547,7 +547,7 @@ struct SeEnRunde: View {
                 .offset(x: B / 2 - 20, y: s == 2 ? 0 : 30).opacity(s == 2 ? 1 : 0)
             Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.8)
                 .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
-                .frame(width: B).offset(y: H - 38 - 32)
+                .frame(width: B).offset(y: H - 36)
         }
     }
 
@@ -582,7 +582,7 @@ struct SeEnRunde: View {
                         : T("Fasit: a-ha – Take On Me (1985)", "Answer: a-ha – Take On Me (1985)"))
                 .font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.75)
                 .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, s == 3 ? gul : Color.white))
-                .frame(width: B).offset(y: H - 38 - 32).opacity(s == 2 || s == 3 ? 1 : 0)
+                .frame(width: B).offset(y: H - 36).opacity(s == 2 || s == 3 ? 1 : 0)
         }
     }
 
@@ -622,7 +622,7 @@ struct SeEnRunde: View {
                 .offset(x: 233, y: 34).opacity(s == 2 ? 1 : 0)
             Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.75)
                 .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
-                .frame(width: B).offset(y: H - 38 - 32)
+                .frame(width: B).offset(y: H - 36)
         }
     }
 
@@ -659,7 +659,7 @@ struct SeEnRunde: View {
             .offset(x: 12, y: 8)
             Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.75)
                 .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
-                .frame(width: B).offset(y: H - 38 - 32)
+                .frame(width: B).offset(y: H - 36)
         }
     }
 
@@ -692,7 +692,7 @@ struct SeEnRunde: View {
             terning(4).offset(x: B / 2 + 6, y: 104).opacity(s >= 3 ? 1 : 0)
             Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.75)
                 .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
-                .frame(width: B).offset(y: H - 38 - 32)
+                .frame(width: B).offset(y: H - 36)
         }
     }
 
@@ -733,7 +733,7 @@ struct SeEnRunde: View {
                 .offset(x: 229, y: 30).opacity(s >= 3 ? 1 : 0)
             Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.7)
                 .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
-                .frame(width: B).offset(y: H - 38 - 32)
+                .frame(width: B).offset(y: H - 36)
         }
     }
 
@@ -773,7 +773,7 @@ struct SeEnRunde: View {
             }
             Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.65)
                 .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
-                .frame(width: B).offset(y: H - 38 - 32)
+                .frame(width: B).offset(y: H - 36)
         }
     }
 
@@ -818,7 +818,7 @@ struct SeEnRunde: View {
                 .offset(x: 245, y: 34).opacity(s >= 3 ? 1 : 0)
             Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.65)
                 .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
-                .frame(width: B).offset(y: H - 38 - 32)
+                .frame(width: B).offset(y: H - 36)
         }
     }
 
@@ -866,7 +866,7 @@ struct SeEnRunde: View {
             }
             Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.65)
                 .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
-                .frame(width: B).offset(y: H - 38 - 32)
+                .frame(width: B).offset(y: H - 36)
         }
     }
 
@@ -899,8 +899,8 @@ struct SeEnRunde: View {
     }
     private func kategori(_ navn: String, _ under: String?, _ fyll: Color, _ tekst: Color) -> some View {
         VStack(spacing: 1) {
-            Text(navn).font(.archivo(14, vekt: 900))
-            if let under { Text(under).font(.archivo(11, vekt: 800)) }
+            Text(navn).font(.archivo(12, vekt: 900)).lineLimit(1).minimumScaleFactor(0.8)
+            if let under { Text(under).font(.archivo(10, vekt: 800)) }
         }
         .foregroundColor(tekst).frame(maxWidth: .infinity, maxHeight: .infinity).background(boks(12, fyll))
     }
