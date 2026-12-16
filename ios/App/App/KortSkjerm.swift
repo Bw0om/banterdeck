@@ -504,7 +504,8 @@ struct BombeVisning: View {
             }
             .transition(.scale(scale: 0.3).combined(with: .opacity))
         } else {
-            TimelineView(.animation) { tl in
+            // 30 bilder i sekundet holder for ristingen; .animation alene går i skjermens fulle takt (opptil 120)
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { tl in
                 let naa = tl.date.timeIntervalSince1970 * 1000 + avvik
                 let brent = smell > start ? min(1, max(0, (naa - start) / (smell - start))) : 0
                 let periode = 0.7 - 0.56 * brent   // sekunder per rist, som nettsiden

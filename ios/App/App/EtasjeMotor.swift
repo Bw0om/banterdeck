@@ -107,6 +107,8 @@ final class EtasjeMotor {
     private var statisk: UIImage?
     private var flatt: UIImage?
     private var opptatt: Bool = false
+    /// Det kjernen svarte forrige steg (bare på køen `ko`)
+    private var sistSteg: String = ""
     private var feil: [String] = []
     /// Punkter per SVG-enhet i de ferdige bildene
     private let tetthet: CGFloat = 2
@@ -150,15 +152,16 @@ final class EtasjeMotor {
     }
 
     /// Ett steg fram (kalles fra hovedtråden). Er kjernen ikke ferdig med forrige steg, hoppes dette over.
+    /// `ferdig` får nil når bildet er akkurat det samme som sist: da er det ingenting å tegne, og klokka kan gå saktere.
     @discardableResult
-    func steg(_ ms: Double, ferdig: @escaping (EtasjeBilde) -> Void) -> Bool {
+    func steg(_ ms: Double, ferdig: @escaping (EtasjeBilde?) -> Void) -> Bool {
         if opptatt { return false }
         opptatt = true
         ko.async { [weak self] in
-            let b: EtasjeBilde? = self?.lagBilde(ms)
+            let b: EtasjeBilde? = self?.lagBilde(ms, bareNytt: true)
             DispatchQueue.main.async {
                 self?.opptatt = false
-                if let b = b { ferdig(b) }
+                ferdig(b)
             }
         }
         return true
@@ -180,8 +183,12 @@ final class EtasjeMotor {
         return v.isString ? v.toString() : ""
     }
 
-    private func lagBilde(_ ms: Double) -> EtasjeBilde? {
+    private func lagBilde(_ ms: Double, bareNytt: Bool = false) -> EtasjeBilde? {
         let tekst: String = tekstFra("steg", [ms])
+        if bareNytt {
+            if tekst == sistSteg { return nil }
+            sistSteg = tekst
+        }
         guard let data = tekst.data(using: .utf8), let d = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
         var b = EtasjeBilde()
         if let vb = d["vb"] as? [NSNumber], vb.count == 2 { b.vb = CGSize(width: vb[0].doubleValue, height: vb[1].doubleValue) }
