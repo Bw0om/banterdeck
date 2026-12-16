@@ -198,7 +198,7 @@ struct LekDetalj: View {
 struct SeEnRunde: View {
     let lek: String
     let en: Bool
-    static func finnes(_ id: String) -> Bool { ["pekeleken", "quiz", "skal", "overunder", "ring-of-fire", "gjettaret"].contains(id) }
+    static func finnes(_ id: String) -> Bool { ["pekeleken", "quiz", "skal", "overunder", "ring-of-fire", "gjettaret", "dealer", "veddelopet"].contains(id) }
     /// Bildet som forklarer mest, der runden står stille med «Reduser bevegelse»
     private static func slutt(_ id: String) -> Int { id == "pekeleken" ? 5 : id == "gjettaret" ? 3 : 4 }
 
@@ -224,6 +224,8 @@ struct SeEnRunde: View {
         case "overunder": return [1500, 1400, 1900, 1400, 2600, 600]
         case "ring-of-fire": return [1300, 1500, 2200, 1500, 2600, 600]
         case "gjettaret": return [1800, 2200, 2400, 2600, 600]
+        case "dealer": return [1600, 1300, 1400, 1300, 2600, 600]
+        case "veddelopet": return [1800, 1000, 1500, 1000, 2600, 600]
         default: return [1100, 1100, 2600, 1800, 2400, 2600, 600]
         }
     }
@@ -234,6 +236,8 @@ struct SeEnRunde: View {
         case "overunder": return [T("Gjett", "Guess"), T("Potten vokser", "Pot grows"), T("Feil drikker", "Wrong drinks")]
         case "ring-of-fire": return [T("Snurr", "Spin"), T("Dra ut kortet", "Pull the card"), T("Ringen ryker", "Ring breaks")]
         case "gjettaret": return [T("Lytt", "Listen"), T("Skriv svar", "Write answers"), T("Poeng og slurker", "Points & sips")]
+        case "dealer": return [T("Gjett", "Guess"), T("Høyere eller lavere", "Higher or lower"), T("Bom drikker", "Miss drinks")]
+        case "veddelopet": return [T("Vedd", "Bet"), T("Løpet går", "The race"), T("Vinneren deler ut", "Winner hands out")]
         default: return [T("Kategori", "Category"), T("Svar", "Answer"), T("Feil drikker", "Wrong drinks"), T("Konge", "King")]
         }
     }
@@ -244,6 +248,8 @@ struct SeEnRunde: View {
         case "overunder": return s == 2 ? 1 : s >= 4 ? 2 : 0
         case "ring-of-fire": return s <= 1 ? 0 : s <= 3 ? 1 : 2
         case "gjettaret": return min(s, 2)
+        case "dealer": return s <= 1 ? 0 : s <= 3 ? 1 : 2
+        case "veddelopet": return s == 0 ? 0 : s <= 3 ? 1 : 2
         default: return s <= 1 ? 0 : s <= 3 ? 1 : s == 4 ? 2 : 3
         }
     }
@@ -265,6 +271,10 @@ struct SeEnRunde: View {
         case "gjettaret":
             return ["nora": ("nora", 0, ""), "nora-glad": ("nora", 0, glad), "nora-pek": ("nora", 0, pek), "marius": ("marius", 0, ""), "marius-drikk": ("marius", 0, drikk),
                     "sara": ("sara", 1, ""), "sara-oi": ("sara", 1, oi), "sara-drikk": ("sara", 1, drikk)]
+        case "dealer":
+            return ["live": ("live", 0, ""), "live-pek": ("live", 0, pek), "live-drikk": ("live", 0, drikk), "tobias": ("tobias", 1, ""), "tobias-pek": ("tobias", 1, pek)]
+        case "veddelopet":
+            return ["nora": ("nora", 0, ""), "nora-glad": ("nora", 0, glad), "jonas": ("jonas", 1, ""), "jonas-oi": ("jonas", 1, oi), "jonas-drikk": ("jonas", 1, drikk)]
         default:
             return ["nora": ("nora", 0, ""), "nora-glad": ("nora", 0, glad), "marius": ("marius", 0, ""), "marius-oi": ("marius", 0, oi),
                     "marius-drikk": ("marius", 0, drikk), "sara": ("sara", 1, ""), "sara-glad": ("sara", 1, glad)]
@@ -281,6 +291,8 @@ struct SeEnRunde: View {
                     case "overunder": overunder
                     case "ring-of-fire": ringOfFire
                     case "gjettaret": gjettAaret
+                    case "dealer": dealer
+                    case "veddelopet": veddelopet
                     default: quiz
                     }
                 }
@@ -539,10 +551,88 @@ struct SeEnRunde: View {
         }
     }
 
+    // MARK: Fuck the Dealer: Live gjetter 7, «Høyere», Live gjetter 10, kortet er 9 – Live drikker avstanden
+    private var dealer: some View {
+        let snudd: Bool = s >= 4
+        let chip: (String, Color) = {
+            switch s {
+            case 0: return (T("Tobias er dealer og ser kortet", "Tobias is the dealer and sees the card"), Color.white)
+            case 1: return (T("Treff nå, og dealeren drikker kortet", "Hit now and the dealer drinks the card"), Color.white)
+            case 2, 3: return (T("Bom – ett forsøk til", "Miss – one more try"), Color.white)
+            default: return (T("Bom igjen: Live drikker 1 (10 mot 9)", "Missed again: Live drinks 1 (10 vs 9)"), gul)
+            }
+        }()
+        return ZStack(alignment: .topLeading) {
+            Color(hex: "#FFE07A")
+            gulv(Color(hex: "#FFEDB0"))
+            person(s >= 4 ? "live-drikk" : s == 1 || s == 3 ? "live-pek" : "live", x: 20)
+            person(s == 2 ? "tobias-pek" : "tobias", x: 224)
+            // Kortet bare dealeren ser, og så snus det
+            Group {
+                if snudd {
+                    Text("9♠").font(.archivo(28, vekt: 900)).frame(width: 64, height: 90).background(boks(10))
+                } else {
+                    RoundedRectangle(cornerRadius: 10).fill(kortRod)
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.white, lineWidth: 2).padding(7))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(morkBlekk, lineWidth: 2.5))
+                        .frame(width: 64, height: 90)
+                }
+            }
+            .id(snudd).transition(.scale(scale: 0.8).combined(with: .opacity))
+            .offset(x: B / 2 - 32, y: 40)
+            Text(s == 1 ? "7!" : "10!").font(.archivo(18, vekt: 900)).frame(width: 64, height: 38).background(boks(12))
+                .offset(x: 45, y: 34).opacity(s == 1 || s == 3 ? 1 : 0)
+            Text(T("Høyere ⬆", "Higher ⬆")).font(.archivo(16, vekt: 900)).lineLimit(1).fixedSize()
+                .frame(width: 96, height: 38).background(boks(12, gul))
+                .offset(x: 233, y: 34).opacity(s == 2 ? 1 : 0)
+            Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.75)
+                .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
+                .frame(width: B).offset(y: H - 38 - 32)
+        }
+    }
+
+    // MARK: Veddeløpet: Nora vedder på ♥ og Jonas på ♠, et sidekort sender ♠ tilbake, ♥ vinner
+    private var veddelopet: some View {
+        let farger: [(String, Bool)] = [("♥", true), ("♠", false), ("♦", true), ("♣", false)]
+        let steg: [[CGFloat]] = [[0, 0, 0, 0], [2, 2, 1, 0], [3, 1, 2, 1], [5, 3, 3, 2]]
+        let pos: [CGFloat] = steg[min(s, 3)]
+        let chip: (String, Color) = {
+            switch s {
+            case 0: return (T("Nora vedder 2 på ♥ · Jonas 3 på ♠", "Nora bets 2 on ♥ · Jonas 3 on ♠"), Color.white)
+            case 1: return (T("Ett kort i sekundet …", "One card a second …"), Color.white)
+            case 2: return (T("Sidekort: ♠ ett steg tilbake", "Side card: ♠ one step back"), rosa)
+            case 3: return (T("♥ vinner!", "♥ wins!"), mint)
+            default: return (T("Nora deler ut 4 · Jonas drikker 3", "Nora hands out 4 · Jonas drinks 3"), gul)
+            }
+        }()
+        return ZStack(alignment: .topLeading) {
+            Color(hex: "#FFC49B")
+            gulv(Color(hex: "#FFDDBE"))
+            person(s >= 3 ? "nora-glad" : "nora", x: 34, k: 0.8)
+            person(s >= 4 ? "jonas-drikk" : s == 2 ? "jonas-oi" : "jonas", x: 233, k: 0.8)
+            // Banen: fire felt, målstreken til høyre
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: 12).fill(mint).overlay(RoundedRectangle(cornerRadius: 12).stroke(morkBlekk, lineWidth: 2.5))
+                    .frame(width: 334, height: 98)
+                Rectangle().fill(morkBlekk).frame(width: 3, height: 90).offset(x: 306, y: 4)
+                ForEach(farger.indices, id: \.self) { j in
+                    Text(farger[j].0).font(.archivo(15, vekt: 900)).foregroundColor(farger[j].1 ? kortRod : morkBlekk)
+                        .frame(width: 20, height: 20).background(boks(5, .white, strek: 1.5))
+                        .offset(x: 8 + pos[j] * 56, y: 5 + CGFloat(j) * 23)
+                }
+            }
+            .offset(x: 12, y: 8)
+            Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.75)
+                .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
+                .frame(width: B).offset(y: H - 38 - 32)
+        }
+    }
+
     // MARK: Delene
-    private func person(_ n: String, x: CGFloat) -> some View {
+    /// En figur som står på gulvet. `k` < 1 gjør den mindre (når scenen trenger plass over hodene).
+    private func person(_ n: String, x: CGFloat, k: CGFloat = 1) -> some View {
         Group { if let b = fig[n] { Image(uiImage: b).resizable() } else { Color.clear } }
-            .frame(width: 114, height: 160).offset(x: x, y: H - 4 - 160)
+            .frame(width: 114 * k, height: 160 * k).offset(x: x, y: H - 4 - 160 * k)
     }
     private func gulv(_ c: Color) -> some View {
         Rectangle().fill(c).frame(width: B, height: 30)
