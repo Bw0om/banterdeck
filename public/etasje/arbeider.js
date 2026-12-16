@@ -475,8 +475,10 @@ function delOpp(t, opp, andre = []) {
     const m5 = t.indexOf('\x05', a), e = t.indexOf('\x06', m5), hode = t.slice(a + 1, m5), inn = t.slice(m5 + 1, e);
     let foran = hode === 'F';
     if (!foran) { const [x0, y0, x1, y1, , z1] = hode.split(',').map(Number), E2 = .02;
-      /* Deler som hører til et annet sete i samme møbel (puta ved siden av), ligger bak den som sitter */
-      foran = !andre.some((s) => x0 >= s.rute[0] - E2 && x1 <= s.rute[0] + 1 + E2 && y0 >= s.rute[1] - E2 && y1 <= s.rute[1] + 1 + E2) && opp.every((f) => { const s = seteAv(f), [cx, cy] = s.midt || [s.fx + .5, s.fy + .5], R = .12, E = .02, zs = s.loft;
+      /* Deler som hører til et annet sete i samme møbel (puta ved siden av og armlenet ytterst), ligger bak den som sitter.
+         Midten avgjør, så puta og armlenet i samme ende havner i samme lag og beholder rekkefølgen seg imellom */
+      const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+      foran = !andre.some((s) => mx >= s.rute[0] - E2 && mx <= s.rute[0] + 1 + E2 && my >= s.rute[1] - E2 && my <= s.rute[1] + 1 + E2 && (x1 - x0 < 1.2 && y1 - y0 < 1.2)) && opp.every((f) => { const s = seteAv(f), [cx, cy] = s.midt || [s.fx + .5, s.fy + .5], R = .12, E = .02, zs = s.loft;
         return z1 > zs + 6 && (x0 >= cx + R - E || y0 >= cy + R - E) && !(x1 <= cx - R + E || y1 <= cy - R + E); }); }
     sist = foran ? foranD : bakD; sist.push(inn); i = e + 1;
   }
@@ -1824,7 +1826,7 @@ function flytt(f, dt) {
   }
   if (f.ov) {
     /* Et lite hopp (0,12 s) i sluttstillingen: inn i setet, eller ut på ruta foran */
-    const o = f.ov; o.t = Math.min(1, o.t + dt / .12); const ligg = f.liggV != null, e = ligg ? (o.t < .5 ? 0 : 1) : o.t * o.t * (3 - 2 * o.t);
+    const o = f.ov; o.t = Math.min(1, o.t + dt / .3); const ligg = f.liggV != null, e = ligg ? (o.t < .5 ? 0 : 1) : o.t * o.t * (3 - 2 * o.t);
     f.x = o.fra[0] + (o.til[0] - o.fra[0]) * e; f.y = o.fra[1] + (o.til[1] - o.fra[1]) * e;
     const i = !ligg || (o.t < .5) !== o.ned; f.q = i ? (o.ned ? 1 : o.q0) : 0; f.hz = Math.sin(Math.PI * o.t) * 5 + (i ? o.loft : 0);
     if (o.t >= 1) { f.ov = null; if (!o.ned) { f.q = 0; f.hz = 0; f.liggV = null; f.badS = false; } }
