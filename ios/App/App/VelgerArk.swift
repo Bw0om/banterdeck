@@ -178,6 +178,8 @@ struct LekSymbol: View {
         "enten-eller": ("Velg side – mindretallet drikker", "Pick a side – the minority drinks"),
         "nodt-eller-sannhet": ("Gjør det, svar ærlig – eller drikk 3", "Do it, answer honestly – or drink 3"),
         "kategorier": ("Si noe før bomba smeller", "Say one before the bomb goes off"),
+        "tanken-bak-sangen": ("Hvem valgte låta? Og hvorfor?", "Who picked the song? And why?"),
+        "hvemskrev": ("Hvem skrev svaret? Feil gjett drikker", "Who wrote the answer? Wrong guess drinks"),
     ]
 }
 
@@ -235,9 +237,9 @@ struct LekDetalj: View {
 struct SeEnRunde: View {
     let lek: String
     let en: Bool
-    static func finnes(_ id: String) -> Bool { ["pekeleken", "quiz", "skal", "overunder", "ring-of-fire", "gjettaret", "dealer", "veddelopet", "tjueen", "gris", "nyhetsrunden", "forraeder", "powerhour", "jeg-har-aldri", "enten-eller", "nodt-eller-sannhet", "kategorier"].contains(id) }
+    static func finnes(_ id: String) -> Bool { ["pekeleken", "quiz", "skal", "overunder", "ring-of-fire", "gjettaret", "dealer", "veddelopet", "tjueen", "gris", "nyhetsrunden", "forraeder", "powerhour", "jeg-har-aldri", "enten-eller", "nodt-eller-sannhet", "kategorier", "tanken-bak-sangen", "hvemskrev"].contains(id) }
     /// Bildet som forklarer mest, der runden står stille med «Reduser bevegelse»
-    private static func slutt(_ id: String) -> Int { id == "pekeleken" ? 5 : id == "gjettaret" || id == "nyhetsrunden" || id == "powerhour" || id == "jeg-har-aldri" ? 3 : 4 }
+    private static func slutt(_ id: String) -> Int { id == "pekeleken" ? 5 : id == "gjettaret" || id == "nyhetsrunden" || id == "powerhour" || id == "jeg-har-aldri" || id == "hvemskrev" ? 3 : 4 }
 
     @State private var s: Int
     @State private var pause: Bool
@@ -272,6 +274,8 @@ struct SeEnRunde: View {
         case "enten-eller": return [1700, 1700, 1600, 2400, 2600, 600]
         case "nodt-eller-sannhet": return [1600, 1500, 2000, 1700, 2600, 600]
         case "kategorier": return [1600, 1400, 1400, 1700, 2600, 600]
+        case "tanken-bak-sangen": return [1700, 1800, 1700, 1900, 2600, 600]
+        case "hvemskrev": return [1700, 2000, 1800, 2600, 600]
         default: return [1100, 1100, 2600, 1800, 2400, 2600, 600]
         }
     }
@@ -293,6 +297,8 @@ struct SeEnRunde: View {
         case "enten-eller": return [T("Velg side", "Pick a side"), T("Alene? Forsvar!", "Alone? Defend!"), T("Overtalt drikker", "Convinced drinks")]
         case "nodt-eller-sannhet": return [T("I stolen", "Hot seat"), T("Nødt eller sannhet", "Truth or dare"), T("Godkjent eller juks", "Approved or cheat")]
         case "kategorier": return [T("Si noe", "Say one"), T("Sagt før?", "Said before?"), T("Bomba smeller", "The bomb goes off")]
+        case "tanken-bak-sangen": return [T("Legg inn låt", "Add a song"), T("Gjett hvem", "Guess who"), T("Historien", "The story")]
+        case "hvemskrev": return [T("Svar anonymt", "Answer anonymously"), T("Gjett hvem", "Guess who"), T("Feil drikker", "Wrong drinks")]
         default: return [T("Kategori", "Category"), T("Svar", "Answer"), T("Feil drikker", "Wrong drinks"), T("Konge", "King")]
         }
     }
@@ -314,6 +320,8 @@ struct SeEnRunde: View {
         case "enten-eller": return s <= 1 ? 0 : s <= 3 ? 1 : 2
         case "nodt-eller-sannhet": return s == 0 ? 0 : s <= 2 ? 1 : 2
         case "kategorier": return s <= 2 ? 0 : s == 3 ? 1 : 2
+        case "tanken-bak-sangen": return s == 0 ? 0 : s <= 3 ? 1 : 2
+        case "hvemskrev": return s == 0 ? 0 : s <= 2 ? 1 : 2
         default: return s <= 1 ? 0 : s <= 3 ? 1 : s == 4 ? 2 : 3
         }
     }
@@ -357,6 +365,12 @@ struct SeEnRunde: View {
         case "jeg-har-aldri":
             return ["nora": ("nora", 0, ""), "nora-drikk": ("nora", 0, drikk), "tobias": ("tobias", 0, ""), "tobias-glad": ("tobias", 0, glad),
                     "mia": ("mia", 1, ""), "mia-oi": ("mia", 1, oi), "mia-drikk": ("mia", 1, drikk)]
+        case "tanken-bak-sangen":
+            return ["ida": ("ida", 0, ""), "ida-glad": ("ida", 0, glad), "emil": ("emil", 0, ""), "emil-pek": ("emil", 0, pek), "emil-drikk": ("emil", 0, drikk),
+                    "live": ("live", 1, ""), "live-pek": ("live", 1, pek), "live-glad": ("live", 1, glad)]
+        case "hvemskrev":
+            return ["tobias": ("tobias", 0, ""), "tobias-pek": ("tobias", 0, pek), "tobias-drikk": ("tobias", 0, drikk), "nora": ("nora", 0, ""), "nora-glad": ("nora", 0, glad),
+                    "sara": ("sara", 1, ""), "sara-pek": ("sara", 1, pek), "sara-glad": ("sara", 1, glad)]
         case "nodt-eller-sannhet":
             return ["emil": ("emil", 0, ""), "emil-pek": ("emil", 0, pek), "sara": ("sara", 0, ""), "sara-oi": ("sara", 0, oi), "sara-glad": ("sara", 0, glad),
                     "sara-drikk": ("sara", 0, drikk), "marius": ("marius", 1, ""), "marius-pek": ("marius", 1, pek)]
@@ -393,6 +407,8 @@ struct SeEnRunde: View {
                     case "enten-eller": entenEller
                     case "nodt-eller-sannhet": nodtEllerSannhet
                     case "kategorier": kategorier
+                    case "tanken-bak-sangen": latbekjennelsen
+                    case "hvemskrev": ukjentAvsender
                     default: quiz
                     }
                 }
@@ -1107,6 +1123,117 @@ struct SeEnRunde: View {
                 .frame(width: B).offset(y: H - 36)
         }
     }
+    // MARK: Låtbekjennelsen: alle legger inn en låt, låta spilles, Emil gjetter feil og drikker, Ida forteller historien
+    private var latbekjennelsen: some View {
+        let hvit: Color = .white
+        let gjett: [(String, CGFloat, Color)] = {
+            switch s {
+            case 0: return [("✓", 31, hvit), ("✓", 133, hvit), ("✓", 235, hvit)]
+            case 2: return [("Live?", 133, hvit), ("Ida?", 235, hvit)]
+            case 3: return [("Live?", 133, rosa), ("Ida?", 235, mint)]
+            default: return []
+            }
+        }()
+        let chip: (String, Color) = {
+            switch s {
+            case 0: return (T("Alle legger inn én låt – i hemmelighet", "Everyone adds one song – in secret"), Color.white)
+            case 1: return (T("Verten spiller låtene én og én", "The host plays the songs one by one"), Color.white)
+            case 2: return (T("Hvem valgte den? Alle gjetter", "Who picked it? Everyone guesses"), Color.white)
+            case 3: return (T("Det var Ida! Emil gjettet feil og drikker 1", "It was Ida! Emil guessed wrong and drinks 1"), rosa)
+            default: return (T("Ida forteller historien – beste deler ut 3", "Ida tells the story – best one hands out 3"), gul)
+            }
+        }()
+        return ZStack(alignment: .topLeading) {
+            Color(hex: "#FFC49B")
+            gulv(Color(hex: "#FFDDBE"))
+            person(s >= 4 ? "ida-glad" : "ida", x: 20, k: 0.9)
+            person(s == 3 ? "emil-drikk" : s == 2 ? "emil-pek" : "emil", x: 122, k: 0.9)
+            person(s == 3 ? "live-glad" : s == 2 ? "live-pek" : "live", x: 224, k: 0.9)
+            // Kortet: kategorien, låta som spilles, så historien
+            Group {
+                if s == 0 {
+                    VStack(spacing: 2) {
+                        Text(T("KATEGORI", "CATEGORY")).font(.archivo(11, vekt: 900)).opacity(0.6)
+                        Text(T("Låta fra russetida", "Your graduation song")).font(.archivo(17, vekt: 900)).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                } else if s <= 3 {
+                    HStack(spacing: 10) {
+                        Text("♪").font(.archivo(20, vekt: 900)).frame(width: 34, height: 34).background(Circle().fill(gul)).overlay(Circle().stroke(morkBlekk, lineWidth: 2))
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("Mr. Brightside").font(.archivo(16, vekt: 900)).lineLimit(1)
+                            Text("The Killers").font(.archivo(12, vekt: 700)).opacity(0.7)
+                        }
+                    }
+                } else {
+                    Text(T("«Vi sang den på russebussen!»", "“We sang it on the party bus!”")).font(.archivo(15, vekt: 800)).lineLimit(1).minimumScaleFactor(0.75)
+                }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8).frame(width: 290).background(boks(14))
+            .id(s == 0 ? 0 : s <= 3 ? 1 : 2).transition(.opacity)
+            .frame(width: B).offset(y: 6)
+            // Svarene og gjettingen over hodene
+            ForEach(Array(gjett.enumerated()), id: \.offset) { _, g in
+                Text(g.0).font(.archivo(15, vekt: 900)).lineLimit(1).frame(width: 80, height: 30)
+                    .background(boks(10, g.2)).offset(x: g.1, y: 60)
+            }
+            Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.65)
+                .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
+                .frame(width: B).offset(y: H - 36)
+        }
+    }
+
+    // MARK: Ukjent avsender: alle svarer anonymt, ett svar vises, Tobias gjetter feil og drikker
+    private var ukjentAvsender: some View {
+        let hvit: Color = .white
+        let gjett: [(String, CGFloat, Color)] = {
+            switch s {
+            case 0: return [("✓", 31, hvit), ("✓", 133, hvit), ("✓", 235, hvit)]
+            case 2: return [("Sara?", 31, hvit), ("Nora?", 235, hvit)]
+            case 1: return []
+            default: return [("Sara?", 31, rosa), ("Nora?", 235, mint)]
+            }
+        }()
+        let chip: (String, Color) = {
+            switch s {
+            case 0: return (T("Alle svarer anonymt på telefonen", "Everyone answers anonymously on their phone"), Color.white)
+            case 1: return (T("Svarene vises ett og ett", "The answers show one at a time"), Color.white)
+            case 2: return (T("Hvem skrev det? Alle gjetter", "Who wrote it? Everyone guesses"), Color.white)
+            default: return (T("Nora skrev det – Tobias bommet og drikker", "Nora wrote it – Tobias missed and drinks"), gul)
+            }
+        }()
+        return ZStack(alignment: .topLeading) {
+            Color(hex: "#FFE07A")
+            gulv(Color(hex: "#FFEDB0"))
+            person(s >= 3 ? "tobias-drikk" : s == 2 ? "tobias-pek" : "tobias", x: 20, k: 0.9)
+            person(s >= 3 ? "nora-glad" : "nora", x: 122, k: 0.9)
+            person(s >= 3 ? "sara-glad" : s == 2 ? "sara-pek" : "sara", x: 224, k: 0.9)
+            // Spørsmålet, så det anonyme svaret
+            Group {
+                if s == 0 {
+                    VStack(spacing: 2) {
+                        Text(T("SPØRSMÅL", "QUESTION")).font(.archivo(11, vekt: 900)).opacity(0.6)
+                        Text(T("Det rareste du har spist?", "The weirdest thing you've eaten?")).font(.archivo(16, vekt: 900)).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                } else {
+                    VStack(spacing: 2) {
+                        Text(T("UKJENT AVSENDER", "UNKNOWN SENDER")).font(.archivo(11, vekt: 900)).opacity(0.6)
+                        Text(T("«Maur, på et marked i Thailand»", "“Ants, at a market in Thailand”")).font(.archivo(16, vekt: 900)).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8).frame(width: 290).background(boks(14))
+            .id(s == 0).transition(.opacity)
+            .frame(width: B).offset(y: 6)
+            ForEach(Array(gjett.enumerated()), id: \.offset) { _, g in
+                Text(g.0).font(.archivo(15, vekt: 900)).lineLimit(1).frame(width: 80, height: 30)
+                    .background(boks(10, g.2)).offset(x: g.1, y: 60)
+            }
+            Text(chip.0).font(.archivo(14, vekt: 900)).lineLimit(1).minimumScaleFactor(0.65)
+                .padding(.horizontal, 10).padding(.vertical, 6).background(boks(12, chip.1))
+                .frame(width: B).offset(y: H - 36)
+        }
+    }
+
     /// Bomba i Kategorier: svart kule med lunte og gnist (som symbolet)
     private var bombe: some View {
         ZStack(alignment: .topLeading) {
