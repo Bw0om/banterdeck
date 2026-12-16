@@ -51,8 +51,10 @@ for (const lang of ['no', 'en']) {
   const uteHref = new Set([...rom, ...app, ...regler].filter((x) => UTE.has(x.slug)).map((x) => x.href));
   const alle = [...rom, ...app, ...regler].filter((x) => !UTE.has(x.slug));
   const medHref = new Map(alle.map((x) => [x.href, x]));
-  // Kategorikongen (romleken «quiz») har ingen lekeside: lekvelgeren i festen låner bildet til Kategorier
-  const kat = [...rom, ...app, ...regler].find((x) => x.slug === 'kategorier'); if (kat) bildeFor(kat.g);
+  // Romleker uten lekeside i appen får likevel bildet sitt i lekvelgeren i festen (LekeData.romBilde):
+  // Kategorikongen («quiz») låner bildet til Kategorier, og Pekeleken har sitt eget
+  // (de kan være skjult som lekesider, så bildet hentes rett fra slugen)
+  for (const slug of ['kategorier', 'pekeleken']) bildeFor({ slug });
   // Leker med egen side på nettet (ikke den vanlige regelsiden) åpnes fortsatt der
   const vanlig = (x) => x.href === P.path(lang, `/drinking-games/${x.slug}`);
   const sider = {};
