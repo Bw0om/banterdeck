@@ -4423,6 +4423,31 @@ function bfStartStem(data: any) {
   s.valg = stokk([{ t: s.sant, av: ['sant'] }, ...Object.values(grupper)]);
   s.fase = 'stem'; s.stemmer = {}; settFrist(s, SFRIST.stem);
 }
+/* Er løgnen i virkeligheten det riktige svaret? Ordene sammenlignes hver for seg (ikke som biter av tekst), tall og tallord
+   regnes som det samme, og småord teller ikke. For riktig er: de samme ordene, fasiten med noe ekstra («tre hjerter» mot «Tre»),
+   eller starten av fasiten («Elefanten» mot «Elefanten – nesten to år»). «8 minutter» mot «Rundt 38 minutter» er en ærlig løgn. */
+const BF_TALL: Record<string, number> = { null: 0, en: 1, ett: 1, ei: 1, to: 2, tre: 3, fire: 4, fem: 5, seks: 6, sju: 7, syv: 7, atte: 8, ni: 9, ti: 10, elleve: 11, tolv: 12, tretten: 13, fjorten: 14, femten: 15, seksten: 16, sytten: 17, atten: 18, nitten: 19,
+  tjue: 20, tyve: 20, tretti: 30, tredve: 30, førti: 40, femti: 50, seksti: 60, sytti: 70, atti: 80, nitti: 90, hundre: 100, tusen: 1000,
+  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
+  twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100, thousand: 1000 };
+const BF_SMAAORD = ['rundt', 'ca', 'cirka', 'omtrent', 'nesten', 'omlag', 'about', 'around', 'almost', 'roughly', 'nearly', 'the', 'a', 'an', 'for', 'pa', 'i', 'of', 'in', 'og', 'and', 'det', 'den', 'er', 'is', 'it'];
+function bfOrd(x: any): string[] {
+  const ut: string[] = [];
+  for (const o of norm(x).split(' ')) {
+    if (!o) continue;
+    let tall: number | null = /^\d+$/.test(o) ? Number(o) : o in BF_TALL ? BF_TALL[o] : null;
+    if (tall === null) { const m = o.match(/^(tjue|tyve|tretti|tredve|førti|femti|seksti|sytti|atti|nitti)(en|ett|to|tre|fire|fem|seks|sju|syv|atte|ni)$/); if (m) tall = BF_TALL[m[1]] + BF_TALL[m[2]]; }
+    if (tall === null) { if (!BF_SMAAORD.includes(o)) ut.push(o); continue; }
+    const forrige = Number(ut[ut.length - 1]);   // «eighty eight» er 88
+    if (tall < 10 && forrige >= 20 && forrige < 100 && forrige % 10 === 0) ut[ut.length - 1] = String(forrige + tall); else ut.push(String(tall));
+  }
+  return ut;
+}
+function bfForRiktig(logn: any, sant: any) {
+  const l = bfOrd(logn), s = bfOrd(sant); if (!l.length || !s.length) return false;
+  if (s.every((o) => l.includes(o))) return true;
+  return l.every((o) => s.includes(o)) && l.includes(s[0]);
+}
 const BF_ANTALL = 5;
 function bfFasit(data: any) {
   const s = data.spill; s.lurt = s.lurt || {};
@@ -4577,10 +4602,11 @@ function sosHandling(data: any, meg: any, h: any): any {
   if (s.type === 'bloff') {
     if (hd === 'bf-skriv') {
       if (s.fase !== 'skriv') return feilL('for-sent', 'Skrivetiden er ute.', 'Writing time is up.');
-      const t = rens(h.tekst, 80); if (!t) return { ok: true };
+      // Løgnene vises som fasiten: stor forbokstav og uten punktum, så det ekte svaret ikke skiller seg ut på skrivemåten
+      const t = rens(h.tekst, 80).replace(/[\s.!]+$/, '').replace(/^./, (c: string) => c.toUpperCase()); if (!t) return { ok: true };
       // Sjekk mot det riktige svaret på begge språk
       const sante = erL(s.sant) ? [s.sant.no, s.sant.en] : [String(s.sant || '')];
-      if (sante.some((sa) => norm(t) === norm(sa) || (norm(t).length > 3 && norm(sa).includes(norm(t))))) return feilL('for-riktig', 'Det der er jo det riktige svaret! Finn på en løgn.', "That's the actual answer! Make up a lie.");
+      if (sante.some((sa) => bfForRiktig(t, sa))) return feilL('for-riktig', 'Det der er jo det riktige svaret! Finn på en løgn.', "That's the actual answer! Make up a lie.");
       s.falske[meg.id] = t;
       if (alleHar(data, s.falske)) sosPust(s);   // alle har skrevet: et lite pust, så kommer oppslaget
       return { ok: true };

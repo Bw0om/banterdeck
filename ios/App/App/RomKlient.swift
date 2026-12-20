@@ -741,7 +741,12 @@ final class LekKobling {
         guard direkte else { trykkNett(g, attrs); return true }
         SjekkLogg.skriv("\(navn): \(handling["handling"] ?? "?") sendt fra Swift")
         do { _ = try await rom.gjor(handling); return true }
-        catch { SjekkLogg.skriv("\(navn): \(handling["handling"] ?? "?") kom ikke fram – \(error)"); return false }
+        catch {
+            SjekkLogg.skriv("\(navn): \(handling["handling"] ?? "?") kom ikke fram – \(error)")
+            // Rommet sa nei med en grunn («Skrivetiden er ute.»): si det, ellers ser det ut som trykket forsvant
+            if let f = error as? RomFeil, f.status == 400, !f.melding.isEmpty { SkallViewController.delt?.visToast(f.melding) }
+            return false
+        }
     }
 
     /// Trykker en av nettsidens egne knapper (stua, mer, sluttknappene – det som hører til rommet, ikke leken)
