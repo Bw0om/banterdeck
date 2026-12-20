@@ -25,7 +25,9 @@ export default {
     }
     // mittvors.no/AB12C: romkoden rett etter skråstreken går til bli med-siden (sider med ekte adresser svares på før vi kommer hit)
     if (deler.length === 1 && request.method === 'GET' && /^[A-Za-z0-9]{4,5}$/.test(deler[0]) && !IKKE_KODE.has(deler[0].toLowerCase())) {
-      return Response.redirect(new URL('/no/rom/?k=' + deler[0].toUpperCase(), request.url).toString(), 302);
+      // «?n=1» (lenka verten deler, ikke QR-koden) følger med: da spør rommet om du sitter sammen med verten
+      const delt = new URL(request.url).searchParams.get('n') === '1' ? '&n=1' : '';
+      return Response.redirect(new URL('/no/rom/?k=' + deler[0].toUpperCase() + delt, request.url).toString(), 302);
     }
     // etterpaa() i src/lib får gjøre seg ferdig etter at svaret er sendt
     const svar = await denne.run(ctx, () => handle(request, env as any, ctx));

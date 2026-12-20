@@ -998,6 +998,19 @@ span.rof-x{background:none}
 .rom-qrbilde{flex-shrink:0;width:120px;height:120px;background:#fff;border-radius:14px;padding:6px;box-sizing:border-box}
 .rom-qrbilde svg{display:block;width:100%;height:100%}
 .rom-qrmodal{position:fixed;inset:0;z-index:170;background:rgb(var(--bg-rgb) / .92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px}
+.rom-nettmerke{vertical-align:-2px;flex:none}
+.rom-nettsp{position:fixed;inset:0;z-index:175;background:var(--papir,#FFF8EE);color:var(--blekk,#16120F);overflow:auto;padding:max(28px,env(safe-area-inset-top)) 16px 28px}
+.rom-nettsp .nsp-inn{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.rom-nettsp h2{margin:0;font-family:var(--display);font-size:clamp(28px,9vw,36px);line-height:.98;text-transform:uppercase;overflow-wrap:anywhere}
+.rom-nettsp p{margin:0;font-size:15px;line-height:1.4;font-weight:600}
+.nsp-valg{display:flex;align-items:center;gap:14px;text-align:left;width:100%;min-height:92px;padding:16px;font:inherit;color:#16120F;background:#FFD23F;border:3px solid #16120F;border-radius:14px;box-shadow:5px 5px 0 #16120F;cursor:pointer}
+.nsp-valg.bla{background:#7CC6FE}
+.nsp-valg:active{transform:translate(3px,3px);box-shadow:2px 2px 0 #16120F}
+.nsp-valg:focus-visible{outline:3px solid var(--blekk,#16120F);outline-offset:3px}
+.nsp-valg i{flex:none;width:44px;height:44px;border-radius:50%;background:#fff;border:2.5px solid #16120F;display:flex;align-items:center;justify-content:center}
+.nsp-valg span{display:flex;flex-direction:column;gap:3px}
+.nsp-valg b{font-family:var(--display);font-size:20px;line-height:1.05;text-transform:uppercase}
+.nsp-valg small{font-size:14px;font-weight:600;line-height:1.3}
 .rom-qr.stor{flex-direction:column;text-align:center;background:none;border:0}
 .rom-qr.stor .rom-qrbilde{width:min(78vw,340px);height:min(78vw,340px);padding:10px}
 .rom-qr.stor b{font-size:26px}

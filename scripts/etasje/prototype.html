@@ -1994,6 +1994,8 @@ function tegn() {
         /* Den gamle bobla glir opp over den nye i løpet av et kvart sekund */
         const glid = naaB && gml && !utkast ? Math.min(1, (tid - (naaB.fra || 0)) / .25) : 1;
         lag.forEach(([l, svak, hale], j) => { skilt += bobTegn(a, j ? bunn - (lag[0][0].length * 15 + 14 + nh(0)) * glid : bunn, l, f.meg, svak, hale, utkast && !j, j ? '' : bnavn); }); } }
+    /* Med over nett (ikke i samme rom som verten): en liten klode ved hodet, hele tiden */
+    if (FEST && sk > .5 && (f.meg ? FEST.megNett : o.nett)) skilt += `<g transform="translate(${(a + 19).toFixed(1)} ${(b - (lg ? 60 - 30 * lg : 70 - 8 * (f.q || 0))).toFixed(1)})" pointer-events="none"><circle r="9" fill="#7CC6FE" ${st(1.8)}/><path d="M-8.6 0h17.2M0 -8.8c3.8 3.2 3.8 14.4 0 17.6M0 -8.8c-3.8 3.2 -3.8 14.4 0 17.6" fill="none" stroke="${B}" stroke-width="1.3" stroke-linecap="round"/></g>`;
     /* Navnelappen: bare mens noen holder fingeren på rommet, eller en liten stund etter et trykk på figuren. Glir inn og ut. */
     const nSyn = alleNavn ? 1 : f.navnTil > tid ? Math.min(1, (tid - (f.navnFra || 0)) / .18, (f.navnTil - tid) / .4) : 0;
     if (sk > .5 && nSyn > .01) skilt += `<g transform="translate(${a.toFixed(1)} ${(b - (lg ? 90 - 44 * lg : 90 - 10 * (f.q || 0)) - (1 - nSyn) * 6).toFixed(1)})"${nSyn < 1 ? ` opacity="${nSyn.toFixed(2)}"` : ''}><rect x="${-bw / 2}" y="-9" width="${bw}" height="18" rx="9" fill="${f.meg ? F.mint : f.id === VERT || (FEST && f.id === FEST.vert) ? F.gul : HVIT}" ${st(1.6)}/><text y="4" text-anchor="middle" font-size="11" font-weight="800" fill="${B}">${navn}</text></g>`;

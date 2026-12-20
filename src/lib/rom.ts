@@ -348,7 +348,7 @@ export function skjermVisning(data: any, versjon: number, sprak: Lang | string =
   const hd = data.hendelse;
   return {
     skjerm: true, versjon, vert: data.vert, lang, naa: Date.now(), laget: data.laget,
-    spillere: data.spillere.map((p: any) => ({ id: p.id, navn: p.navn, pynt: p.pynt || null, fig: p.fig || null, figur: p.konto || p.bruker ? figurNokkel(p.konto || p.bruker) : p.id, par: erPar(p), slurker: p.slurker || 0 })),
+    spillere: data.spillere.map((p: any) => ({ id: p.id, navn: p.navn, pynt: p.pynt || null, fig: p.fig || null, figur: p.konto || p.bruker ? figurNokkel(p.konto || p.bruker) : p.id, par: erPar(p), nett: !!p.nett, slurker: p.slurker || 0 })),
     spill: lok(spill, lang), valgt: data.valgt ? { lek: data.valgt.lek, navn: tr(lekNavnL(data.valgt.lek), lang) } : null,
     hendelse: hd ? { nr: hd.nr, tekst: lang === 'en' && hd.en ? hd.en : tr(hd.tekst, lang) } : null,
     reak: data.reak || [], stuaHend: data.stuaHend || null, utdeling: data.utdeling || null, utdelinger: data.utdelinger || [], kveld: lok(kveldVisning(data), lang), bors: lok(bors, lang),
@@ -414,7 +414,7 @@ export function visning(data: any, versjon: number, meg: any, sprak: Lang | stri
   const hd = data.hendelse;
   return {
     versjon, vert: data.vert, meg: meg ? meg.id : null, lang,
-    spillere: data.spillere.map((p: any) => ({ id: p.id, navn: p.navn, pynt: p.pynt || null, fig: p.fig || null, figur: p.konto || p.bruker ? figurNokkel(p.konto || p.bruker) : p.id, par: erPar(p), bruker: !!(p.konto || p.bruker), medlem: !!p.konto, invitert: !!p.invitert, immun: p.immun || 0, slurker: p.slurker || 0, gi: p.gi || 0, sendt: p.sendt || 0, mottatt: p.mottatt || 0, quiz: p.quiz || 0, lang: rensLang(p.lang) })),
+    spillere: data.spillere.map((p: any) => ({ id: p.id, navn: p.navn, pynt: p.pynt || null, fig: p.fig || null, figur: p.konto || p.bruker ? figurNokkel(p.konto || p.bruker) : p.id, par: erPar(p), nett: !!p.nett, bruker: !!(p.konto || p.bruker), medlem: !!p.konto, invitert: !!p.invitert, immun: p.immun || 0, slurker: p.slurker || 0, gi: p.gi || 0, sendt: p.sendt || 0, mottatt: p.mottatt || 0, quiz: p.quiz || 0, lang: rensLang(p.lang) })),
     spill: lok(spill, lang),
     hendelse: hd ? { nr: hd.nr, tekst: lang === 'en' && hd.en ? hd.en : tr(hd.tekst, lang) } : null,
     nr: data.nr, reak: data.reak || [], stuaHend: data.stuaHend || null, utdeling: data.utdeling || null, utdelinger: data.utdelinger || [], valgt: data.valgt || null, naa: Date.now(), hjul: data.hjul ? hjulVisning(data, lang) : null,
@@ -1427,7 +1427,7 @@ function handlingInne(data: any, meg: any, h: any) {
     const l = (Array.isArray(h.liste) ? h.liste : []).map((x: any) => String(x || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60)).filter(Boolean).slice(0, 12);
     data.hjulListe = l.length >= 2 ? l : null; return { ok: true };
   }
-  const ekstra = ['start', 'avslutt', 'fjern', 'nullstill', 'slurk', 'reager', 'send', 'velg-annen', 'avslutt-kvelden', 'fortsett-kvelden', 'pluss-aktiver', 'alkoholfri', 'gjeng', 'gjeng-meg', 'kv-vinner', 'lov-valg', 'slipp-inn', 'avvis-inn', 'del-ut', 'stua-flytt', 'leil-gaa', 'stua-tema', 'stua-ekstra', 'stua-stil', 'stua-ut', 'min-pynt', 'sofa-ny', 'sofa-fjern', 'en-start', 'en-neste', 'en-qz-kat', 'en-qz-fasit'].includes(h.handling) ? null : ekstraHandling(data, meg, h);
+  const ekstra = ['start', 'avslutt', 'fjern', 'nullstill', 'slurk', 'reager', 'send', 'velg-annen', 'avslutt-kvelden', 'fortsett-kvelden', 'pluss-aktiver', 'alkoholfri', 'gjeng', 'gjeng-meg', 'kv-vinner', 'lov-valg', 'slipp-inn', 'avvis-inn', 'del-ut', 'stua-flytt', 'leil-gaa', 'stua-tema', 'stua-ekstra', 'stua-stil', 'stua-ut', 'min-pynt', 'over-nett', 'sofa-ny', 'sofa-fjern', 'en-start', 'en-neste', 'en-qz-kat', 'en-qz-fasit'].includes(h.handling) ? null : ekstraHandling(data, meg, h);
   if (ekstra) return ekstra;
   switch (h.handling) {
     case 'start': {
@@ -1606,6 +1606,11 @@ function handlingInne(data: any, meg: any, h: any) {
       if (ulovlig) return feilL('laast', 'Den er ikke låst opp ennå.', 'That one is not unlocked yet.');
       data.stua = data.stua || { pos: {} };
       data.stua.ekstra = liste;
+      return { ok: true };
+    }
+    case 'over-nett': {
+      // Med over nett (ikke i samme rom som verten): telefonen spiller felleslyden selv, og de andre ser kloden på figuren
+      if (h.paa) meg.nett = true; else delete meg.nett;
       return { ok: true };
     }
     case 'min-pynt': {
@@ -4039,6 +4044,7 @@ function gyVisning(s: any, meg: any, data: any) {
 /* =====================================================================
    Seks minutter: appen spiller en sang, og den som har turen sier artist og sang høyt. Neste i rekka har fasiten på
    sin telefon og dømmer: begge riktig = ingen slurker, bare én = 1, bom = 2. Etter tre sanger går turen videre.
+   Hopper verten over en sang, er det et brukt forsøk og teller som bom.
    Klokka går i seks minutter og vises aldri – den som sitter med turen når den ringer, drikker opp.
    Sangene og kategoriene er de samme som i Drikke-bingo (bgPott), og tur/rekke går som i 21 med terninger (tjTur).
    ===================================================================== */
@@ -4055,6 +4061,17 @@ function smNySang(data: any) {
   const sang = fra[tilfeldig(fra.length)];
   if (!brukt.includes(sang.id)) brukt.push(sang.id);
   s.sang = sang; s.spilt = 1; s.nr = (s.nr || 0) + 1;
+}
+/** Sangen er dømt (eller hoppet over, som teller som bom): slurker, fasit til alle, og neste sang – etter tre går turen videre. */
+function smDom(data: any, dom: string, hopp: boolean) {
+  const s = data.spill, n = SM_SLURKER[dom];
+  const tur = tjTur(s, data), x = s.stat[tur] || (s.stat[tur] = { poeng: 0, sanger: 0, slurker: 0 });
+  x.sanger++; x.poeng += 2 - n; x.slurker += n;
+  if (n) giSlurker(data, tur, n);
+  // Fasiten på sangen som nettopp ble dømt, får alle se
+  s.dom = { n: s.nr, id: tur, dom, slurker: n, a: s.sang.a, t: s.sang.t, y: s.sang.y, ...(hopp ? { hopp: true } : {}) };
+  if (s.sangNr >= SM_SANGER) { tjNeste(s, data); s.sangNr = 1; } else s.sangNr++;
+  smNySang(data);
 }
 function smUte(data: any) {
   const s = data.spill, taper = tjTur(s, data);
@@ -4110,19 +4127,20 @@ function smHandling(data: any, meg: any, h: any): any {
   if (Date.now() >= s.slutt) { smUte(data); return { ok: true }; }
   if (h.handling === 'sm-ute') return { ok: true };
   if (h.handling === 'sm-spill') { if (!erVert) return bareVert(); s.spilt = (s.spilt || 0) + 1; return { ok: true }; }
-  if (h.handling === 'sm-hopp') { if (!erVert) return bareVert(); smNySang(data); return { ok: true }; }   // sangen ville ikke spille: en ny, og denne teller ikke
+  if (h.handling === 'sm-hopp') {
+    if (!erVert) return bareVert();
+    // Verten hopper over sangen (bom: true): et brukt forsøk, dømt som bom. Uten merket ville sangen ikke spille: en ny, og den teller ikke.
+    if (!h.bom || !s.sang) { smNySang(data); return { ok: true }; }
+    if (h.nr != null && Number(h.nr) !== s.nr) return { ok: true };   // dobbelttrykk: hoppet gjaldt forrige sang
+    smDom(data, 'bom', true);
+    return { ok: true };
+  }
   if (h.handling === 'sm-dom') {
     if (meg.id !== smDommer(s, data)) return feilL('ikke-dommer', 'Bare dommeren kan dømme.', 'Only the judge can rule.');
     const n = SM_SLURKER[String(h.dom)];
     if (n == null) return { feil: 'ukjent' };
     if (Number(h.nr) !== s.nr) return { ok: true };   // dobbelttrykk: dommen gjaldt forrige sang
-    const tur = tjTur(s, data), x = s.stat[tur] || (s.stat[tur] = { poeng: 0, sanger: 0, slurker: 0 });
-    x.sanger++; x.poeng += 2 - n; x.slurker += n;
-    if (n) giSlurker(data, tur, n);
-    // Fasiten på sangen som nettopp ble dømt, får alle se
-    s.dom = { n: s.nr, id: tur, dom: String(h.dom), slurker: n, a: s.sang.a, t: s.sang.t, y: s.sang.y };
-    if (s.sangNr >= SM_SANGER) { tjNeste(s, data); s.sangNr = 1; } else s.sangNr++;
-    smNySang(data);
+    smDom(data, String(h.dom), false);
     return { ok: true };
   }
   return { feil: 'ukjent-handling' };

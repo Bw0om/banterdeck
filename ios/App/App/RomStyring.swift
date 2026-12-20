@@ -108,6 +108,8 @@ struct RomFolk: Identifiable, Equatable {
     let slurker: Int
     let vert: Bool
     let meg: Bool
+    /// Med over nett (ikke i samme rom som verten)
+    var nett: Bool = false
 }
 
 /// En gjest som venter på å bli sluppet inn i gjengkvelden (bare verten og medlemmene får lista)
@@ -153,6 +155,8 @@ final class RomLobbyModell {
     var onsket = ""
     /// «Inviter»-arket (avgangstavla med romkoden) står oppe
     var visInviter = false
+    /// Du kom inn fra en delt lenke: «Sitter du sammen med verten?» ligger over festen til du har svart
+    var spoerNett = false
     /// PIN-koden TV-en spør etter (bare verten får den, etter «Vis på TV»)
     var skjermPin = ""
     /// TV-en er koblet til denne telefonen (AirPlay eller kabel) og viser storskjermen
@@ -202,7 +206,7 @@ final class RomLobbyModell {
         let hoder: [String: [String: String]] = FigurTegner.hoder(t)
         var nye: [RomFolk] = []
         for p in t.spillere {
-            nye.append(RomFolk(id: p.id, navn: p.navn, png: hoder[p.id]?["n"] ?? "", slurker: p.slurker, vert: p.id == t.vert, meg: p.id == t.meg))
+            nye.append(RomFolk(id: p.id, navn: p.navn, png: hoder[p.id]?["n"] ?? "", slurker: p.slurker, vert: p.id == t.vert, meg: p.id == t.meg, nett: p.nett))
         }
         if nye != folk { folk = nye }
         var l: [RomLek] = []
@@ -268,6 +272,8 @@ final class RomStyring {
     @ObservationIgnored private var ringSkjult = -1
     /// Rommet (koden) der denne telefonen er forsøkt koblet til kontoen i gjengen («gjeng-meg»)
     @ObservationIgnored private var gjengSjekket = ""
+    /// Romkoden fra en delt lenke (ikke QR-koden): blir du med der, spør appen om du sitter sammen med verten
+    @ObservationIgnored var spoerKode = ""
     private var rom: RomKlient { RomKlient.delt }
 
     /// Rommet du var i sist (koden), så forsiden kan tilby veien tilbake
@@ -308,9 +314,12 @@ final class RomStyring {
         }
         // Gjengkveld: med innloggingen kommer medlemmene rett inn, uten venterommet
         await hentInnlogging()
+        let spoer: Bool = spoerKode == k
+        spoerKode = ""
         do {
             let t: RomTilstand = try await rom.bliMed(kode: k, navn: navn)
             inne(t)
+            if spoer && !t.jegErVert && !t.venter { spoerOmNett(t) }
         } catch {
             slippOmUte()
             throw error
@@ -373,6 +382,7 @@ final class RomStyring {
         lobby.gjengStatus = ""
         lobby.onsket = ""
         lobby.visInviter = false
+        lobby.spoerNett = false
         EtasjeStyring.felles.festSlutt()
         rom.glem()
         Utdeling.delt.n = 0
@@ -633,6 +643,9 @@ final class RomStyring {
 
     private func oppdater(_ t: RomTilstand) {
         guard aktiv else { return }
+        // Med over nett: rommet husker det (kloden hos de andre), og telefonen spiller felleslyden selv
+        let overNett: Bool = t.spiller(t.meg)?.nett ?? false
+        if Lyd.fjern != overNett { Lyd.fjern = overNett }
         lobby.sett(t, leker: rom.leker, lang: rom.lang)
         tvSjekk()
         // Festen foregår i vertens leilighet: figurene følger rommet hele kvelden (under en lek står den i Stua-arket)
@@ -843,7 +856,33 @@ final class RomStyring {
     func inviter() {
         guard !rom.kode.isEmpty else { return }
         let tekst: String = T("Bli med på mittvors! Kode: ", "Join me on mittvors! Code: ") + rom.kode
-        SkallViewController.delt?.del(tekst: tekst, url: "https://mittvors.no/" + rom.kode)
+        // «?n=1» skiller den delte lenka fra QR-koden: den som åpner lenka, får spørsmålet om de sitter sammen med verten
+        SkallViewController.delt?.del(tekst: tekst, url: "https://mittvors.no/" + rom.kode + "?n=1")
+    }
+
+    /// Svaret på «Sitter du sammen med verten?» (og bryteren i Mer): rommet husker hvem som er med over nett
+    func settNett(_ paa: Bool) {
+        lobby.spoerNett = false
+        let h: [String: Any] = ["handling": "over-nett", "paa": paa]
+        gjor(h)
+    }
+
+    /// Du kom inn fra en delt lenke. I festen ligger spørsmålet over rommet; midt i en lek kommer det som en vanlig dialog.
+    private func spoerOmNett(_ t: RomTilstand) {
+        let iLek: Bool = t.spill != nil && t.spill != .null
+        guard iLek else { lobby.spoerNett = true; return }
+        let vert: String = t.spiller(t.vert)?.navn ?? ""
+        let tittel: String = T("Sitter du sammen med ", "Are you sitting with ") + vert + "?"
+        let under: String = T("Over nett spilles sanger og lyder på din telefon.", "Online, songs and sounds play on your phone.")
+        let ja: String = T("Ja, vi er i samme rom", "Yes, same room"), nei: String = T("Nei, jeg er med over nett", "No, I’m joining online")
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 900_000_000)   // «Bli med»-arket er på vei ned
+            guard let s = SkallViewController.delt, self?.aktiv == true else { return }
+            let a = UIAlertController(title: tittel, message: under, preferredStyle: .alert)
+            a.addAction(UIAlertAction(title: ja, style: .default) { [weak self] _ in self?.settNett(false) })
+            a.addAction(UIAlertAction(title: nei, style: .default) { [weak self] _ in self?.settNett(true) })
+            (s.presentedViewController ?? s).present(a, animated: true)
+        }
     }
 
     /// «Vis på TV»: verten ber om PIN-koden TV-en spør etter (den kommer med rommet, i lobby.skjermPin)
@@ -874,7 +913,7 @@ final class RomStyring {
         // Over nett: felleslyden (sangen, fasiten, kommentatoren) på denne telefonen også. Verten uten TV har den alt.
         if !(t.jegErVert && (t.raa["skjermPin"]?.tekst ?? "").isEmpty) {
             let fjernTekst: String = Lyd.fjern ? T("Over nett: slå av lyden fra leken her", "Online: stop the game sound here") : T("Ikke i samme rom? Spill lyden her", "Not in the same room? Play the sound here")
-            a.addAction(UIAlertAction(title: fjernTekst, style: .default) { _ in Lyd.fjern.toggle() })
+            a.addAction(UIAlertAction(title: fjernTekst, style: .default) { [weak self] _ in self?.settNett(!Lyd.fjern) })
         }
         let iLek: Bool = t.spill != nil && t.spill != .null
         // Inviter ligger her: i festen åpner den avgangstavla med koden og TV-en, under en lek deler den lenka
@@ -993,6 +1032,8 @@ struct RomLobbySkjerm: View {
         }
         .onAppear { if !m.onsket.isEmpty { oppe = true } }
         .background(Tema.oransje.ignoresSafeArea())
+        .overlay { if m.spoerNett { NettSporsmaal(vert: m.vertNavn, engelsk: m.engelsk) { RomStyring.delt.settNett($0) }.transition(.opacity) } }
+        .animation(roligere ? nil : .easeOut(duration: 0.2), value: m.spoerNett)
         .sheet(isPresented: $m.visInviter) {
             InviterArk(m: m).presentationDetents([.large])
         }
@@ -1169,8 +1210,10 @@ struct RomLobbySkjerm: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(m.folk) { p in
-                    Text(p.navn + (p.vert ? m.T(" · vert", " · host") : ""))
-                        .font(.archivo(13, vekt: 800)).lineLimit(1)
+                    HStack(spacing: 5) {
+                        if p.nett { Image(systemName: "globe").font(.system(size: 12, weight: .bold)).accessibilityLabel(m.T("med over nett", "joining online")) }
+                        Text(p.navn + (p.vert ? m.T(" · vert", " · host") : "")).font(.archivo(13, vekt: 800)).lineLimit(1)
+                    }
                         .padding(.horizontal, 10).frame(height: 30)
                         .foregroundColor(p.vert ? Tema.morkBlekk : Tema.blekk)
                         .background(RoundedRectangle(cornerRadius: 7).fill(p.vert ? Tema.gul : Tema.kort))
@@ -1368,6 +1411,58 @@ struct RomLobbySkjerm: View {
         .background(RoundedRectangle(cornerRadius: 12).fill(Tema.gul))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 2.5))
         .opacity(m.travel.isEmpty || m.travel == l.id ? 1 : 0.5)
+    }
+}
+
+// MARK: - Med over nett?
+
+/// «Sitter du sammen med verten?» – ligger over festen når du kom inn fra en delt lenke. Svaret bestemmer hvor lyden spilles,
+/// og de andre ser en klode på figuren din. Kan byttes senere under Mer.
+struct NettSporsmaal: View {
+    let vert: String
+    let engelsk: Bool
+    let svar: (Bool) -> Void
+
+    private func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text((vert + T(" sin fest", "’s party")).uppercased()).font(.archivo(12, vekt: 900)).tracking(0.6).opacity(0.6)
+            Text((T("Sitter du sammen med ", "Are you sitting with ") + vert + "?").uppercased())
+                .font(.archivo(34, vekt: 900)).tracking(-0.5).lineSpacing(-4).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true)
+            Text(T("Appen tilpasser lyden etter hvor du er. Du kan bytte senere under Mer.", "The app adjusts the sound to where you are. You can change it later under More."))
+                .font(.archivo(15, vekt: 600)).fixedSize(horizontal: false, vertical: true)
+            valg("sofa.fill", T("Ja, vi er i samme rom", "Yes, same room"), T("Lyden kommer fra TV-en eller telefonen til ", "The sound comes from the TV or the phone of ") + vert + ".", Tema.gul, id: "nett-nei") { svar(false) }
+            valg("globe", T("Nei, jeg er med over nett", "No, I’m joining online"), T("Sanger og lyder spilles på din telefon. Ring de andre ved siden av.", "Songs and sounds play on your phone. Call the others on the side."), Tema.blaa, id: "nett-ja") { svar(true) }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16).padding(.top, 28).padding(.bottom, 20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .foregroundColor(Tema.blekk)
+        .background(Tema.papir.ignoresSafeArea())
+    }
+
+    private func valg(_ symbol: String, _ tittel: String, _ under: String, _ farge: Color, id: String, _ gjor: @escaping () -> Void) -> some View {
+        Button(action: { Haptikk.trykk(.medium); gjor() }) {
+            HStack(spacing: 14) {
+                Image(systemName: symbol).font(.system(size: 19, weight: .bold)).frame(width: 44, height: 44)
+                    .background(Circle().fill(Color.white)).overlay(Circle().stroke(Tema.morkBlekk, lineWidth: 2.5))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(tittel.uppercased()).font(.archivo(20, vekt: 900)).fixedSize(horizontal: false, vertical: true)
+                    Text(under).font(.archivo(14, vekt: 600)).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .multilineTextAlignment(.leading)
+            .foregroundColor(Tema.morkBlekk)
+            .padding(16).frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
+            .background(ZStack {
+                RoundedRectangle(cornerRadius: 14).fill(Tema.morkBlekk).offset(x: 5, y: 5)
+                RoundedRectangle(cornerRadius: 14).fill(farge)
+                RoundedRectangle(cornerRadius: 14).stroke(Tema.morkBlekk, lineWidth: 3)
+            })
+        }
+        .buttonStyle(.plain).padding(.trailing, 5).accessibilityIdentifier(id)
     }
 }
 

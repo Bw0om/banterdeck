@@ -557,7 +557,7 @@ struct SmData {
         }
         if let x = s["dom"], x != .null, let hvem = x["id"]?.tekst {
             let dom: String = x["dom"]?.tekst ?? ""
-            let utfall: String = dom == "begge" ? T("begge riktig", "both right") : dom == "en" ? T("bare én – 1 slurk", "only one – 1 sip") : T("bom – 2 slurker", "miss – 2 sips")
+            let utfall: String = x["hopp"]?.bool == true ? T("hoppet over – 2 slurker", "skipped – 2 sips") : dom == "begge" ? T("begge riktig", "both right") : dom == "en" ? T("bare én – 1 slurk", "only one – 1 sip") : T("bom – 2 slurker", "miss – 2 sips")
             forrige = T("Forrige sang: ", "Last song: ") + (x["t"]?.tekst ?? "") + " – " + (x["a"]?.tekst ?? "") + " (" + String(tall(x["y"])) + "). " + navn(hvem) + ": " + utfall
         }
 
@@ -620,7 +620,7 @@ final class SmModell: HarFigurer {
         let aktiv: Bool = ny.fase == "spill" && ny.nr > 0
         // Musikken: sporet kommer bare til den som er høyttaler. Over nett (Mer-menyen) henter telefonen lyden via rommet.
         if Lyd.fjern && ny.spor == 0 { lyd.oppdaterRom(sang: aktiv ? "\(ny.runde).0.\(ny.nr)" : "", nr: ny.spilt) }
-        else { lyd.oppdater(spor: aktiv && hoyttaler ? ny.spor : 0, nr: ny.spilt) { [weak self] in self?.send(["handling": "sm-hopp"], "sm-hopp") } }
+        else { lyd.oppdater(spor: aktiv && hoyttaler ? ny.spor : 0, nr: ny.spilt) { [weak self] in self?.send(["handling": "sm-hopp"], "sm-teknisk") } }   // sangen lot seg ikke hente: en ny, og den teller ikke
         // Bomba når klokka ringer – bare hos den som er høyttaler
         if ny.fase == "ferdig", forrigeFase == "spill", hoyttaler { Lyd.spill("bom") }
         forrigeFase = ny.fase
@@ -656,7 +656,11 @@ final class SmModell: HarFigurer {
         send(["handling": "sm-dom", "dom": hva, "nr": d.nr], "sm-dom", ["dom": hva, "nr": String(d.nr)], stil: .medium)
     }
     func igjen() { send(["handling": "sm-spill"], "sm-spill") }
-    func hopp() { send(["handling": "sm-hopp"], "sm-hopp") }
+    /// Verten hopper over sangen: et brukt forsøk, dømt som bom
+    func hopp() {
+        guard let d else { return }
+        send(["handling": "sm-hopp", "bom": true, "nr": d.nr], "sm-hopp")
+    }
 
     private func send(_ h: [String: Any], _ g: String, _ attrs: [String: String] = [:], stil: UIImpactFeedbackGenerator.FeedbackStyle = .light) {
         guard !sender else { return }
@@ -773,7 +777,7 @@ struct SeksMinSkjerm: View {
         if d.vert {
             HStack(spacing: 16) {
                 lenke(T(d, "Spill sangen igjen", "Play the song again")) { m.igjen() }
-                lenke(T(d, "Hopp over sangen", "Skip the song")) { m.hopp() }
+                lenke(T(d, "Hopp over (bom)", "Skip (miss)")) { m.hopp() }
             }
         }
     }

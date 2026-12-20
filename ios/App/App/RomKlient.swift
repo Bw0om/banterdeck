@@ -76,12 +76,14 @@ struct RomSpiller: Decodable, Identifiable, Equatable {
     let bruker: Bool
     let medlem: Bool
     let invitert: Bool
+    /// Med over nett: ikke i samme rom som verten (felleslyden spilles på telefonen deres)
+    let nett: Bool
     let slurker: Int
     let gi: Int
     let immun: Int
     let lang: String
 
-    private enum K: String, CodingKey { case id, navn, pynt, figur, bruker, medlem, invitert, slurker, gi, immun, lang }
+    private enum K: String, CodingKey { case id, navn, pynt, figur, bruker, medlem, invitert, nett, slurker, gi, immun, lang }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: K.self)
         id = try c.decode(String.self, forKey: .id)
@@ -91,6 +93,7 @@ struct RomSpiller: Decodable, Identifiable, Equatable {
         bruker = try c.decodeIfPresent(Bool.self, forKey: .bruker) ?? false
         medlem = try c.decodeIfPresent(Bool.self, forKey: .medlem) ?? false
         invitert = try c.decodeIfPresent(Bool.self, forKey: .invitert) ?? false
+        nett = try c.decodeIfPresent(Bool.self, forKey: .nett) ?? false
         slurker = Int(try c.decodeIfPresent(Double.self, forKey: .slurker) ?? 0)
         gi = Int(try c.decodeIfPresent(Double.self, forKey: .gi) ?? 0)
         immun = Int(try c.decodeIfPresent(Double.self, forKey: .immun) ?? 0)

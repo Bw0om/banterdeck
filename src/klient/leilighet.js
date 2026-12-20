@@ -119,7 +119,7 @@ export function festData(d, megId, tv) {
     romV: (d.kode || '') + '|' + (rom ? sum(JSON.stringify(rom)) : '0'),
     rom: rom || {},
     // De som har mistet linja, går ut av festen (du selv blir alltid stående hos deg)
-    folk: (d.spillere || []).filter(function (p) { return !(stua.borte || []).includes(p.id) || (!tv && p.id === megId); }).concat(stua.sofa || []).map(function (p) { return { id: p.id, navn: p.navn || '', fig: p.fig || null, nokkel: p.figur || p.id, pynt: p.pynt || null, meg: !tv && p.id === megId }; }),
+    folk: (d.spillere || []).filter(function (p) { return !(stua.borte || []).includes(p.id) || (!tv && p.id === megId); }).concat(stua.sofa || []).map(function (p) { return { id: p.id, navn: p.navn || '', fig: p.fig || null, nokkel: p.figur || p.id, pynt: p.pynt || null, nett: !!p.nett, meg: !tv && p.id === megId }; }),
     pos: stua.lpos || {},
   };
 }

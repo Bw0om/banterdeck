@@ -658,6 +658,7 @@ final class EtasjeStyring {
             var rad: [String: Any] = ["id": id, "navn": p["navn"]?.tekst ?? "", "nokkel": p["figur"]?.tekst ?? id, "meg": id == jeg]
             if let f = p["fig"], f.objekt != nil { rad["fig"] = f.somAny }
             if let py = p["pynt"], py.objekt != nil { rad["pynt"] = py.somAny }
+            if p["nett"]?.bool == true { rad["nett"] = true }   // med over nett: kloden ved hodet
             folk.append(rad)
         }
         let stua: JSONVerdi? = t.raa["stua"]

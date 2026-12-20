@@ -117,7 +117,7 @@ globalThis.APP = (() => {
         /* Nettsiden: gjesten har ingen konto, så figuren er den de valgte da de ble med */
         if (d.gjest && jeg) { Object.assign(meg0, portrettFig(jeg.fig || null, String(jeg.nokkel || jeg.id), jeg.pynt || null)); meg0.navn = String(jeg.navn || '').slice(0, 20) || 'Du'; }
         const nokkel = (d.vertErMeg ? 'meg' : 'v:' + d.vert) + '|' + (d.romV || '');
-        for (const p of andre) { const o = portrettFig(p.fig || null, String(p.nokkel || p.id), p.pynt || null); o.navn = String(p.navn || '').slice(0, 20); FOLK['p:' + p.id] = o; }
+        for (const p of andre) { const o = portrettFig(p.fig || null, String(p.nokkel || p.id), p.pynt || null); o.navn = String(p.navn || '').slice(0, 20); o.nett = !!p.nett; FOLK['p:' + p.id] = o; }
         const gaa = (f, q) => { const c = ROM[naa], x = Math.max(0, Math.min(c.nx - 1, q[0] | 0)), y = Math.max(0, Math.min(c.ny - 1, q[1] | 0));
           const s = seter.find((z) => z.rute[0] === x && z.rute[1] === y && !(z.opptatt && z.opptatt !== f));
           if (s) { if (s !== f.sete && s !== f.vilSete) gaaTilSete(f, s); }
@@ -151,7 +151,7 @@ globalThis.APP = (() => {
               gaa(f, q || ledigNaer(1 + folk.length % Math.max(1, c.nx - 2), 1 + (folk.length * 2) % Math.max(1, c.ny - 2)));
             } else if (q && String(q) !== String(FEST.pos[p.id] || '')) gaa(f, q); }
         }
-        FEST.pos = JSON.parse(JSON.stringify(pos));
+        FEST.pos = JSON.parse(JSON.stringify(pos)); FEST.megNett = !!(jeg && jeg.nett);
         return naa;
       } catch (e) { return ''; }
     },

@@ -225,6 +225,31 @@ export function startRom(LEKNAVN, LANG) {
      i Veddeløpet) spilles på din telefon også. Hver telefon velger selv – noen kan sitte sammen og én være med på avstand. */
   var fjern = les('bd_fjern') === true, gySperret = false;
   /** Spilles felleslyden på denne skjermen? TV-en, ellers verten – og alle som er med over nett. I appen spiller appen selv. */
+  /** Bryteren «over nett»: lyden låses opp av trykket (nettleseren krever det), og rommet får vite det */
+  function settNett(paa) {
+    fjern = !!paa; skriv('bd_fjern', fjern); gySperret = false;
+    if (fjern) { lydCtx(); laasOppLyd(); if (!window.mvSmakebit) smakebit(0, 0); } else if (window.mvLydEl) window.mvLydEl.pause();
+    gjor({ handling: 'over-nett', paa: fjern });
+    tegn();
+  }
+  /** «Sitter du sammen med verten?» – til den som kom inn fra lenka verten delte (QR-koden på TV-en spør ikke) */
+  function spoerNett() {
+    if (document.querySelector('.rom-nettsp')) return;
+    var v = tilstand && tilstand.vert ? esc(navn(tilstand.vert)) : T('verten', 'the host');
+    var sofa = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11V8a3 3 0 013-3h8a3 3 0 013 3v3"/><path d="M3 12a2 2 0 014 0v3h10v-3a2 2 0 014 0v5H3z"/><path d="M6 17v2M18 17v2"/></svg>';
+    var klode = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="6.2"/><path d="M1.8 8h12.4M8 1.8c2.2 2 2.2 10.4 0 12.4M8 1.8c-2.2 2-2.2 10.4 0 12.4"/></svg>';
+    var m = document.createElement('div'); m.className = 'rom-nettsp'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-labelledby', 'nspTittel');
+    m.innerHTML = '<div class="nsp-inn"><h2 id="nspTittel">' + T('Sitter du sammen med ', 'Are you sitting with ') + v + '?</h2>' +
+      '<p>' + T('Lyden tilpasses etter hvor du er. Du kan bytte senere under Mer.', 'The sound adjusts to where you are. You can change it later under More.') + '</p>' +
+      '<button type="button" class="nsp-valg" data-nett="0"><i>' + sofa + '</i><span><b>' + T('Ja, vi er i samme rom', 'Yes, same room') + '</b><small>' + T('Lyden kommer fra TV-en eller telefonen til ', 'The sound comes from the TV or the phone of ') + v + '.</small></span></button>' +
+      '<button type="button" class="nsp-valg bla" data-nett="1"><i>' + klode + '</i><span><b>' + T('Nei, jeg er med over nett', 'No, I’m joining online') + '</b><small>' + T('Sanger og lyder spilles på din telefon. Ring de andre ved siden av.', 'Songs and sounds play on your phone. Call the others on the side.') + '</small></span></button></div>';
+    m.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-nett]'); if (!b) return;
+      m.remove(); settNett(b.dataset.nett === '1');
+    });
+    document.body.appendChild(m);
+    var forst = m.querySelector('button'); if (forst) forst.focus();
+  }
   function fellesLyd(d) { d = d || tilstand; return !!d && !harSkall() && ((d.vert === d.meg && !d.skjermPin) || fjern); }
   /** Telefonen slipper bare ut lyd som starter i et trykk. Over nett starter sangen når verten trykker – på en annen telefon.
       Derfor spilles et lite øyeblikk stillhet i avspilleren mens du trykker; da er den låst opp, og sangen kan spilles i den senere. */
@@ -549,6 +574,9 @@ export function startRom(LEKNAVN, LANG) {
     try { sjekkVann(d); } catch (x) {}
     try { rofSjekkBrudd(d); } catch (x) {}
     tilstand = d;
+    // Med over nett: rommet husker det (de andre ser kloden på figuren din), og denne telefonen spiller felleslyden selv
+    var megP = d.meg ? (d.spillere || []).find(function (p) { return p.id === d.meg; }) : null;
+    if (megP && typeof megP.nett === 'boolean' && megP.nett !== fjern) { fjern = megP.nett; skriv('bd_fjern', fjern); }
     smKlokke(d.spill);
     sjekkSprak(d);
     if (d.hendelse && d.hendelse.nr > sisteNr) { if (sisteNr || haddeTilstand) toast(d.hendelse.tekst); sisteNr = d.hendelse.nr; }
@@ -796,6 +824,7 @@ export function startRom(LEKNAVN, LANG) {
       if (alder) { try { localStorage.setItem('la_age_ok', '1'); } catch (x) {} }
       return api('POST', romSti(k), { handling: 'bli-med', navn: n, lang: LANG }).then(function (d) {
         kode = k; meg = { id: d.id, pollett: d.pollett }; skriv('bd_rom_' + kode, meg); settAdresse(kode); ta(d); planlegg(); gjestFigurInn();
+        if (qs.get('n') === '1' && !harSkall()) spoerNett();   // kom fra lenka verten delte: sitter du sammen med dem?
         return { ok: true, kode: k };
       }, function (err) { return { feil: err.message }; });
     }
@@ -1027,7 +1056,7 @@ export function startRom(LEKNAVN, LANG) {
     })() + t.spillere.map(function (p) {
       var rival = rivalTopp !== null && (p.slurker || 0) === rivalTopp ? '<i class="rom-rival" title="' + T('Flest slurker i kveld', 'Most sips tonight') + '">' + klistremerke('flamme', 'rom-rival-merke') + '</i>'
         : rivalBunn !== null && (p.slurker || 0) === rivalBunn ? '<i class="rom-rival" title="' + T('Færrest slurker i kveld', 'Fewest sips tonight') + '">' + klistremerke('glorie', 'rom-rival-merke') + '</i>' : '';
-      return '<span class="' + (p.id === t.meg ? 'meg' : '') + '">' + (p.id === t.vert ? ikon.krone : '') + esc(p.navn) + rival +
+      return '<span class="' + (p.id === t.meg ? 'meg' : '') + '">' + (p.id === t.vert ? ikon.krone : '') + (p.nett ? '<svg class="rom-nettmerke" role="img" aria-label="' + T('med over nett', 'joining online') + '" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="8" cy="8" r="6.2"/><path d="M1.8 8h12.4M8 1.8c2.2 2 2.2 10.4 0 12.4M8 1.8c-2.2 2-2.2 10.4 0 12.4"/></svg> ' : '') + esc(p.navn) + rival +
         (p.slurker ? ' <small>' + p.slurker + '</small>' : '') + (p.immun ? ' <small title="' + T('Immunitet', 'Immunity') + '">🛡️' + (p.immun > 1 ? p.immun : '') + '</small>' : '') +
         (erVert() && p.id !== t.vert ? ' <button class="rom-fjern" data-g="fjern" data-id="' + p.id + '" aria-label="' + T('Fjern ', 'Remove ') + esc(p.navn) + '">×</button>' : '') + '</span>';
     }).join('') + '</div>';
@@ -5381,9 +5410,9 @@ export function startRom(LEKNAVN, LANG) {
       '<p class="bg-info">' + T('Begge riktig: ingen slurker. Bare én: 1 slurk. Bom: 2 slurker. Vet du ikke, si det – så dømmes det bom og neste sang starter.', 'Both right: no sips. Only one: 1 sip. Miss: 2 sips. If you don’t know, say so – it counts as a miss and the next song starts.') + '</p>';
     else ut += '<p class="nr-vent">' + esc(navn(s.tur)) + T(' sier artist og sang – ', ' says the artist and title – ') + esc(navn(s.dommer)) + T(' dømmer', ' judges') + '</p>';
     if (d) ut += '<p class="bg-info">' + T('Forrige sang: ', 'Last song: ') + '<b>' + esc(d.t) + '</b> – ' + esc(d.a) + ' (' + d.y + '). ' + (d.id === meg ? T('Du', 'You') : esc(navn(d.id))) + ': ' +
-      (d.dom === 'begge' ? T('begge riktig', 'both right') : d.dom === 'en' ? T('bare én – 1 slurk', 'only one – 1 sip') : T('bom – 2 slurker', 'miss – 2 sips')) + '</p>';
+      (d.hopp ? T('hoppet over – 2 slurker', 'skipped – 2 sips') : d.dom === 'begge' ? T('begge riktig', 'both right') : d.dom === 'en' ? T('bare én – 1 slurk', 'only one – 1 sip') : T('bom – 2 slurker', 'miss – 2 sips')) + '</p>';
     ut += hodeBenk(alle, { oppe: [s.tur], status: T('Klokka går. Ingen vet hvor lenge.', 'The clock is running. Nobody knows for how long.') });
-    if (erVert()) ut += '<p class="ja-vis"><button type="button" class="linkbtn" data-g="sm-spill">' + T('Spill sangen igjen', 'Play the song again') + '</button> · <button type="button" class="linkbtn" data-g="sm-hopp">' + T('Hopp over sangen', 'Skip the song') + '</button></p>';
+    if (erVert()) ut += '<p class="ja-vis"><button type="button" class="linkbtn" data-g="sm-spill">' + T('Spill sangen igjen', 'Play the song again') + '</button> · <button type="button" class="linkbtn" data-g="sm-hopp">' + T('Hopp over sangen (teller som bom)', 'Skip the song (counts as a miss)') + '</button></p>';
     return ut;
   }
   /* ---------- 21 med terninger: felles tall mot 21 ---------- */
@@ -7996,7 +8025,8 @@ export function startRom(LEKNAVN, LANG) {
     var farlig = farligTekst(g, b);
     if (farlig && !bekreftet(b, farlig)) return;
     if (g === 'del') {
-      var url = (window.__MV_ORIGIN || location.origin) + RUTE.rom + '?k=' + kode;
+      // «n=1» skiller den delte lenka fra QR-koden: den som åpner lenka, får spørsmålet om de sitter sammen med verten
+      var url = (window.__MV_ORIGIN || location.origin) + RUTE.rom + '?k=' + kode + '&n=1';
       var tekst = T('Bli med på mittvors! Kode: ', 'Join me on mittvors! Code: ') + kode;
       // Swift-skallet: iPhonens eget delingsark (AirDrop til telefonene ved siden av, Meldinger, Snap …)
       if (harSkall()) { try { document.dispatchEvent(new CustomEvent('mv-del', { detail: { tekst: tekst, url: url } })); } catch (x) {} return; }
@@ -8115,7 +8145,7 @@ export function startRom(LEKNAVN, LANG) {
     }
     if (g === 'avslutt-kvelden' || g === 'fortsett-kvelden') return gjor({ handling: g });
     if (g === 'velg-annen') { visAlle = true; if (erVert()) gjor({ handling: 'velg-annen' }); return tegn(); }
-    if (g === 'over-nett') { fjern = !fjern; skriv('bd_fjern', fjern); gySperret = false; if (fjern) { lydCtx(); laasOppLyd(); if (!window.mvSmakebit) smakebit(0, 0); } else if (window.mvLydEl) window.mvLydEl.pause(); return tegn(); }
+    if (g === 'over-nett') return settNett(!fjern);
     if (g === 'over-nett-hor') { gySperret = false; laasOppLyd(); if (window.mvSmakebitIgjen) window.mvSmakebitIgjen(); return tegn(); }
     if (g === 'lyd') { lyd.paa = !lyd.paa; skriv('bd_lyd', lyd.paa); if (lyd.paa) { lydCtx(); spillLyd('tur'); } return tegn(); }
     if (g === 'reak-mer') { reakMer = !reakMer; return tegn(); }
@@ -8228,7 +8258,10 @@ export function startRom(LEKNAVN, LANG) {
     if (g === 'merk') return gjor({ handling: 'merk', i: Number(b.dataset.i) });
     if (g === 'bg-kat') return gjor({ handling: 'bg-kat', kat: b.dataset.kat });
     if (g === 'sm-dom') return gjor({ handling: 'sm-dom', dom: b.dataset.dom, nr: Number(b.dataset.nr) });
-    if (g === 'sm-spill' || g === 'sm-hopp') { gyBom = 0; return gjor({ handling: g }); }
+    if (g === 'sm-spill') { gyBom = 0; return gjor({ handling: g }); }
+    if (g === 'sm-teknisk') return gjor({ handling: 'sm-hopp' });
+    // Hopp over: et brukt forsøk (dømmes som bom). Sangen som ikke lot seg hente, hoppes uten merket og teller ikke.
+    if (g === 'sm-hopp') { gyBom = 0; var smS = tilstand && tilstand.spill; return gjor({ handling: g, bom: true, nr: smS ? smS.nr : null }); }
     if (g === 'bg-lever') return gjor({ handling: 'bg-lever', hva: b.dataset.hva });
     if (g === 'bg-start' || g === 'bg-neste' || g === 'bg-spill') return gjor({ handling: g });
     if (g === 'bg-nytt') return gjor({ handling: 'nytt-brett' });

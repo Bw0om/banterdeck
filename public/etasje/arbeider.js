@@ -1932,6 +1932,8 @@ function tegn() {
         /* Den gamle bobla glir opp over den nye i løpet av et kvart sekund */
         const glid = naaB && gml && !utkast ? Math.min(1, (tid - (naaB.fra || 0)) / .25) : 1;
         lag.forEach(([l, svak, hale], j) => { skilt += bobTegn(a, j ? bunn - (lag[0][0].length * 15 + 14 + nh(0)) * glid : bunn, l, f.meg, svak, hale, utkast && !j, j ? '' : bnavn); }); } }
+    /* Med over nett (ikke i samme rom som verten): en liten klode ved hodet, hele tiden */
+    if (FEST && sk > .5 && (f.meg ? FEST.megNett : o.nett)) skilt += `<g transform="translate(${(a + 19).toFixed(1)} ${(b - (lg ? 60 - 30 * lg : 70 - 8 * (f.q || 0))).toFixed(1)})" pointer-events="none"><circle r="9" fill="#7CC6FE" ${st(1.8)}/><path d="M-8.6 0h17.2M0 -8.8c3.8 3.2 3.8 14.4 0 17.6M0 -8.8c-3.8 3.2 -3.8 14.4 0 17.6" fill="none" stroke="${B}" stroke-width="1.3" stroke-linecap="round"/></g>`;
     /* Navnelappen: bare mens noen holder fingeren på rommet, eller en liten stund etter et trykk på figuren. Glir inn og ut. */
     const nSyn = alleNavn ? 1 : f.navnTil > tid ? Math.min(1, (tid - (f.navnFra || 0)) / .18, (f.navnTil - tid) / .4) : 0;
     if (sk > .5 && nSyn > .01) skilt += `<g transform="translate(${a.toFixed(1)} ${(b - (lg ? 90 - 44 * lg : 90 - 10 * (f.q || 0)) - (1 - nSyn) * 6).toFixed(1)})"${nSyn < 1 ? ` opacity="${nSyn.toFixed(2)}"` : ''}><rect x="${-bw / 2}" y="-9" width="${bw}" height="18" rx="9" fill="${f.meg ? F.mint : f.id === VERT || (FEST && f.id === FEST.vert) ? F.gul : HVIT}" ${st(1.6)}/><text y="4" text-anchor="middle" font-size="11" font-weight="800" fill="${B}">${navn}</text></g>`;
@@ -2338,7 +2340,7 @@ globalThis.APP = (() => {
         /* Nettsiden: gjesten har ingen konto, så figuren er den de valgte da de ble med */
         if (d.gjest && jeg) { Object.assign(meg0, portrettFig(jeg.fig || null, String(jeg.nokkel || jeg.id), jeg.pynt || null)); meg0.navn = String(jeg.navn || '').slice(0, 20) || 'Du'; }
         const nokkel = (d.vertErMeg ? 'meg' : 'v:' + d.vert) + '|' + (d.romV || '');
-        for (const p of andre) { const o = portrettFig(p.fig || null, String(p.nokkel || p.id), p.pynt || null); o.navn = String(p.navn || '').slice(0, 20); FOLK['p:' + p.id] = o; }
+        for (const p of andre) { const o = portrettFig(p.fig || null, String(p.nokkel || p.id), p.pynt || null); o.navn = String(p.navn || '').slice(0, 20); o.nett = !!p.nett; FOLK['p:' + p.id] = o; }
         const gaa = (f, q) => { const c = ROM[naa], x = Math.max(0, Math.min(c.nx - 1, q[0] | 0)), y = Math.max(0, Math.min(c.ny - 1, q[1] | 0));
           const s = seter.find((z) => z.rute[0] === x && z.rute[1] === y && !(z.opptatt && z.opptatt !== f));
           if (s) { if (s !== f.sete && s !== f.vilSete) gaaTilSete(f, s); }
@@ -2372,7 +2374,7 @@ globalThis.APP = (() => {
               gaa(f, q || ledigNaer(1 + folk.length % Math.max(1, c.nx - 2), 1 + (folk.length * 2) % Math.max(1, c.ny - 2)));
             } else if (q && String(q) !== String(FEST.pos[p.id] || '')) gaa(f, q); }
         }
-        FEST.pos = JSON.parse(JSON.stringify(pos));
+        FEST.pos = JSON.parse(JSON.stringify(pos)); FEST.megNett = !!(jeg && jeg.nett);
         return naa;
       } catch (e) { return ''; }
     },

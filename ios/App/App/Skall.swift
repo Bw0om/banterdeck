@@ -329,7 +329,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         if sti.range(of: #"^/(room|crew|plan|deck|plus|home|null)/?$"#, options: [.regularExpression, .caseInsensitive]) == nil,
            let m = sti.range(of: #"^/([A-Za-z0-9]{4,6})/?$"#, options: .regularExpression) {
             let kode = String(sti[m]).trimmingCharacters(in: CharacterSet(charactersIn: "/")).uppercased()
-            if RomStyring.paa { aapneRomKode(kode); return true }
+            if RomStyring.paa { aapneRomKode(kode, delt: Self.erDelt(u)); return true }
             sti = (spraak == "en" ? "/room?k=" : "/no/rom?k=") + kode
         } else if sti == "/" || sti.isEmpty {
             sti = spraak == "en" ? "/room" : "/no/rom"
@@ -337,7 +337,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
             // /no/rom?k=KODE (delt lenke): appen går inn i rommet selv
             if RomStyring.paa, sti.range(of: #"^/(no/rom|room)/?$"#, options: .regularExpression) != nil,
                let k = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "k" })?.value, k.count >= 4 {
-                aapneRomKode(RomKlient.rensKode(k)); return true
+                aapneRomKode(RomKlient.rensKode(k), delt: Self.erDelt(u)); return true
             }
             // /no/rom?gjeng=ID («Start kvelden» og varselet «kvelden starter»): appen starter kvelden eller blir med selv
             if RomStyring.paa, sti.range(of: #"^/(no/rom|room)/?$"#, options: .regularExpression) != nil,
@@ -359,10 +359,16 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         return true
     }
 
+    /// «?n=1» står på lenka verten deler (ikke på QR-koden): da kan du sitte et annet sted, og appen spør
+    private static func erDelt(_ u: URL) -> Bool {
+        URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.contains { $0.name == "n" && $0.value == "1" } ?? false
+    }
+
     /// En romkode fra en lenke eller QR-kode: med kjent navn går du rett inn, ellers står koden klar på forsiden
-    private func aapneRomKode(_ kode: String) {
+    private func aapneRomKode(_ kode: String, delt: Bool = false) {
         velg(fane: "spill")
         if RomStyring.delt.aktiv && RomKlient.delt.kode == kode { return }
+        RomStyring.delt.spoerKode = delt ? kode : ""
         startModell.engelsk = spraak == "en"
         startModell.kode = kode
         if !startModell.navn.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { startModell.bliMed() }
