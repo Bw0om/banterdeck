@@ -966,20 +966,30 @@ struct RomLobbySkjerm: View {
     @State private var vennValg: RomFolk? = nil
     /// Du skriver i rommet: tastaturet er oppe, rommet fyller plassen over det, og lekene viker
     @State private var skriver = false
+    /// Gardinen: verten har dratt lekene opp over rommet. Ellers har rommet plassen, med en smal stripe nederst.
+    /// (Trykktestene starter med lekene oppe, slik de alltid har stått.)
+    @State private var oppe = SjekkLogg.paa
+    @Environment(\.accessibilityReduceMotion) private var roligere: Bool
 
     var body: some View {
         GeometryReader { g in
-            let romH: CGFloat = min(g.size.width * 0.86, g.size.height * 0.48)
+            let aapen: Bool = oppe && m.erVert && !m.venter && !m.ferdig
+            let fyll: Bool = skriver || !aapen
+            let romH: CGFloat = min(g.size.height * 0.16, 130)
             VStack(spacing: 0) {
                 topp.padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 10)
-                rom.frame(height: skriver ? nil : romH).frame(maxHeight: skriver ? .infinity : nil)
+                rom.frame(height: fyll ? nil : romH).frame(maxHeight: fyll ? .infinity : nil)
                 if skriver {
                     SkriveLinje(paa: $skriver, engelsk: m.engelsk) { RomStyring.delt.si($0) }
+                } else if aapen {
+                    panel.padding(.top, 14).transition(.move(edge: .bottom))
                 } else {
-                    panel.padding(.top, 14)
+                    stripe.padding(.top, 10).transition(.move(edge: .bottom))
                 }
             }
+            .animation(roligere ? nil : .spring(response: 0.38, dampingFraction: 0.86), value: aapen)
         }
+        .onAppear { if !m.onsket.isEmpty { oppe = true } }
         .background(Tema.oransje.ignoresSafeArea())
         .sheet(isPresented: $m.visInviter) {
             InviterArk(m: m).presentationDetents([.large])
@@ -993,9 +1003,91 @@ struct RomLobbySkjerm: View {
             .accessibilityIdentifier("fest-rom")
     }
 
+    private var hank: some View {
+        Capsule().fill(Tema.blekk.opacity(0.35)).frame(width: 44, height: 5).frame(maxWidth: .infinity)
+    }
+
+    private func gardin(_ opp: Bool) {
+        guard oppe != opp else { return }
+        Haptikk.valg()
+        oppe = opp
+    }
+
+    /// Stripa nederst når rommet har plassen: hvem som er her, de som venter på å slippe inn, og «Velg lek» som drar gardinen opp
+    private var stripe: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            hank
+            navnerad
+            if m.venter {
+                beskjed(m.T("Venter på å bli sluppet inn", "Waiting to be let in") + (m.gjengNavn.isEmpty ? "" : m.T(" hos ", " at ") + m.gjengNavn))
+            } else {
+                ventende
+                blimedlem
+                if m.ferdig { beskjed(m.T("Kvelden er over – takk for i kveld!", "The night is over – thanks for tonight!")) }
+                else if m.erVert {
+                    Button(action: { gardin(true) }) {
+                        HStack(spacing: 10) {
+                            Text(m.T("Velg lek", "Pick a game").uppercased()).font(.archivo(20, vekt: 900)).tracking(0.5)
+                            Image(systemName: "chevron.up").font(.system(size: 17, weight: .black))
+                        }
+                        .foregroundColor(Tema.morkBlekk)
+                        .frame(maxWidth: .infinity).frame(height: 58)
+                        .background(ZStack {
+                            RoundedRectangle(cornerRadius: 14).fill(Tema.morkBlekk).offset(x: 4, y: 4)
+                            RoundedRectangle(cornerRadius: 14).fill(Tema.gul)
+                            RoundedRectangle(cornerRadius: 14).stroke(Tema.morkBlekk, lineWidth: 3)
+                        })
+                    }
+                    .buttonStyle(.plain).padding(.trailing, 4).accessibilityIdentifier("velg-lek")
+                } else { beskjed(m.vertNavn + m.T(" velger lek", " is picking a game")) }
+            }
+            if !m.feil.isEmpty {
+                Text(m.feil).font(.archivo(14, vekt: 700)).foregroundColor(Tema.rust).fixedSize(horizontal: false, vertical: true)
+            }
+            Button(action: { RomStyring.delt.trykk("forlat") }) {
+                Text(m.T("Forlat festen", "Leave the party")).font(.archivo(14, vekt: 700)).underline().opacity(0.7).frame(minHeight: 32)
+            }
+            .buttonStyle(.plain).frame(maxWidth: .infinity)
+            .accessibilityIdentifier("forlat")
+        }
+        .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22).fill(Tema.papir).ignoresSafeArea(edges: .bottom)
+        )
+        .foregroundColor(Tema.blekk)
+        .simultaneousGesture(DragGesture(minimumDistance: 16).onEnded { v in
+            if m.erVert && v.translation.height < -30 { gardin(true) }
+        })
+    }
+
+    /// Øverst i gardinen: hanken og veien tilbake til rommet (trykk, eller dra ned)
+    private var gardinTopp: some View {
+        VStack(spacing: 4) {
+            hank
+            HStack {
+                Text(m.T("Velg lek", "Pick a game").uppercased()).font(.archivo(22, vekt: 900)).tracking(-0.3)
+                Spacer(minLength: 8)
+                Button(action: { gardin(false) }) {
+                    HStack(spacing: 6) {
+                        Text(m.T("Tilbake til rommet", "Back to the room")).font(.archivo(14, vekt: 800)).underline()
+                        Image(systemName: "chevron.down").font(.system(size: 13, weight: .black))
+                    }
+                    .frame(minHeight: 44)
+                }
+                .buttonStyle(.plain).accessibilityIdentifier("gardin-ned")
+            }
+        }
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 16).onEnded { v in
+            if v.translation.height > 30 { gardin(false) }
+        })
+    }
+
     private var panel: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                gardinTopp
                 navnerad
                 if m.venter {
                     beskjed(m.T("Venter på å bli sluppet inn", "Waiting to be let in") + (m.gjengNavn.isEmpty ? "" : m.T(" hos ", " at ") + m.gjengNavn))
@@ -1014,7 +1106,7 @@ struct RomLobbySkjerm: View {
                 .buttonStyle(.plain).frame(maxWidth: .infinity).padding(.top, 6)
                 .accessibilityIdentifier("forlat")
             }
-            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 30)
+            .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 30)
         }
         .background(
             UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22).fill(Tema.papir).ignoresSafeArea(edges: .bottom)
