@@ -31,6 +31,8 @@ final class StartModell {
     var fortsett = ""          // rommet du var i sist (kode), om noe
     var feil = ""
     var travel: String? = nil   // «lag» eller «bli» mens vi venter på serveren
+    /// En lenke kom mens forsiden sto oppe og navnet mangler: «Bli med»-arket åpnes (telles opp for hver lenke)
+    var aapneBliMed: Int = 0
     var engelsk = false
     /// Høyden stua har i nettsiden (meldt derfra), så hullet er like stort som stua
     var stuaH: CGFloat = 0
@@ -223,6 +225,7 @@ struct StartSkjerm: View {
             styring.start()
             if !m.kode.isEmpty && !m.navnKjent { visBliMed = true }
         }
+        .onChange(of: m.aapneBliMed) { _, _ in visBliMed = true }
         .animation(.easeOut(duration: 0.18), value: m.feil)
     }
 

@@ -59,6 +59,8 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         visning(0)
         // Appen eier rommet selv (RomStyring.swift): den sier hvilken skjerm Spill-fanen skal vise
         RomStyring.delt.vis = { [weak self] hva, d in self?.romSkjerm(hva, d) }
+        // Forsiden er appens egen: den vises med en gang, uten å vente på nettsiden under (som fyller på gjengene når den er klar)
+        if RomStyring.paa { romSkjerm("start", [:]) }
         // TV-en (AirPlay): appen ber om skjermen (iOS 27) og sier fra til rommet når den kommer og går
         TvSkjerm.delt.registrer(paa: self)
         TvSkjerm.delt.vedKobling = { _ in Task { @MainActor in RomStyring.delt.tvSjekk() } }
@@ -364,6 +366,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         startModell.engelsk = spraak == "en"
         startModell.kode = kode
         if !startModell.navn.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { startModell.bliMed() }
+        else { startModell.feil = ""; startModell.aapneBliMed += 1 }   // forsiden står alt oppe: arket med koden kommer fram
     }
 
     // MARK: Lekvelgeren – et iOS-ark over Spill-fanen (VelgerArk.swift)
@@ -451,7 +454,9 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
             d = sisteStart.merging(data) { _, ny in ny }
             d["fortsett"] = ""
         }
+        startFraApp = true
         spillSkjerm(hva, d, i: i, side: side, v: v)
+        startFraApp = false
     }
 
     /// Navnet, koden, gjengene og veien tilbake til rommet på den native forsiden
@@ -466,9 +471,15 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         let sist: String = RomStyring.sistRom
         let egen: Bool = RomStyring.paa && !sist.isEmpty && RomKlient.lagretPlass(sist) != nil
         startModell.fortsett = egen ? sist : (d["fortsett"] as? String ?? "")
-        startModell.feil = d["melding"] as? String ?? ""
-        startModell.travel = nil
+        // Feilen fra et forsøk appen selv gjorde (lag / bli med) skal ikke viskes ut av nettsidens forside, som melder seg sent.
+        // Appens egen vei tilbake til forsiden bestemmer beskjeden; nettsiden bare når den har en, og ingenting er på gang.
+        let melding: String = d["melding"] as? String ?? ""
+        if startFraApp { startModell.feil = melding }
+        else if !melding.isEmpty && !RomStyring.delt.aktiv && startModell.travel == nil { startModell.feil = melding }
+        if !RomStyring.paa { startModell.travel = nil }
     }
+    /// Forsiden vises fordi appen selv ba om det (RomStyring), ikke nettsiden
+    private var startFraApp = false
 
     /// Bytter skjerm i Spill-fanen – fra nettsiden (mv-skjerm) eller fra RomStyring
     private func spillSkjerm(_ hva: String, _ d: [String: Any], i: Int, side: UIViewController, v: MittvorsViewController) {

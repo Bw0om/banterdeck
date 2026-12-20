@@ -228,6 +228,8 @@ final class RomLobbyModell {
                 let f: RomFeil? = error as? RomFeil
                 feil = f?.melding ?? T("Fikk ikke startet leken.", "Couldn’t start the game.")
                 Haptikk.melding(.error)
+                // Lista er lang: beskjeden kommer nederst på skjermen, ikke bare under kortene
+                if f?.kode != "pluss" { SkallViewController.delt?.visToast(feil) }
                 // Leken krever Pluss hos verten: tilbudet kommer opp. Etter kjøpet starter neste trykk leken.
                 if f?.kode == "pluss" { SkallViewController.delt?.visPlussFraRom() }
             }
@@ -1149,6 +1151,10 @@ struct RomLobbySkjerm: View {
                     })
                 }
                 .buttonStyle(.plain).accessibilityIdentifier("si-noe")
+                Button(action: { Haptikk.valg(); m.visInviter = true }) {
+                    Image(systemName: "person.badge.plus").font(.system(size: 18, weight: .bold)).frame(width: 44, height: 48)
+                }
+                .buttonStyle(.plain).accessibilityLabel(m.T("Inviter", "Invite")).accessibilityIdentifier("inviter")
                 Button(action: { RomStyring.delt.trykk("mer-ark") }) {
                     Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).frame(width: 44, height: 48)
                 }
@@ -1312,7 +1318,11 @@ struct RomLobbySkjerm: View {
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 32, alignment: .topLeading)
             HStack(spacing: 6) {
                 if m.travel == l.id { ProgressView().controlSize(.small).tint(Tema.blekk) }
-                Text(LekeData.romSpillere(l.id)).font(.archivo(12, vekt: 700)).opacity(0.7)
+                if LekeData.romMin(l.id) > m.folk.count {
+                    Text(m.T("Trenger ", "Needs ") + "\(LekeData.romMin(l.id))").font(.archivo(12, vekt: 900)).foregroundColor(Tema.rust)
+                } else {
+                    Text(LekeData.romSpillere(l.id)).font(.archivo(12, vekt: 700)).opacity(0.7)
+                }
                 if l.pluss { merke("PLUSS") }
                 if l.test { merke("TEST") }
             }

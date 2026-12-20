@@ -14,7 +14,12 @@ enum Lyd {
     /// Over nett: du er ikke i samme rom som verten/TV-en, så felleslyden (sangen i Gjett året, Kategorikongen,
     /// kommentatoren i Veddeløpet) spilles på denne telefonen også. Hver telefon velger selv i Mer-menyen.
     static var fjern: Bool = UserDefaults.standard.bool(forKey: "mv_fjern") {
-        didSet { if fjern != oldValue { UserDefaults.standard.set(fjern, forKey: "mv_fjern") } }
+        didSet {
+            guard fjern != oldValue else { return }
+            UserDefaults.standard.set(fjern, forKey: "mv_fjern")
+            // Leken på skjermen tar bryteren med en gang (sangen starter eller stopper her)
+            Task { @MainActor in RomKlient.delt.paaNytt() }
+        }
     }
     /// Spilles felleslyden her? På TV-en når den er koblet til, ellers hos verten – og hos alle som er med over nett.
     static func felles(vert: Bool, tv: Bool) -> Bool { (vert && !tv) || fjern }

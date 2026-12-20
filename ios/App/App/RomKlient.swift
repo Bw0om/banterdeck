@@ -404,14 +404,28 @@ final class RomKlient {
     @discardableResult
     private func ta(_ data: Data) -> RomTilstand? {
         guard var t = try? JSONDecoder().decode(RomTilstand.self, from: data) else { return nil }
+        // Samme rom en gang til (svaret på ditt eget trykk og linja fra romverten bærer samme versjon): ingenting er nytt
+        if let gammel = tilstand, gammel.versjon == t.versjon, gammel.kode == t.kode, gammel.lang == t.lang, gammel.meg == t.meg { return gammel }
         t.raa = (try? JSONDecoder().decode(JSONVerdi.self, from: data)) ?? .null
         if let l = t.raa["leker"], l != .null { leker = l; lekerLang = t.lang; lekerKode = kode }
         if let gammel = tilstand, gammel.versjon > t.versjon { return gammel }
+        let forste: Bool = tilstand == nil
         tilstand = t
-        endret?(t)
+        // Leken på skjermen bygges bare på nytt når noe den viser er endret – ikke for prat, skritt i stua eller klokka
+        var o: [String: JSONVerdi] = t.raa.objekt ?? [:]
+        for k in Self.utenomLeken { o[k] = nil }
+        let ny: JSONVerdi = .objekt(o)
+        if forste || ny != kjerne { kjerne = ny; endret?(t) }
         eier?(t)
         return t
     }
+
+    /// Det i rommet som ikke angår leken på skjermen
+    private static let utenomLeken: [String] = ["versjon", "naa", "prat", "stua", "stuaHend"]
+    @ObservationIgnored private var kjerne: JSONVerdi = .null
+
+    /// Leken på skjermen bygges på nytt selv om rommet er det samme (en bryter på telefonen er endret)
+    func paaNytt() { if let t = tilstand { endret?(t) } }
 
     private func bytt(til ny: String, meg m: Meg) {
         if ny != kode { stopp(); tilstand = nil }
