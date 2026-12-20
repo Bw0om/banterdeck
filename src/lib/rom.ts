@@ -4420,7 +4420,9 @@ function hsStartGjett(data: any) {
 function bfStartStem(data: any) {
   const s = data.spill, grupper: any = {};
   Object.entries(s.falske).forEach(([id, t]: any) => { const k = norm(t); (grupper[k] = grupper[k] || { t, av: [] }).av.push(id); });
-  s.valg = stokk([{ t: s.sant, av: ['sant'] }, ...Object.values(grupper)]);
+  // Fasiten står på vertens språk hos alle – løgnene er skrevet på ett språk, og en fasit på et annet ville røpet seg
+  const vert = data.spillere.find((p: any) => p.id === data.vert);
+  s.valg = stokk([{ t: lok(s.sant, rensLang(vert && vert.lang)), av: ['sant'] }, ...Object.values(grupper)]);
   s.fase = 'stem'; s.stemmer = {}; settFrist(s, SFRIST.stem);
 }
 /* Er løgnen i virkeligheten det riktige svaret? Ordene sammenlignes hver for seg (ikke som biter av tekst), tall og tallord
@@ -4458,7 +4460,7 @@ function bfFasit(data: any) {
   });
   // Ikke valgt = tap: drikk 1
   data.spillere.forEach((p: any) => { if (s.stemmer[p.id] === undefined) giSlurker(data, p.id, 1); });
-  s.fase = 'fasit'; s.frist = Date.now() + 9000;   // tid til å lese fasiten, så neste oppslag
+  s.fase = 'fasit'; s.frist = Date.now() + 14000;   // tid til å lese løgnene og fasiten, så neste oppslag
 }
 function smFasit(data: any) {
   const s = data.spill, g: any = {};
@@ -4539,13 +4541,13 @@ function sosHandling(data: any, meg: any, h: any): any {
     // Spill igjen etter fem oppslag: bare verten (teller i kvelden)
     if (!erVert) return feilL('bare-vert', 'Verten bestemmer hva som skjer nå.', 'The host decides what happens next.');
     if (s.fase !== 'ferdig') return { ok: true };
-    s.runde++; s.nr = 0; s.lurt = {}; sosNyRunde(data); return { ok: true };
+    lekFerdig(data); s.runde++; s.nr = 0; s.lurt = {}; sosNyRunde(data); lekStartet(data); return { ok: true };
   }
   if (s.type === 'skal' && (hd === 'nytt' || hd === 'runde')) {
     // Spill igjen etter sprinten: bare verten (teller i kvelden)
     if (!erVert) return feilL('bare-vert', 'Verten bestemmer hva som skjer nå.', 'The host decides what happens next.');
     if (s.fase !== 'ferdig') return { ok: true };
-    s.runde++; sosNyRunde(data); return { ok: true };
+    lekFerdig(data); s.runde++; sosNyRunde(data); lekStartet(data); return { ok: true };
   }
   // Hvem skrev: ett spørsmål der alle sine svar avsløres – så er leken ferdig. Saueflokken: én runde per spiller.
   if ((s.type === 'hvemskrev' || s.type === 'samme') && (hd === 'nytt' || hd === 'runde')) {

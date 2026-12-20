@@ -75,7 +75,7 @@
   {
    "q": "Hvilket land har flest innsjøer i verden?",
    "a": "Canada",
-   "fakta": "Rundt 60 prosent av alle innsjøer i verden ligger i Canada."
+   "fakta": "Canada har flere hundre tusen innsjøer – flere enn noe annet land."
   },
   {
    "q": "Hva het Google før det het Google?",
@@ -91,16 +91,6 @@
    "q": "Hvilken farge har isbjørnens hud?",
    "a": "Svart",
    "fakta": "Pelsen er egentlig gjennomsiktig – den ser hvit ut fordi den sprer lyset."
-  },
-  {
-   "q": "Hva kalles redselen for lange ord?",
-   "a": "Hippopotomonstrosesquippedaliofobi",
-   "fakta": "Ordet er laget så langt som mulig med vilje – en spøk på bekostning av dem som er redde."
-  },
-  {
-   "q": "Hvilket land fant opp ostehøvelen?",
-   "a": "Norge",
-   "fakta": "Thor Bjørklund fra Lillehammer patenterte ostehøvelen i 1925."
   },
   {
    "q": "Hva ble bindersen et symbol på i Norge under andre verdenskrig?",
@@ -126,11 +116,6 @@
    "q": "Hvilken fugl kan fly baklengs?",
    "a": "Kolibrien",
    "fakta": "Kolibrien kan også stå stille i lufta – vingene slår i en åttetallsbevegelse."
-  },
-  {
-   "q": "Hvilken planet roterer motsatt vei av de fleste andre?",
-   "a": "Venus",
-   "fakta": "På Venus går sola opp i vest, og et døgn der er lengre enn et år."
   },
   {
    "q": "Hvor mange øyne har en honningbie?",
@@ -183,24 +168,9 @@
    "fakta": "Bittet er målt til over 16 000 newton – mer enn noe annet dyr som er målt."
   },
   {
-   "q": "Hva er Norges nasjonalinstrument?",
-   "a": "Hardingfela",
-   "fakta": "Hardingfela har fire eller fem understrenger som klinger med når man spiller."
-  },
-  {
-   "q": "Hvilken by var Norges hovedstad før Oslo?",
-   "a": "Bergen",
-   "fakta": "Bergen var hovedstad på 1200-tallet, før Håkon 5. flyttet makten til Oslo rundt år 1300."
-  },
-  {
    "q": "Hvilket land har flest tidssoner (med alle territorier)?",
    "a": "Frankrike",
    "fakta": "Med alle oversjøiske områder spenner Frankrike over 12 tidssoner."
-  },
-  {
-   "q": "Hva het den første sauen som ble klonet?",
-   "a": "Dolly",
-   "fakta": "Dolly ble født i Skottland i 1996 og ble oppkalt etter Dolly Parton."
   },
   {
    "q": "Hvilken farge har blodet til en blekksprut?",
@@ -211,16 +181,6 @@
    "q": "Hvilken bokstav finnes ikke i navnet til noen amerikansk delstat?",
    "a": "Q",
    "fakta": "Til sammenligning finnes J bare i ett delstatsnavn: New Jersey."
-  },
-  {
-   "q": "Hvilken by får et juletre fra Oslo hvert år som takk for hjelpen under krigen?",
-   "a": "London",
-   "fakta": "Treet hentes fra skogene rundt Oslo og har stått på Trafalgar Square hvert år siden 1947."
-  },
-  {
-   "q": "Hvor mange tangenter har et vanlig piano?",
-   "a": "88",
-   "fakta": "52 hvite og 36 svarte."
   },
   {
    "q": "Hva er det eneste kontinentet uten maur?",
@@ -273,24 +233,9 @@
    "fakta": "Navnet kommer fra gammel folketro om at kråker varslet død."
   },
   {
-   "q": "Hva er Norges lengste fjord?",
-   "a": "Sognefjorden",
-   "fakta": "Sognefjorden er over 200 kilometer lang og over 1300 meter dyp."
-  },
-  {
-   "q": "Hva heter broren til Snoopy?",
-   "a": "Spike",
-   "fakta": "Spike bor alene i ørkenen utenfor Needles i California."
-  },
-  {
    "q": "Hvilket land har det eldste nasjonalflagget som fortsatt er i bruk?",
    "a": "Danmark",
    "fakta": "Ifølge sagnet falt Dannebrog ned fra himmelen i 1219."
-  },
-  {
-   "q": "Hva heter hesten til Pippi Langstrømpe?",
-   "a": "Lille Gubben",
-   "fakta": "Pippi er så sterk at hun kan løfte hesten med bare hendene."
   },
   {
    "q": "Hva var bobleplast opprinnelig ment å være?",
@@ -301,11 +246,6 @@
    "q": "Hva ble Play-Doh opprinnelig solgt som?",
    "a": "Rengjøringsmiddel for tapet",
    "fakta": "Da folk sluttet å fyre med kull, trengte ingen tapetrensen lenger – så den ble leketøy."
-  },
-  {
-   "q": "Hvilket land produserer mest kaffe i verden?",
-   "a": "Brasil",
-   "fakta": "Brasil har vært verdens største kaffeprodusent i over 150 år."
   },
   {
    "q": "Hva heter verdens høyeste foss?",
@@ -328,11 +268,6 @@
    "fakta": "Selv om bare en fjerdedel er igjen, kan leveren vokse tilbake til nesten full størrelse."
   },
   {
-   "q": "Hvilket land har ingen offisiell hovedstad?",
-   "a": "Nauru",
-   "fakta": "Nauru er en av verdens minste stater, med rundt 12 000 innbyggere."
-  },
-  {
    "q": "Hvor gammel kan en grønlandshai bli?",
    "a": "Rundt 400 år",
    "fakta": "Den blir ikke kjønnsmoden før den er rundt 150 år."
@@ -351,11 +286,6 @@
    "q": "Hva oppfant nordmannen Erik Rotheim?",
    "a": "Sprayboksen",
    "fakta": "Rotheim patenterte ideen til sprayboksen på 1920-tallet."
-  },
-  {
-   "q": "Hvilket land har et flagg som ikke er firkantet?",
-   "a": "Nepal",
-   "fakta": "Flagget består av to trekanter stablet oppå hverandre."
   },
   {
    "q": "Hvor mange ganger i minuttet kan hjertet til en kolibri slå?",
@@ -391,11 +321,6 @@
    "q": "Hvilket landdyr er lengst drektig?",
    "a": "Elefanten – nesten to år",
    "fakta": "Elefanten går drektig i rundt 22 måneder."
-  },
-  {
-   "q": "Hvor mange strenger har en vanlig fiolin?",
-   "a": "Fire",
-   "fakta": "Strengene er stemt i G, D, A og E."
   },
   {
    "q": "Hva ville Walt Disney opprinnelig kalle Mikke Mus?",

@@ -75,7 +75,7 @@
   {
    "q": "Which country has the most lakes in the world?",
    "a": "Canada",
-   "fakta": "Around 60 per cent of all the world's lakes are in Canada."
+   "fakta": "Canada has hundreds of thousands of lakes – more than any other country."
   },
   {
    "q": "What was Google called before it was called Google?",
@@ -91,16 +91,6 @@
    "q": "What colour is a polar bear's skin?",
    "a": "Black",
    "fakta": "The fur is actually see-through – it looks white because it scatters the light."
-  },
-  {
-   "q": "What is the fear of long words called?",
-   "a": "Hippopotomonstrosesquippedaliophobia",
-   "fakta": "The word was made as long as possible on purpose – a joke at the expense of those who fear it."
-  },
-  {
-   "q": "Which country invented the cheese slicer?",
-   "a": "Norway",
-   "fakta": "Thor Bjørklund from Lillehammer patented the cheese slicer in 1925."
   },
   {
    "q": "During World War II, what did Norwegians wear paper clips as a symbol of?",
@@ -126,11 +116,6 @@
    "q": "Which bird can fly backwards?",
    "a": "The hummingbird",
    "fakta": "Hummingbirds can also hover in place – their wings beat in a figure of eight."
-  },
-  {
-   "q": "Which planet spins the opposite way to most of the others?",
-   "a": "Venus",
-   "fakta": "On Venus the sun rises in the west, and a day there is longer than a year."
   },
   {
    "q": "How many eyes does a honeybee have?",
@@ -183,24 +168,9 @@
    "fakta": "Its bite has been measured at more than 16,000 newtons – more than any other animal tested."
   },
   {
-   "q": "What is Norway's national instrument?",
-   "a": "The Hardanger fiddle",
-   "fakta": "The Hardanger fiddle has four or five extra strings underneath that ring along as you play."
-  },
-  {
-   "q": "Which city was Norway's capital before Oslo?",
-   "a": "Bergen",
-   "fakta": "Bergen was the capital in the 1200s, before King Haakon V moved power to Oslo around 1300."
-  },
-  {
    "q": "Which country has the most time zones (counting all its territories)?",
    "a": "France",
    "fakta": "With all its overseas territories, France spans 12 time zones."
-  },
-  {
-   "q": "What was the name of the first cloned sheep?",
-   "a": "Dolly",
-   "fakta": "Dolly was born in Scotland in 1996 and named after Dolly Parton."
   },
   {
    "q": "What colour is an octopus’s blood?",
@@ -211,16 +181,6 @@
    "q": "Which letter doesn't appear in the name of any US state?",
    "a": "Q",
    "fakta": "By comparison, J appears in just one state name: New Jersey."
-  },
-  {
-   "q": "Which city gets a Christmas tree from Oslo every year as thanks for its help during WWII?",
-   "a": "London",
-   "fakta": "The tree comes from the forests around Oslo and has stood in Trafalgar Square every year since 1947."
-  },
-  {
-   "q": "How many keys does a standard piano have?",
-   "a": "88",
-   "fakta": "52 white and 36 black."
   },
   {
    "q": "Which is the only continent without ants?",
@@ -273,24 +233,9 @@
    "fakta": "The name comes from old folklore that crows foretold death."
   },
   {
-   "q": "What is the longest fjord in Norway?",
-   "a": "The Sognefjord",
-   "fakta": "The Sognefjord is more than 200 kilometres long and over 1,300 metres deep."
-  },
-  {
-   "q": "What is the name of Snoopy’s brother?",
-   "a": "Spike",
-   "fakta": "Spike lives alone in the desert outside Needles, California."
-  },
-  {
    "q": "Which country has the oldest national flag still in use?",
    "a": "Denmark",
    "fakta": "According to legend, the Dannebrog fell from the sky in 1219."
-  },
-  {
-   "q": "What is the name of Pippi Longstocking’s horse?",
-   "a": "Lilla Gubben",
-   "fakta": "Pippi is so strong she can lift the horse with her bare hands."
   },
   {
    "q": "What was bubble wrap originally meant to be?",
@@ -301,11 +246,6 @@
    "q": "What was Play-Doh originally sold as?",
    "a": "Wallpaper cleaner",
    "fakta": "When people stopped heating with coal, nobody needed the wallpaper cleaner any more – so it became a toy."
-  },
-  {
-   "q": "Which country produces the most coffee in the world?",
-   "a": "Brazil",
-   "fakta": "Brazil has been the world's biggest coffee producer for more than 150 years."
   },
   {
    "q": "What is the world’s highest waterfall?",
@@ -328,11 +268,6 @@
    "fakta": "Even with only a quarter left, the liver can grow back to almost full size."
   },
   {
-   "q": "Which country has no official capital?",
-   "a": "Nauru",
-   "fakta": "Nauru is one of the world's smallest countries, with around 12,000 people."
-  },
-  {
    "q": "How old can a Greenland shark get?",
    "a": "Around 400 years",
    "fakta": "It doesn't reach maturity until it's around 150 years old."
@@ -351,11 +286,6 @@
    "q": "What did the Norwegian Erik Rotheim invent?",
    "a": "The aerosol spray can",
    "fakta": "Rotheim patented the idea of the aerosol can in the 1920s."
-  },
-  {
-   "q": "Which country has a flag that isn’t rectangular?",
-   "a": "Nepal",
-   "fakta": "The flag is made of two triangles stacked on top of each other."
   },
   {
    "q": "How many times a minute can a hummingbird’s heart beat?",
@@ -391,11 +321,6 @@
    "q": "Which land animal has the longest pregnancy?",
    "a": "The elephant – almost two years",
    "fakta": "An elephant is pregnant for about 22 months."
-  },
-  {
-   "q": "How many strings does a standard violin have?",
-   "a": "Four",
-   "fakta": "The strings are tuned to G, D, A and E."
   },
   {
    "q": "What did Walt Disney originally want to call Mickey Mouse?",

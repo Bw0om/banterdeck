@@ -14,6 +14,21 @@
   ],
   "redirects": [
     {
+      "source": "/drikkeleker/tanken-bak-sangen",
+      "destination": "/drikkeleker",
+      "permanent": true
+    },
+    {
+      "source": "/no/drinking-games/tanken-bak-sangen",
+      "destination": "/no/drinking-games",
+      "permanent": true
+    },
+    {
+      "source": "/drinking-games/tanken-bak-sangen",
+      "destination": "/drinking-games",
+      "permanent": true
+    },
+    {
       "source": "/no/drinking-games/50-50",
       "destination": "/no/drinking-games/jeg-har-aldri",
       "permanent": true
