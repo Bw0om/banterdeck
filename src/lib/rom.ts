@@ -7,6 +7,7 @@ import { rpc, supabaseServer } from './spilt';
 import DECKS from '../data/decks.json';
 import BINGO from '../data/bingo.json';
 import SMAKEBITER from '../data/smakebiter.json';
+import TEMALISTER from '../data/smakebit-ekstra.json';   // temalister (Eurovision …)
 import SJANGER from '../data/smakebit-sjanger.json';   // node scripts/hent-lydadresser.mjs
 import PLUSSPAKKER from '../data/pluss.json';
 import MULDVARP from '../data/muldvarp.json';
@@ -1110,12 +1111,13 @@ const LINJER: number[][] = (() => {
   return l;
 })();
 /* ---------- Drikke-bingo med smakebiter ----------
-   Verten huker av kategorier (tiår og sjanger; ingen valgt i en gruppe = alle). Rommet trekker BG_ANTALL sanger for runden,
+   Verten huker av kategorier (tiår og sjanger; ingen valgt i en gruppe = alle). Rommet trekker BG_ANTALL sanger for runden (ca. 30 minutter),
    og hvert brett er 16 av dem. Appen spiller Apples smakebit av én og én sang og sier aldri hva som spilles.
    Du krysser av selv og leverer rekke eller bingo. Først da sjekkes kryssene: er en sang ikke spilt, er du tatt
    (3 slurker for rekke, drikk opp for bingo, de falske kryssene ryker, og du må vente to sanger). */
 const BG_SJANGRE: [string, string, string][] = [['pop', 'Pop', 'Pop'], ['rock', 'Rock', 'Rock'], ['hiphop', 'Hiphop', 'Hip-hop'], ['dans', 'Dans', 'Dance'], ['soul', 'Soul og R&B', 'Soul & R&B']];
-const BG_ANTALL = 25, BG_MINST = 20, BG_JUKS = 3, BG_OPP = 5, BG_VENT = 2;
+// 36 sanger à 30 sekunder, med litt tid mellom, gir en runde på rundt en halvtime
+const BG_ANTALL = 36, BG_MINST = 20, BG_JUKS = 3, BG_OPP = 5, BG_VENT = 2;
 /** Sangene i de valgte kategoriene, hver sang én gang. */
 function bgPott(valgte: string[]): GySang[] {
   const sj = valgte.filter((v) => BG_SJANGRE.some((x) => x[0] === v)), tiar = valgte.filter((v) => !sj.includes(v)), sett = new Set<number>();
@@ -1123,6 +1125,7 @@ function bgPott(valgte: string[]): GySang[] {
 }
 function bgKategorier(lang: Lang) {
   return (B.eras as any[]).map((e) => ({ id: String(e.id), navn: eraTittel(e.id, lang), gruppe: 'tiar' }))
+    .concat((TEMALISTER as any).lister.map((e: any) => ({ id: String(e.id), navn: String(e.title), gruppe: 'tiar' })))
     .concat(BG_SJANGRE.map((x) => ({ id: x[0], navn: lang === 'en' ? x[2] : x[1], gruppe: 'sjanger' })))
     .map((k) => ({ ...k, n: bgPott([k.id]).length }));
 }
@@ -3876,7 +3879,8 @@ const GY_LENGDE = 60, GY_MAAL = [5, 10, 15], GY_FRA = 1950;
 type GySang = { a: string; t: string; y: number; i: string; id: number; url: string; e: string; g: string };
 const GY_SANGER: Record<string, GySang[]> = (() => {
   const ut: Record<string, GySang[]> = { alle: [], norsk: [] };
-  (BINGO as any).eras.forEach((e: any) => e.songs.forEach((x: any[]) => {
+  // Tiårene og de norske fra bingo.json, og temalistene (Eurovision …) fra smakebit-ekstra.json
+  (BINGO as any).eras.concat((TEMALISTER as any).lister).forEach((e: any) => e.songs.forEach((x: any[]) => {
     // Bare sanger Apple har smakebit av (lista fra scripts/hent-lydadresser.mjs). e = tiåret/lista, g = sjangeren (Drikke-bingo)
     const sm = (SMAKEBITER as any)[x[0] + '|' + x[1]], g = sm && (SJANGER as any)[sm.id]; if (!g) return;
     const sang = { a: x[0], t: x[1], y: x[2], i: x[3] || '', id: sm.id, url: sm.url, e: String(e.id), g };

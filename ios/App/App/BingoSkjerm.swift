@@ -136,7 +136,7 @@ extension BgData {
         d["ferdig"] = ferdig; d["tittel"] = T("Drikke-bingo", "Drinking bingo"); d["chip"] = ferdig ? "Bingo!" : fase == "klar" ? T("velg sanger", "pick songs") : (s["tittel"]?.tekst ?? "")
         d["fase"] = fase; d["erVert"] = t.jegErVert; d["kategorier"] = kategorier
         d["info"] = T("Huk av det dere vil høre. Ingen valgt betyr alt.", "Tick what you want to hear. None ticked means everything.")
-        d["tiar"] = T("Tiår", "Decades"); d["sjanger"] = T("Sjanger", "Genre")
+        d["tiar"] = T("Tiår og tema", "Decades and themes"); d["sjanger"] = T("Sjanger", "Genre")
         d["pott"] = "\(pott)" + T(" sanger i potten", " songs in the pot") + (pott < minst ? T(" · for få, huk av flere", " · too few, tick more") : "")
         d["nullstill"] = valgte.isEmpty ? "" : T("Nullstill", "Reset"); d["start"] = T("Del ut brett", "Deal the boards"); d["kanStarte"] = pott >= minst
         d["velger"] = vertNavn + T(" velger sanger", " is picking songs"); d["valgt"] = valgteNavn.isEmpty ? T("Alle sanger", "All songs") : valgteNavn.joined(separator: " · ")

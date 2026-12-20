@@ -3436,7 +3436,7 @@ export function startRom(LEKNAVN, LANG) {
       }).join('') + '</div>';
     };
     return '<p class="bg-info">' + T('Huk av det dere vil høre. Ingen valgt betyr alt.', 'Tick what you want to hear. None ticked means everything.') + '</p>' +
-      gruppe('tiar', T('Tiår', 'Decades')) + gruppe('sjanger', T('Sjanger', 'Genre')) +
+      gruppe('tiar', T('Tiår og tema', 'Decades and themes')) + gruppe('sjanger', T('Sjanger', 'Genre')) +
       '<p class="bg-info"><b>' + s.pott + T(' sanger i potten', ' songs in the pot') + '</b>' + (faa ? ' · ' + T('for få, huk av flere', 'too few, tick more') : '') +
       (valgte.length ? ' · <button type="button" class="linkbtn" data-g="bg-kat" data-kat="">' + T('Nullstill', 'Reset') + '</button>' : '') + '</p>' +
       '<button class="rom-stor-knapp" data-g="bg-start" type="button"' + (faa ? ' disabled' : '') + '>' + T('Del ut brett', 'Deal the boards') + '</button>';

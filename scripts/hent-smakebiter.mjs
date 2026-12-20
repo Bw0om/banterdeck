@@ -20,7 +20,9 @@ async function sok(artist, tittel) {
   return null;
 }
 
-const alle = eras.flatMap((e) => e.songs);
+// Temalistene (Eurovision osv.) ligger i en egen fil, så de ikke havner på den gamle bingosiden
+const ekstra = JSON.parse(fs.readFileSync('src/data/smakebit-ekstra.json', 'utf8')).lister;
+const alle = eras.flatMap((e) => e.songs).concat(ekstra.flatMap((e) => e.songs));
 let nye = 0, bom = 0;
 for (const [helArtist, tittel] of alle) {
   const nokkel = helArtist + '|' + tittel;
