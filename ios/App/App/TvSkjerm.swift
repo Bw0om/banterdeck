@@ -3,7 +3,7 @@ import WebKit
 import Capacitor
 
 /// TV-en via AirPlay: når telefonen speiles, tar appen over TV-en og viser storskjermen (mittvors.no/no/tv) der,
-/// mens telefonen beholder sin egen visning. Nettsiden sier hvilken adresse TV-en skal vise (Skjerm.vis).
+/// mens telefonen beholder sin egen visning. Appen sier hvilken adresse TV-en skal vise (RomStyring.tvSjekk).
 final class TvSkjerm {
     static let delt = TvSkjerm()
     var url: URL? { didSet { last() } }
@@ -11,6 +11,20 @@ final class TvSkjerm {
     private weak var nett: WKWebView?
     var koblet: Bool { vindu != nil }
     var vedEndring: ((Bool) -> Void)?
+    /// Appen selv (RomStyring) får vite at TV-en kom eller gikk
+    var vedKobling: ((Bool) -> Void)?
+    /// iOS 27: appen får TV-skjermen bare så lenge denne registreringen holdes
+    private var registrering: Any?
+
+    /// Fra iOS 27 må appen be om den eksterne skjermen selv, ellers speiles bare telefonen. Eldre iOS kobler den til av seg selv.
+    func registrer(paa vc: UIViewController) {
+        if #available(iOS 27.0, *) {
+            guard registrering == nil else { return }
+            let k = UISceneConfiguration(name: "TV", sessionRole: .windowExternalDisplayNonInteractive)
+            k.delegateClass = TvSceneDelegate.self
+            registrering = vc.registerSceneAccessory(UISceneAccessory.externalNonInteractive(sceneConfiguration: k))
+        }
+    }
 
     func kobleTil(_ scene: UIWindowScene) {
         let v = UIWindow(windowScene: scene)
@@ -30,6 +44,7 @@ final class TvSkjerm {
         nett = w
         last()
         vedEndring?(true)
+        vedKobling?(true)
     }
 
     func kobleFra() {
@@ -37,6 +52,7 @@ final class TvSkjerm {
         vindu = nil
         nett = nil
         vedEndring?(false)
+        vedKobling?(false)
     }
 
     private func last() {
@@ -49,7 +65,7 @@ final class TvSkjerm {
     }
 
     // Vises på TV-en til rommet har en storskjerm-lenke
-    private let ventHtml = "<!doctype html><meta charset=\"utf-8\"><body style=\"margin:0;height:100vh;display:grid;place-items:center;background:#FFF8EE;font-family:-apple-system,sans-serif;font-size:6vh;font-weight:900;color:#16120F\"><div><span style=\"background:#FFD23F;border:.4vh solid #16120F;border-radius:2vh;padding:1vh 3vh;box-shadow:.8vh .8vh 0 #16120F\">mittvors</span></div></body>"
+    private var ventHtml: String { "<!doctype html><meta charset=\"utf-8\"><body style=\"margin:0;height:100vh;display:grid;place-items:center;background:#FFF8EE;font-family:-apple-system,sans-serif;font-size:6vh;font-weight:900;color:#16120F\"><div style=\"text-align:center\"><span style=\"background:#FFD23F;border:.4vh solid #16120F;border-radius:2vh;padding:1vh 3vh;box-shadow:.8vh .8vh 0 #16120F\">mittvors</span><p style=\"font-size:4vh;font-weight:700;margin:5vh 0 0\">" + (UserDefaults.standard.string(forKey: "mv_spraak") == "en" ? "Create a room on your phone" : "Lag et rom på telefonen") + "</p></div></body>" }
 }
 
 /// Scenen for den eksterne skjermen (AirPlay eller HDMI)

@@ -20,7 +20,7 @@ on:
 
 jobs:
   sjekk:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 120
     permissions:
       contents: write
@@ -83,9 +83,9 @@ jobs:
           fi
           echo "flyter=$F" >> "$GITHUB_OUTPUT"
           echo "Flytene som kjøres: $F" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Nyeste Xcode 26
+      - name: Nyeste Xcode 27 (iOS 27-SDK)
         run: |
-          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          X=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
           [ -n "$X" ] && sudo xcode-select -s "$X"
           xcodebuild -version
       - name: Maestro (trykker på knappene i simulatoren)

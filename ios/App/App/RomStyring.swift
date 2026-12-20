@@ -155,6 +155,8 @@ final class RomLobbyModell {
     var visInviter = false
     /// PIN-koden TV-en spør etter (bare verten får den, etter «Vis på TV»)
     var skjermPin = ""
+    /// TV-en er koblet til denne telefonen (AirPlay eller kabel) og viser storskjermen
+    var tvKoblet = false
     /// Det som er sagt i festen (de siste meldingene), og hvor langt du har sett. visPrat = Stua-arket er oppe under en lek.
     var prat: [PratMelding] = []
     var visPrat = false
@@ -373,6 +375,8 @@ final class RomStyring {
         rom.glem()
         Utdeling.delt.n = 0
         UIApplication.shared.isIdleTimerDisabled = false
+        TvSkjerm.delt.url = nil
+        tvBedt = false
         ark?.dismiss(animated: true)
         vis?("start", ["melding": melding])
     }
@@ -598,9 +602,37 @@ final class RomStyring {
         gjor(h)
     }
 
+    /// Har bedt om TV-PIN for denne tilkoblingen (spør én gang, ikke ved hver oppdatering)
+    @ObservationIgnored private var tvBedt = false
+
+    /// TV-en via AirPlay: er verten i et rom, henter appen PIN-koden og gir TV-en adressen til storskjermen – uten at noen trykker.
+    /// Ellers står ventebildet der. Skjermen holdes våken så lenge TV-en er koblet til.
+    func tvSjekk() {
+        let koblet: Bool = TvSkjerm.delt.koblet
+        if lobby.tvKoblet != koblet { lobby.tvKoblet = koblet }
+        if !koblet { tvBedt = false }
+        guard aktiv, let t = rom.tilstand, !rom.kode.isEmpty else {
+            if TvSkjerm.delt.url != nil { TvSkjerm.delt.url = nil }
+            return
+        }
+        let iLek: Bool = t.spill != nil && t.spill != .null
+        let vaaken: Bool = iLek || koblet
+        if UIApplication.shared.isIdleTimerDisabled != vaaken { UIApplication.shared.isIdleTimerDisabled = vaaken }
+        guard koblet, t.jegErVert else { return }
+        let pin: String = t.raa["skjermPin"]?.tekst ?? ""
+        if pin.isEmpty {
+            if !tvBedt { tvBedt = true; lagTvPin() }
+            return
+        }
+        let sti: String = rom.lang == "en" ? "/tv" : "/no/tv"
+        let u: URL? = URL(string: "https://www.mittvors.no" + sti + "?k=" + rom.kode + "&p=" + pin + "&auto=1")
+        if TvSkjerm.delt.url != u { TvSkjerm.delt.url = u }
+    }
+
     private func oppdater(_ t: RomTilstand) {
         guard aktiv else { return }
         lobby.sett(t, leker: rom.leker, lang: rom.lang)
+        tvSjekk()
         // Festen foregår i vertens leilighet: figurene følger rommet hele kvelden (under en lek står den i Stua-arket)
         EtasjeStyring.felles.fest(t)
         if t.spill != nil && t.spill != .null && lobby.visInviter { lobby.visInviter = false }
@@ -609,12 +641,13 @@ final class RomStyring {
         gjengSjekk(t)
         // Kortet som står på skjermen er sett
         if let s = t.spill, s["type"]?.tekst == "kort", let lek = s["lek"]?.tekst, let id = s["kort"]?["id"]?.tekst { SetteKort.merk(lek, id) }
-        // «Del ut N» i toppen av lekene, og skjermen holdes våken bare mens en lek pågår
+        // «Del ut N» i toppen av lekene. Skjermen holdes våken mens en lek pågår, eller TV-en er koblet til
         Utdeling.delt.tekst = T("Del ut", "Hand out")
         let gi: Int = t.spiller(t.meg)?.gi ?? 0
         if Utdeling.delt.n != gi { Utdeling.delt.n = gi }
         let iLek: Bool = t.spill != nil && t.spill != .null
-        if UIApplication.shared.isIdleTimerDisabled != iLek { UIApplication.shared.isIdleTimerDisabled = iLek }
+        let vaaken: Bool = iLek || TvSkjerm.delt.koblet
+        if UIApplication.shared.isIdleTimerDisabled != vaaken { UIApplication.shared.isIdleTimerDisabled = vaaken }
         let hva: String = Self.skjerm(for: t, ringSkjult: ringSkjult)
         let lek: String = t.spill?["lek"]?.tekst ?? t.spill?["type"]?.tekst ?? ""
         // Oppsummeringen tegnes på nytt når tallene endrer seg (noen går, kvelden avsluttes en gang til)

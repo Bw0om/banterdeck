@@ -59,6 +59,9 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         visning(0)
         // Appen eier rommet selv (RomStyring.swift): den sier hvilken skjerm Spill-fanen skal vise
         RomStyring.delt.vis = { [weak self] hva, d in self?.romSkjerm(hva, d) }
+        // TV-en (AirPlay): appen ber om skjermen (iOS 27) og sier fra til rommet når den kommer og går
+        TvSkjerm.delt.registrer(paa: self)
+        TvSkjerm.delt.vedKobling = { _ in Task { @MainActor in RomStyring.delt.tvSjekk() } }
         // Eierens «Trykk og utbedre»-knapp: spør serveren om kontoen er admin med en gang appen starter
         Task { await Konto.delt.sjekkAdmin() }
     }

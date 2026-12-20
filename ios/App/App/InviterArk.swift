@@ -31,8 +31,8 @@ struct InviterArk: View {
                 .padding(.top, 18)
                 tavle
                 qrRad
-                if visTV { tvBoks }
-                if m.erVert && !visTV {
+                if m.erVert && m.tvKoblet { tvKobletBoks } else if visTV { tvBoks }
+                if m.erVert && !visTV && !m.tvKoblet {
                     knapp(m.T("Vis på TV", "Show on TV"), fyll: Tema.gul) {
                         Haptikk.valg()
                         RomStyring.delt.lagTvPin()
@@ -132,8 +132,13 @@ struct InviterArk: View {
     private var tvBoks: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(m.T("Vis på TV", "Show on TV").uppercased()).font(.archivo(13, vekt: 900)).tracking(1.5)
-            Text(m.T("1. Åpne mittvors.no/tv på TV-en, eller på en PC koblet til den.", "1. Open mittvors.no/tv on the TV, or on a laptop connected to it."))
-            Text(m.T("2. Skriv romkoden ", "2. Enter the room code ") + m.kode + m.T(" og PIN-koden under.", " and the PIN below."))
+            Text(m.T("Speil telefonen, så tar appen over TV-en", "Mirror your phone and the app takes over the TV")).font(.archivo(17, vekt: 900))
+            Text(m.T("1. Sveip ned fra øverst til høyre og trykk Skjermspeiling.", "1. Swipe down from the top right and tap Screen Mirroring."))
+            Text(m.T("2. Velg TV-en. Storskjermen kommer opp av seg selv.", "2. Pick the TV. The big screen comes up by itself."))
+            Text(m.T("Telefonen din beholder knappene og hemmelighetene.", "Your phone keeps the buttons and the secrets.")).opacity(0.75)
+            Rectangle().fill(Tema.morkBlekk.opacity(0.15)).frame(height: 2).padding(.vertical, 4)
+            Text(m.T("Ingen Apple TV?", "No Apple TV?")).font(.archivo(15, vekt: 900))
+            Text(m.T("Åpne mittvors.no/tv på TV-en eller en PC, og skriv romkoden ", "Open mittvors.no/tv on the TV or a laptop, and enter the room code ") + m.kode + m.T(" og PIN-koden under.", " and the PIN below."))
             Text(m.skjermPin.isEmpty ? "· · · · · ·" : m.skjermPin).font(.archivo(30, vekt: 900)).tracking(6)
                 .frame(maxWidth: .infinity).padding(.vertical, 8)
                 .background(RoundedRectangle(cornerRadius: 10).fill(Tema.gul))
@@ -147,6 +152,29 @@ struct InviterArk: View {
         .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.morkBlekk, lineWidth: 3))
         .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+
+    /// TV-en er koblet til og viser festen: si hvor bilde og lyd går, og la verten prøve lyden
+    private var tvKobletBoks: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(m.T("TV-en viser festen", "The TV is showing the party").uppercased()).font(.archivo(20, vekt: 900))
+            tvLinje(m.T("Bilde", "Picture"), m.T("Storskjermen", "The big screen"))
+            tvLinje(m.T("Lyd", "Sound"), m.T("Kommer fra TV-en", "Comes from the TV"))
+            tvLinje(m.T("Telefonen", "The phone"), m.T("Holder seg våken", "Stays awake"))
+            Text(m.T("Låser du telefonen eller slår av speilingen, går TV-en tilbake til sitt eget bilde.", "If you lock the phone or stop mirroring, the TV goes back to its own picture."))
+                .opacity(0.8)
+            knapp(m.T("Prøv lyden på TV-en", "Test the sound on the TV"), fyll: .white) { Lyd.spill("fanfare") }
+                .accessibilityIdentifier("inviter-tv-lyd")
+        }
+        .font(.archivo(14, vekt: 600))
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Tema.mint))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.morkBlekk, lineWidth: 3))
+        .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+
+    private func tvLinje(_ hva: String, _ verdi: String) -> some View {
+        HStack { Text(hva); Spacer(minLength: 8); Text(verdi).font(.archivo(14, vekt: 900)) }
     }
 
     private func knapp(_ tekst: String, fyll: Color, _ gjor: @escaping () -> Void) -> some View {
