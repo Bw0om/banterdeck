@@ -549,6 +549,7 @@ export function startRom(LEKNAVN, LANG) {
     try { sjekkVann(d); } catch (x) {}
     try { rofSjekkBrudd(d); } catch (x) {}
     tilstand = d;
+    smKlokke(d.spill);
     sjekkSprak(d);
     if (d.hendelse && d.hendelse.nr > sisteNr) { if (sisteNr || haddeTilstand) toast(d.hendelse.tekst); sisteNr = d.hendelse.nr; }
     borsPenger(d);
@@ -1603,7 +1604,7 @@ export function startRom(LEKNAVN, LANG) {
       '<p class="small">' + T('Storskjermen er ingen spiller: den ser aldri hemmelige roller eller hendene på børsen.', 'The big screen isn’t a player: it never sees secret roles or anyone’s hand on the Exchange.') + '</p></div>';
   }
   /** Hvor mange spillere lekene trenger (samme regler som serveren). */
-  var MIN_SPILLERE = { quiz: 2, gjettaret: 2, powerhour: 2, tjueen: 2, hvemskrev: 3, bloff: 3, samme: 3, spion: 3, pannekort: 3, forraeder: 3, gris: 3, president: 3, skal: 2, pyramiden: 2, bussruta: 2, tosannheter: 2, dealer: 2 };
+  var MIN_SPILLERE = { quiz: 2, gjettaret: 2, seksmin: 2, powerhour: 2, tjueen: 2, hvemskrev: 3, bloff: 3, samme: 3, spion: 3, pannekort: 3, forraeder: 3, gris: 3, president: 3, skal: 2, pyramiden: 2, bussruta: 2, tosannheter: 2, dealer: 2 };
   function forFa(l) { var min = MIN_SPILLERE[l.id] || MIN_SPILLERE[l.type] || 0; return min && tilstand.spillere.length < min ? min : 0; }
   /** Tre leker som er lette å starte med – ut fra hvor mange dere er. */
   function anbefalteLeker() {
@@ -1642,6 +1643,7 @@ export function startRom(LEKNAVN, LANG) {
     pekeleken: [['Den som leser, leser kortet høyt.', 'The reader reads the card out loud.'], ['Pek i hemmelighet på telefonen: trykk på hodet til den det passer best på. Ingen ser hvem du velger.', 'Point in secret on your phone: tap the head of whoever it fits best. Nobody sees who you pick.'], ['Når alle har pekt, vises alle fingrene samtidig – og hvem som pekte på hvem.', 'When everyone has pointed, all the fingers show at once – and who pointed at whom.'], ['Flest fingre drikker like mange slurker. Av og til kommer en vri.', 'Most fingers drinks that many sips. Now and then there is a twist.']],
     tjueen: [['Ett felles tall stiger mot 21. På din tur triller du én eller to terninger på din telefon.', 'One shared number climbs towards 21. On your turn you roll one or two dice on your phone.'], ['Treffer du akkurat 21, deler du ut 3 slurker.', 'Hit exactly 21 and you hand out 3 sips.'], ['Går du over 21, sprakk du: drikk like mange som du gikk over, høyst 5. Neste starter på 0.', 'Go over 21 and you are bust: drink as many as you went over by, 5 at most. The next player starts at 0.'], ['Lander tallet akkurat på 7 eller 14, drikker alle de andre 1.', 'If the number lands exactly on 7 or 14, everyone else drinks 1.']],
     powerhour: [['Verten velger 20, 40 eller 60 minutter og starter klokka. Sett på musikken først.', 'The host picks 20, 40 or 60 minutes and starts the clock. Put the music on first.'], ['Hvert minutt er det skål: ta én slurk og trykk «Drukket».', 'Every minute is a cheers: take one sip and tap “Done”.'], ['Trykker du ikke før neste skål, ryker rekka di. Du er fortsatt med, og kan starte en ny rekke.', 'If you do not tap before the next cheers, your streak breaks. You are still in, and can start a new one.'], ['Trenger du en pause, trykker du «Jeg står over». Drikk vann innimellom.', 'Need a break? Tap “I am sitting out”. Drink water in between.']],
+    seksmin: [['Verten huker av hva dere vil høre og starter klokka. Den går i seks minutter, men ingen ser den.', 'The host ticks what you want to hear and starts the clock. It runs for six minutes, but nobody sees it.'], ['Appen spiller en sang. Den som har turen sier artist og sang høyt.', 'The app plays a song. Whoever has the turn says the artist and title out loud.'], ['Neste spiller har fasiten på sin telefon og dømmer: begge riktig = ingen slurker, bare én = 1 slurk, bom = 2 slurker.', 'The next player has the answer on their phone and judges: both right = no sips, only one = 1 sip, miss = 2 sips.'], ['Etter tre sanger går turen videre til dommeren. Den som sitter med turen når klokka ringer, drikker opp.', 'After three songs the turn passes to the judge. Whoever holds the turn when the clock rings finishes their drink.']],
     gjettaret: [['Verten velger målet: først til 5, 10 eller 15 poeng. Så trykker verten «Spill sangen» – den spilles på TV-en, eller på vertens telefon.', 'The host picks the target: first to 5, 10 or 15 points. Then the host taps “Play the song” – it plays on the TV, or on the host’s phone.'], ['Alle – verten også – skriver artist og sang og velger et år. Riktig artist, riktig sang og riktig år gir ett poeng hver. Små skrivefeil godtas.', 'Everyone – the host too – writes the artist and song and picks a year. The right artist, song and year give one point each. Small typos are fine.'], ['Er noe nesten riktig, sier telefonen «Nesten!» én gang, så du kan rette det før du låser.', 'If something is almost right, your phone says “Almost!” once, so you can fix it before locking in.'], ['Du drikker 3 minus poengene dine. Alle tre riktige: del ut 3. Verten kan godkjenne et svar telefonen var for streng med.', 'You drink 3 minus your points. All three right: hand out 3. The host can accept an answer the phone was too strict about.'], ['Fasiten vises når alle har låst. Verten kan vise den før – da drikker den som ikke svarte 3.', 'The answer shows when everyone has locked in. The host can show it earlier – then anyone who did not answer drinks 3.']],
     quiz: [['Den som har tur trekker ett av fem kategorikort. Ett av dem er drøyt.', 'Whoever has the turn draws one of five category cards. One of them is spicy.'], ['Alle svarer A–D på sin telefon før klokka går ut. Feil drikker én – drøy kategori: to.', 'Everyone answers A–D on their phone before the clock runs out. Wrong drinks one – spicy category: two.'], ['Før svaret vises kan du satse to slurker på at én annen bommer. Treff: hen drikker 2. Bom: du drikker 2.', 'Before the answer is shown you can bet two sips that someone else misses. Hit: they drink 2. Miss: you drink 2.'], ['Flest riktige i en kategori i kveld gjør deg til kongen av den: bommer noen der, drikker de én ekstra for deg.', 'Most right answers in a category tonight makes you its king: anyone who misses there drinks one extra for you.']],
     nyhetsrunden: [['Spørsmålet dukker opp på alle telefonene – verten leser det høyt.', 'The question appears on every phone – the host reads it out loud.'], ['Svar før klokka går ut. Du kan bytte svar helt til svaret vises.', 'Answer before the clock runs out. You can change your answer until it is shown.'], ['Riktig: del ut én. Feil: drikk én. Tallspørsmål: den nærmest deler ut to, lengst unna drikker.', 'Right: hand out one. Wrong: drink one. Number questions: closest hands out two, furthest off drinks.']],
@@ -1672,7 +1674,7 @@ export function startRom(LEKNAVN, LANG) {
   root.addEventListener('toggle', function (e) { var d = e.target; if (d && d.dataset && d.dataset.regler) apneRegler[d.dataset.regler] = d.open; }, true);
   /** Lekene i lobbyen sortert i grupper som kan åpnes og lukkes, så lista ikke blir uendelig lang. */
   var GRUPPER = [
-    [T('Snakk, stem og avslør', 'Talk, vote and reveal'), ['quiz', 'nyhetsrunden', 'gjettaret', 'hvemskrev', 'samme', 'spion', 'pannekort', 'tosannheter', 'regelfabrikken']],
+    [T('Snakk, stem og avslør', 'Talk, vote and reveal'), ['quiz', 'nyhetsrunden', 'gjettaret', 'seksmin', 'hvemskrev', 'samme', 'spion', 'pannekort', 'tosannheter', 'regelfabrikken']],
     [T('Kort og terninger', 'Cards and dice'), ['ring-of-fire', 'dealer', 'veddelopet', 'overunder', 'tjueen', 'bingo']],
     [T('Raske runder', 'Quick rounds'), ['skal', 'powerhour']],
   ];
@@ -3426,7 +3428,7 @@ export function startRom(LEKNAVN, LANG) {
       : '<b>' + esc(navn(d.id)) + T(' ble tatt!', ' got caught!') + '</b> ' + (bingo ? T('Falsk bingo – drikk opp.', 'False bingo – finish your drink.') : T('Rekka stemte ikke – 3 slurker.', 'The line was wrong – 3 sips.'));
     return '<div class="hs-dom bg-dom ' + (d.ok ? 'rett' : jeg ? 'feil' : 'gul') + inn + '">' + tekst + '</div>';
   }
-  function bgKlar(s) {
+  function bgKlar(s, startTekst) {
     var valgte = s.valgte || [], kats = s.kategorier || [], farger = ['gul', 'mint', 'rosa', 'blaa'], faa = s.pott < s.minst;
     if (!erVert()) return '<p class="nr-etikett">' + esc(navn(s.vert)) + T(' velger sanger', ' is picking songs') + '</p><div class="qz-katliste">' +
       (valgte.length ? kats.filter(function (k) { return valgte.indexOf(k.id) !== -1; }).map(function (k) { return '<span>' + esc(k.navn) + '</span>'; }).join('') : '<span>' + T('Alle sanger', 'All songs') + '</span>') + '</div>';
@@ -3435,11 +3437,11 @@ export function startRom(LEKNAVN, LANG) {
         return '<button type="button" class="' + farger[i % 4] + '" data-g="bg-kat" data-kat="' + esc(k.id) + '" aria-pressed="' + (valgte.indexOf(k.id) !== -1) + '"><span>' + esc(k.navn) + '</span><i>' + k.n + '</i></button>';
       }).join('') + '</div>';
     };
-    return '<p class="bg-info">' + T('Huk av det dere vil høre. Ingen valgt betyr alt.', 'Tick what you want to hear. None ticked means everything.') + '</p>' +
-      gruppe('tiar', T('Tiår og tema', 'Decades and themes')) + gruppe('sjanger', T('Sjanger', 'Genre')) +
+    return '<p class="bg-info">' + T('Huk av det dere vil høre. Ingen valgt betyr alt utenom julesangene.', 'Tick what you want to hear. None ticked means everything except the Christmas songs.') + '</p>' +
+      gruppe('tiar', T('Tiår', 'Decades')) + gruppe('tema', T('Tema', 'Themes')) + gruppe('sjanger', T('Sjanger', 'Genre')) +
       '<p class="bg-info"><b>' + s.pott + T(' sanger i potten', ' songs in the pot') + '</b>' + (faa ? ' · ' + T('for få, huk av flere', 'too few, tick more') : '') +
       (valgte.length ? ' · <button type="button" class="linkbtn" data-g="bg-kat" data-kat="">' + T('Nullstill', 'Reset') + '</button>' : '') + '</p>' +
-      '<button class="rom-stor-knapp" data-g="bg-start" type="button"' + (faa ? ' disabled' : '') + '>' + T('Del ut brett', 'Deal the boards') + '</button>';
+      '<button class="rom-stor-knapp" data-g="bg-start" type="button"' + (faa ? ' disabled' : '') + '>' + (startTekst || T('Del ut brett', 'Deal the boards')) + '</button>';
   }
   function bingoSpill(s) {
     var b = s.mittBrett || [], m = s.mineMerker || [], r = s.runde || 1, meg = tilstand.meg, jegBingo = (s.bingo || []).indexOf(meg) !== -1, levert = s.levert || [];
@@ -5251,8 +5253,8 @@ export function startRom(LEKNAVN, LANG) {
     if (spiller && !spor && fjern && s.fase !== 'klar' && meg) { spor = 'r:' + kode + ':' + (s.runde || 1) + '.' + (s.i || 0) + '.' + (s.nr || 1); window.mvSmakebitHoder = { 'x-spiller': meg.id, 'x-pollett': meg.pollett }; }
     smakebit(spor, spiller ? s.spilt : 0, function (hva) {
       // Sangen lot seg ikke hente: prøv en annen (høyst tre på rad, så det ikke går i ring uten nett). Bare verten hopper.
-      if (hva === 'mangler' && erVert() && s.type === 'gjettaret' && gyBom++ < 3) gjor({ handling: 'gy-hopp' });
-      else if (hva === 'sperret' && erVert()) toast(s.type === 'bingo' ? T('Trykk «Spill sangen igjen»', 'Tap “Play the song again”') : T('Trykk «Spill sangen» en gang til', 'Tap “Play the song” once more'));
+      if (hva === 'mangler' && erVert() && (s.type === 'gjettaret' || s.type === 'seksmin') && gyBom++ < 3) gjor({ handling: s.type === 'seksmin' ? 'sm-hopp' : 'gy-hopp' });
+      else if (hva === 'sperret' && erVert()) toast(s.type !== 'gjettaret' ? T('Trykk «Spill sangen igjen»', 'Tap “Play the song again”') : T('Trykk «Spill sangen» en gang til', 'Tap “Play the song” once more'));
       // Over nett: nettleseren slipper ikke lyd ut før du har trykket – da får du en knapp
       else if (hva === 'sperret') { gySperret = true; tegn(); }
     });
@@ -5329,6 +5331,60 @@ export function startRom(LEKNAVN, LANG) {
       (vert && spilt ? '<p class="ja-vis"><button type="button" class="linkbtn" data-g="gy-spill">' + T('Spill sangen igjen', 'Play the song again') + '</button>' +
         (mangler > 0 && har.length ? ' · <button type="button" class="linkbtn" data-g="gy-vis">' + T('Vis fasiten nå', 'Show the answer now') + '</button>' : '') +
         ' · <button type="button" class="linkbtn" data-g="gy-hopp">' + T('Hopp over sangen', 'Skip the song') + '</button></p>' : '');
+  }
+  /* ---------- Seks minutter: si artist og sang høyt, neste spiller dømmer, skjult klokke ---------- */
+  var smTid = { k: '', slutt: 0, tikk: 0, t: null }, smFase = '';
+  /** Klokka vises aldri. Den som spiller lyden (verten, eller TV-en) får vite hvor lenge det er igjen: lunta freser de siste sekundene,
+      og verten melder fra når tiden er ute. Regnes ut idet tilstanden kommer, så en ny tegning ikke flytter slutten. */
+  function smKlokke(s) {
+    var er = !!s && s.type === 'seksmin';
+    if (er && s.fase === 'ferdig' && smFase === 'spill' && fellesLyd()) spillLyd('bom');
+    smFase = er ? s.fase : '';
+    if (!er || s.fase !== 'spill' || s.igjen == null) { clearTimeout(smTid.t); smTid.k = ''; return; }
+    smTid.slutt = Date.now() + s.igjen; smTid.tikk = s.tikk || 30000;
+    var k = kode + ':' + s.runde; if (smTid.k === k) return;
+    smTid.k = k; clearTimeout(smTid.t);
+    var gaa = function () {
+      if (!smTid.k) return;
+      var igjen = smTid.slutt - Date.now();
+      if (igjen <= 0) { gjorAlltid({ handling: 'sm-ute' }); smTid.t = setTimeout(gaa, 2500); return; }
+      if (igjen <= smTid.tikk && fellesLyd()) spillLyd('lunte');
+      smTid.t = setTimeout(gaa, Math.min(igjen + 80, 900));
+    };
+    gaa();
+  }
+  function seksminSpill(s) {
+    var alle = tilstand.spillere || [], meg = tilstand.meg;
+    var topp = function (chip, gul) { return jaTopp(T('Seks minutter', 'Six minutes'), chip, gul, false); };
+    var tavle = function () {
+      return '<div class="ja-tavle"><p class="nr-etikett">' + T('Slik gikk runden', 'How the round went') + '</p><ul class="nr-liste">' + (s.tavle || []).map(function (x) {
+        return '<li class="' + (x.id === s.taper ? 'feil' : '') + '">' + nrHode(x.id) + '<span class="nr-navn">' + esc(x.navn) + '</span><b>' + x.poeng + T(' poeng', x.poeng === 1 ? ' point' : ' points') + ' · ' + x.slurker + T(x.slurker === 1 ? ' slurk' : ' slurker', x.slurker === 1 ? ' sip' : ' sips') + '</b></li>'; }).join('') + '</ul></div>';
+    };
+    if (s.fase === 'klar') return topp(T('velg sanger', 'pick songs'), false) +
+      '<p class="bg-info">' + T('Den som har turen sier artist og sang høyt, og neste spiller dømmer. Klokka går i seks minutter, men ingen ser den. Sitter du med turen når den ringer, drikker du opp.', 'Whoever has the turn says the artist and title out loud, and the next player judges. The clock runs for six minutes, but nobody sees it. Hold the turn when it rings, and you finish your drink.') + '</p>' +
+      bgKlar(s, T('Start klokka', 'Start the clock'));
+    if (s.fase === 'ferdig') {
+      var jeg = s.taper === meg;
+      return topp(T('Tiden er ute', 'Time’s up'), false) +
+        '<div class="hs-dom ' + (jeg ? 'feil' : 'gul') + ' inn"><b>' + (jeg ? T('Du satt med turen', 'You had the turn') : esc(navn(s.taper)) + T(' satt med turen', ' had the turn')) + '</b> ' + T('Drikk opp!', 'Finish your drink!') + '</div>' +
+        tavle() + lekSlutt([['runde', T('Spill igjen', 'Play again'), T('Samme kategorier, ny klokke', 'Same categories, new clock')]]);
+    }
+    var minTur = s.tur === meg, dommer = s.dommer === meg, d = s.dom;
+    var ut = topp(minTur ? T('Din tur!', 'Your turn!') : dommer ? T('Du dømmer', 'You judge') : esc(navn(s.tur)) + T(' gjetter', ' guesses'), minTur) +
+      '<div class="bg-naa"><span class="bg-lyd" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>' + T('Sang ', 'Song ') + s.sangNr + '</b><span>' + T('av ', 'of ') + s.sanger + '</span></div>';
+    if (dommer && s.fasit) ut += '<div class="nr-kort gy-sang"><span>' + T('Fasit – bare du ser den', 'The answer – only you see it') + '</span><b>' + esc(s.fasit.t) + '</b><span>' + esc(s.fasit.a) + ' · ' + s.fasit.y + '</span></div>' +
+      '<p class="nr-etikett">' + (minTur ? T('Hva sa du?', 'What did you say?') : T('Hva sa ', 'What did ') + esc(navn(s.tur)) + T('?', ' say?')) + '</p>' +
+      '<div class="bg-lever"><button class="btn ghost" data-g="sm-dom" data-dom="en" data-nr="' + s.nr + '" type="button">' + T('Bare én · 1 slurk', 'Only one · 1 sip') + '</button>' +
+      '<button class="btn ghost" data-g="sm-dom" data-dom="bom" data-nr="' + s.nr + '" type="button">' + T('Bom · 2 slurker', 'Miss · 2 sips') + '</button></div>' +
+      '<button class="rom-stor-knapp" data-g="sm-dom" data-dom="begge" data-nr="' + s.nr + '" type="button">' + T('Begge riktig', 'Both right') + '</button>';
+    else if (minTur) ut += '<div class="hs-dom gul"><b>' + T('Si artist og sang høyt.', 'Say the artist and title out loud.') + '</b> ' + esc(navn(s.dommer)) + T(' har fasiten og dømmer.', ' has the answer and judges.') + '</div>' +
+      '<p class="bg-info">' + T('Begge riktig: ingen slurker. Bare én: 1 slurk. Bom: 2 slurker. Vet du ikke, si det – så dømmes det bom og neste sang starter.', 'Both right: no sips. Only one: 1 sip. Miss: 2 sips. If you don’t know, say so – it counts as a miss and the next song starts.') + '</p>';
+    else ut += '<p class="nr-vent">' + esc(navn(s.tur)) + T(' sier artist og sang – ', ' says the artist and title – ') + esc(navn(s.dommer)) + T(' dømmer', ' judges') + '</p>';
+    if (d) ut += '<p class="bg-info">' + T('Forrige sang: ', 'Last song: ') + '<b>' + esc(d.t) + '</b> – ' + esc(d.a) + ' (' + d.y + '). ' + (d.id === meg ? T('Du', 'You') : esc(navn(d.id))) + ': ' +
+      (d.dom === 'begge' ? T('begge riktig', 'both right') : d.dom === 'en' ? T('bare én – 1 slurk', 'only one – 1 sip') : T('bom – 2 slurker', 'miss – 2 sips')) + '</p>';
+    ut += hodeBenk(alle, { oppe: [s.tur], status: T('Klokka går. Ingen vet hvor lenge.', 'The clock is running. Nobody knows for how long.') });
+    if (erVert()) ut += '<p class="ja-vis"><button type="button" class="linkbtn" data-g="sm-spill">' + T('Spill sangen igjen', 'Play the song again') + '</button> · <button type="button" class="linkbtn" data-g="sm-hopp">' + T('Hopp over sangen', 'Skip the song') + '</button></p>';
+    return ut;
   }
   /* ---------- 21 med terninger: felles tall mot 21 ---------- */
   var tjNr = null;
@@ -7460,7 +7516,7 @@ export function startRom(LEKNAVN, LANG) {
 
   function tegn() {
     tvKoblSjekk(); tvSjekk();
-    gyLyd(tilstand && tilstand.spill && (tilstand.spill.type === 'gjettaret' || tilstand.spill.type === 'bingo') ? tilstand.spill : null);
+    gyLyd(tilstand && tilstand.spill && (tilstand.spill.type === 'gjettaret' || tilstand.spill.type === 'bingo' || tilstand.spill.type === 'seksmin') ? tilstand.spill : null);
     if (tavle && tilstand) tavle.innerHTML = tavleHtml();
     if (!tilstand) return;
     if (rofDrar) { rofVentTegn = true; return; }   // ikke tegn ringen på nytt midt i et drag
@@ -7479,7 +7535,7 @@ export function startRom(LEKNAVN, LANG) {
     else {
       innhold = '<div class="rom-spill"><p class="rom-spillnavn">' + esc(s.navn) + (s.modus && s.modus !== '*' && s.type !== 'bingo' && s.lek !== 'ring-of-fire' ? ' · ' + esc(s.modus) : '') + '</p>' +
         ({ kort: kortSpill, forraeder: function (s) { return forraederSpill(s) + lhBenk(s); }, bingo: bingoSpill, en: enSpill, opus: opusSpill, overunder: overunderSpill,
-           veddelopet: veddelopetSpill, powerhour: powerhourSpill, tjueen: tjueenSpill, pyramiden: pyramidenSpill, dealer: dealerSpill, gris: grisSpill, president: presidentSpill, regelfabrikken: regelfabrikkenSpill, tosannheter: tosannheterSpill, bussruta: bussrutaSpill, yatzy: yatzySpill, nyhetsrunden: function (s) { return nyhetsrundenSpill(s) + nrBenk(s); }, quiz: quizSpill, gjettaret: gjettaretSpill, hvemskrev: hvemskrevSpill, bloff: bloffSpill, samme: sammeSpill, spion: spionSpill, pannekort: pannekortSpill, skal: skalSpill }[s.type] || function () { return ''; })(s) + (s.type === 'gjettaret' || s.type === 'quiz' || s.type === 'veddelopet' || (s.type === 'bingo' && s.fase !== 'klar') ? fjernLenke() : '') + slurkelinje() + reglerPanel(s) + '</div>';
+           veddelopet: veddelopetSpill, powerhour: powerhourSpill, tjueen: tjueenSpill, pyramiden: pyramidenSpill, dealer: dealerSpill, gris: grisSpill, president: presidentSpill, regelfabrikken: regelfabrikkenSpill, tosannheter: tosannheterSpill, bussruta: bussrutaSpill, yatzy: yatzySpill, nyhetsrunden: function (s) { return nyhetsrundenSpill(s) + nrBenk(s); }, quiz: quizSpill, gjettaret: gjettaretSpill, seksmin: seksminSpill, hvemskrev: hvemskrevSpill, bloff: bloffSpill, samme: sammeSpill, spion: spionSpill, pannekort: pannekortSpill, skal: skalSpill }[s.type] || function () { return ''; })(s) + (s.type === 'gjettaret' || s.type === 'quiz' || s.type === 'veddelopet' || ((s.type === 'bingo' || s.type === 'seksmin') && s.fase !== 'klar') ? fjernLenke() : '') + slurkelinje() + reglerPanel(s) + '</div>';
       // Nyhetsrunden finnes bare på norsk
       if (EN && s.type === 'nyhetsrunden') innhold = innhold.replace('</p>', '</p><p class="small">🇳🇴 ' + T('', 'Questions are in Norwegian') + '</p>');
     }
@@ -8171,6 +8227,8 @@ export function startRom(LEKNAVN, LANG) {
     if (g === 'lh-ide') { var ide = document.getElementById('lhIde'); if (ide) { ide.textContent = lhIde(); ide.hidden = false; ide.classList.remove('inn'); void ide.offsetWidth; ide.classList.add('inn'); } return; }
     if (g === 'merk') return gjor({ handling: 'merk', i: Number(b.dataset.i) });
     if (g === 'bg-kat') return gjor({ handling: 'bg-kat', kat: b.dataset.kat });
+    if (g === 'sm-dom') return gjor({ handling: 'sm-dom', dom: b.dataset.dom, nr: Number(b.dataset.nr) });
+    if (g === 'sm-spill' || g === 'sm-hopp') { gyBom = 0; return gjor({ handling: g }); }
     if (g === 'bg-lever') return gjor({ handling: 'bg-lever', hva: b.dataset.hva });
     if (g === 'bg-start' || g === 'bg-neste' || g === 'bg-spill') return gjor({ handling: g });
     if (g === 'bg-nytt') return gjor({ handling: 'nytt-brett' });

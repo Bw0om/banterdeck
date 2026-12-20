@@ -32,7 +32,7 @@ export const GET: APIRoute = async ({ url, request }) => {
       if (!rom || !meg) return json({ feil: 'ikke-med' }, 403);
       const s = rom.data.spill;
       // Gjett året og Drikke-bingo har begge «sang» for den som spilles nå
-      if (!s || (s.type !== 'gjettaret' && s.type !== 'bingo') || s.fase === 'klar' || s.ferdig || !s.sang) return json({ feil: 'mangler' }, 404);
+      if (!s || !['gjettaret', 'bingo', 'seksmin'].includes(s.type) || s.fase === 'klar' || s.ferdig || !s.sang) return json({ feil: 'mangler' }, 404);
       id = String(s.sang.id);
     }
     if (!/^\d{1,15}$/.test(id)) return json({ feil: 'ugyldig' }, 400);

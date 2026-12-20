@@ -108,7 +108,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
     /* TV-ens lyder som filer (public/lyd/tv/ og public/lyd/), laget i samme rolige palett som telefonens. Det som ikke har fil, lages som toner under. */
     var TVFIL = { intro: 'tv/intro', applaus: 'tv/applaus', ooh: 'tv/ooh', virvel: 'tv/virvel', sirene: 'tv/sirene', inn: 'tv/inn', bingo: 'tv/bingo', rekke: 'tv/rekke', avsloring: 'tv/avsloring', poeng: 'tv/poeng', sau: 'tv/sau', hemmelig: 'tv/hemmelig',
       fanfare: 'fanfare', vann: 'vann', skaal: 'skaal', sprekk: 'sprekk', blink: 'blink', lykketall: 'lykketall', terning: 'terning', knus: 'knus', slurk: 'slurk', dundun: 'dundun', svar: 'kort', pop: 'kort',
-      qzspm: 'spm', qzfasit: 'fasit', qzkonge: 'konge' };
+      qzspm: 'spm', qzfasit: 'fasit', qzkonge: 'konge', bom: 'bombe' };
     var tvFiler = {}, tvSist = {};
     function tvFil(navn) { if (!tvFiler[navn]) { var a = new Audio('/lyd/' + navn + '.mp3'); a.preload = 'auto'; a.volume = 0.8; tvFiler[navn] = a; } return tvFiler[navn]; }
     function tvSpillFil(navn) {
@@ -336,6 +336,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
       var gml = tilstand;
       if (d.versjon) versjon = d.versjon;
       tilstand = d;
+      tvSmKlokke(d && d.spill && d.spill.sm);
       if (d && d.naa) tvAvvik = d.naa - Date.now();
       try { if (startet) hendelser(gml, d); } catch (e) {}
       tegn();
@@ -1093,6 +1094,44 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
         '<h1 class="tv-sporsmal">' + (g.spilt > 0 ? T('Hvilken sang er det?', 'Which song is it?') : esc(navn(d.vert)) + T(' starter sangen', ' starts the song')) + '</h1>' +
         '<p class="tv-stor">' + T('Skriv artist og sang og gjett året på telefonen. Ett poeng for hver.', 'Write the artist and song and guess the year on your phone. One point each.') + '</p>' +
         '<div class="tvou-folk">' + alle.map(function (x) { var laast = har.indexOf(x.id) !== -1; return '<div class="' + (laast ? '' : 'tvgy-venter') + '">' + tvHode(d, x.id, '', '') + '<b>' + esc(x.navn) + '</b><span>' + (laast ? T('Låst', 'Locked') : '…') + ' · ' + p(sum[x.id] || 0) + '</span></div>'; }).join('') + '</div></div></div></div>';
+    }
+    /* ---------- Seks minutter på TV-en: hvem som har turen og hvem som dømmer. Klokka vises aldri – lunta høres de siste sekundene ---------- */
+    var tvSm = { k: '', slutt: 0, tikk: 0, t: null, fase: '' };
+    function tvSmKlokke(m) {
+      var lunte = tvFiler.lunte;
+      if (m && m.fase === 'ferdig' && tvSm.fase === 'spill') { if (lunte) lunte.pause(); spill('bom'); }
+      tvSm.fase = m ? m.fase : '';
+      if (!m || m.fase !== 'spill' || m.igjen == null) { clearTimeout(tvSm.t); tvSm.k = ''; if (lunte) lunte.pause(); return; }
+      tvSm.slutt = Date.now() + m.igjen; tvSm.tikk = m.tikk || 30000;
+      var k = String(m.runde); if (tvSm.k === k) return;
+      tvSm.k = k; clearTimeout(tvSm.t);
+      var gaa = function () {
+        if (!tvSm.k) return;
+        var igjen = tvSm.slutt - Date.now();
+        // Tiden er ute: vertens telefon melder fra til rommet. TV-en spør til den har fått beskjeden.
+        if (igjen <= 0) { hent(); tvSm.t = setTimeout(gaa, 2500); return; }
+        if (igjen <= tvSm.tikk && startet) { try { var a = tvFil('lunte'); a.loop = true; if (a.paused) { var p = a.play(); if (p && p.catch) p.catch(function () {}); } } catch (e) {} }
+        tvSm.t = setTimeout(gaa, Math.min(igjen + 80, 900));
+      };
+      gaa();
+    }
+    function smScene(d, s) {
+      var m = s.sm, alle = d.spillere || [], tavle = {};
+      (m.tavle || []).forEach(function (x) { tavle[x.id] = x; });
+      var hode = '<div class="tvnr-hode"><p class="tv-etikett">' + T('Seks minutter · rom ', 'Six minutes · room ') + esc(kode || '') + '</p><span class="tvlh-chip">' +
+        (m.fase === 'ferdig' ? T('Tiden er ute', 'Time’s up') : m.fase === 'klar' ? esc(m.tittel || '') : T('Sang ', 'Song ') + m.sangNr + T(' av ', ' of ') + m.sanger) + '</span></div>';
+      var folk = function (vis) { return '<div class="tvou-folk">' + alle.map(function (x) { var t = tavle[x.id] || {};
+        return '<div class="' + (m.fase === 'spill' && x.id === m.tur ? 'tur' : '') + '">' + tvHode(d, x.id, '', m.fase === 'ferdig' && x.id === m.taper ? 'oi' : '') + '<b>' + esc(x.navn) + '</b>' +
+          (vis ? '<span' + (x.id === m.taper ? ' class="feil"' : '') + '>' + (m.fase === 'spill' && x.id === m.tur ? T('gjetter · ', 'guessing · ') : m.fase === 'spill' && x.id === m.dommer ? T('dømmer · ', 'judging · ') : '') + (t.poeng || 0) + T(' p', ' pts') + ' · ' + (t.slurker || 0) + T(' slurker', ' sips') + '</span>' : '') + '</div>'; }).join('') + '</div>'; };
+      if (m.fase === 'ferdig') return '<div class="tv-scene tvnr"><div class="tvgy"><div class="tvgy-hoyre">' + hode + '<h1 class="tv-sporsmal">' + esc(navn(m.taper)) + T(' satt med turen – drikk opp!', ' had the turn – finish your drink!') + '</h1>' +
+        '<p class="tv-stor">' + esc(navn(d.vert)) + T(' velger: spill igjen eller neste lek.', ' picks: play again or the next game.') + '</p>' + folk(true) + '</div></div></div>';
+      if (m.fase === 'klar') return '<div class="tv-scene tvnr"><div class="tvgy"><div class="tvgy-plate"></div><div class="tvgy-hoyre">' + hode +
+        '<h1 class="tv-sporsmal">' + T('Hvem sitter med turen når klokka ringer?', 'Who holds the turn when the clock rings?') + '</h1>' +
+        '<p class="tv-stor">' + T('Si artist og sang høyt. Neste spiller dømmer. Klokka går i seks minutter, men ingen ser den. ', 'Say the artist and title out loud. The next player judges. The clock runs for six minutes, but nobody sees it. ') + esc(navn(d.vert)) + T(' velger sanger og starter.', ' picks songs and starts.') + '</p>' + folk(false) + '</div></div></div>';
+      var f = m.dom;
+      return '<div class="tv-scene tvnr"><div class="tvgy"><div class="tvgy-plate snurrer"></div><div class="tvgy-hoyre">' + hode +
+        '<h1 class="tv-sporsmal">' + esc(navn(m.tur)) + T(': artist og sang?', ': artist and title?') + '</h1>' +
+        '<p class="tv-stor">' + esc(navn(m.dommer)) + T(' har fasiten og dømmer.', ' has the answer and judges.') + (f ? ' ' + T('Forrige: ', 'Last: ') + '<b>' + esc(f.t) + '</b> – ' + esc(f.a) + ' (' + f.y + ')' : '') + '</p>' + folk(true) + '</div></div></div>';
     }
     /* ---------- 21 med terninger: tallet kjempestort, stigen mot 21 ---------- */
     var tvTjNr = null, TVPR = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
@@ -1887,7 +1926,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
     }
     function scene(d) {
       var s = d.spill;
-      tvGyLyd(s && !d.ferdig ? (s.type === 'gjettaret' ? s.gy : s.type === 'bingo' ? s.bingoTv : null) : null);   // Drikke-bingo spiller smakebiter på samme måte
+      tvGyLyd(s && !d.ferdig ? (s.type === 'gjettaret' ? s.gy : s.type === 'bingo' ? s.bingoTv : s.type === 'seksmin' ? s.sm : null) : null);   // Drikke-bingo spiller smakebiter på samme måte
       if (d.ferdig && d.kaaringer) {
         return '<div class="tv-scene tv-slutt"><h1>' + T('Kveldens kåringer', 'Tonight’s awards') + '</h1><div class="tv-kaaringer">' + d.kaaringer.map(function (x, i) {
           return '<div class="tv-pris" style="animation-delay:' + (i * 0.6) + 's"><span>' + x.ikon + '</span><small>' + esc(x.tittel) + '</small><b>' + esc(x.navn) + '</b><em>' + esc(x.tall) + '</em></div>'; }).join('') + '</div><div class="tv-stua-plass tv-pall" id="tvStuaPlass"></div></div>';
@@ -1979,6 +2018,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
       if (s.type === 'pyramiden' && s.py) return pyScene(d, s);
       if (s.type === 'dealer' && s.ftd) return ftdScene(d, s);
       if (s.type === 'gjettaret' && s.gy) return gyScene(d, s);
+      if (s.type === 'seksmin' && s.sm) return smScene(d, s);
       if (s.type === 'powerhour' && s.ph) return phScene(d, s);
       if (s.type === 'tjueen' && s.tj) return tjScene(d, s);
       if (s.type === 'gris' && s.gr) return grScene(d, s);

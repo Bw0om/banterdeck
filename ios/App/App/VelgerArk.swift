@@ -171,6 +171,7 @@ struct LekSymbol: View {
         "dealer": ("Gjett kortet dealeren trekker", "Guess the card the dealer draws"),
         "forraeder": ("Lyver hen? Resten stemmer", "Lying or not? The rest vote"),
         "gjettaret": ("Hør sangen, gjett året", "Hear the song, guess the year"),
+        "seksmin": ("Si artist og sang før klokka ringer", "Name the artist and song before the clock rings"),
         "powerhour": ("Én slurk hvert minutt", "One sip every minute"),
         "tjueen": ("Trill mot 21 – men ikke over", "Roll towards 21 – but not over"),
         "pekeleken": ("Pek på den kortet passer på", "Point at who the card fits"),

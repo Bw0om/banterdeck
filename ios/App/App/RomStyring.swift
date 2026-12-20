@@ -509,7 +509,7 @@ final class RomStyring {
         let egne: [String: String] = [
             "veddelopet": "vl", "yatzy": "yz", "pyramiden": "py", "bussruta": "br", "president": "pr", "gris": "gr", "bingo": "bg",
             "tosannheter": "ts", "regelfabrikken": "sd", "overunder": "ou", "opus": "op", "dealer": "ftd", "quiz": "qz",
-            "nyhetsrunden": "nr", "pannekort": "pk2", "skal": "sk", "en": "en", "gjettaret": "gy", "powerhour": "ph", "tjueen": "tj",
+            "nyhetsrunden": "nr", "pannekort": "pk2", "skal": "sk", "en": "en", "gjettaret": "gy", "powerhour": "ph", "tjueen": "tj", "seksmin": "sm",
         ]
         if let e = egne[type] { return e }
         if let ring = s["ring"], ring != .null, ring != .bool(false) {

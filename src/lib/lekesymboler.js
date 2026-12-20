@@ -61,6 +61,10 @@ const TEGNING = {
   gjettaret: ['quiz', `<circle cx="24" cy="24" r="19" fill="${INK}" ${S}/>
     <circle cx="24" cy="24" r="14.5" fill="none" stroke="#4a403a" stroke-width="1.2"/><circle cx="24" cy="24" r="11" fill="none" stroke="#4a403a" stroke-width="1.2"/>
     <circle cx="24" cy="24" r="6.5" fill="${ORA}"/><circle cx="24" cy="24" r="1.6" fill="${LYS}"/>`],
+  // Plata er en stoppeklokke: sangen spilles mens den skjulte klokka går
+  seksmin: ['quiz', `<rect x="20" y="3" width="8" height="5" rx="1.5" fill="${ORA}" ${S}/><path d="M24 8 V11" ${S}/>
+    <circle cx="24" cy="27" r="16" fill="${INK}" ${S}/><circle cx="24" cy="27" r="11" fill="none" stroke="#4a403a" stroke-width="1.2"/>
+    <circle cx="24" cy="27" r="6" fill="${ORA}"/><path d="M24 27 V17" stroke="${LYS}" stroke-width="2.6" stroke-linecap="round"/>`],
   // Stoppeklokke: ett minutt om gangen
   powerhour: ['tempo', `<rect x="20" y="3" width="8" height="5" rx="1.5" fill="${LYS}" ${S}/><path d="M24 8 V11" ${S}/>
     <circle cx="24" cy="27" r="16" fill="${LYS}" ${S}/>
