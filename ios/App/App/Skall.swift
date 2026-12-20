@@ -27,9 +27,10 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
     /// Språket sidene bruker. Nettsiden sier fra (Skall.klar), og neste fane åpnes på samme språk.
     var spraak: String {
         get {
+            // «Følg telefonen» (språklista på Deg-fanen): telefonens språk gjelder, også om den har byttet siden sist
+            if UserDefaults.standard.string(forKey: "mv_spraak_valg") == "auto" { return DegModell.telefonSprak }
             if let l = UserDefaults.standard.string(forKey: "mv_spraak") { return l }
-            let norsk = Locale.preferredLanguages.contains { $0.hasPrefix("nb") || $0.hasPrefix("nn") || $0.hasPrefix("no") }
-            return norsk ? "no" : "en"
+            return DegModell.telefonSprak
         }
         set { UserDefaults.standard.set(newValue, forKey: "mv_spraak") }
     }
@@ -912,6 +913,15 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         case "pluss":
             guard let j = faner.firstIndex(of: "deg"), let v = visninger[j] else { return }
             visPluss([:], fra: v)
+        case "gjenopprett":
+            // Pluss-arket viser hva som ble hentet (eller at det ikke fantes noe)
+            guard let j = faner.firstIndex(of: "deg"), let v = visninger[j] else { return }
+            visPluss([:], fra: v)
+            plussModell?.gjenopprettFraDeg()
+        case "personvern", "vilkar":
+            // Egne sider på nettet: åpnes i Safari, ikke inne i appen
+            let sti: String = h == "personvern" ? (spraak == "en" ? "privacy" : "no/privacy") : (spraak == "en" ? "terms" : "no/vilkar")
+            if let url = URL(string: "https://www.mittvors.no/" + sti) { UIApplication.shared.open(url) }
         case "garderobe":
             // Garderoben tegnes i appen av kjernen – ingen nettside, så den står aldri og laster
             let styring = EtasjeStyring.felles

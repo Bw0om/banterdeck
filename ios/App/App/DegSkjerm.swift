@@ -2,7 +2,8 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// Deg-fanen native: figuren din, Pluss, navnet i rommet, mørk modus, språk – og kontoen når du er logget inn.
+/// Deg-fanen native: kontoen og innstillingene – Pluss, navnet i rommet, språk, mørk modus, festene dine og hjelp.
+/// Figuren og leiligheten ligger ikke her: de endres fra leiligheten på Spill-fanen.
 /// Ligger over kontosiden (nettsiden), som sier fra hva den vet (window.__mvDeg / mv-skjerm «deg») og gjør jobben.
 /// Dypere sider (gjengene, kortstokkene, innstillingene) er fortsatt nettsiden: da går denne skjermen bort, og
 /// pila tilbake på nettsiden (eller et drag fra venstre kant) henter den igjen.
@@ -86,6 +87,26 @@ final class DegModell {
     func gaa(_ url: String) { Haptikk.valg(); js("gaa", url) }
     func siFra() { js("feil") }
     func byttSprak() { js("sprak") }
+    func slettKonto() { Haptikk.valg(); js("slett") }
+
+    // Språket: «auto» følger telefonen, ellers en språkkode. Lista (SPRAK) er laget for flere språk enn de to appen har i dag.
+    static let SPRAK: [(kode: String, navn: String)] = [("no", "Norsk"), ("en", "English")]
+    private static let valgNokkel = "mv_spraak_valg"
+    static var telefonSprak: String {
+        Locale.preferredLanguages.contains { $0.hasPrefix("nb") || $0.hasPrefix("nn") || $0.hasPrefix("no") } ? "no" : "en"
+    }
+    /// «auto» eller språkkoden du har valgt selv. Før du har valgt: auto så lenge appen står på telefonens språk.
+    var sprakValg: String {
+        if let v = UserDefaults.standard.string(forKey: Self.valgNokkel) { return v }
+        return (engelsk ? "en" : "no") == Self.telefonSprak ? "auto" : (engelsk ? "en" : "no")
+    }
+    var sprakNavn: String { Self.SPRAK.first { $0.kode == (engelsk ? "en" : "no") }?.navn ?? "Norsk" }
+    func velgSprak(_ valg: String) {
+        Haptikk.valg()
+        UserDefaults.standard.set(valg, forKey: Self.valgNokkel)
+        let vil: String = valg == "auto" ? Self.telefonSprak : valg
+        if vil != (engelsk ? "en" : "no") { byttSprak() }
+    }
     func loggUt() { Haptikk.melding(.success); js("loggUt") }
 }
 
@@ -94,6 +115,7 @@ struct DegSkjerm: View {
     @Environment(\.colorScheme) private var modus
     @FocusState private var navnFokus: Bool
     @State private var spoerLoggUt = false
+    @State private var visSprak = false
 
     private var kort: Color { Tema.kort }
 
@@ -107,16 +129,9 @@ struct DegSkjerm: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text(m.T("Deg", "You").uppercased()).font(.archivo(40, vekt: 900)).padding(.top, 8)
 
-                // Hovedsiden: leiligheten din med bare deg i. Den hører til kontoen, så den vises når du er logget inn.
-                if m.innlogget {
-                    EtasjeHjemKort(navn: m.brukernavn.isEmpty ? m.navn : m.brukernavn,
-                                   tittel: m.T("Leiligheten din", "Your apartment"),
-                                   under: m.T("Gå inn for å innrede, bytte klær og besøke andre.", "Step in to decorate, change clothes and visit others."),
-                                   aapne: { m.handling?("etasje") })
-                }
-                figurKort
+                if m.innlogget { hode; plussRad } else { loggInnKort }
 
-                gruppe(m.T("Innstillinger", "Settings")) {
+                gruppe(m.T("Appen", "The app")) {
                     // Navnet i rommet: skrives rett i rada, lagres når du går ut av feltet
                     HStack {
                         Text(m.T("Navnet ditt i rommet", "Your name in the room")).font(.archivo(17, vekt: 700))
@@ -131,27 +146,40 @@ struct DegSkjerm: View {
                     }
                     .padding(.horizontal, 16).frame(minHeight: 54)
                     strek
+                    rad(m.T("Språk", "Language"), verdi: m.sprakNavn, action: { Haptikk.valg(); visSprak = true })
+                    strek
                     Toggle(isOn: Binding(get: { m.moerk }, set: { m.moerk = $0; m.settMoerk($0) })) {
                         Text(m.T("Mørk modus", "Dark mode")).font(.archivo(17, vekt: 700))
                     }
                     .tint(rust).padding(.horizontal, 16).frame(minHeight: 54)
-                    strek
-                    rad(m.T("English", "Norsk"), action: m.byttSprak)
-                    strek
-                    rad(m.T("Noe galt? Si fra", "Something wrong? Tell us"), action: m.siFra)
                 }
 
                 if m.innlogget {
-                    gruppe(m.T("Kontoen", "Account")) {
+                    gruppe(m.T("Festene dine", "Your parties")) {
                         rad(m.T("Gjengene", "Crews"), under: m.gjeng, action: { m.gaa(m.engelsk ? "/crew" : "/no/gjeng") })
                         strek
                         rad(m.T("Kortstokkene", "Decks"), verdi: m.stokker, action: { m.visning("stokker") })
                         strek
                         rad(m.T("Verv en venn", "Refer a friend"), action: { m.visning("verv") })
-                        strek
-                        rad(m.T("Brukernavn, passord og e-post", "Username, password and email"), under: m.epost, action: { m.visning("innstillinger") })
                     }
+                    gruppe(m.T("Kontoen", "Account")) {
+                        rad(m.T("Brukernavn, passord og e-post", "Username, password and email"), action: { m.visning("innstillinger") })
+                        strek
+                        rad(m.T("Gjenopprett kjøp", "Restore purchases"), action: { m.handling?("gjenopprett") })
+                        strek
+                        rad(m.T("Slett kontoen", "Delete account"), action: m.slettKonto)
+                    }
+                }
 
+                gruppe(m.T("Hjelp", "Help")) {
+                    rad(m.T("Noe galt? Si fra", "Something wrong? Tell us"), action: m.siFra)
+                    strek
+                    rad(m.T("Personvern", "Privacy"), action: { m.handling?("personvern") })
+                    strek
+                    rad(m.T("Vilkår", "Terms"), action: { m.handling?("vilkar") })
+                }
+
+                if m.innlogget {
                     AdminKnapp(engelsk: m.engelsk)
                     Kundenummer()
 
@@ -174,41 +202,87 @@ struct DegSkjerm: View {
         .background(papir.ignoresSafeArea())
         .foregroundColor(blekk)
         .scrollDismissesKeyboard(.interactively)
+        .sheet(isPresented: $visSprak) { sprakArk.presentationDetents([.medium]) }
     }
 
-    /// Figuren din: bildet, navnet – og Logg inn/Ny konto, eller Figuren din/Pluss når du er inne
-    private var figurKort: some View {
-        HStack(alignment: .center, spacing: 14) {
-            Group {
-                // Figuren fra leiligheten (den du kler i garderoben). Det gamle hodet vises bare til den er klar.
-                if let b = (m.innlogget ? EtasjeStyring.felles.figur : nil) ?? m.bilde { Image(uiImage: b).resizable().scaledToFit() } else { Color.clear }
-            }
-            .frame(width: 96, height: 106)
-            VStack(alignment: .leading, spacing: 8) {
-                Text(m.innlogget ? (m.brukernavn.isEmpty ? m.T("Du", "You") : m.brukernavn) : (m.navn.isEmpty ? m.T("Figuren din", "Your figure") : m.navn))
-                    .font(.archivo(22, vekt: 900)).lineLimit(1).minimumScaleFactor(0.7)
-                if m.innlogget {
-                    Button(action: { m.handling?("garderobe") }) { knappTekst(m.T("Figuren din", "Your figure"), gul: true) }.buttonStyle(TrykkStil2())
-                        .accessibilityIdentifier("deg-figur")
-                    Button(action: { m.handling?("pluss") }) {
-                        HStack(spacing: 6) {
-                            Text("✨")
-                            Text(plussTekst).font(.archivo(14, vekt: 700)).lineLimit(2).multilineTextAlignment(.leading)
-                        }
-                        .foregroundColor(blekk).opacity(m.plussKjent ? 1 : 0.5)
-                    }
-                    .buttonStyle(.plain)
-                } else {
-                    Text(m.T("Logg inn, så blir figuren din – og alt du låser opp følger med.", "Sign in and the figure is yours – everything you unlock comes along."))
-                        .font(.archivo(13, vekt: 600)).opacity(0.75)
-                    HStack(spacing: 8) {
-                        Button(action: { m.handling?("inn") }) { knappTekst(m.T("Logg inn", "Sign in"), gul: true) }.buttonStyle(TrykkStil2())
-                        Button(action: { m.handling?("ny") }) { knappTekst(m.T("Ny konto", "New account"), gul: false) }.buttonStyle(TrykkStil2())
-                    }
+    /// Språklista: «Følg telefonen» og språkene med sitt eget navn. Haken står ved det som gjelder nå.
+    private var sprakArk: some View {
+        let valg: String = m.sprakValg
+        return VStack(alignment: .leading, spacing: 14) {
+            Text(m.T("Språk", "Language").uppercased()).font(.archivo(28, vekt: 900)).padding(.top, 22)
+            VStack(spacing: 0) {
+                sprakRad(m.T("Følg telefonen", "Follow the phone"), under: m.T("Telefonen din står på ", "Your phone is set to ") + (DegModell.SPRAK.first { $0.kode == DegModell.telefonSprak }?.navn ?? ""), valgt: valg == "auto") { m.velgSprak("auto"); visSprak = false }
+                ForEach(DegModell.SPRAK.map { $0.kode }, id: \.self) { kode in
+                    strek
+                    sprakRad(DegModell.SPRAK.first { $0.kode == kode }?.navn ?? kode, under: "", valgt: valg == kode) { m.velgSprak(kode); visSprak = false }
                 }
             }
+            .background(RoundedRectangle(cornerRadius: 16).fill(kort))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(blekk.opacity(0.2), lineWidth: 1.5))
+            Text(m.T("Språket gjelder knapper, regler og kort på din telefon. De andre i rommet beholder sitt.", "The language applies to buttons, rules and cards on your phone. The others in the room keep theirs."))
+                .font(.archivo(14, vekt: 600)).opacity(0.7).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(papir.ignoresSafeArea())
+        .foregroundColor(blekk)
+    }
+    private func sprakRad(_ navn: String, under: String, valgt: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(navn).font(.archivo(18, vekt: 800))
+                    if !under.isEmpty { Text(under).font(.archivo(13, vekt: 600)).opacity(0.6) }
+                }
+                Spacer(minLength: 8)
+                if valgt { Image(systemName: "checkmark").font(.system(size: 17, weight: .heavy)) }
+            }
+            .padding(.horizontal, 16).frame(minHeight: 58).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).foregroundColor(blekk).accessibilityAddTraits(valgt ? .isSelected : [])
+    }
+
+    /// Øverst når du er logget inn: brukernavnet og e-posten
+    private var hode: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(m.brukernavn.isEmpty ? m.T("Du", "You") : m.brukernavn).font(.archivo(26, vekt: 900)).lineLimit(1).minimumScaleFactor(0.7)
+            if !m.epost.isEmpty { Text(m.epost).font(.archivo(14, vekt: 600)).opacity(0.7).lineLimit(1) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Pluss som egen gul rad: navnet og hvor det står (aktiv til …, prøv gratis, gavekode)
+    private var plussRad: some View {
+        Button(action: { m.handling?("pluss") }) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("MITTVORS PLUSS").font(.archivo(17, vekt: 900))
+                    Text(plussTekst).font(.archivo(13, vekt: 650)).lineLimit(2).multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).opacity(0.5)
+            }
+            .foregroundColor(morkBlekk).padding(.horizontal, 16).padding(.vertical, 12)
+            .background(RoundedRectangle(cornerRadius: 16).fill(gul))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(morkBlekk, lineWidth: 3))
+            .background(RoundedRectangle(cornerRadius: 16).fill(morkBlekk).offset(x: 4, y: 4))
+        }
+        .buttonStyle(TrykkStil2()).accessibilityIdentifier("deg-pluss")
+    }
+
+    /// Ikke logget inn: ett kort med Logg inn og Ny konto
+    private var loggInnKort: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(m.T("Logg inn", "Sign in")).font(.archivo(22, vekt: 900))
+            Text(m.T("Da blir figuren og leiligheten din lagret, og alt du låser opp følger med.", "Then your figure and apartment are saved, and everything you unlock comes along."))
+                .font(.archivo(14, vekt: 600)).opacity(0.75).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Button(action: { m.handling?("inn") }) { knappTekst(m.T("Logg inn", "Sign in"), gul: true) }.buttonStyle(TrykkStil2())
+                Button(action: { m.handling?("ny") }) { knappTekst(m.T("Ny konto", "New account"), gul: false) }.buttonStyle(TrykkStil2())
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .background(RoundedRectangle(cornerRadius: 18).fill(kort))
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(blekk, lineWidth: 3))
@@ -218,8 +292,8 @@ struct DegSkjerm: View {
     private var plussTekst: String {
         if !m.plussKjent { return m.T("Henter Pluss …", "Checking Pluss…") }
         if m.plussGave { return m.T("Du har en gavekode som venter", "You have a gift code waiting") }
-        if m.plussAktiv { return m.T("Pluss til ", "Pluss until ") + m.plussTilTekst }
-        return m.plussGratisBrukt ? m.T("Få mittvors pluss", "Get mittvors pluss") : m.T("Prøv mittvors pluss gratis i kveld", "Try mittvors pluss free tonight")
+        if m.plussAktiv { return m.T("Aktiv til ", "Active until ") + m.plussTilTekst }
+        return m.plussGratisBrukt ? m.T("Se hva du får", "See what you get") : m.T("Prøv mittvors pluss gratis i kveld", "Try mittvors pluss free tonight")
     }
 
     private func knappTekst(_ t: String, gul erGul: Bool) -> some View {

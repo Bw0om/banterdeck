@@ -86,6 +86,9 @@ final class PlussModell {
         }
     }
 
+    /// Fra Deg-fanen («Gjenopprett kjøp»): arket er nettopp åpnet, så kontoen leses først – ellers ville den bedt deg logge inn
+    func gjenopprettFraDeg() { Task { await hentStatus(); gjenopprett() } }
+
     func gratis() {
         guard travel == nil else { return }
         guard inne else { loggInn?(); return }
