@@ -54,8 +54,18 @@ export async function appleBruker(db: Db, sub: string, epost: string | null) {
   await db.prepare('INSERT INTO brukere (id, apple, epost, laget) VALUES (?, ?, ?, ?) ON CONFLICT (apple) DO NOTHING').bind(id, sub, epost, naa()).run();
   // To innlogginger samtidig: den som kom først, gjelder
   const r = await db.prepare('SELECT id FROM brukere WHERE apple = ?').bind(sub).first<any>();
-  return { id: r.id as string, ny: r.id === id };
+  const ny = r.id === id;
+  // Samme Apple-ID har hatt en konto som brukte gratiskvelden: den nye kontoen starter med den brukt
+  if (ny) {
+    try {
+      const husket = await db.prepare('SELECT 1 AS ja FROM gratis_husk WHERE hash = ?').bind(await gratisHash(sub)).first<any>();
+      if (husket) await db.prepare('INSERT INTO pluss (user_id, gratis_brukt, oppdatert) VALUES (?, 1, ?) ON CONFLICT (user_id) DO UPDATE SET gratis_brukt = 1').bind(id, naa()).run();
+    } catch (e) { console.warn('Gratis-husk kunne ikke leses:', (e as Error).message); }
+  }
+  return { id: r.id as string, ny };
 }
+/** Fingeravtrykket av en Apple-id som har brukt gratiskvelden (gratis_husk). Kan ikke leses tilbake til id-en. */
+const gratisHash = (sub: string) => sha256('gratis-pluss:' + sub);
 
 /** Ny innlogging. Nøkkelen vises bare her – databasen lagrer fingeravtrykket. */
 export async function lagOkt(db: Db, userId: string) {
@@ -96,6 +106,9 @@ export async function slettKonto(db: Db, u: string) {
   const egne = await db.prepare('SELECT id FROM gjenger WHERE eier = ?').bind(u).all<any>();
   const s: D1PreparedStatement[] = [];
   const t = new Date().toISOString();
+  // Har kontoen brukt gratiskvelden, huskes det på Apple-id-ens fingeravtrykk (se appleBruker)
+  const g = await db.prepare('SELECT b.apple, p.gratis_brukt FROM brukere b LEFT JOIN pluss p ON p.user_id = b.id WHERE b.id = ?').bind(u).first<any>();
+  if (g && g.apple && g.gratis_brukt) s.push(db.prepare('INSERT INTO gratis_husk (hash, mnd) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(await gratisHash(String(g.apple)), t.slice(0, 7)));
   s.push(db.prepare('UPDATE marked SET bud = NULL, byder = NULL, endret = ? WHERE byder = ? AND status = 0').bind(t, u));
   s.push(db.prepare("UPDATE opplag SET eier = '' WHERE eier = ?1 OR eier IN (SELECT 'm' || id FROM marked WHERE selger = ?1 AND status = 0 AND byder IS NULL)").bind(u));
   s.push(db.prepare('DELETE FROM marked WHERE selger = ? AND (status != 0 OR byder IS NULL)').bind(u));
