@@ -767,16 +767,20 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
   /** Gir vorskroner, men aldri mer enn taket per dag (p_tak). Svaret er hvor mye kontoen faktisk fikk. */
   async vorskroner_gi(db, a) {
     const dag = naa().slice(0, 10), sum = Math.max(0, Math.trunc(Number(a.p_sum) || 0)), tak = Math.max(0, Math.trunc(Number(a.p_tak) || 0));
-    const naaR = await db.prepare('SELECT tjent FROM vorskroner_dag WHERE user_id = ? AND dag = ?').bind(a.p_user, dag).first<any>();
-    const gi = Math.min(sum, tak - (naaR ? naaR.tjent : 0));
-    if (gi <= 0) return 0;
-    if (!(await FUNKSJONER.leilighet_hent(db, { p_user: a.p_user, p_start: a.p_start }))) return 0;
-    await db.batch([
-      db.prepare('INSERT INTO vorskroner_dag (user_id, dag, tjent) VALUES (?, ?, ?) ON CONFLICT (user_id, dag) DO UPDATE SET tjent = tjent + excluded.tjent').bind(a.p_user, dag, gi),
-      db.prepare('UPDATE leilighet SET saldo = saldo + ?, versjon = versjon + 1, oppdatert = ? WHERE user_id = ?').bind(gi, naa(), a.p_user),
-    ]);
-    await krLogg(db, 'lek', gi);
-    return gi;
+    if (sum <= 0 || !(await FUNKSJONER.leilighet_hent(db, { p_user: a.p_user, p_start: a.p_start }))) return 0;
+    await db.prepare('INSERT INTO vorskroner_dag (user_id, dag, tjent) VALUES (?, ?, 0) ON CONFLICT DO NOTHING').bind(a.p_user, dag).run();
+    // Dagen skrives bare hvis den står slik den ble lest: to kall samtidig kan ikke gi mer enn taket
+    for (let i = 0; i < 4; i++) {
+      const f = await db.prepare('SELECT tjent FROM vorskroner_dag WHERE user_id = ? AND dag = ?').bind(a.p_user, dag).first<any>();
+      const gi = Math.min(sum, tak - (f ? Number(f.tjent) || 0 : 0));
+      if (!f || gi <= 0) return 0;
+      const r = await db.prepare('UPDATE vorskroner_dag SET tjent = tjent + ? WHERE user_id = ? AND dag = ? AND tjent = ?').bind(gi, a.p_user, dag, f.tjent).run();
+      if (!r.meta.changes) continue;
+      await db.prepare('UPDATE leilighet SET saldo = saldo + ?, versjon = versjon + 1, oppdatert = ? WHERE user_id = ?').bind(gi, naa(), a.p_user).run();
+      await krLogg(db, 'lek', gi);
+      return gi;
+    }
+    return 0;
   },
   /**
    * Vertsbonusen (eier, 16. des 2026): høyst én om dagen, innenfor taket per dag. Bare når minst p_min andre kontoer som er

@@ -59,6 +59,8 @@ export async function delUtKroner(kode: string, slutt = false) {
         if (!runde.nr || runde.nr <= telt || runde.manuell || !Array.isArray(runde.med) || runde.med.length < KRONER.minSpillere) continue;
         const vinnere: string[] = (runde.plass && runde.plass[0]) || [];
         const kontoer: string[] = runde.med.map((id: string) => { const p = d.spillere.find((x: any) => x.id === id); return p ? p.konto || p.bruker : null; }).filter(Boolean);
+        // Seire og fremgang teller bare når minst to kontoer var med (som vorskronene)
+        if (new Set(kontoer).size < KRONER.minKontoer) continue;
         const andre = [...new Set(kontoer.filter((x) => x !== vertKonto))];
         if (vertKonto && andre.length >= VERTSBONUS.andre) (vert || (vert = { id: vp.id, konto: vertKonto, lister: [] })).lister.push(andre);
         for (const id of runde.med) {
