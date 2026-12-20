@@ -2175,6 +2175,7 @@ export function startRom(LEKNAVN, LANG) {
     lyd: function (n) { spillLyd(n); }
   };
   /** Bingo: hvor nærme de andre er. */
+  var bgDomSett = { n: 0, nr: 0, ny: false };
   function bgAndre(s) {
     var megId = tilstand.meg, andre = (s.andre || []).slice().sort(function (a, c) { return c.n - a.n; });
     return '<p class="nr-etikett">' + T('Hvor nærme er de?', 'How close are they?') + '</p><ul class="bg-andre">' + andre.map(function (a) {
@@ -3396,50 +3397,82 @@ export function startRom(LEKNAVN, LANG) {
   /** Bingo til den native skjermen (BingoSkjerm.swift). Rekkene og «Rekke!»-øyeblikket regnes her som på nettsiden. */
   function bgData(s) {
     var b = s.mittBrett || [], m = s.mineMerker || [], r = s.runde || 1, meg = tilstand.meg, jegBingo = (s.bingo || []).indexOf(meg) !== -1;
-    var fulle = BG_LINJER.map(function (l, k) { return l.every(function (x) { return m[x]; }) ? k : -1; }).filter(function (k) { return k !== -1; });
-    var forr = bgAntall[r] == null ? fulle.length : bgAntall[r];
-    if (fulle.length > forr && !s.ferdig) bgRekkeTid = Date.now();
-    bgAntall[r] = fulle.length;
+    var fulle = s.levert || [];   // bare rekker som er levert og godkjent, får strek
     var vinner = (s.bingo || [])[0];
     var d = {
       ferdig: !!s.ferdig, tittel: T('Drikke-bingo', 'Drinking bingo'), chip: s.ferdig ? 'Bingo!' : String(s.tittel || ''), naa: Date.now() + klokkeAvvik,
       ruter: b.map(function (x, i) { return { tittel: String(x[1] || ''), under: String(x[0] || ''), merket: !!m[i] }; }),
       linjer: fulle.map(function (k) { var l = BG_LINJER[k]; return { k: k, a: l[0], z: l[3] }; }),
-      rekkeSiden: Date.now() - bgRekkeTid, rekke: T('Rekke!', 'Line!'), rekkeUnder: T('Del ut 2 slurker', 'Hand out 2 sips'),
+      rekkeSiden: 99999, rekke: '', rekkeUnder: '',
       jegBingo: jegBingo, domRett: jegBingo, domTekst: s.ferdig ? (jegBingo ? T('Alle andre drikker opp', 'Everyone else finishes their drink') : 'Bingo ' + T('for ', 'for ') + navn(vinner) + T(' – drikk opp!', ' – finish your drink!')) : '',
-      bytt: !s.ferdig && !m.some(Boolean) ? T('Bytt brett', 'New board') : '', spotify: erVert() && s.spotify ? String(s.spotify) : '', spotifyTekst: T('Spilleliste', 'Playlist'),
+      bytt: !s.ferdig && !m.some(Boolean) ? T('Bytt brett', 'New board') : '', spotify: '', spotifyTekst: '',
       slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More')
     };
     var plass = romPlass(); if (plass) d.rom = plass;   // nyere app: leser rommet og sender klattene selv
     if (!s.ferdig) return Promise.resolve(d);
     return skjermBlokker(lekSlutt([['runde', T('Spill igjen', 'Play again'), T('Nye brett – teller i kvelden', 'New boards – counts tonight')]])).then(function (bl) { d.slutt = bl; return d; });
   }
+  /** Du selv: hva som skjedde da du leverte. Andre: hvem som fikk rekke eller ble tatt. Vises til neste sang. */
+  function bgDomHtml(s) {
+    var d = s.dom; if (!d) return '';
+    if (bgDomSett.n !== d.n) bgDomSett = { n: d.n, nr: s.nr, ny: true }; else bgDomSett.ny = false;
+    if (bgDomSett.nr !== s.nr && !s.ferdig) return '';
+    var jeg = d.id === tilstand.meg, bingo = d.hva === 'bingo', inn = bgDomSett.ny ? ' inn" style="--f:0ms' : '', tekst;
+    if (d.ok && bingo) return '';   // bingo har sin egen slutt
+    if (jeg) tekst = d.ok ? '<b>' + T('Rekke godkjent!', 'Line approved!') + '</b> ' + T('Alle fire er spilt. Del ut 2 slurker.', 'All four have been played. Hand out 2 sips.')
+      : '<b>' + T('Tatt på fersken!', 'Caught red-handed!') + '</b> ' + (d.falsk ? '«' + esc(d.falsk) + '» ' + T('er ikke spilt. ', 'has not been played. ') : '') +
+        (bingo ? T('Drikk opp.', 'Finish your drink.') : T('Drikk 3 slurker.', 'Drink 3 sips.')) + T(' Krysset ryker, og du må vente to sanger.', ' The mark is gone, and you must wait two songs.');
+    else tekst = d.ok ? '<b>' + esc(navn(d.id)) + T(' fikk rekke', ' got a line') + '</b> ' + T('og deler ut 2 slurker.', 'and hands out 2 sips.')
+      : '<b>' + esc(navn(d.id)) + T(' ble tatt!', ' got caught!') + '</b> ' + (bingo ? T('Falsk bingo – drikk opp.', 'False bingo – finish your drink.') : T('Rekka stemte ikke – 3 slurker.', 'The line was wrong – 3 sips.'));
+    return '<div class="hs-dom bg-dom ' + (d.ok ? 'rett' : jeg ? 'feil' : 'gul') + inn + '">' + tekst + '</div>';
+  }
+  function bgKlar(s) {
+    var valgte = s.valgte || [], kats = s.kategorier || [], farger = ['gul', 'mint', 'rosa', 'blaa'], faa = s.pott < s.minst;
+    if (!erVert()) return '<p class="nr-etikett">' + esc(navn(s.vert)) + T(' velger sanger', ' is picking songs') + '</p><div class="qz-katliste">' +
+      (valgte.length ? kats.filter(function (k) { return valgte.indexOf(k.id) !== -1; }).map(function (k) { return '<span>' + esc(k.navn) + '</span>'; }).join('') : '<span>' + T('Alle sanger', 'All songs') + '</span>') + '</div>';
+    var gruppe = function (g, etikett) {
+      return '<p class="nr-etikett">' + etikett + '</p><div class="qz-katvalg">' + kats.filter(function (k) { return k.gruppe === g; }).map(function (k, i) {
+        return '<button type="button" class="' + farger[i % 4] + '" data-g="bg-kat" data-kat="' + esc(k.id) + '" aria-pressed="' + (valgte.indexOf(k.id) !== -1) + '"><span>' + esc(k.navn) + '</span><i>' + k.n + '</i></button>';
+      }).join('') + '</div>';
+    };
+    return '<p class="bg-info">' + T('Huk av det dere vil høre. Ingen valgt betyr alt.', 'Tick what you want to hear. None ticked means everything.') + '</p>' +
+      gruppe('tiar', T('Tiår', 'Decades')) + gruppe('sjanger', T('Sjanger', 'Genre')) +
+      '<p class="bg-info"><b>' + s.pott + T(' sanger i potten', ' songs in the pot') + '</b>' + (faa ? ' · ' + T('for få, huk av flere', 'too few, tick more') : '') +
+      (valgte.length ? ' · <button type="button" class="linkbtn" data-g="bg-kat" data-kat="">' + T('Nullstill', 'Reset') + '</button>' : '') + '</p>' +
+      '<button class="rom-stor-knapp" data-g="bg-start" type="button"' + (faa ? ' disabled' : '') + '>' + T('Del ut brett', 'Deal the boards') + '</button>';
+  }
   function bingoSpill(s) {
-    var b = s.mittBrett || [], m = s.mineMerker || [], r = s.runde || 1, meg = tilstand.meg, jegBingo = (s.bingo || []).indexOf(meg) !== -1;
-    var ut = '<div class="bg-topp">' + jaTopp(T('Drikke-bingo', 'Drinking bingo'), s.ferdig ? 'Bingo!' : esc(s.tittel), !s.ferdig, false) +
-      (erVert() && s.spotify ? '<a class="bg-lista" href="' + esc(s.spotify) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>' + T('Lista', 'Playlist') + '</a>' : '') + '</div>';
-    var fulle = BG_LINJER.map(function (l, k) { return l.every(function (x) { return m[x]; }) ? k : -1; }).filter(function (k) { return k !== -1; });
-    var forr = bgAntall[r] == null ? fulle.length : bgAntall[r];
-    if (fulle.length > forr && !s.ferdig) bgRekkeTid = Date.now();
-    bgAntall[r] = fulle.length;
+    var b = s.mittBrett || [], m = s.mineMerker || [], r = s.runde || 1, meg = tilstand.meg, jegBingo = (s.bingo || []).indexOf(meg) !== -1, levert = s.levert || [];
+    var ut = '<div class="bg-topp">' + jaTopp(T('Drikke-bingo', 'Drinking bingo'), s.ferdig ? 'Bingo!' : s.fase === 'klar' ? T('velg sanger', 'pick songs') : esc(s.tittel), !s.ferdig, false) + '</div>';
+    if (s.fase === 'klar') return ut + bgKlar(s);
+    if (!s.ferdig) ut += '<div class="bg-naa">' + (s.nr ? '<span class="bg-lyd" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>' + T('Sang ', 'Song ') + s.nr + '</b><span>' + T('av ', 'of ') + s.antall + '</span>'
+      : '<b>' + T('Snart første sang', 'First song coming up') + '</b>') + '</div>';
+    // Bare rekker som er levert og godkjent, får strek: en strek på en ulevert rekke ville røpet at kryssene stemmer
     ut += '<div class="bg-brett' + (s.ferdig && jegBingo && !bgSett[r + ':bingo'] ? ' hopp' : '') + '"><div class="bg-ruter">' + b.map(function (x, i) {
       var k = r + ':' + i, ny = m[i] && !bgSett[k]; if (m[i]) bgSett[k] = 1; else delete bgSett[k];
       return '<button type="button" data-g="merk" data-i="' + i + '" aria-pressed="' + !!m[i] + '"' + (s.ferdig ? ' disabled' : '') + '>' +
         (m[i] ? BG_KLATT.replace('class="bg-klatt"', 'class="bg-klatt' + (ny ? ' inn' : '') + '" style="--r:' + ((i * 47) % 50 - 25) + 'deg"') : '') +
         '<b style="font-size:' + bgFont(x[1]) + 'px' + (Math.max.apply(null, String(x[1]).split(/\s+/).map(function (w) { return w.length; })) > 12 ? ';overflow-wrap:anywhere' : '') + '">' + esc(x[1]) + '</b><span>' + esc(x[0]) + '</span></button>';
-    }).join('') + '</div><svg class="bg-streker" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + (s.ferdig && jegBingo ? [] : fulle).map(function (k) {
+    }).join('') + '</div><svg class="bg-streker" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + (s.ferdig && jegBingo ? [] : levert).map(function (k) {
       var l = BG_LINJER[k], a = l[0], z = l[3], ax = (a % 4 + .5) * 25, ay = (Math.floor(a / 4) + .5) * 25, zx = (z % 4 + .5) * 25, zy = (Math.floor(z / 4) + .5) * 25;
       var dx = Math.sign(zx - ax) * 4, dy = Math.sign(zy - ay) * 4, nk = r + ':l' + k, ny = !bgSett[nk]; bgSett[nk] = 1;
       return '<path' + (ny ? ' class="inn"' : '') + ' d="M' + (ax - dx) + ' ' + (ay - dy) + 'L' + (zx + dx) + ' ' + (zy + dy) + '"/>';
     }).join('') + '</svg>' + (s.ferdig && jegBingo ? '<span class="bg-bingo' + (bgSett[r + ':bingo'] ? '' : ' inn') + '">Bingo!</span>' : '') + '</div>';
     if (s.ferdig) bgSett[r + ':bingo'] = 1;
-    var siden = Date.now() - bgRekkeTid;
-    if (!s.ferdig && siden < 4000) ut += '<div class="bg-rekke" style="animation-delay:-' + siden + 'ms"><b>' + T('Rekke!', 'Line!') + '</b><span>' + T('Del ut 2 slurker', 'Hand out 2 sips') + '</span></div>';
     if (s.ferdig) {
       var vinner = (s.bingo || [])[0];
       ut += '<div class="hs-dom ' + (jegBingo ? 'rett' : 'feil') + ' inn"><b>' + (jegBingo ? T('Alle andre drikker opp', 'Everyone else finishes their drink') : 'Bingo ' + T('for ', 'for ') + esc(navn(vinner)) + T(' – drikk opp!', ' – finish your drink!')) + '</b></div>';
-      return ut + lekSlutt([['runde', T('Spill igjen', 'Play again'), T('Nye brett – teller i kvelden', 'New boards – counts tonight')]]);
+      return ut + lekSlutt([['runde', T('Spill igjen', 'Play again'), T('Nye brett og nye sanger – teller i kvelden', 'New boards and new songs – counts tonight')]]);
     }
+    ut += bgDomHtml(s);
+    var harRekke = BG_LINJER.some(function (l, k) { return levert.indexOf(k) === -1 && l.every(function (x) { return m[x]; }); }), fullt = m.length === 16 && m.every(Boolean);
+    ut += s.vent ? '<p class="bg-info">' + (s.vent === 1 ? T('Du ble tatt. Du kan levere igjen etter neste sang.', 'You got caught. You can hand in again after the next song.') : T('Du ble tatt. Du kan levere igjen om to sanger.', 'You got caught. You can hand in again in two songs.')) + '</p>'
+      : '<div class="bg-lever"><button class="btn gold" data-g="bg-lever" data-hva="rekke" type="button"' + (harRekke ? '' : ' disabled') + '>' + T('Lever rekke', 'Hand in line') + '</button>' +
+        '<button class="btn ghost" data-g="bg-lever" data-hva="bingo" type="button"' + (fullt ? '' : ' disabled') + '>Bingo!</button></div>';
+    if (!s.nr) ut += '<p class="bg-info">' + T('Kryss av når du kjenner igjen sangen. Appen sier aldri hva som spilles – og jukser du, merkes det først når du leverer.', 'Tick a song off when you recognise it. The app never says what is playing – and if you cheat, you only find out when you hand in.') + '</p>';
+    if (erVert()) ut += s.slutt ? '<p class="bg-info"><b>' + T('Alle sangene er spilt.', 'All the songs have been played.') + '</b> ' + T('Lever det dere har!', 'Hand in what you have!') + '</p>'
+      : '<button class="rom-stor-knapp" data-g="bg-neste" type="button">' + (s.nr ? T('Neste sang', 'Next song') : T('Spill første sang', 'Play the first song')) + '</button>' +
+        (s.nr ? '<p class="ja-vis"><button type="button" class="linkbtn" data-g="bg-spill">' + T('Spill sangen igjen', 'Play the song again') + '</button></p>' : '');
     ut += erMobil() ? '' : bgAndre(s);   // på mobil ligger de andres brett bak «Mer», så ditt eget får plassen
     if (!m.some(Boolean)) ut += '<button class="bg-bytt" data-g="nytt-brett" type="button">' + T('Bytt brett', 'New board') + '</button>';
     return ut;
@@ -5218,8 +5251,8 @@ export function startRom(LEKNAVN, LANG) {
     if (spiller && !spor && fjern && s.fase !== 'klar' && meg) { spor = 'r:' + kode + ':' + (s.runde || 1) + '.' + (s.i || 0) + '.' + (s.nr || 1); window.mvSmakebitHoder = { 'x-spiller': meg.id, 'x-pollett': meg.pollett }; }
     smakebit(spor, spiller ? s.spilt : 0, function (hva) {
       // Sangen lot seg ikke hente: prøv en annen (høyst tre på rad, så det ikke går i ring uten nett). Bare verten hopper.
-      if (hva === 'mangler' && erVert() && gyBom++ < 3) gjor({ handling: 'gy-hopp' });
-      else if (hva === 'sperret' && erVert()) toast(T('Trykk «Spill sangen» en gang til', 'Tap “Play the song” once more'));
+      if (hva === 'mangler' && erVert() && s.type === 'gjettaret' && gyBom++ < 3) gjor({ handling: 'gy-hopp' });
+      else if (hva === 'sperret' && erVert()) toast(s.type === 'bingo' ? T('Trykk «Spill sangen igjen»', 'Tap “Play the song again”') : T('Trykk «Spill sangen» en gang til', 'Tap “Play the song” once more'));
       // Over nett: nettleseren slipper ikke lyd ut før du har trykket – da får du en knapp
       else if (hva === 'sperret') { gySperret = true; tegn(); }
     });
@@ -7427,7 +7460,7 @@ export function startRom(LEKNAVN, LANG) {
 
   function tegn() {
     tvKoblSjekk(); tvSjekk();
-    gyLyd(tilstand && tilstand.spill && tilstand.spill.type === 'gjettaret' ? tilstand.spill : null);
+    gyLyd(tilstand && tilstand.spill && (tilstand.spill.type === 'gjettaret' || tilstand.spill.type === 'bingo') ? tilstand.spill : null);
     if (tavle && tilstand) tavle.innerHTML = tavleHtml();
     if (!tilstand) return;
     if (rofDrar) { rofVentTegn = true; return; }   // ikke tegn ringen på nytt midt i et drag
@@ -7446,7 +7479,7 @@ export function startRom(LEKNAVN, LANG) {
     else {
       innhold = '<div class="rom-spill"><p class="rom-spillnavn">' + esc(s.navn) + (s.modus && s.modus !== '*' && s.type !== 'bingo' && s.lek !== 'ring-of-fire' ? ' · ' + esc(s.modus) : '') + '</p>' +
         ({ kort: kortSpill, forraeder: function (s) { return forraederSpill(s) + lhBenk(s); }, bingo: bingoSpill, en: enSpill, opus: opusSpill, overunder: overunderSpill,
-           veddelopet: veddelopetSpill, powerhour: powerhourSpill, tjueen: tjueenSpill, pyramiden: pyramidenSpill, dealer: dealerSpill, gris: grisSpill, president: presidentSpill, regelfabrikken: regelfabrikkenSpill, tosannheter: tosannheterSpill, bussruta: bussrutaSpill, yatzy: yatzySpill, nyhetsrunden: function (s) { return nyhetsrundenSpill(s) + nrBenk(s); }, quiz: quizSpill, gjettaret: gjettaretSpill, hvemskrev: hvemskrevSpill, bloff: bloffSpill, samme: sammeSpill, spion: spionSpill, pannekort: pannekortSpill, skal: skalSpill }[s.type] || function () { return ''; })(s) + (s.type === 'gjettaret' || s.type === 'quiz' || s.type === 'veddelopet' ? fjernLenke() : '') + slurkelinje() + reglerPanel(s) + '</div>';
+           veddelopet: veddelopetSpill, powerhour: powerhourSpill, tjueen: tjueenSpill, pyramiden: pyramidenSpill, dealer: dealerSpill, gris: grisSpill, president: presidentSpill, regelfabrikken: regelfabrikkenSpill, tosannheter: tosannheterSpill, bussruta: bussrutaSpill, yatzy: yatzySpill, nyhetsrunden: function (s) { return nyhetsrundenSpill(s) + nrBenk(s); }, quiz: quizSpill, gjettaret: gjettaretSpill, hvemskrev: hvemskrevSpill, bloff: bloffSpill, samme: sammeSpill, spion: spionSpill, pannekort: pannekortSpill, skal: skalSpill }[s.type] || function () { return ''; })(s) + (s.type === 'gjettaret' || s.type === 'quiz' || s.type === 'veddelopet' || (s.type === 'bingo' && s.fase !== 'klar') ? fjernLenke() : '') + slurkelinje() + reglerPanel(s) + '</div>';
       // Nyhetsrunden finnes bare på norsk
       if (EN && s.type === 'nyhetsrunden') innhold = innhold.replace('</p>', '</p><p class="small">🇳🇴 ' + T('', 'Questions are in Norwegian') + '</p>');
     }
@@ -7510,7 +7543,7 @@ export function startRom(LEKNAVN, LANG) {
     else if (nativ === 'br') { var nBr = [s.fase, s.steg, s.pyrPos, s.bussRekke, s.sistSvar && s.sistSvar.nr, s.bussSist && s.bussSist.nr, !!s.ferdig].join('|'); brData(s).then(function (d) { var sp = tilstand && tilstand.spill; if (sp && sp.type === 'bussruta' && [sp.fase, sp.steg, sp.pyrPos, sp.bussRekke, sp.sistSvar && sp.sistSvar.nr, sp.bussSist && sp.bussSist.nr, !!sp.ferdig].join('|') === nBr) meldSkjerm('br', d); }); }
     else if (nativ === 'pr') { var nPr = [s.runde, s.leggNr, s.feiNr, s.tur, s.fase].join('|'); prData(s).then(function (d) { var sp = tilstand && tilstand.spill; if (sp && sp.type === 'president' && [sp.runde, sp.leggNr, sp.feiNr, sp.tur, sp.fase].join('|') === nPr) meldSkjerm('pr', d); }); }
     else if (nativ === 'gr') { var nGr = [s.runde, s.fase, s.byttNr, (s.neser || []).length, (s.harValgt || []).length, s.mittValg, !!s.harFire].join('|'); grData(s).then(function (d) { var sp = tilstand && tilstand.spill; if (sp && sp.type === 'gris' && [sp.runde, sp.fase, sp.byttNr, (sp.neser || []).length, (sp.harValgt || []).length, sp.mittValg, !!sp.harFire].join('|') === nGr) meldSkjerm('gr', d); }); }
-    else if (nativ === 'bg') { var nBg = [s.runde, !!s.ferdig, (s.mineMerker || []).map(Number).join('')].join('|'); bgData(s).then(function (d) { var sp = tilstand && tilstand.spill; if (sp && sp.type === 'bingo' && [sp.runde, !!sp.ferdig, (sp.mineMerker || []).map(Number).join('')].join('|') === nBg) meldSkjerm('bg', d); }); }
+    else if (nativ === 'bg') { var nBg = [s.runde, !!s.ferdig, s.fase, s.nr, (s.mineMerker || []).map(Number).join('')].join('|'); bgData(s).then(function (d) { var sp = tilstand && tilstand.spill; if (sp && sp.type === 'bingo' && [sp.runde, !!sp.ferdig, sp.fase, sp.nr, (sp.mineMerker || []).map(Number).join('')].join('|') === nBg) meldSkjerm('bg', d); }); }
     else if (nativ === 'ts') { var nTs = [s.fase, s.aktiv, (s.harStemt || []).length, s.minStemme, s.forrige && s.forrige.n, s.runde, s.frist].join('|'); tsData(s).then(function (d) { var sp = tilstand && tilstand.spill; if (sp && sp.type === 'tosannheter' && [sp.fase, sp.aktiv, (sp.harStemt || []).length, sp.minStemme, sp.forrige && sp.forrige.n, sp.runde, sp.frist].join('|') === nTs) meldSkjerm('ts', d); }); }
     else if (nativ === 'sd') { var nSd = [s.fase, s.pos, (s.mineKort || []).length, s.totalt, s.kast ? s.kast.ja + '/' + s.kast.nei + '/' + s.kast.mitt : '', s.trekker, s.frist, (s.skam || []).length].join('|'); sdData(s).then(function (d) { var sp = tilstand && tilstand.spill; if (sp && sp.type === 'regelfabrikken' && [sp.fase, sp.pos, (sp.mineKort || []).length, sp.totalt, sp.kast ? sp.kast.ja + '/' + sp.kast.nei + '/' + sp.kast.mitt : '', sp.trekker, sp.frist, (sp.skam || []).length].join('|') === nSd) meldSkjerm('sd', d); }); }
     else if (nativ === 'ou') { var nOu = [s.runde, s.n, s.tur, !!s.ferdig].join('|'); ouData(s).then(function (d) { var sp = tilstand && tilstand.spill; if (sp && sp.type === 'overunder' && [sp.runde, sp.n, sp.tur, !!sp.ferdig].join('|') === nOu) meldSkjerm('ou', d); }); }
@@ -7876,6 +7909,7 @@ export function startRom(LEKNAVN, LANG) {
     // Før første spørsmål er ingenting spilt: tilbake til lekene uten å trykke to ganger
     if (g === 'avslutt') return tilstand && tilstand.spill && tilstand.spill.fase === 'klar' ? '' : T('Trykk igjen – avslutt leken', 'Tap again – end the game');
     if (g === 'nytt-brett') return T('Nytt brett? Trykk igjen', 'New board? Tap again');
+    if (g === 'bg-lever') return b.dataset.hva === 'bingo' ? T('Sikker? Trykk igjen', 'Sure? Tap again') : T('Levere? Trykk igjen', 'Hand in? Tap again');
     if (g === 'nullstill') return T('Trykk igjen – nullstill tavla', 'Tap again – reset the scores');
     if (g === 'avslutt-kvelden') return T('Trykk igjen – avslutt kvelden', 'Tap again – end the night');
     if (g === 'lov-opphev') return T('Trykk igjen – opphev', 'Tap again – repeal');
@@ -8136,6 +8170,9 @@ export function startRom(LEKNAVN, LANG) {
     if (g === 'pek-forsvar') return gjor({ handling: 'pek-forsvar', slapp: b.dataset.slapp === '1' });
     if (g === 'lh-ide') { var ide = document.getElementById('lhIde'); if (ide) { ide.textContent = lhIde(); ide.hidden = false; ide.classList.remove('inn'); void ide.offsetWidth; ide.classList.add('inn'); } return; }
     if (g === 'merk') return gjor({ handling: 'merk', i: Number(b.dataset.i) });
+    if (g === 'bg-kat') return gjor({ handling: 'bg-kat', kat: b.dataset.kat });
+    if (g === 'bg-lever') return gjor({ handling: 'bg-lever', hva: b.dataset.hva });
+    if (g === 'bg-start' || g === 'bg-neste' || g === 'bg-spill') return gjor({ handling: g });
     if (g === 'bg-nytt') return gjor({ handling: 'nytt-brett' });
     if (g === 'sofa-start') { try { localStorage.setItem(sofaNokkel(), '1'); } catch (e) {} if (harSkall()) lukkArk(); return tegn(); }   // appen: Mer-arket lukkes, så sofa-lobbyen kommer fram
     if (g === 'sofa-vent') { aleneLukket = Infinity; try { sessionStorage.setItem('bd_alene_vent_' + kode, '1'); } catch (e) {} return tegn(); }

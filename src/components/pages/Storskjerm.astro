@@ -988,6 +988,9 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
     var tvBgSett = {}, tvBgRekker = {}, tvBgRekkeTid = 0;
     var TVBG_LINJER = (function () { var l = []; for (var r = 0; r < 4; r++) { l.push([r * 4, r * 4 + 1, r * 4 + 2, r * 4 + 3]); l.push([r, r + 4, r + 8, r + 12]); } l.push([0, 5, 10, 15]); l.push([3, 6, 9, 12]); return l; })();
     var TVBG_FARGER = ['#FF9CC2', '#FFD23F', '#FF5B1F', '#63E2A8', '#8FB8FF', '#C9A2FF', '#FFB36B', '#B5E86B'];
+    /** Dommen står til neste sang. */
+    var tvBgDomSett = { n: 0, nr: 0 };
+    function tvBgDom(b) { if (tvBgDomSett.n !== b.dom.n) tvBgDomSett = { n: b.dom.n, nr: b.nr }; return tvBgDomSett.nr === b.nr; }
     function bgScene(d, s) {
       var b = s.bingoTv, r = b.runde || 1, alle = d.spillere || [], folk = b.folk || [], n = folk.length;
       var forr = tvBgRekker[r] == null ? (b.rekker || []).length : tvBgRekker[r];
@@ -1012,7 +1015,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
       var rekkeNokkel = r + ':rekke' + (b.rekker || []).length; if (sisteRekke && !b.ferdig && !tvBgSett[rekkeNokkel]) { tvBgSett[rekkeNokkel] = 1; if (siden < 4000) spill('rekke'); }
       return '<div class="tv-scene tvnr"><div class="tvbg"><div class="tvbg-venstre"><p class="tv-etikett">' + T('Drikke-bingo', 'Drinking bingo') + '</p><h1 class="tvbg-tittel">' + esc(b.tittel || '') + '</h1>' +
         '<svg class="tvbg-plate" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="#16120F" stroke="#FFF8EE" stroke-width="4"/><circle cx="100" cy="100" r="74" fill="none" stroke="#3A3940" stroke-width="2"/><circle cx="100" cy="100" r="58" fill="none" stroke="#3A3940" stroke-width="2"/><circle cx="100" cy="100" r="34" fill="#FFD23F" stroke="#16120F" stroke-width="3"/><path d="M84 92a18 18 0 0 1 20-10" fill="none" stroke="#16120F" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="100" r="5" fill="#16120F"/></svg>' +
-        (b.sist ? '<div class="tvbg-sist"><span>' + T('Sist merket', 'Last marked') + '</span><p><b>' + esc(navn(b.sist.id)) + '</b> · ' + esc(b.sist.laat) + '</p></div>' : '<div class="tvbg-sist"><span>' + T('Kryss av på telefonen', 'Mark it on your phone') + '</span></div>') + '</div>' +
+        (b.fase === 'klar' ? '<div class="tvbg-sist"><span>' + esc(navn(d.vert)) + T(' velger sanger', ' is picking songs') + '</span><p>' + (b.pott || 0) + T(' sanger i potten', ' songs in the pot') + '</p></div>' : b.dom && !b.dom.ok && !b.ferdig && tvBgDom(b) ? '<div class="tvbg-sist"><span>' + T('Tatt på fersken', 'Caught red-handed') + '</span><p><b>' + esc(navn(b.dom.id)) + '</b> · ' + (b.dom.hva === 'bingo' ? T('falsk bingo, drikk opp', 'false bingo, finish your drink') : T('rekka stemte ikke, 3 slurker', 'the line was wrong, 3 sips')) + '</p></div>' : '<div class="tvbg-sist"><span>' + (b.nr ? T('Hvilken sang er det?', 'Which song is it?') : T('Kryss av på telefonen', 'Mark it on your phone')) + '</span>' + (b.nr ? '<p>' + T('Sang ', 'Song ') + '<b>' + b.nr + '</b>' + T(' av ', ' of ') + b.antall + '</p>' : '') + '</div>') + '</div>' +
         '<div class="tvbg-grid" style="--kol:' + kol + '">' + kort + '</div></div>' +
         (!b.ferdig && siden < 4000 && sisteRekke ? '<div class="tvbg-rekke" style="animation-delay:-' + siden + 'ms"><b>' + T('Rekke for ', 'Line for ') + esc(navn(sisteRekke)) + '!</b><span>' + T('Deler ut 2', 'Hands out 2') + '</span></div>' : '') +
         (b.ferdig && vinner ? '<div class="tvbg-slutt' + (bingoNy ? ' inn' : '') + '"><span class="tvbg-bingo">Bingo!</span><p>' + esc(navn(vinner)) + T(' – alle andre drikker opp', ' – everyone else finishes their drink') + '</p><small>' + esc(navn(d.vert)) + T(' velger: spill igjen eller neste lek.', ' picks: play again or the next game.') + '</small></div>' : '') + '</div>';
@@ -1884,7 +1887,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
     }
     function scene(d) {
       var s = d.spill;
-      tvGyLyd(s && s.type === 'gjettaret' && !d.ferdig ? s.gy : null);
+      tvGyLyd(s && !d.ferdig ? (s.type === 'gjettaret' ? s.gy : s.type === 'bingo' ? s.bingoTv : null) : null);   // Drikke-bingo spiller smakebiter på samme måte
       if (d.ferdig && d.kaaringer) {
         return '<div class="tv-scene tv-slutt"><h1>' + T('Kveldens kåringer', 'Tonight’s awards') + '</h1><div class="tv-kaaringer">' + d.kaaringer.map(function (x, i) {
           return '<div class="tv-pris" style="animation-delay:' + (i * 0.6) + 's"><span>' + x.ikon + '</span><small>' + esc(x.tittel) + '</small><b>' + esc(x.navn) + '</b><em>' + esc(x.tall) + '</em></div>'; }).join('') + '</div><div class="tv-stua-plass tv-pall" id="tvStuaPlass"></div></div>';

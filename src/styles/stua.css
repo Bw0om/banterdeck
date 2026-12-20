@@ -1492,6 +1492,19 @@ button.ts-kort:active{transform:translate(4px,4px);box-shadow:1px 1px 0 var(--ha
 .bg-stripe{position:relative;flex:1;height:14px;overflow:hidden;background:var(--card);border:3px solid var(--ink);border-radius:999px}
 .bg-stripe i{position:absolute;inset:0;transform-origin:left;background:var(--ink);transition:transform 420ms var(--fjaer)}
 .bg-andre li.meg .bg-stripe i{background:var(--oransje)}
+.bg-info{margin:0 0 12px;font-size:14px;line-height:1.4;color:var(--ink)}
+.bg-naa{display:flex;align-items:baseline;gap:10px;margin:0 0 12px}
+.bg-naa b{font-family:var(--display);font-size:26px;font-weight:900;font-stretch:70%;line-height:1;text-transform:uppercase}
+.bg-naa>span:last-child{font-size:14px;font-weight:700;color:var(--muted)}
+.bg-lyd{display:flex;align-items:flex-end;gap:3px;height:20px;align-self:center}
+.bg-lyd i{width:5px;height:100%;background:var(--ink);transform-origin:bottom;animation:bgLyd 900ms ease-in-out infinite alternate}
+.bg-lyd i:nth-child(2){animation-delay:-300ms}.bg-lyd i:nth-child(3){animation-delay:-600ms}.bg-lyd i:nth-child(4){animation-delay:-150ms}
+@keyframes bgLyd{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
+.bg-dom{font-size:15px;font-weight:650;line-height:1.35}
+.bg-lever{display:flex;gap:10px;margin:0 0 12px}
+.bg-lever .btn{flex:1 1 0;min-height:52px}
+.bg-lever .btn:disabled{opacity:.45;box-shadow:none;cursor:default}
+@media (prefers-reduced-motion:reduce){.bg-lyd i{animation:none;transform:scaleY(.7)}}
 .bg-bytt{display:block;margin:0 auto 12px;min-height:44px;font:800 14px var(--sans);color:var(--muted);background:none;border:0;text-decoration:underline;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.ts-prikker i,.ts-rad,.ts-plass.rist,.ts-land.inn,.ts-stempel.inn,.ts-stemt .nr-h.inn,.ts-drikk span.inn,.ts-pallplass,.ts-kort.ny,.bg-brett.hopp,.bg-streker path.inn,.bg-bingo.inn{animation:none}.bg-klatt.inn{animation:nrInn 200ms ease both}.bg-rekke{animation:none}.ts-kort,.ts-stempelvalg span,.bg-stripe i{transition:none}}
 /* ---------- Over eller under: potten ---------- */

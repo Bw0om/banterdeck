@@ -7,6 +7,7 @@ import { rpc, supabaseServer } from './spilt';
 import DECKS from '../data/decks.json';
 import BINGO from '../data/bingo.json';
 import SMAKEBITER from '../data/smakebiter.json';
+import SJANGER from '../data/smakebit-sjanger.json';   // node scripts/hent-lydadresser.mjs
 import PLUSSPAKKER from '../data/pluss.json';
 import MULDVARP from '../data/muldvarp.json';
 import SLURKEORD from '../data/slurkeord.json';
@@ -121,7 +122,7 @@ function lekelisteRa(lang: Lang) {
   const kort = KORTLEKER.filter((s) => D[s]).map((s) => ({ id: s, navn: nv(s), type: 'kort', moduser: moduserFor(s, lang) }));
   return [
     { id: 'forraeder', navn: nv('forraeder'), type: 'forraeder', moduser: moduserFor('forraeder', lang), om: en ? 'One player is secretly told to lie or tell the truth. Everyone else votes.' : 'Én får i hemmelighet beskjed om å lyve eller si sannheten. Resten stemmer.' },
-    { id: 'bingo', navn: nv('bingo'), type: 'bingo', moduser: B.eras.map((e: any) => ({ v: e.id, t: eraTittel(e.id, lang) })), om: en ? 'Everyone gets their own board. The page calls it out when someone gets a line or bingo.' : 'Hver får sitt eget brett. Siden roper når noen får rekke eller bingo.' },
+    { id: 'bingo', navn: nv('bingo'), type: 'bingo', moduser: [], om: en ? 'The app plays 30 seconds of each song. Tick it off if it is on your board, and hand in a line or bingo. Cheat, and you drink.' : 'Appen spiller 30 sekunder av hver sang. Kryss av om den står på brettet ditt, og lever rekke eller bingo. Jukser du, drikker du.' },
     { id: 'ring-of-fire', navn: nv('ring-of-fire'), type: 'kort', moduser: [{ v: 'ring', t: en ? '🔥 The ring – pull the cards out' : '🔥 Ringen – dra ut kortene' }, { v: 'enkel', t: en ? 'Simple – tap for the next card' : 'Enkel – trykk for neste kort' }],
       om: en ? 'The cards lie in a ring around a glass. Spin the ring and pull a card out slowly – pull too hard and the ring breaks, and you finish your drink.' : 'Kortene ligger i en ring rundt et glass. Snurr ringen og dra ut et kort forsiktig – drar du for hardt, ryker ringen og du må drikke opp.' , kortregler: rofKortregler(en) },
     ...ekstraLeker(lang),
@@ -312,7 +313,7 @@ export function skjermVisning(data: any, versjon: number, sprak: Lang | string =
     if (s.type === 'samme' || s.type === 'hvemskrev' || s.type === 'spion' || s.type === 'skal' || s.type === 'bloff') spill.sos = sosVisning(s, null, data);
     if (s.type === 'pannekort') spill.sos = pkOffentlig(s);
     if (s.type === 'tosannheter') spill.ts = ekstraVisning(s, null, data);
-    if (s.type === 'bingo') spill.bingoTv = bingoOffentlig(s, data);
+    if (s.type === 'bingo') spill.bingoTv = bingoOffentlig(s, data, lang);
     if (s.type === 'overunder') spill.ou = ekstraVisning(s, null, data);
     if (s.type === 'bussruta') spill.br = ekstraVisning(s, null, data);
     if (s.type === 'yatzy') spill.yz = ekstraVisning(s, null, data);
@@ -398,11 +399,13 @@ export function visning(data: any, versjon: number, meg: any, sprak: Lang | stri
     });
     if (EKSTRA.includes(s.type)) Object.assign(spill, ekstraVisning(s, meg, data));
     if (s.type === 'en') Object.assign(spill, enVisning(s, data, lang));
-    if (s.type === 'bingo') Object.assign(spill, {
-      era: s.era, tittel: typeof s.tittel === 'string' && lang === 'en' ? eraTittel(s.era, 'en') : s.tittel, spotify: s.spotify,
-      mittBrett: meg && s.brett[meg.id] ? s.brett[meg.id].map((i: number) => s.sanger[i]) : null,
+    if (s.type === 'bingo') Object.assign(spill, bgFelles(s, meg, data, lang), {
+      mittBrett: meg && s.brett[meg.id] && s.liste ? s.brett[meg.id].map((i: number) => [s.liste[i].a, s.liste[i].t]) : null,
       mineMerker: meg && s.merket[meg.id] ? s.merket[meg.id] : null,
-      rekker: s.rekker, bingo: s.bingo, ferdig: !!s.ferdig, runde: s.runde || 1, sist: s.sist ? { id: s.sist.id, laat: s.sist.laat } : null,
+      // Rekkene du har fått godkjent, og hvor mange sanger du må vente etter å ha blitt tatt
+      levert: meg && s.levert ? s.levert[meg.id] || [] : [],
+      vent: meg && s.sperre && s.sperre[meg.id] != null && s.liste && s.pos < s.liste.length - 1 ? Math.max(0, s.sperre[meg.id] - s.pos) : 0,
+      slutt: !!s.liste && s.fase === 'spill' && s.pos >= s.liste.length - 1,
       andre: data.spillere.map((p: any) => ({ id: p.id, n: (s.merket[p.id] || []).filter(Boolean).length })),
     });
   }
@@ -1106,13 +1109,121 @@ const LINJER: number[][] = (() => {
   l.push([0, 5, 10, 15]); l.push([3, 6, 9, 12]);
   return l;
 })();
-/** Drikke-bingo på TV-en: alles brett som prikker – aldri låtene. */
-function bingoOffentlig(s: any, data: any) {
-  return { tittel: s.tittel, ferdig: !!s.ferdig, bingo: s.bingo || [], rekker: s.rekker || [], runde: s.runde || 1,
-    sist: s.sist ? { id: s.sist.id, laat: s.sist.laat } : null,
-    folk: data.spillere.map((p: any) => ({ id: p.id, m: (s.merket[p.id] || Array(16).fill(false)).map(Boolean) })) };
+/* ---------- Drikke-bingo med smakebiter ----------
+   Verten huker av kategorier (tiår og sjanger; ingen valgt i en gruppe = alle). Rommet trekker BG_ANTALL sanger for runden,
+   og hvert brett er 16 av dem. Appen spiller Apples smakebit av én og én sang og sier aldri hva som spilles.
+   Du krysser av selv og leverer rekke eller bingo. Først da sjekkes kryssene: er en sang ikke spilt, er du tatt
+   (3 slurker for rekke, drikk opp for bingo, de falske kryssene ryker, og du må vente to sanger). */
+const BG_SJANGRE: [string, string, string][] = [['pop', 'Pop', 'Pop'], ['rock', 'Rock', 'Rock'], ['hiphop', 'Hiphop', 'Hip-hop'], ['dans', 'Dans', 'Dance'], ['soul', 'Soul og R&B', 'Soul & R&B']];
+const BG_ANTALL = 25, BG_MINST = 20, BG_JUKS = 3, BG_OPP = 5, BG_VENT = 2;
+/** Sangene i de valgte kategoriene, hver sang én gang. */
+function bgPott(valgte: string[]): GySang[] {
+  const sj = valgte.filter((v) => BG_SJANGRE.some((x) => x[0] === v)), tiar = valgte.filter((v) => !sj.includes(v)), sett = new Set<number>();
+  return GY_SANGER.alle.filter((x) => (!tiar.length || tiar.includes(x.e)) && (!sj.length || sj.includes(x.g)) && !sett.has(x.id) && !!sett.add(x.id));
 }
-function nyttBrett(s: any) { return stokk(s.sanger.map((_: any, i: number) => i)).slice(0, 16); }
+function bgKategorier(lang: Lang) {
+  return (B.eras as any[]).map((e) => ({ id: String(e.id), navn: eraTittel(e.id, lang), gruppe: 'tiar' }))
+    .concat(BG_SJANGRE.map((x) => ({ id: x[0], navn: lang === 'en' ? x[2] : x[1], gruppe: 'sjanger' })))
+    .map((k) => ({ ...k, n: bgPott([k.id]).length }));
+}
+/** Ny runde: sanger rommet ikke har hørt i kveld (heller ikke i Gjett året) først, og nye brett til alle. */
+function bgNyRunde(data: any) {
+  const s = data.spill, pott = bgPott(s.valgte || []), brukt: number[] = data.gyBrukt || (data.gyBrukt = []);
+  const ledige = pott.filter((x) => !brukt.includes(x.id));
+  const liste = stokk(ledige.length >= BG_ANTALL ? ledige : pott).slice(0, BG_ANTALL);
+  liste.forEach((x) => { if (!brukt.includes(x.id)) brukt.push(x.id); });
+  Object.assign(s, { fase: 'spill', liste: liste.map((x) => ({ a: x.a, t: x.t, id: x.id })), pos: -1, nr: 0, spilt: 0, sang: null,
+    brett: {}, merket: {}, levert: {}, sperre: {}, rekker: [], bingo: [], ferdig: false, dom: null });
+  data.spillere.forEach((p: any) => { s.brett[p.id] = nyttBrett(s); s.merket[p.id] = Array(16).fill(false); });
+}
+function bgDom(s: any, id: string, hva: string, ok: boolean, falsk: string | null) { s.domNr = (s.domNr || 0) + 1; s.dom = { id, hva, ok, falsk, n: s.domNr }; }
+function bingoHandling(data: any, meg: any, h: any): any {
+  const s = data.spill, erVert = meg.id === data.vert;
+  const bareVert = () => feilL('bare-vert', 'Verten styrer musikken.', 'The host runs the music.');
+  if (h.handling === 'bg-kat') {
+    if (!erVert) return bareVert();
+    if (s.fase !== 'klar') return { ok: true };
+    const id = String(h.kat || '');
+    if (!id) s.valgte = [];
+    else if (!bgKategorier('no').some((k) => k.id === id)) return { feil: 'ukjent' };
+    else s.valgte = s.valgte.includes(id) ? s.valgte.filter((x: string) => x !== id) : s.valgte.concat(id);
+    return { ok: true };
+  }
+  if (h.handling === 'bg-start') {
+    if (!erVert) return bareVert();
+    if (s.fase !== 'klar') return { ok: true };
+    if (bgPott(s.valgte).length < BG_MINST) return feilL('for-faa', 'For få sanger. Huk av flere kategorier.', 'Too few songs. Tick more categories.');
+    bgNyRunde(data);
+    return { ok: true };
+  }
+  if (s.fase !== 'spill' || s.ferdig) return { ok: true };
+  if (h.handling === 'bg-neste') {
+    if (!erVert) return bareVert();
+    if (s.pos >= s.liste.length - 1) return feilL('slutt', 'Alle sangene er spilt.', 'All the songs have been played.');
+    s.pos++; s.nr = s.pos + 1; s.sang = s.liste[s.pos]; s.spilt = 1;
+    return { ok: true };
+  }
+  if (h.handling === 'bg-spill') {
+    if (!erVert) return bareVert();
+    if (s.pos >= 0) s.spilt = (s.spilt || 0) + 1;
+    return { ok: true };
+  }
+  if (h.handling === 'bg-lever') {
+    const m: boolean[] = s.merket[meg.id], brett: number[] = s.brett[meg.id];
+    if (!m || !brett) return { feil: 'ukjent' };
+    const siste = s.pos >= s.liste.length - 1, vent = siste || s.sperre[meg.id] == null ? 0 : s.sperre[meg.id] - s.pos;
+    if (vent > 0) return feilL('sperret', vent === 1 ? 'Du ble tatt. Vent én sang til.' : `Du ble tatt. Vent ${vent} sanger til.`, vent === 1 ? 'You got caught. Wait one more song.' : `You got caught. Wait ${vent} more songs.`);
+    const spilt = (k: number) => brett[k] <= s.pos;
+    const tatt = (ruter: number[], hva: string, n: number) => {
+      const falske = ruter.filter((k) => m[k] && !spilt(k));
+      falske.forEach((k) => { m[k] = false; });
+      s.sperre[meg.id] = s.pos + BG_VENT;
+      giSlurker(data, meg.id, n);
+      bgDom(s, meg.id, hva, false, (s.liste[brett[falske[0]]] || {}).t || '');
+      return { ok: true };
+    };
+    if (h.hva === 'bingo') {
+      if (!m.every(Boolean)) return feilL('ikke-fullt', 'Brettet er ikke fullt ennå.', 'Your board is not full yet.');
+      if (!m.every((_, k) => spilt(k))) {
+        melde(data, `${meg.navn} ropte bingo, men det stemte ikke. Drikk opp!`, `${meg.navn} called bingo, but it was wrong. Finish your drink!`);
+        return tatt(m.map((_, k) => k), 'bingo', BG_OPP);
+      }
+      s.bingo.push(meg.id); s.ferdig = true; bgDom(s, meg.id, 'bingo', true, null);
+      melde(data, `BINGO for ${meg.navn}! Alle andre drikker opp.`, `BINGO for ${meg.navn}! Everyone else finishes their drink.`);
+      return { ok: true };
+    }
+    const levert: number[] = s.levert[meg.id] || (s.levert[meg.id] = []);
+    const fulle = LINJER.map((l, k) => k).filter((k) => !levert.includes(k) && LINJER[k].every((x) => m[x]));
+    if (!fulle.length) return feilL('ingen-rekke', 'Du har ingen full rekke å levere.', 'You have no full line to hand in.');
+    const ekte = fulle.find((k) => LINJER[k].every(spilt));
+    if (ekte == null) {
+      melde(data, `${meg.navn} leverte en rekke som ikke stemte. ${BG_JUKS} slurker!`, `${meg.navn} handed in a line that was wrong. ${BG_JUKS} sips!`);
+      return tatt(LINJER[fulle[0]], 'rekke', BG_JUKS);
+    }
+    levert.push(ekte); s.rekker.push(meg.id); giUtdeling(data, meg.id, 2); bgDom(s, meg.id, 'rekke', true, null);
+    melde(data, `${meg.navn} fikk rekke! Del ut to slurker.`, `${meg.navn} got a line! Give out two sips.`);
+    return { ok: true };
+  }
+  return { feil: 'ukjent-handling' };
+}
+/** Det alle får vite om runden: aldri hvilken sang som spilles. Sporet går bare til den som spiller lyden (TV-en, eller verten uten TV). */
+function bgFelles(s: any, meg: any, data: any, lang: Lang) {
+  const klar = s.fase === 'klar', valgte: string[] = s.valgte || [], kat = bgKategorier(lang);
+  return {
+    fase: s.fase || 'spill', runde: s.runde || 1, nr: s.nr || 0, antall: (s.liste || []).length, spilt: s.spilt || 0, vert: data.vert,
+    tittel: valgte.length ? kat.filter((k) => valgte.includes(k.id)).map((k) => k.navn).join(' · ') : (lang === 'en' ? 'All songs' : 'Alle sanger'),
+    kategorier: klar ? kat : null, valgte: klar ? valgte : null, pott: klar ? bgPott(valgte).length : null, minst: BG_MINST,
+    spor: s.sang && !s.ferdig && (!meg || meg.id === data.vert) ? s.sang.id : null,
+    rekker: s.rekker || [], bingo: s.bingo || [], ferdig: !!s.ferdig,
+    dom: s.dom ? { id: s.dom.id, hva: s.dom.hva, ok: s.dom.ok, n: s.dom.n, falsk: meg && meg.id === s.dom.id ? s.dom.falsk : null } : null,
+  };
+}
+/** Drikke-bingo på TV-en: alles brett som prikker – aldri låtene. */
+function bingoOffentlig(s: any, data: any, lang: Lang) {
+  return { ...bgFelles(s, null, data, lang),
+    folk: data.spillere.map((p: any) => ({ id: p.id, m: ((s.merket || {})[p.id] || Array(16).fill(false)).map(Boolean) })) };
+}
+function nyttBrett(s: any) { return stokk((s.liste || []).map((_: any, i: number) => i)).slice(0, 16); }
 
 export function startSpill(data: any, lek: string, modus: string, sett?: Set<string> | null) {
   // Leker som er slått sammen med andre – gamle lenker og planer virker fortsatt
@@ -1162,11 +1273,10 @@ export function startSpill(data: any, lek: string, modus: string, sett?: Set<str
     nyForraederRunde(data.spill, data);
   }
   if (valgt.type === 'bingo') {
-    const era = B.eras.find((e: any) => e.id === modus) || B.eras[0];
-    const s: any = { type: 'bingo', lek, navn, modus: era.id, era: era.id, tittel: L(era.title, eraTittel(era.id, 'en')), spotify: era.spotify || '',
-      sanger: era.songs.map((x: any) => [x[0], x[1]]), brett: {}, merket: {}, rekker: [], bingo: [], ferdig: false, sist: null, runde: 1 };
-    data.spillere.forEach((p: any) => { s.brett[p.id] = nyttBrett(s); s.merket[p.id] = Array(16).fill(false); });
-    data.spill = s;
+    // Kategoriene huskes fra forrige runde i kveld
+    const forrige = data.spill && data.spill.type === 'bingo' && Array.isArray(data.spill.valgte) ? data.spill : null;
+    data.spill = { type: 'bingo', lek, navn, modus: L('Smakebiter', 'Previews'), fase: 'klar', valgte: forrige ? forrige.valgte : [], liste: [], pos: -1, nr: 0, spilt: 0, sang: null,
+      brett: {}, merket: {}, levert: {}, sperre: {}, rekker: [], bingo: [], ferdig: false, dom: null, runde: forrige ? (forrige.runde || 1) + 1 : 1 };
   }
   melde(data, `Nytt spill: ${tr(navn, 'no')}`, `New game: ${tr(navn, 'en')}`);
   return { ok: true };
@@ -2138,27 +2248,27 @@ function handlingInne(data: any, meg: any, h: any) {
       if (s.type === 'bingo' && s.ferdig) {
         // Spill igjen: nye brett til alle (teller i kvelden)
         if (!erVert) return feilL('bare-vert', 'Verten bestemmer hva som skjer nå.', 'The host decides what happens next.');
-        data.spillere.forEach((p: any) => { s.brett[p.id] = nyttBrett(s); s.merket[p.id] = Array(16).fill(false); });
-        Object.assign(s, { rekker: [], bingo: [], ferdig: false, sist: null, runde: (s.runde || 1) + 1 });
+        if (!Array.isArray(s.valgte)) return { feil: 'feil-spill' };
+        s.runde = (s.runde || 1) + 1; bgNyRunde(data);
       }
       return { ok: true };
     }
+    case 'bg-kat': case 'bg-start': case 'bg-neste': case 'bg-spill': case 'bg-lever': {
+      if (!s || s.type !== 'bingo' || !Array.isArray(s.valgte)) return { feil: 'feil-spill' };
+      return bingoHandling(data, meg, h);
+    }
     case 'merk': {
-      if (!s || s.type !== 'bingo') return { feil: 'feil-spill' };
+      if (!s || s.type !== 'bingo' || s.fase !== 'spill') return { feil: 'feil-spill' };
       if (!s.brett[meg.id]) { s.brett[meg.id] = nyttBrett(s); s.merket[meg.id] = Array(16).fill(false); }
       const i = Number(h.i); if (!(i >= 0 && i < 16)) return { feil: 'ukjent' };
       if (s.ferdig) return { ok: true };
-      const m = s.merket[meg.id];
-      const foer = LINJER.filter((l) => l.every((k) => m[k])).length;
-      m[i] = !m[i];
-      if (m[i]) s.sist = { id: meg.id, laat: (s.sanger[s.brett[meg.id][i]] || [])[1] || '' };
-      const etter = LINJER.filter((l) => l.every((k) => m[k])).length;
-      if (m.every(Boolean) && !s.bingo.includes(meg.id)) { s.bingo.push(meg.id); s.ferdig = true; melde(data, `BINGO for ${meg.navn}! Alle andre drikker opp.`, `BINGO for ${meg.navn}! Everyone else finishes their drink.`); }
-      else if (etter > foer) { s.rekker.push(meg.id); giUtdeling(data, meg.id, 2); melde(data, `${meg.navn} fikk rekke! Del ut to slurker.`, `${meg.navn} got a line! Give out two sips.`); }
+      // Kryssene sjekkes først når du leverer. En rekke som er levert og godkjent, står fast.
+      if ((s.levert[meg.id] || []).some((l: number) => LINJER[l].includes(i))) return { ok: true };
+      s.merket[meg.id][i] = !s.merket[meg.id][i];
       return { ok: true };
     }
     case 'nytt-brett': {
-      if (!s || s.type !== 'bingo') return { feil: 'feil-spill' };
+      if (!s || s.type !== 'bingo' || s.fase !== 'spill') return { feil: 'feil-spill' };
       // Bytt brett går bare før første klatt – ellers kunne man jukse seg til bingo
       if (s.ferdig || (s.merket[meg.id] || []).some(Boolean)) return feilL('merket', 'Du har begynt på brettet ditt.', 'You have already started your board.');
       s.brett[meg.id] = nyttBrett(s); s.merket[meg.id] = Array(16).fill(false); return { ok: true };
@@ -2223,7 +2333,7 @@ function leggTil(data: any, fra: { id: string; pollett: string; lang: string }, 
   const p: any = { id: fra.id, navn: n, pollett: fra.pollett, slurker: 0, lang: rensLang(fra.lang) };
   data.spillere.push(p);
   const s = data.spill;
-  if (s && s.type === 'bingo') { s.brett[p.id] = nyttBrett(s); s.merket[p.id] = Array(16).fill(false); }
+  if (s && s.type === 'bingo' && s.fase === 'spill') { s.brett[p.id] = nyttBrett(s); s.merket[p.id] = Array(16).fill(false); }
   if (data.oppdrag && data.oppdrag.paa) nyttOppdrag(data, p.id);
   nySpillerIBors(data, p.id);
   melde(data, `${n} ble med`, `${n} joined`);
@@ -3763,12 +3873,13 @@ function quizVisning(s: any, meg: any, data: any) {
    Låtene er de samme som i Drikke-bingo; smakebitene er Apples (scripts/hent-smakebiter.mjs).
    ===================================================================== */
 const GY_LENGDE = 60, GY_MAAL = [5, 10, 15], GY_FRA = 1950;
-type GySang = { a: string; t: string; y: number; i: string; id: number; url: string };
+type GySang = { a: string; t: string; y: number; i: string; id: number; url: string; e: string; g: string };
 const GY_SANGER: Record<string, GySang[]> = (() => {
   const ut: Record<string, GySang[]> = { alle: [], norsk: [] };
   (BINGO as any).eras.forEach((e: any) => e.songs.forEach((x: any[]) => {
-    const sm = (SMAKEBITER as any)[x[0] + '|' + x[1]]; if (!sm) return;
-    const sang = { a: x[0], t: x[1], y: x[2], i: x[3] || '', id: sm.id, url: sm.url };
+    // Bare sanger Apple har smakebit av (lista fra scripts/hent-lydadresser.mjs). e = tiåret/lista, g = sjangeren (Drikke-bingo)
+    const sm = (SMAKEBITER as any)[x[0] + '|' + x[1]], g = sm && (SJANGER as any)[sm.id]; if (!g) return;
+    const sang = { a: x[0], t: x[1], y: x[2], i: x[3] || '', id: sm.id, url: sm.url, e: String(e.id), g };
     ut.alle.push(sang); if (String(e.id) === 'norsk') ut.norsk.push(sang);
   }));
   return ut;

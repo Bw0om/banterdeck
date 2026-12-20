@@ -1,4 +1,4 @@
-// Gjett året: adressen til Apples smakebit (30 sekunder) av sangen som spilles.
+// Gjett året og Drikke-bingo: adressen til Apples smakebit (30 sekunder) av sangen som spilles.
 // Apple svarer ikke nettlesere direkte (ingen CORS på itunes.apple.com/lookup), så nettsiden spør her.
 //   GET /api/smakebit?id=SPOR       verten og TV-en, som kjenner sporet  →  { url }
 //   GET /api/smakebit?rom=KODE      de som er med over nett (x-spiller + x-pollett): sangen som spilles i rommet nå.
@@ -31,7 +31,8 @@ export const GET: APIRoute = async ({ url, request }) => {
       const meg = rom && finnSpiller(rom.data, request.headers.get('x-spiller') || '', request.headers.get('x-pollett') || '');
       if (!rom || !meg) return json({ feil: 'ikke-med' }, 403);
       const s = rom.data.spill;
-      if (!s || s.type !== 'gjettaret' || s.fase === 'klar' || !s.sang) return json({ feil: 'mangler' }, 404);
+      // Gjett året og Drikke-bingo har begge «sang» for den som spilles nå
+      if (!s || (s.type !== 'gjettaret' && s.type !== 'bingo') || s.fase === 'klar' || s.ferdig || !s.sang) return json({ feil: 'mangler' }, 404);
       id = String(s.sang.id);
     }
     if (!/^\d{1,15}$/.test(id)) return json({ feil: 'ugyldig' }, 400);
