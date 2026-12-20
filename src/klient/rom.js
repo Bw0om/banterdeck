@@ -223,11 +223,12 @@ export function startRom(LEKNAVN, LANG) {
   var lyd = { ctx: null, paa: les('bd_lyd') !== false };
   /* Over nett: du er ikke i samme rom som verten/TV-en, så felleslyden (sangen i Gjett året, Kategorikongen, kommentatoren
      i Veddeløpet) spilles på din telefon også. Hver telefon velger selv – noen kan sitte sammen og én være med på avstand. */
-  var fjern = les('bd_fjern') === true, gySperret = false;
+  // fjern = felleslyden spilles her (du er med over nett, eller du er rommets høyttaler fordi verten er borte); nettMeg = bryteren din
+  var fjern = les('bd_fjern') === true, nettMeg = fjern, gySperret = false;
   /** Spilles felleslyden på denne skjermen? TV-en, ellers verten – og alle som er med over nett. I appen spiller appen selv. */
   /** Bryteren «over nett»: lyden låses opp av trykket (nettleseren krever det), og rommet får vite det */
   function settNett(paa) {
-    fjern = !!paa; skriv('bd_fjern', fjern); gySperret = false;
+    fjern = !!paa; nettMeg = fjern; skriv('bd_fjern', fjern); gySperret = false;
     if (fjern) { lydCtx(); laasOppLyd(); if (!window.mvSmakebit) smakebit(0, 0); } else if (window.mvLydEl) window.mvLydEl.pause();
     gjor({ handling: 'over-nett', paa: fjern });
     tegn();
@@ -270,9 +271,9 @@ export function startRom(LEKNAVN, LANG) {
   }
   /** «Ikke i samme rom? Spill lyden her» – for alle som ellers ikke hører felleslyden */
   function fjernLenke() {
-    if (harSkall() || !tilstand || (tilstand.vert === tilstand.meg && !tilstand.skjermPin)) return '';
-    return '<p class="ja-vis"><button type="button" class="linkbtn" data-g="over-nett" aria-pressed="' + fjern + '">' +
-      (fjern ? T('🔊 Lyden spilles her (over nett) · slå av', '🔊 Sound plays here (online) · turn off') : T('Ikke i samme rom? Spill lyden her', 'Not in the same room? Play the sound here')) + '</button>' +
+    if (harSkall() || !tilstand) return '';
+    return '<p class="ja-vis"><button type="button" class="linkbtn" data-g="over-nett" aria-pressed="' + nettMeg + '">' +
+      (nettMeg ? T('🔊 Lyden spilles her (over nett) · slå av', '🔊 Sound plays here (online) · turn off') : tilstand.vert === tilstand.meg && !tilstand.skjermPin ? T('Sitter du et annet sted enn de andre? Trykk her', 'Sitting somewhere else than the others? Tap here') : T('Ikke i samme rom? Spill lyden her', 'Not in the same room? Play the sound here')) + '</button>' +
       (fjern && gySperret ? ' · <button type="button" class="linkbtn" data-g="over-nett-hor">' + T('Trykk for å høre sangen', 'Tap to hear the song') + '</button>' : '') + '</p>';
   }
   function lydCtx() {
@@ -576,7 +577,11 @@ export function startRom(LEKNAVN, LANG) {
     tilstand = d;
     // Med over nett: rommet husker det (de andre ser kloden på figuren din), og denne telefonen spiller felleslyden selv
     var megP = d.meg ? (d.spillere || []).find(function (p) { return p.id === d.meg; }) : null;
-    if (megP && typeof megP.nett === 'boolean' && megP.nett !== fjern) { fjern = megP.nett; skriv('bd_fjern', fjern); }
+    if (megP && typeof megP.nett === 'boolean') {
+      var varHoy = fjern && !nettMeg, hoy = !megP.nett && !!d.hoyttaler && d.hoyttaler === d.meg;
+      nettMeg = megP.nett; fjern = nettMeg || hoy; skriv('bd_fjern', nettMeg);
+      if (hoy && !varHoy && !harSkall()) toast(T('Verten er med over nett – lyden spilles på din telefon', 'The host is online – the sound plays on your phone'));
+    }
     smKlokke(d.spill);
     sjekkSprak(d);
     if (d.hendelse && d.hendelse.nr > sisteNr) { if (sisteNr || haddeTilstand) toast(d.hendelse.tekst); sisteNr = d.hendelse.nr; }
@@ -5369,6 +5374,10 @@ export function startRom(LEKNAVN, LANG) {
     var er = !!s && s.type === 'seksmin';
     if (er && s.fase === 'ferdig' && smFase === 'spill' && fellesLyd()) spillLyd('bom');
     smFase = er ? s.fase : '';
+    // Uten klokka (med over nett, eller rommets høyttaler): serveren sier fra når lunta er tent
+    var lunte = er && s.fase === 'spill' && s.igjen == null && !!s.lunte && fellesLyd();
+    if (lunte && !smTid.l) smTid.l = setInterval(function () { spillLyd('lunte'); }, 900);
+    if (!lunte && smTid.l) { clearInterval(smTid.l); smTid.l = null; }
     if (!er || s.fase !== 'spill' || s.igjen == null) { clearTimeout(smTid.t); smTid.k = ''; return; }
     smTid.slutt = Date.now() + s.igjen; smTid.tikk = s.tikk || 30000;
     var k = kode + ':' + s.runde; if (smTid.k === k) return;
@@ -8089,7 +8098,11 @@ export function startRom(LEKNAVN, LANG) {
       m.addEventListener('click', function () { m.remove(); });
       document.body.appendChild(m); return;
     }
-    if (g === 'forlat') { lukkArk(); glemRom(); settAdresse(''); kode = ''; tegnStart(); return; }
+    if (g === 'forlat') {
+      // Du går ut av rommet: plassen din fjernes der også (verten blir stående – rommet er deres)
+      if (meg && tilstand && tilstand.venter !== true && tilstand.vert !== meg.id) { try { api('POST', romSti(kode), { handling: 'forlat', id: meg.id, pollett: meg.pollett }).catch(function () {}); } catch (x) {} }
+      lukkArk(); glemRom(); settAdresse(''); kode = ''; tegnStart(); return;
+    }
     if (g === 'app-mer') { if (harSkall()) return lobbyMerArk(); appMer = true; tegn(); window.scrollTo({ top: 0 }); return; }
     if (g === 'app-tilbake') { appMer = false; tegn(); window.scrollTo({ top: 0 }); return; }
     if (g === 'start') {
@@ -8145,7 +8158,7 @@ export function startRom(LEKNAVN, LANG) {
     }
     if (g === 'avslutt-kvelden' || g === 'fortsett-kvelden') return gjor({ handling: g });
     if (g === 'velg-annen') { visAlle = true; if (erVert()) gjor({ handling: 'velg-annen' }); return tegn(); }
-    if (g === 'over-nett') return settNett(!fjern);
+    if (g === 'over-nett') return settNett(!nettMeg);
     if (g === 'over-nett-hor') { gySperret = false; laasOppLyd(); if (window.mvSmakebitIgjen) window.mvSmakebitIgjen(); return tegn(); }
     if (g === 'lyd') { lyd.paa = !lyd.paa; skriv('bd_lyd', lyd.paa); if (lyd.paa) { lydCtx(); spillLyd('tur'); } return tegn(); }
     if (g === 'reak-mer') { reakMer = !reakMer; return tegn(); }

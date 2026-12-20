@@ -528,6 +528,8 @@ struct SmData {
     var taperNavn = "", jegTapte = false, tavle: [SmPlass] = []
     /// Millisekunder igjen på klokka (bare til den som spiller lyden, ellers -1) og hvor lenge lunta freser
     var igjen: Double = -1, tikk: Double = 30000
+    /// Lunta er tent (de siste sekundene): serveren sier fra til dem som ikke har klokka
+    var lunte = false
     var stua = "Stua", mer = "Mer"
 
     init(rom t: RomTilstand, hoder: [String: [String: String]]) {
@@ -580,6 +582,7 @@ struct SmData {
             return SmPlass(id: id, navn: id == meg ? T("Du", "You") : (x["navn"]?.tekst ?? "?"), png: figurPng(hoder, id, oi: id == taper), poeng: tall(x["poeng"]), slurker: tall(x["slurker"]), taper: id == taper)
         }
         if let i = s["igjen"]?.tall { igjen = i }
+        lunte = s["lunte"]?.bool == true
         if let x = s["tikk"]?.tall, x > 0 { tikk = x }
         stua = T("Stua", "Lounge"); mer = T("Mer", "More")
     }
@@ -597,6 +600,8 @@ final class SmModell: HarFigurer {
     @ObservationIgnored private var slutt: Date? = nil
     @ObservationIgnored private var klokkeVersjon = -1
     @ObservationIgnored private var vakt: Task<Void, Never>? = nil
+    /// Lunta hos dem som ikke har klokka (med over nett, eller rommets høyttaler)
+    @ObservationIgnored private var lunteVakt: Task<Void, Never>? = nil
     @ObservationIgnored private var forrigeFase = ""
     @ObservationIgnored weak var nett: WKWebView? { didSet { blokker.nett = nett; kobling.nett = nett } }
 
@@ -610,7 +615,7 @@ final class SmModell: HarFigurer {
     }
 
     /// Leken er over på denne telefonen
-    func slipp() { kobling.slipp(); hvaNaa.nullstill(); lyd.glem(); vakt?.cancel(); vakt = nil; slutt = nil; klokkeVersjon = -1; forrigeFase = ""; d = nil; sender = false }
+    func slipp() { kobling.slipp(); hvaNaa.nullstill(); lyd.glem(); vakt?.cancel(); vakt = nil; lunteVakt?.cancel(); lunteVakt = nil; slutt = nil; klokkeVersjon = -1; forrigeFase = ""; d = nil; sender = false }
 
     private func bygg() {
         hvaNaa.oppdater(koblet: kobling.direkte)
@@ -629,6 +634,16 @@ final class SmModell: HarFigurer {
             if t.versjon != klokkeVersjon { klokkeVersjon = t.versjon; slutt = Date().addingTimeInterval(ny.igjen / 1000) }
             if vakt == nil { startVakt(tikk: ny.tikk / 1000) }
         } else { vakt?.cancel(); vakt = nil; slutt = nil; klokkeVersjon = -1 }
+        // Uten klokka: serveren sier fra når lunta er tent, og den freser her til smellet
+        let freser: Bool = ny.fase == "spill" && ny.igjen < 0 && ny.lunte && hoyttaler
+        if freser, lunteVakt == nil {
+            lunteVakt = Task { @MainActor in
+                while !Task.isCancelled {
+                    Lyd.spill("lunte")
+                    try? await Task.sleep(nanoseconds: 900_000_000)
+                }
+            }
+        } else if !freser, lunteVakt != nil { lunteVakt?.cancel(); lunteVakt = nil }
         withAnimation(.spring(response: 0.42, dampingFraction: 0.8)) { d = ny }
     }
 

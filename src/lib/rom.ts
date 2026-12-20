@@ -428,6 +428,7 @@ export function visning(data: any, versjon: number, meg: any, sprak: Lang | stri
     vann: data.vann ? { nr: data.vann.nr, tid: data.vann.tid, t: tr(data.vann.t, lang) } : null,
     vannAv: !!data.vannAv, vannNeste: meg && meg.id === data.vert ? vannNeste(data) : null,
     skjermPin: meg && meg.id === data.vert && data.skjerm ? data.skjerm.pin : null,
+    hoyttaler: romHoyttaler(data),
     // Gjester som venter på å bli sluppet inn: bare verten og medlemmene ser dem
     venter: meg && (meg.id === data.vert || meg.konto) ? (data.venter || []).map((v: any) => ({ id: v.id, navn: v.navn })) : [],
   };
@@ -1427,7 +1428,7 @@ function handlingInne(data: any, meg: any, h: any) {
     const l = (Array.isArray(h.liste) ? h.liste : []).map((x: any) => String(x || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60)).filter(Boolean).slice(0, 12);
     data.hjulListe = l.length >= 2 ? l : null; return { ok: true };
   }
-  const ekstra = ['start', 'avslutt', 'fjern', 'nullstill', 'slurk', 'reager', 'send', 'velg-annen', 'avslutt-kvelden', 'fortsett-kvelden', 'pluss-aktiver', 'alkoholfri', 'gjeng', 'gjeng-meg', 'kv-vinner', 'lov-valg', 'slipp-inn', 'avvis-inn', 'del-ut', 'stua-flytt', 'leil-gaa', 'stua-tema', 'stua-ekstra', 'stua-stil', 'stua-ut', 'min-pynt', 'over-nett', 'sofa-ny', 'sofa-fjern', 'en-start', 'en-neste', 'en-qz-kat', 'en-qz-fasit'].includes(h.handling) ? null : ekstraHandling(data, meg, h);
+  const ekstra = ['start', 'avslutt', 'fjern', 'nullstill', 'slurk', 'reager', 'send', 'velg-annen', 'avslutt-kvelden', 'fortsett-kvelden', 'pluss-aktiver', 'alkoholfri', 'gjeng', 'gjeng-meg', 'kv-vinner', 'lov-valg', 'slipp-inn', 'avvis-inn', 'del-ut', 'stua-flytt', 'leil-gaa', 'stua-tema', 'stua-ekstra', 'stua-stil', 'stua-ut', 'min-pynt', 'over-nett', 'forlat', 'sofa-ny', 'sofa-fjern', 'en-start', 'en-neste', 'en-qz-kat', 'en-qz-fasit'].includes(h.handling) ? null : ekstraHandling(data, meg, h);
   if (ekstra) return ekstra;
   switch (h.handling) {
     case 'start': {
@@ -1547,23 +1548,14 @@ function handlingInne(data: any, meg: any, h: any) {
       const hvem = String(h.hvem || '');
       if (!erVert || !hvem || hvem === data.vert) return { feil: 'bare-vert' };
       const p = data.spillere.find((x: any) => x.id === hvem); if (!p) return { ok: true };
-      data.spillere = data.spillere.filter((x: any) => x.id !== hvem);
-      // Reparer leker der den som ble fjernet, holdt spillet
-      if (s && data.spillere.length) {
-        const forste = data.spillere[0].id;
-        if (s.type === 'opus' && s.holder === hvem) s.holder = forste;
-        if (s.type === 'tosannheter' && s.aktiv === hvem && s.fase !== 'ferdig') Object.assign(s, { aktiv: data.spillere.map((p: any) => p.id).find((id: string) => !(s.sittet || []).includes(id)) || forste, fase: 'skriv', pastander: [], stemmer: {}, logn: -1, frist: null });
-        if (s.type === 'forraeder' && s.aktiv === hvem) nyForraederRunde(s, data);
-        if (s.type === 'quiz' && s.trekker === hvem && s.fase === 'trekk') { s.trekker = forste; }
-        if (typeof s.tur === 'number' && Array.isArray(s.ider)) {
-          const i = s.ider.indexOf(hvem);
-          if (i !== -1 && s.type !== 'yatzy' && s.type !== 'bussruta') { s.ider.splice(i, 1); if (s.tur > i) s.tur--; }
-          if (s.tur >= s.ider.length) s.tur = 0;
-        }
-        if (s.type === 'president' || s.type === 'overunder') { const n = aktiveIder(data).length; if (s.tur >= n) s.tur = 0; }
-        if (s.hender && s.hender[hvem]) delete s.hender[hvem];
-      }
+      taUtSpiller(data, hvem);
       melde(data, `${p.navn} ble fjernet`, `${p.navn} was removed`); return { ok: true };
+    }
+    case 'forlat': {
+      // Du forlater rommet selv: plassen din er borte, og figuren går ut. Verten blir stående (rommet er deres) – de avslutter kvelden i stedet.
+      if (erVert) return { ok: true };
+      taUtSpiller(data, meg.id);
+      melde(data, `${meg.navn} gikk`, `${meg.navn} left`); return { ok: true };
     }
     case 'slurk':
       // Poengtavla kan ikke endres for hånd – lekene fører slurkene selv
@@ -2327,6 +2319,34 @@ export function venteInn(data: any, navn: string, lang: Lang | string = 'no') {
   data.venter.push(v);
   melde(data, `🚪 ${navn} vil bli med – slipp inn?`, `🚪 ${navn} wants to join – let them in?`);
   return { spiller: v };
+}
+/** Verten er med over nett og ingen TV er koblet til: da spiller den første som sitter i rommet felleslyden (ellers hører de ingenting). */
+function romHoyttaler(data: any): string | null {
+  if (data.skjerm) return null;
+  const vert = data.spillere.find((p: any) => p.id === data.vert);
+  if (!vert || !vert.nett) return null;
+  const borte: string[] = Array.isArray(data.borte) ? data.borte : [];
+  const p = data.spillere.find((x: any) => !x.nett && x.id !== data.vert && !borte.includes(x.id));
+  return p ? p.id : null;
+}
+/** En spiller går ut av rommet (forlot selv, eller verten fjernet dem): leker der de holdt spillet, repareres. */
+function taUtSpiller(data: any, hvem: string) {
+  const s = data.spill;
+  data.spillere = data.spillere.filter((x: any) => x.id !== hvem);
+  if (s && data.spillere.length) {
+    const forste = data.spillere[0].id;
+    if (s.type === 'opus' && s.holder === hvem) s.holder = forste;
+    if (s.type === 'tosannheter' && s.aktiv === hvem && s.fase !== 'ferdig') Object.assign(s, { aktiv: data.spillere.map((p: any) => p.id).find((id: string) => !(s.sittet || []).includes(id)) || forste, fase: 'skriv', pastander: [], stemmer: {}, logn: -1, frist: null });
+    if (s.type === 'forraeder' && s.aktiv === hvem) nyForraederRunde(s, data);
+    if (s.type === 'quiz' && s.trekker === hvem && s.fase === 'trekk') { s.trekker = forste; }
+    if (typeof s.tur === 'number' && Array.isArray(s.ider)) {
+      const i = s.ider.indexOf(hvem);
+      if (i !== -1 && s.type !== 'yatzy' && s.type !== 'bussruta') { s.ider.splice(i, 1); if (s.tur > i) s.tur--; }
+      if (s.tur >= s.ider.length) s.tur = 0;
+    }
+    if (s.type === 'president' || s.type === 'overunder') { const n = aktiveIder(data).length; if (s.tur >= n) s.tur = 0; }
+    if (s.hender && s.hender[hvem]) delete s.hender[hvem];
+  }
 }
 export function finnVenter(data: any, id: string, pollett: string) {
   const v = (data.venter || []).find((x: any) => x.id === id);
@@ -4083,14 +4103,17 @@ function smUte(data: any) {
 /** Klokker som serveren selv passer på (romverten setter vekkerklokke): når rommets neste frist er, 0 hvis ingen. */
 export function romFrist(data: any): number {
   const s = data && data.spill;
-  return s && s.type === 'seksmin' && s.fase === 'spill' && s.slutt > 0 ? s.slutt : 0;
+  if (!s || s.type !== 'seksmin' || s.fase !== 'spill' || !(s.slutt > 0)) return 0;
+  return s.lunte ? s.slutt : s.slutt - SM_TIKK;   // først lunta (de siste 30 sekundene), så smellet
 }
 /** Fristen er ute: gjør det reglene sier. true hvis rommet ble endret. */
 export function romFristUte(data: any): boolean {
-  const frist = romFrist(data);
-  if (!frist || Date.now() < frist) return false;
-  smUte(data);
-  return true;
+  const s = data && data.spill;
+  if (!romFrist(data)) return false;
+  if (Date.now() >= s.slutt) { smUte(data); return true; }
+  // Lunta er tent: klokka selv er fortsatt hemmelig, men alle som spiller lyden, får vite at den freser
+  if (!s.lunte && Date.now() >= s.slutt - SM_TIKK) { s.lunte = true; return true; }
+  return false;
 }
 function startSeksMin(data: any, ider: string[]): any {
   if (ider.length < 2) return feilL('for-faa', 'Seks minutter trenger minst to spillere.', 'Six minutes needs at least two players.');
@@ -4125,6 +4148,7 @@ function smHandling(data: any, meg: any, h: any): any {
   if (s.fase !== 'spill') return { ok: true };
   // Klokka sjekkes på hvert trykk: den som spiller lyden melder «sm-ute» når tiden er gått, og en dom som kommer for sent teller ikke
   if (Date.now() >= s.slutt) { smUte(data); return { ok: true }; }
+  if (!s.lunte && Date.now() >= s.slutt - SM_TIKK) s.lunte = true;
   if (h.handling === 'sm-ute') return { ok: true };
   if (h.handling === 'sm-spill') { if (!erVert) return bareVert(); s.spilt = (s.spilt || 0) + 1; return { ok: true }; }
   if (h.handling === 'sm-hopp') {
@@ -4155,7 +4179,7 @@ function smVisning(s: any, meg: any, data: any, lang: Lang) {
     kategorier: klar ? kat : null, valgte: klar ? valgte : null, pott: klar ? bgPott(valgte).length : null, minst: BG_MINST,
     spor: spiller && s.sang && lyd ? s.sang.id : null, igjen: spiller && lyd ? Math.max(0, s.slutt - Date.now()) : null, tikk: SM_TIKK,
     fasit: spiller && s.sang && meg && meg.id === dommer ? { a: s.sang.a, t: s.sang.t, y: s.sang.y } : null,
-    dom: s.dom || null, taper: s.taper || null,
+    dom: s.dom || null, taper: s.taper || null, lunte: spiller && !!s.lunte,
     tavle: data.spillere.map((p: any) => ({ id: p.id, navn: p.navn, ...(s.stat[p.id] || { poeng: 0, sanger: 0, slurker: 0 }) })).sort((a: any, b: any) => b.poeng - a.poeng || a.slurker - b.slurker),
   };
 }

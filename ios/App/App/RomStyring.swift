@@ -274,6 +274,8 @@ final class RomStyring {
     @ObservationIgnored private var gjengSjekket = ""
     /// Romkoden fra en delt lenke (ikke QR-koden): blir du med der, spør appen om du sitter sammen med verten
     @ObservationIgnored var spoerKode = ""
+    /// Denne telefonen var rommets høyttaler sist (beskjeden kommer én gang)
+    @ObservationIgnored private var varHoyttaler = false
     private var rom: RomKlient { RomKlient.delt }
 
     /// Rommet du var i sist (koden), så forsiden kan tilby veien tilbake
@@ -383,6 +385,7 @@ final class RomStyring {
         lobby.onsket = ""
         lobby.visInviter = false
         lobby.spoerNett = false
+        varHoyttaler = false
         EtasjeStyring.felles.festSlutt()
         rom.glem()
         Utdeling.delt.n = 0
@@ -391,6 +394,25 @@ final class RomStyring {
         tvBedt = false
         ark?.dismiss(animated: true)
         vis?("start", ["melding": melding])
+    }
+
+    /// Du forlater rommet selv: plassen din fjernes i rommet (figuren går ut hos de andre), og du står på forsiden.
+    /// Verten blir stående i rommet – det er deres, og kvelden avsluttes med «Avslutt kvelden».
+    func forlatSelv() {
+        guard aktiv else { return }
+        guard let t = rom.tilstand, !t.jegErVert, !t.venter else { forlat(); return }
+        rom.eierUte = nil   // svaret «du er ikke med lenger» skal ikke bli en feilmelding på forsiden
+        Task { @MainActor [weak self] in
+            let h: [String: Any] = ["handling": "forlat"]
+            _ = try? await RomKlient.delt.gjor(h)
+            self?.forlat()
+        }
+    }
+
+    /// Verten fjerner en spiller fra rommet
+    func fjern(_ id: String) {
+        let h: [String: Any] = ["handling": "fjern", "hvem": id]
+        gjor(h)
     }
 
     private func overta(_ lang: String) {
@@ -644,8 +666,13 @@ final class RomStyring {
     private func oppdater(_ t: RomTilstand) {
         guard aktiv else { return }
         // Med over nett: rommet husker det (kloden hos de andre), og telefonen spiller felleslyden selv
+        // Er verten med over nett uten TV, peker rommet ut én telefon blant dem som sitter sammen som høyttaler
         let overNett: Bool = t.spiller(t.meg)?.nett ?? false
-        if Lyd.fjern != overNett { Lyd.fjern = overNett }
+        let hoyttaler: Bool = !overNett && t.meg != nil && t.raa["hoyttaler"]?.tekst == t.meg
+        Lyd.overNett = overNett
+        if hoyttaler && !varHoyttaler { SkallViewController.delt?.visToast(T("Verten er med over nett – lyden spilles på din telefon", "The host is online – the sound plays on your phone")) }
+        varHoyttaler = hoyttaler
+        if Lyd.fjern != (overNett || hoyttaler) { Lyd.fjern = overNett || hoyttaler }
         lobby.sett(t, leker: rom.leker, lang: rom.lang)
         tvSjekk()
         // Festen foregår i vertens leilighet: figurene følger rommet hele kvelden (under en lek står den i Stua-arket)
@@ -848,7 +875,7 @@ final class RomStyring {
             let h: [String: Any] = ["handling": "lov-valg", "type": "ingen"]
             gjor(h)
         case "lov-del": delLov()
-        case "forlat": spoer(T("Forlate rommet?", "Leave the room?"), T("Forlat", "Leave")) { [weak self] in self?.forlat() }
+        case "forlat": spoer(T("Forlate rommet?", "Leave the room?"), T("Forlat", "Leave")) { [weak self] in self?.forlatSelv() }
         default: SjekkLogg.skriv("romstyring: «\(g)» har ingen native knapp ennå")
         }
     }
@@ -911,10 +938,9 @@ final class RomStyring {
         let lydTekst: String = Lyd.paa ? T("Slå av lyden", "Turn sound off") : T("Slå på lyden", "Turn sound on")
         a.addAction(UIAlertAction(title: lydTekst, style: .default) { _ in Lyd.paa.toggle() })
         // Over nett: felleslyden (sangen, fasiten, kommentatoren) på denne telefonen også. Verten uten TV har den alt.
-        if !(t.jegErVert && (t.raa["skjermPin"]?.tekst ?? "").isEmpty) {
-            let fjernTekst: String = Lyd.fjern ? T("Over nett: slå av lyden fra leken her", "Online: stop the game sound here") : T("Ikke i samme rom? Spill lyden her", "Not in the same room? Play the sound here")
-            a.addAction(UIAlertAction(title: fjernTekst, style: .default) { [weak self] _ in self?.settNett(!Lyd.fjern) })
-        }
+        // Verten også: er verten borte uten TV, spilles lyden i tillegg på en telefon hos dem som sitter sammen.
+        let fjernTekst: String = Lyd.overNett ? T("Jeg er i samme rom som de andre", "I’m in the same room as the others") : T("Jeg er med over nett", "I’m joining online")
+        a.addAction(UIAlertAction(title: fjernTekst, style: .default) { [weak self] _ in self?.settNett(!Lyd.overNett) })
         let iLek: Bool = t.spill != nil && t.spill != .null
         // Inviter ligger her: i festen åpner den avgangstavla med koden og TV-en, under en lek deler den lenka
         a.addAction(UIAlertAction(title: T("Inviter", "Invite"), style: .default) { [weak self] _ in
@@ -943,7 +969,7 @@ final class RomStyring {
         }
         a.addAction(UIAlertAction(title: T("Forlat rommet", "Leave the room"), style: .destructive) { [weak self] _ in
             guard let hva = self else { return }
-            hva.spoer(hva.T("Forlate rommet?", "Leave the room?"), hva.T("Forlat", "Leave")) { hva.forlat() }
+            hva.spoer(hva.T("Forlate rommet?", "Leave the room?"), hva.T("Forlat", "Leave")) { hva.forlatSelv() }
         })
         a.addAction(UIAlertAction(title: T("Avbryt", "Cancel"), style: .cancel))
         a.popoverPresentationController?.sourceView = s.view
@@ -1229,6 +1255,9 @@ struct RomLobbySkjerm: View {
             Button(m.T("Legg til som venn", "Add as a friend")) {
                 let kode: String = m.kode
                 Task { await Venner.delt.spor(rom: kode, spiller: p.id, navn: p.navn) }
+            }
+            if m.erVert && !p.vert {
+                Button(m.T("Fjern fra rommet", "Remove from the room"), role: .destructive) { RomStyring.delt.fjern(p.id) }
             }
             Button(m.T("Avbryt", "Cancel"), role: .cancel) {}
         }

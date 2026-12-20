@@ -21,6 +21,8 @@ enum Lyd {
             Task { @MainActor in RomKlient.delt.paaNytt() }
         }
     }
+    /// Bryteren din i rommet: du er med over nett (fjern er også sann når du er rommets høyttaler fordi verten er borte)
+    static var overNett: Bool = false
     /// Spilles felleslyden her? På TV-en når den er koblet til, ellers hos verten – og hos alle som er med over nett.
     static func felles(vert: Bool, tv: Bool) -> Bool { (vert && !tv) || fjern }
 
