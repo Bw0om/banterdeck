@@ -40,7 +40,6 @@ enum Regler {
         if sann(s["rr"]) || lek == "rygg-mot-rygg" { return "rygg" }
         if sann(s["ns"]) || lek == "nodt-eller-sannhet" { return "nodt" }
         if sann(s["kb"]) || lek == "kategorier" { return "kategori" }
-        if sann(s["lb"]) || lek == "tanken-bak-sangen" { return "lat" }
         return "kort"
     }
 

@@ -228,7 +228,6 @@ const L = {
   // Med musikk
   'opus': { bg: BG.lilla, vegg: pa(190, T.hoytaler(), 'note', 80), folk: [fig('sara', 52, 0, { h: -90 }), fig('jonas', 156, 1, { ting: 'ol' })],
     foran: pa(92, T.terning(6), 'terning', 99, 1.2, -8) + pa(112, T.terning(3), 'terning', 99, 1.2, 10), over: boble(104, 28, ['note', 'note'], { hale: 'n', tanke: false }) },
-  'tanken-bak-sangen': { bg: BG.rosa, vegg: VEGG.vindu(160, 8), folk: [fig('live', 72, 0, { ut: '' }, { hatt: { t: 'hodetlf', f: F.rust } }), fig('emil', 168, 1, { ting: 'ol' })], bord: false,
     over: boble(118, 26, ['note', 'hjerte'], { tanke: true, hale: 'v', b: 38, h: 22 }) },
   'power-hour': { bg: BG.gul, vegg: pa(105, T.klokke(), 'klokke', 40, 1.3), folk: [fig('aksel', 46, 0, { h: -150, ting: 'ol' }), fig('mia', 166, 1, { h: -150, ting: 'ol' })], bord: false,
     over: boble(105, 58, ['note', 'lyn'], { hale: 'n', b: 34 }) },

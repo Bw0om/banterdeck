@@ -55,7 +55,7 @@ export const MERKER = {
 // Hvilken lek får hvilket merke
 const LEK = {
   'spionen': 'muldvarp', 'hvem-skrev-det': 'brev', 'bloffquizen': 'fisk', 'samme-svar': 'sau', 'forraeder': 'nese',
-  'regelfabrikken': 'blyant', 'nyhetsrunden': 'avis', 'hemmelig-oppdrag': 'agent', 'tanken-bak-sangen': 'note',
+  'regelfabrikken': 'blyant', 'nyhetsrunden': 'avis', 'hemmelig-oppdrag': 'agent',
   'skal-refleksen': 'lyn', 'stilleleken': 'stille', 'rask-fakta': 'duell', 'terningen-bestemmer': 'terning',
   'drikkehjulet': 'hjul', 'president': 'krone', 'gris': 'gris', 'bussruta': 'buss', 'pyramiden': 'pyramide',
   'veddelopet': 'hest', 'drikke-bingo': 'bingo', 'over-eller-under': 'pil', 'hvem-er-jeg': 'lapp',

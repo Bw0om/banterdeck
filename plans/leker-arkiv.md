@@ -30,7 +30,6 @@ Appen har fokus på rommet. Lekene som er tatt ut, finnes fortsatt på nettsiden
 | Gjett året (`gjett-aret`) | 2+ | Med musikk | Ja – romlek fra 12. des 2026 (Apples smakebiter, verten spiller med ett trykk) |
 | Kategorier (`kategorier`) | 3+ | Regler hele kvelden | Nei («Uten rom» tatt ut 12. des 2026 – kommer tilbake som romlek) |
 | Krig (`krig`) | 2 | Med kortstokk | Nei |
-| Låtbekjennelsen (`tanken-bak-sangen`) | 2+ | Med musikk | Nei |
 | Nødt eller sannhet (`nodt-eller-sannhet`) | 4+ | Bli kjent og andre | Nei (tatt ut 12. des 2026, foreløpig) |
 | Opus (`opus`) | 4+ | Med musikk | Nei («Uten rom» tatt ut 12. des 2026 – kommer tilbake som romlek) |
 | Power hour (`power-hour`) | 2+ | Med musikk | Ja – romlek fra 12. des 2026 (felles klokke, skål hvert minutt, 20/40/60 min) |

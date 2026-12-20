@@ -101,10 +101,6 @@ const TEGNING = {
     <path d="M13 27 Q14 21 19.5 19" fill="none" stroke="${LYS}" stroke-width="2.6" stroke-linecap="round"/>
     <path d="M33 11 Q36 5 41 7" fill="none" ${S}/>
     <path d="M42 1.5 L43.6 5.4 L47.5 7 L43.6 8.6 L42 12.5 L40.4 8.6 L36.5 7 L40.4 5.4 Z" fill="${GUL}" ${st(2)}/>`],
-  // Snakkeboble med note: låta di – og historien bak
-  'tanken-bak-sangen': ['folk', `<path d="M9 7 H39 Q43 7 43 11 V30 Q43 34 39 34 H21 L12 42 V34 H9 Q5 34 5 30 V11 Q5 7 9 7 Z" fill="${LYS}" ${S}/>
-    <path d="M27 27 V13 L35 15.5" fill="none" ${S}/>
-    <ellipse cx="23" cy="27.5" rx="4.5" ry="3.6" fill="${INK}" ${S} transform="rotate(-18 23 27.5)"/>`],
   // Konvolutt med spørsmålstegn: hvem skrev dette?
   hvemskrev: ['folk', `<rect x="4" y="11" width="38" height="27" rx="3" fill="${LYS}" ${S}/>
     <path d="M5 13 L23 27 L41 13" fill="none" ${S}/>

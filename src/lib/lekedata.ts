@@ -9,7 +9,7 @@ import { spill, gamesFor, gameHref, langGroups, t, trules } from './content';
 import { ui, path, type Lang } from './i18n';
 
 /** Lekesider med «Spill i rommet» (når leken er sluppet – lib/godkjente.ts). */
-export const ROMSIDER = ['pekeleken', 'jeg-har-aldri', 'enten-eller', 'kategorier', 'nodt-eller-sannhet', 'rygg-mot-rygg', 'ring-of-fire', 'forraeder', 'drikke-bingo', 'regelfabrikken', 'to-sannheter-og-en-logn', 'sannhet-eller-drikk', 'tanken-bak-sangen', 'over-eller-under', 'veddelopet', 'pyramiden', 'president', 'gris', 'bussruta', 'drikke-yatzy', 'nyhetsrunden', 'hvem-skrev-det', 'bloffquizen', 'samme-svar', 'spionen', 'hvem-er-jeg', 'skal-refleksen', 'hemmelig-oppdrag'];
+export const ROMSIDER = ['pekeleken', 'jeg-har-aldri', 'enten-eller', 'kategorier', 'nodt-eller-sannhet', 'rygg-mot-rygg', 'ring-of-fire', 'forraeder', 'drikke-bingo', 'regelfabrikken', 'to-sannheter-og-en-logn', 'sannhet-eller-drikk', 'over-eller-under', 'veddelopet', 'pyramiden', 'president', 'gris', 'bussruta', 'drikke-yatzy', 'nyhetsrunden', 'hvem-skrev-det', 'bloffquizen', 'samme-svar', 'spionen', 'hvem-er-jeg', 'skal-refleksen', 'hemmelig-oppdrag'];
 /** Lekesider med et digitalt verktøy (DigitalLek.astro) i tillegg til kortstokkene i decks.json. */
 export const DIGITAL = ['power-hour', 'snurr-flasken', 'drikke-yatzy', 'to-sannheter-og-en-logn', 'over-eller-under', 'fuck-the-dealer', 'krig', 'veddelopet', 'bussruta', 'terningen-bestemmer', '21-med-terninger', 'opus', 'regelfabrikken', 'pyramiden', 'president', 'gris'];
 export const NIVA_TEKST: Record<string, [string, string]> = { rom: ['Spilles fra hver sin telefon', 'Played from your own phones'], app: ['Telefonen er kortstokken', 'The phone is the deck'], regler: ['Bare regler', 'Just the rules'] };

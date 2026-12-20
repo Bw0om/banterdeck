@@ -8,7 +8,7 @@ export const ROMLEK: Record<string, string> = {
   'drikke-bingo': 'bingo', 'ring-of-fire': 'ring-of-fire', 'pekeleken': 'pekeleken', 'jeg-har-aldri': 'jeg-har-aldri',
   'enten-eller': 'enten-eller', 'kategorier': 'kategorier', 'nodt-eller-sannhet': 'nodt-eller-sannhet',
   'rygg-mot-rygg': 'rygg-mot-rygg', 'duoleken': 'pekeleken', '50-50': 'pekeleken', 'sannhet-eller-drikk': 'nodt-eller-sannhet',
-  'tanken-bak-sangen': 'tanken-bak-sangen', 'hvem-skrev-det': 'hvemskrev', 'bloffquizen': 'bloff', 'samme-svar': 'samme',
+  'hvem-skrev-det': 'hvemskrev', 'bloffquizen': 'bloff', 'samme-svar': 'samme',
   'gjett-aret': 'gjettaret', 'power-hour': 'powerhour', '21-med-terninger': 'tjueen', 'spionen': 'spion', 'hvem-er-jeg': 'pannekort', 'skal-refleksen': 'skal',
 };
 /** Lekesiden har en lek i rom som er sluppet (lib/godkjente.ts) – ellers vises ingen «Spill i rommet»-knapp. */

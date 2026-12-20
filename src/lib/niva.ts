@@ -50,12 +50,11 @@ export const HOOK: Record<string, [string, string]> = {
   'duoleken': ['Hvilket par i rommet passer best?', 'Which pair in the room fits best?'],
   '50-50': ['Ja eller nei – blir det 50/50?', 'Yes or no – will it be 50/50?'],
   'sannhet-eller-drikk': ['Svar ærlig – eller drikk.', 'Answer honestly – or drink.'],
-  'tanken-bak-sangen': ['Hva tenkte egentlig artisten?', 'What was the artist really thinking?'],
 };
 
 /** Lekene man kan foreslå i stedet for en ren regellek, etter gruppe. */
 const FORSLAG: Record<string, string[]> = {
-  kopper: ['skal-refleksen', 'veddelopet'], musikk: ['drikke-bingo', 'tanken-bak-sangen'], regler: ['spionen', 'regelfabrikken'],
+  kopper: ['skal-refleksen', 'veddelopet'], musikk: ['drikke-bingo'], regler: ['spionen', 'regelfabrikken'],
   skjerm: ['nyhetsrunden', 'bloffquizen'], brett: ['pyramiden', 'president'], kort: ['bussruta', 'pyramiden'], terninger: ['drikke-yatzy', 'veddelopet'],
   sporsmal: ['hvem-skrev-det', 'spionen'], prover: ['nyhetsrunden', 'bloffquizen'], blikjent: ['to-sannheter-og-en-logn', 'hvem-skrev-det'],
 };
