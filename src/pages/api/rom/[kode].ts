@@ -8,6 +8,7 @@ import { etterpaa } from '../../../lib/etterpaa';
 import { innloggetBruker, laastFor, erTester, harTesterNokkel } from '../../../lib/konto';
 import { romLekGodkjent } from '../../../lib/godkjente';
 import { plussStatus } from '../../../lib/pluss';
+import { GRATIS_PLASSER } from '../../../lib/plussleker';
 import { rensPynt } from '../../../lib/pynt.js';
 import { rensFig, rensRom } from '../../../lib/leilighet.js';
 import { figMedProf } from '../../../lib/fremgang.js';
@@ -74,7 +75,7 @@ export const POST: APIRoute = async ({ params, request }) => {
   // Språk før vi vet hvem spilleren er: body.lang (bli-med), ellers x-lang-headeren
   const bLang: Sprak = d.lang === 'en' || d.lang === 'no' ? d.lang : hLang;
   // Pluss sjekkes her på serveren – aldri på det nettleseren påstår
-  delete d._plussTil; delete d._fig; delete d._leil; delete d._gjeng; delete d._konto; delete d._lov; delete d._ble; delete d._borsFri; delete d._venter; delete d._medlem; delete d._regler; delete d._start; delete d._startKr; delete d._pynt; delete d._bruker; delete d._kvelder; delete d._laast; delete d._tester;
+  delete d._plussTil; delete d._vertPlussTil; delete d._fig; delete d._leil; delete d._gjeng; delete d._konto; delete d._lov; delete d._ble; delete d._borsFri; delete d._venter; delete d._medlem; delete d._regler; delete d._start; delete d._startKr; delete d._pynt; delete d._bruker; delete d._kvelder; delete d._laast; delete d._tester;
   // Gjengen sjekkes også her: verten må være innlogget og med i gjengen
   if (d.handling === 'gjeng' && d.gjengId) {
     try {
@@ -150,9 +151,21 @@ export const POST: APIRoute = async ({ params, request }) => {
     // Den automatiske iPhone-sjekken har ingen konto: testnøkkelen låser opp Pluss-lekene i testrommet i to timer
     if (!d._plussTil && d.handling === 'start' && harTesterNokkel(request)) d._plussTil = Date.now() + 2 * 3600 * 1000;
   }
+  // Rommet er fullt i gratisversjonen og noen vil inn: har verten Pluss på kontoen, låses rommet opp her.
+  // (Appen sender aldri «pluss-aktiver», så før fikk rommet bare Pluss når verten startet en Pluss-lek.)
+  if (d.handling === 'bli-med' || d.handling === 'slipp-inn') {
+    try {
+      const rom = await hentRom(kode), rd = rom && rom.data;
+      if (rd && !(rd.pluss && rd.pluss.til > Date.now()) && (rd.spillere || []).length >= GRATIS_PLASSER) {
+        const vert = rd.spillere.find((p: any) => p.id === rd.vert), konto = vert && (vert.konto || vert.bruker);
+        if (konto) { const st = await plussStatus(konto); if (st.aktiv && st.til) d._vertPlussTil = Date.parse(st.til); }
+      }
+    } catch { /* uten Pluss */ }
+  }
   try {
     let meg: any = null, ny: any = null, vent: any = null, tell: Telling[] = [];
     const res: any = await endreRom(kode, (data) => {
+      if (d._vertPlussTil > Date.now() && !(data.pluss && data.pluss.til > Date.now())) data.pluss = { til: Math.min(d._vertPlussTil, Date.now() + 24 * 3600 * 1000) };
       if (d.handling === 'bli-med') {
         const navn = rensNavn(d.navn);
         if (!navn) return { feil: 'navn', melding: 'Skriv inn et navn.', en: 'Enter a name.' };

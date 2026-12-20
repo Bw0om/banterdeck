@@ -5,6 +5,7 @@ import { etterpaa } from '../../../lib/etterpaa';
 import { rpc } from '../../../lib/spilt';
 import { innloggetBruker, laastFor, erTester, harTesterNokkel } from '../../../lib/konto';
 import { sperret, adresseFra } from '../../../lib/grense';
+import { plussStatus } from '../../../lib/pluss';
 import { rensPynt } from '../../../lib/pynt.js';
 import { rensFig, rensRom } from '../../../lib/leilighet.js';
 import { figMedProf } from '../../../lib/fremgang.js';
@@ -43,7 +44,8 @@ export const POST: APIRoute = async ({ request }) => {
         const pynt = ph ? rensPynt(ph.valgt, laast) : {};
         let fig: any = null, leil: any = null;
         try { fig = le && le.data ? await figMedProf(rpc, rensFig, u.id, le) : null; leil = le && le.data ? rensRom(le.data.rom, le.data.prof && le.data.prof.dyr) : null; } catch { /* uten figur */ }
-        return { id: u.id, pynt, fig, leil, laast, kvelder: Number(ph && ph.kvelder) || 0 };
+        const pl = await plussStatus(u.id).catch(() => null);
+        return { id: u.id, pynt, fig, leil, laast, kvelder: Number(ph && ph.kvelder) || 0, plussTil: pl && pl.aktiv && pl.til ? Date.parse(pl.til) : 0 };
       } catch { return null; /* rommet virker uten */ }
     };
     const [tester, konto] = await Promise.all([erTester(request).catch(() => false), medKonto()]);
@@ -51,6 +53,8 @@ export const POST: APIRoute = async ({ request }) => {
       const v = data.spillere[0];
       if (!konto || !v) return;
       if (konto.leil) data.leil = konto.leil;
+      // Verten har Pluss: rommet er låst opp fra start (flere enn fire, alle lekene)
+      if (konto.plussTil > Date.now()) data.pluss = { til: Math.min(konto.plussTil, Date.now() + 24 * 3600 * 1000) };
       v.bruker = konto.id; v.pynt = konto.pynt; if (konto.fig) v.fig = konto.fig; v.kvelder = konto.kvelder; v.laast = konto.laast;
     });
     // Tellingen skjer etter at svaret er sendt (verten telles også som app eller nettside)
