@@ -3,7 +3,8 @@ import type { APIRoute } from 'astro';
 import { lagRom, visning, rensNavn, lekelisteFor, loggRom, rensLang, klientFra } from '../../../lib/rom';
 import { etterpaa } from '../../../lib/etterpaa';
 import { rpc } from '../../../lib/spilt';
-import { innloggetBruker, laastFor, erTester } from '../../../lib/konto';
+import { innloggetBruker, laastFor, erTester, harTesterNokkel } from '../../../lib/konto';
+import { sperret, adresseFra } from '../../../lib/grense';
 import { rensPynt } from '../../../lib/pynt.js';
 import { rensFig, rensRom } from '../../../lib/leilighet.js';
 import { figMedProf } from '../../../lib/fremgang.js';
@@ -21,6 +22,10 @@ export const POST: APIRoute = async ({ request }) => {
   const en = lang === 'en';
   const navn = rensNavn(d.navn);
   if (!navn) return json({ feil: 'navn', melding: en ? 'Enter a name.' : 'Skriv inn et navn.' }, 400);
+  // Ingen trenger mange nye rom på kort tid: høyst 6 i minuttet og 40 i timen fra samme adresse
+  if (!harTesterNokkel(request) && sperret('rom', adresseFra(request), [{ ms: 60000, maks: 6 }, { ms: 3600000, maks: 40 }])) {
+    return json({ feil: 'for-mange', melding: en ? 'Too many new rooms. Wait a minute and try again.' : 'For mange nye rom. Vent et minutt og prøv igjen.' }, 429);
+  }
   try {
     // Testere (admin-kontoene og simulatorsjekken) ser også lekene som ikke er sluppet ennå
     // Innlogget vert: figuren tar med seg pynten sin, og kvelden teller på kontoen. Alt hentes samtidig, før rommet

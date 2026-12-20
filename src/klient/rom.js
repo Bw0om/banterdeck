@@ -1858,7 +1858,7 @@ export function startRom(LEKNAVN, LANG) {
     var t = tilstand; if (!erVert()) return '';
     hentMineGjenger();
     var inne = window.BDKonto && window.BDKonto.les(), gj = '';
-    if (t.gjeng) gj = '<p class="rom-gjeng">' + T('🏆 Kvelden telles i sesongen til ', '🏆 Tonight counts toward the season for ') + '<a href="' + RUTE.gjeng + '?k=' + esc(t.gjeng.kode) + '" target="_blank" rel="noopener"><b>' + esc(t.gjeng.navn) + '</b></a>' + (t.gjeng.kveld ? '' : ' · <button class="linkbtn" data-g="gjeng-av" type="button">' + T('Fjern', 'Remove') + '</button>') + '</p>';
+    if (t.gjeng) gj = '<p class="rom-gjeng">' + T('🏆 Kvelden telles i sesongen til ', '🏆 Tonight counts toward the season for ') + '<a href="' + RUTE.gjeng + (t.gjeng.kode ? '?k=' + esc(t.gjeng.kode) : '') + '" target="_blank" rel="noopener"><b>' + esc(t.gjeng.navn) + '</b></a>' + (t.gjeng.kveld ? '' : ' · <button class="linkbtn" data-g="gjeng-av" type="button">' + T('Fjern', 'Remove') + '</button>') + '</p>';
     else if (mineGjenger && mineGjenger.length) gj = '<label class="rom-gjeng">' + T('🏆 Fast gjeng? ', '🏆 Regular crew? ') + '<select id="romGjeng"><option value="">' + T('Velg gjeng …', 'Pick a crew …') + '</option>' +
       mineGjenger.map(function (g) { return '<option value="' + esc(g.id) + '">' + esc(g.navn) + '</option>'; }).join('') + '</select></label>';
     else if (inne && mineGjenger) gj = '<p class="rom-gjeng small"><a href="' + RUTE.gjeng + '" target="_blank" rel="noopener">🏆 ' + T('Lag en fast gjeng', 'Make a crew') + '</a></p>';
@@ -1869,7 +1869,7 @@ export function startRom(LEKNAVN, LANG) {
   function romMerker() {
     var t = tilstand, ut = '';
     if (t.alkoholfri) ut += '<p class="small">' + T('🥤 Alkoholfri kveld – straffepoeng i stedet for alkohol.', '🥤 Alcohol-free night – penalty points instead of drinks.') + '</p>';
-    if (t.gjeng) ut += '<p class="small">' + T('🏆 Kvelden telles i sesongen til ', '🏆 Tonight counts toward the season for ') + '<a href="' + RUTE.gjeng + '?k=' + esc(t.gjeng.kode) + '" target="_blank" rel="noopener">' + esc(t.gjeng.navn) + '</a>.</p>';
+    if (t.gjeng) ut += '<p class="small">' + T('🏆 Kvelden telles i sesongen til ', '🏆 Tonight counts toward the season for ') + '<a href="' + RUTE.gjeng + (t.gjeng.kode ? '?k=' + esc(t.gjeng.kode) : '') + '" target="_blank" rel="noopener">' + esc(t.gjeng.navn) + '</a>.</p>';
     ut += gjengBoks();
     return ut;
   }
@@ -7280,7 +7280,7 @@ export function startRom(LEKNAVN, LANG) {
       (t.kaaring.length ? '<div class="rom-kaaring">' + t.kaaring.map(function (x) { return '<div><span>' + x.ikon + '</span><small>' + esc(x.tittel) + '</small><b>' + esc(x.navn) + ' · ' + esc(x.tall) + '</b></div>'; }).join('') + '</div>' : '') +
       (t.leker.length ? '<p class="small">' + T('Dere spilte: ', 'You played: ') + t.leker.map(esc).join(', ') + '</p>' : '') +
       '<ol class="rom-resultat">' + t.rangert.map(function (p) { return '<li><span>' + esc(p.navn) + '</span><b>' + (p.slurker || 0) + '</b></li>'; }).join('') + '</ol>' +
-      (tilstand.gjeng ? '<p class="rom-gjeng">' + T('🏆 Kvelden er lagret i sesongtabellen til ', '🏆 Tonight is saved in the season table for ') + '<a href="' + RUTE.gjeng + '?k=' + esc(tilstand.gjeng.kode) + '"><b>' + esc(tilstand.gjeng.navn) + '</b></a>.</p>'
+      (tilstand.gjeng ? '<p class="rom-gjeng">' + T('🏆 Kvelden er lagret i sesongtabellen til ', '🏆 Tonight is saved in the season table for ') + '<a href="' + RUTE.gjeng + (tilstand.gjeng.kode ? '?k=' + esc(tilstand.gjeng.kode) : '') + '"><b>' + esc(tilstand.gjeng.navn) + '</b></a>.</p>'
         : erVert() ? '<p class="small">' + T('Spiller dere ofte sammen?', 'Play together often?') + ' <a href="' + RUTE.gjeng + '">' + T('Lag en fast gjeng', 'Make a crew') + '</a>' + T(', så samles poengene fra kveld til kveld.', ' and your points add up night after night.') + '</p>' : '') +
       '<div class="dl-knapper"><button class="btn gold" data-g="del-kveld" type="button">' + T('Del på Snap, Insta eller Messenger', 'Share on Snap, Insta or Messenger') + '</button>' +
       (erVert() ? '<button class="btn ghost" data-g="fortsett-kvelden" type="button">' + T('Fortsett kvelden', 'Keep the night going') + '</button>' : '') + '</div></div>';
@@ -7455,7 +7455,7 @@ export function startRom(LEKNAVN, LANG) {
     });
   }
   function delKveld() {
-    var url = tilstand.gjeng ? (window.__MV_ORIGIN || location.origin) + RUTE.gjeng + '?k=' + tilstand.gjeng.kode : (window.__MV_ORIGIN || location.origin) + RUTE.hjem + (vervKode ? '?v=' + vervKode : '');
+    var url = tilstand.gjeng ? (window.__MV_ORIGIN || location.origin) + RUTE.gjeng + (tilstand.gjeng.kode ? '?k=' + tilstand.gjeng.kode : '') : (window.__MV_ORIGIN || location.origin) + RUTE.hjem + (vervKode ? '?v=' + vervKode : '');
     var t = kveldsTall();
     var tekst = torr(t.kaaring[0] ? t.kaaring[0].tittel + ': ' + t.kaaring[0].navn + ' 🏆 ' : '') + T('Kveldens oppsummering fra mittvors –', 'Tonight\'s recap from mittvors –');
     if (harSkall()) {

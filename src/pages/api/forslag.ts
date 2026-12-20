@@ -1,14 +1,13 @@
 // Tar imot forslag fra /no/suggest og lagrer dem i vår egen database. Eieren leser dem i Admin i appen.
 import type { APIRoute } from 'astro';
 import { lagreInnsendt, rensInn as rens } from '../../lib/forslag';
+import { sperret, adresseFra } from '../../lib/grense';
 export const prerender = false;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-// Enkel sperre mot spam: ett forslag per 20 sekunder og maks 30 i timen per IP (per serverinstans).
-// Adressen holdes bare i minnet og lagres aldri.
-const siste = new Map<string, number[]>();
+// Enkel sperre mot spam: ett forslag per 20 sekunder og maks 30 i timen per adresse (lib/grense.ts).
 export const POST: APIRoute = async ({ request, clientAddress }) => {
   let d: any;
   try { d = await request.json(); } catch { return json({ ok: false, error: 'Ugyldig forespørsel' }, 400); }
@@ -16,11 +15,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   // Honeypot: feltet «website» skal alltid være tomt for mennesker.
   if (d.website) return json({ ok: true });
 
-  const ip = String(clientAddress || request.headers.get('x-forwarded-for') || '?');
-  const naa = Date.now(), liste = (siste.get(ip) || []).filter((t) => naa - t < 3600000);
-  if ((liste.length && naa - liste[liste.length - 1] < 20000) || liste.length >= 30) return json({ ok: false, error: 'Vent litt før du sender en ny.' }, 429);
-  liste.push(naa); siste.set(ip, liste);
-  if (siste.size > 5000) siste.clear();
+  if (sperret('forslag', adresseFra(request, clientAddress), [{ ms: 20000, maks: 1 }, { ms: 3600000, maks: 30 }])) return json({ ok: false, error: 'Vent litt før du sender en ny.' }, 429);
 
   try {
     // Forslag til en ny drikkelek

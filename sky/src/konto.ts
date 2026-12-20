@@ -83,10 +83,28 @@ export async function loggUt(db: Db, request: Request) {
   const token = bearer(request);
   if (token) await db.prepare('DELETE FROM okter WHERE hash = ?').bind(await sha256(token)).run();
 }
-/** Sletter kontoen og alt som hører til den (Apple krever at det kan gjøres i appen). Gjenger kontoen eier, slettes med. */
+/**
+ * Sletter kontoen og alt som hører til den (Apple krever at det kan gjøres i appen). Gjenger kontoen eier, slettes med.
+ * Ingenting flyttes til andre kontoer:
+ * - Annonser uten bud og gamle annonser slettes. En auksjon noen andre har bydd på, går sin gang: vinneren får tingen
+ *   (budet er alt trukket), og selgerens andel forsvinner med kontoen.
+ * - Bud kontoen har på andres auksjoner, nullstilles (auksjonen fortsetter uten bud), ellers ble den stående for alltid.
+ * - Nummererte ting kontoen eide, beholder nummeret sitt uten eier, så det aldri lages på nytt.
+ * - Betalinger beholdes for regnskapet, uten kobling til kontoen.
+ */
 export async function slettKonto(db: Db, u: string) {
   const egne = await db.prepare('SELECT id FROM gjenger WHERE eier = ?').bind(u).all<any>();
   const s: D1PreparedStatement[] = [];
+  const t = new Date().toISOString();
+  s.push(db.prepare('UPDATE marked SET bud = NULL, byder = NULL, endret = ? WHERE byder = ? AND status = 0').bind(t, u));
+  s.push(db.prepare("UPDATE opplag SET eier = '' WHERE eier = ?1 OR eier IN (SELECT 'm' || id FROM marked WHERE selger = ?1 AND status = 0 AND byder IS NULL)").bind(u));
+  s.push(db.prepare('DELETE FROM marked WHERE selger = ? AND (status != 0 OR byder IS NULL)').bind(u));
+  s.push(db.prepare('UPDATE marked SET kjoper = NULL WHERE kjoper = ?').bind(u));
+  s.push(db.prepare('DELETE FROM venner WHERE a = ? OR b = ?').bind(u, u));
+  s.push(db.prepare('DELETE FROM gaver WHERE fra = ? OR til = ?').bind(u, u));
+  s.push(db.prepare('DELETE FROM bytter WHERE a = ? OR b = ?').bind(u, u));
+  s.push(db.prepare('UPDATE betalinger SET user_id = NULL WHERE user_id = ?').bind(u));
+  for (const tab of ['fremgang', 'kroner_sendt', 'dyr_onske', 'oppdrag', 'stempler', 'kjopt']) s.push(db.prepare(`DELETE FROM ${tab} WHERE user_id = ?`).bind(u));
   for (const g of egne.results) s.push(db.prepare('DELETE FROM gjeng_medlem WHERE gjeng_id = ?').bind(g.id), db.prepare('DELETE FROM gjeng_kvelder WHERE gjeng_id = ?').bind(g.id));
   s.push(db.prepare('DELETE FROM gjenger WHERE eier = ?').bind(u));
   s.push(db.prepare('DELETE FROM vervinger WHERE vervet = ? OR verver = ?').bind(u, u));

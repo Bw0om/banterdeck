@@ -72,6 +72,9 @@ const NAADE = 12_000;
 /** Så ofte verten ser etter døde linjer mens noen er koblet til */
 const SJEKK = 30_000;
 
+/** Flest åpne linjer til ett rom (hver telefon har én; en som kobler til på nytt, har to et øyeblikk) */
+const MAKS_LINJER = 80;
+
 const DOGN = 24 * 60 * 60 * 1000;
 const MAKS_BODY = 512 * 1024;
 /** Nettsidens API-filer, på samme adresser som der */
@@ -136,6 +139,8 @@ export class Romvert extends DurableObject<Env> {
     const rom = await this.les();
     if (!rom || !Array.isArray(rom.data.spillere)) return feil('finnes-ikke', request.headers.get('x-lang') || '', 404);
     if (request.headers.get('Upgrade') !== 'websocket') return json({ feil: 'ugyldig' }, 400);
+    // Et rom har noen titalls telefoner. Mange flere åpne linjer enn det er ikke en fest.
+    if (this.ctx.getWebSockets().length >= MAKS_LINJER) return json({ feil: 'for-mange' }, 429);
     const par = new WebSocketPair();
     this.ctx.acceptWebSocket(par[1]);   // sovende linje: koster ingenting mellom trekkene
     return new Response(null, { status: 101, webSocket: par[0] });
