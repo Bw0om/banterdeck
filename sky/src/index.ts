@@ -23,7 +23,7 @@
 //   POST /api/konto/slett        slett kontoen og alt som hører til
 // Ikke med: Vipps, e-post og passord, verving, varsler i nettleseren og egne kortstokker.
 import { DurableObject } from 'cloudflare:workers';
-import { gyldigKode, rensLang, lekelisteFor, finnSpiller, finnVenter, visning } from '../../src/lib/rom';
+import { gyldigKode, rensLang, lekelisteFor, finnSpiller, finnVenter, visning, romFrist, romFristUte } from '../../src/lib/rom';
 import { melding } from '../../src/lib/rommelding';
 import * as romNytt from '../../src/pages/api/rom/index';
 import * as romEtt from '../../src/pages/api/rom/[kode]';
@@ -112,7 +112,21 @@ export class Romvert extends DurableObject<Env> {
     this.rom = { kode: r.kode, data, versjon: versjon + 1 };
     await this.ctx.storage.put('rom', this.rom);
     this.kringkast(this.rom);
+    // En lek med skjult klokke (Seks minutter): verten vekkes når den ringer, også om alle telefonene sover
+    const frist = romFrist(data);
+    if (frist) await this.planlegg(frist + 50);
     return this.rom.versjon;
+  }
+
+  /** Lekens klokke har ringt: reglene kjøres her, og alle får den nye stillingen. Ellers: vekk igjen når den ringer. */
+  private async klokke() {
+    const rom = await this.les();
+    if (!rom || !romFrist(rom.data)) return;
+    const data = structuredClone(rom.data);
+    if (!romFristUte(data)) { await this.planlegg(romFrist(rom.data) + 50); return; }
+    this.rom = { kode: rom.kode, data, versjon: rom.versjon + 1 };
+    await this.ctx.storage.put('rom', this.rom);
+    this.kringkast(this.rom);
   }
 
   /** Åpen linje. Hvem det er, sier telefonen i første melding (polletten sendes aldri i adressen). */
@@ -202,6 +216,7 @@ export class Romvert extends DurableObject<Env> {
   async alarm() {
     const slutt = await this.ctx.storage.get<number>('slutt');
     if (slutt && Date.now() < slutt - 1000) {
+      await this.klokke();
       const naa = Date.now(), { doede } = this.tilstede();
       const ut = doede.map((ws) => { const l = ws.deserializeAttachment() as Linje; try { ws.close(1001, 'borte'); } catch { /* alt lukket */ } return l.id; });
       const liste = (await this.ctx.storage.get<{ id: string; t: number }[]>('lukket')) || [];
@@ -211,6 +226,8 @@ export class Romvert extends DurableObject<Env> {
       const igjen = liste.length > moden.length;
       await this.ctx.storage.setAlarm(Math.min(slutt, naa + (igjen ? NAADE : SJEKK)));
       if (!igjen && !this.ctx.getWebSockets().length) await this.ctx.storage.setAlarm(slutt);
+      const frist = romFrist((await this.les())?.data);
+      if (frist) await this.planlegg(frist + 50);
       return;
     }
     for (const ws of this.ctx.getWebSockets()) { try { ws.close(1000, 'rommet er over'); } catch { /* alt lukket */ } }

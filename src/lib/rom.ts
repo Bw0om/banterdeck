@@ -4063,6 +4063,18 @@ function smUte(data: any) {
   x.slurker += BG_OPP; giSlurker(data, taper, BG_OPP);
   melde(data, `Tiden er ute! ${navnPaa(data, taper)} satt med turen – drikk opp!`, `Time's up! ${navnPaa(data, taper)} had the turn – finish your drink!`);
 }
+/** Klokker som serveren selv passer på (romverten setter vekkerklokke): når rommets neste frist er, 0 hvis ingen. */
+export function romFrist(data: any): number {
+  const s = data && data.spill;
+  return s && s.type === 'seksmin' && s.fase === 'spill' && s.slutt > 0 ? s.slutt : 0;
+}
+/** Fristen er ute: gjør det reglene sier. true hvis rommet ble endret. */
+export function romFristUte(data: any): boolean {
+  const frist = romFrist(data);
+  if (!frist || Date.now() < frist) return false;
+  smUte(data);
+  return true;
+}
 function startSeksMin(data: any, ider: string[]): any {
   if (ider.length < 2) return feilL('for-faa', 'Seks minutter trenger minst to spillere.', 'Six minutes needs at least two players.');
   const forrige = data.spill && data.spill.type === 'seksmin' ? data.spill : null;
