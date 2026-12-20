@@ -1498,7 +1498,7 @@ function handlingInne(data: any, meg: any, h: any) {
       data.gjeng = h._gjeng && h._gjeng.id ? { id: h._gjeng.id, navn: h._gjeng.navn, kode: h._gjeng.kode, regler: Array.isArray(h._regler) ? h._regler : [] } : null;
       // Nytt valg av gjeng: medlemskap må sjekkes på nytt for alle (verten er sjekket nå)
       data.spillere.forEach((p: any) => { delete p.konto; });
-      if (data.gjeng && h._konto) { meg.konto = h._konto; if (h._pynt) meg.pynt = h._pynt; if (h._fig) meg.fig = h._fig; if (h._leil && meg.id === data.vert) data.leil = h._leil; }
+      if (data.gjeng && h._konto) { meg.konto = h._konto; if (h._pynt) meg.pynt = h._pynt; if (h._fig) meg.fig = h._fig; if (h._leil && meg.id === data.vert && !data.arvet) data.leil = h._leil; }
       if (data.gjeng) melde(data, `Kvelden telles i sesongen til ${data.gjeng.navn} 🏆`, `Tonight counts towards ${data.gjeng.navn}'s season 🏆`);
       return { ok: true };
     }
@@ -1506,7 +1506,7 @@ function handlingInne(data: any, meg: any, h: any) {
       // API-ruta har sjekket at kontoen er med i gjengen til rommet (h._konto settes bare der)
       if (!data.gjeng || !h._konto) return { ok: true };
       if (data.spillere.some((p: any) => p.konto === h._konto && p.id !== meg.id)) return feilL('konto', 'Kontoen din er allerede med i rommet på en annen telefon.', 'Your account is already in the room on another phone.');
-      const ny = !meg.konto; meg.konto = h._konto; if (h._pynt) meg.pynt = h._pynt; if (h._fig) meg.fig = h._fig; if (h._leil && meg.id === data.vert) data.leil = h._leil;
+      const ny = !meg.konto; meg.konto = h._konto; if (h._pynt) meg.pynt = h._pynt; if (h._fig) meg.fig = h._fig; if (h._leil && meg.id === data.vert && !data.arvet) data.leil = h._leil;
       if (ny && h._ble) melde(data, `${meg.navn} ble med i gjengen ${data.gjeng.navn} 🤝`, `${meg.navn} joined the crew ${data.gjeng.navn} 🤝`);
       return { ok: true };
     }
@@ -1561,8 +1561,14 @@ function handlingInne(data: any, meg: any, h: any) {
       melde(data, `${p.navn} ble fjernet`, `${p.navn} was removed`); return { ok: true };
     }
     case 'forlat': {
-      // Du forlater rommet selv: plassen din er borte, og figuren går ut. Verten blir stående (rommet er deres) – de avslutter kvelden i stedet.
-      if (erVert) return { ok: true };
+      // Du forlater rommet selv: plassen din er borte, og figuren går ut. Går verten, tar en annen over – festen blir i samme leilighet.
+      // Er verten alene, blir rommet stående som det er.
+      if (erVert) {
+        const ny = nyVert(data); if (!ny) return { ok: true };
+        taUtSpiller(data, meg.id);
+        data.vert = ny.id; data.arvet = true;
+        melde(data, `${meg.navn} gikk – ${ny.navn} er vert nå`, `${meg.navn} left – ${ny.navn} is the host now`); return { ok: true };
+      }
       taUtSpiller(data, meg.id);
       melde(data, `${meg.navn} gikk`, `${meg.navn} left`); return { ok: true };
     }
@@ -1619,7 +1625,7 @@ function handlingInne(data: any, meg: any, h: any) {
       if (h._pynt) meg.pynt = h._pynt;
       else if (!meg.konto && !meg.bruker && h.pynt) meg.pynt = rensPynt(h.pynt);   // gjest: frisyre, skjegg og farger
       if (h._fig) meg.fig = h._fig;
-      if (h._leil && meg.id === data.vert) data.leil = h._leil;   // festen foregår hjemme hos verten
+      if (h._leil && meg.id === data.vert && !data.arvet) data.leil = h._leil;   // festen foregår hjemme hos verten
       if (h._bruker) meg.bruker = h._bruker;
       if (h._kvelder != null) { meg.kvelder = h._kvelder; meg.laast = h._laast || []; }
       return { ok: true };
@@ -2337,6 +2343,12 @@ function romHoyttaler(data: any): string | null {
   const borte: string[] = Array.isArray(data.borte) ? data.borte : [];
   const p = data.spillere.find((x: any) => !x.nett && x.id !== data.vert && !borte.includes(x.id));
   return p ? p.id : null;
+}
+/** Hvem som tar over når verten går: helst en med konto som er til stede i rommet, så en med konto, så hvem som helst som er der. */
+function nyVert(data: any): any {
+  const borte: string[] = Array.isArray(data.borte) ? data.borte : [];
+  const andre = data.spillere.filter((p: any) => p.id !== data.vert), her = andre.filter((p: any) => !borte.includes(p.id));
+  return her.find((p: any) => p.konto && !p.nett) || her.find((p: any) => p.konto) || her[0] || andre.find((p: any) => p.konto) || andre[0] || null;
 }
 /** En spiller går ut av rommet (forlot selv, eller verten fjernet dem): leker der de holdt spillet, repareres. */
 function taUtSpiller(data: any, hvem: string) {

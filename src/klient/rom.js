@@ -8099,8 +8099,8 @@ export function startRom(LEKNAVN, LANG) {
       document.body.appendChild(m); return;
     }
     if (g === 'forlat') {
-      // Du går ut av rommet: plassen din fjernes der også (verten blir stående – rommet er deres)
-      if (meg && tilstand && tilstand.venter !== true && tilstand.vert !== meg.id) { try { api('POST', romSti(kode), { handling: 'forlat', id: meg.id, pollett: meg.pollett }).catch(function () {}); } catch (x) {} }
+      // Du går ut av rommet: plassen din fjernes der også (går verten, tar en annen over)
+      if (meg && tilstand && tilstand.venter !== true) { try { api('POST', romSti(kode), { handling: 'forlat', id: meg.id, pollett: meg.pollett }).catch(function () {}); } catch (x) {} }
       lukkArk(); glemRom(); settAdresse(''); kode = ''; tegnStart(); return;
     }
     if (g === 'app-mer') { if (harSkall()) return lobbyMerArk(); appMer = true; tegn(); window.scrollTo({ top: 0 }); return; }

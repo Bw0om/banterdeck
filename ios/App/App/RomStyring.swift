@@ -412,10 +412,10 @@ final class RomStyring {
     }
 
     /// Du forlater rommet selv: plassen din fjernes i rommet (figuren går ut hos de andre), og du står på forsiden.
-    /// Verten blir stående i rommet – det er deres, og kvelden avsluttes med «Avslutt kvelden».
+    /// Går verten, tar en annen i rommet over som vert.
     func forlatSelv() {
         guard aktiv else { return }
-        guard let t = rom.tilstand, !t.jegErVert, !t.venter else { forlat(); return }
+        guard let t = rom.tilstand, !t.venter else { forlat(); return }
         rom.eierUte = nil   // svaret «du er ikke med lenger» skal ikke bli en feilmelding på forsiden
         Task { @MainActor [weak self] in
             let h: [String: Any] = ["handling": "forlat"]
