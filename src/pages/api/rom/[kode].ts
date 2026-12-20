@@ -195,6 +195,8 @@ export const POST: APIRoute = async ({ params, request }) => {
     // Si fra til de andre telefonene, og tell hvilke leker som startes (uten navn).
     // Dette skjer etter at svaret er sendt – telefonen som trykket, slipper å vente på det.
     etterpaa(varsle(kode, res.versjon));
+    // Et skritt i leiligheten: telefonen som gikk, får bare skrittet tilbake (den har resten av rommet fra før)
+    if (d.handling === 'leil-gaa' && d.lett === true && res.lett && res.svar && res.svar.steg) return json({ steg: res.svar.steg, versjon: res.versjon, kode });
     if (tell.length) etterpaa(loggTellinger(tell));
     if (d.handling === 'start' && res.data.spill) etterpaa(loggRom('lek', d.lek === 'egen' ? 'egen-kortstokk' : String(d.lek || '')));
     // Verving: husk at en innlogget konto faktisk har spilt i et rom med andre (sjekkes før vervebelønning)

@@ -56,7 +56,7 @@ function skyRpc(env: Env) {
   return async (navn: string, a: any = {}) => {
     if (navn === 'rom_hent') return vert(a.p_kode).hent();
     if (navn === 'rom_lag') return vert(a.p_kode).lag(String(a.p_kode), a.p_data);
-    if (navn === 'rom_lagre') return vert(a.p_kode).lagre(Number(a.p_versjon), a.p_data);
+    if (navn === 'rom_lagre') return vert(a.p_kode).lagre(Number(a.p_versjon), a.p_data, a.p_steg);
     return db(navn, a);
   };
 }

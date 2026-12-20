@@ -191,7 +191,15 @@ struct InviterArk: View {
     }
 
     /// QR-koden tegnes på telefonen (ingen nett-tjeneste)
+    private static var qrLager: [String: UIImage] = [:]
     private static func qr(_ tekst: String) -> UIImage? {
+        // Tavla blar rundt 26 ganger mens arket åpner seg: koden tegnes én gang
+        if let b = qrLager[tekst] { return b }
+        let b: UIImage? = qrTegn(tekst)
+        if let b { qrLager = [tekst: b] }
+        return b
+    }
+    private static func qrTegn(_ tekst: String) -> UIImage? {
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(tekst.utf8)
         filter.correctionLevel = "M"

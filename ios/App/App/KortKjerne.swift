@@ -146,8 +146,34 @@ enum Blokk {
         return nil
     }
 
+    /// Rekkefølgen leker foreslås i (lekvelgerens anbefalte kort og «Hva nå?»): den første som passer antallet og ikke er spilt i kveld
+    static let forslagRekke: [String] = ["nyhetsrunden", "quiz", "gjettaret", "skal", "powerhour", "tjueen", "overunder", "ring-of-fire", "dealer", "veddelopet", "gris", "forraeder"]
+
+    /// Lekene verten kan starte rett fra «Hva nå?»: passer antallet, er ikke spilt i kveld, og krever ikke Pluss rommet ikke har
+    static func forslag(_ k: LekKontekst, antall: Int) -> [(id: String, navn: String, modus: String)] {
+        var spilt: [String] = []
+        for x in k.t.raa["historikk"]?.liste ?? [] { if let n = x.tekst { spilt.append(n) } }
+        let naa: String = k.s["navn"]?.tekst ?? ""
+        let harPluss: Bool = k.t.raa["pluss"]?.objekt != nil
+        let n: Int = k.t.spillere.count
+        var ut: [(id: String, navn: String, modus: String)] = []
+        for id in forslagRekke {
+            for l in k.leker?.liste ?? [] where l["id"]?.tekst == id {
+                let navn: String = l["navn"]?.tekst ?? ""
+                if navn.isEmpty || navn == naa || spilt.contains(navn) || l["skjult"]?.bool == true { continue }
+                if l["pluss"]?.bool == true && !harPluss { continue }
+                if LekeData.romMin(id) > n { continue }
+                let modus: String = l["moduser"]?.liste?.first?["v"]?.tekst ?? "*"
+                ut.append((id, navn, modus))
+            }
+            if ut.count >= antall { break }
+        }
+        return ut
+    }
+
     /// «Hva nå?» når leken er over (lekSlutt i rom.js): verten velger spill igjen, neste i planen, en annen lek eller å avslutte kvelden.
-    /// `igjen`: (trykk, tittel, undertekst) for «Spill igjen»/«Nye kort». De to avslutt-knappene må trykkes to ganger.
+    /// `igjen`: (trykk, tittel, undertekst) for «Spill igjen»/«Nye kort». Uten kveldsplan står to forslag til neste lek her (ett trykk starter).
+    /// «Velg en annen lek» går rett til lekene (leken er over, ingenting går tapt); «Avslutt kvelden» må trykkes to ganger.
     static func slutt(_ k: LekKontekst, igjen: (g: String, tittel: String, under: String)?) -> [[String: Any]] {
         let T = k.T
         guard k.vert else { return [tekst(k.navn(k.t.vert) + T(" velger hva dere gjør nå …", " is choosing what to do next …"))] }
@@ -156,10 +182,14 @@ enum Blokk {
         if let neste { ut.append(knapp("plan-start", T("Neste i planen", "Next in the plan"), under: neste.navn, stil: "stor")) }
         if let igjen { ut.append(knapp(igjen.g, igjen.tittel, under: igjen.under, stil: neste == nil ? "stor" : "kort")) }
         let gjeng: Bool = k.t.raa["gjeng"]?.objekt != nil
-        let sikkerLek: Bool = k.merker.contains("sikker:avslutt"), sikkerKveld: Bool = k.merker.contains("sikker:avslutt-kvelden")
-        let lekTekst: String = sikkerLek ? T("Trykk igjen – avslutt leken", "Tap again – end the game") : T("Velg en annen lek", "Pick another game")
-        let lekUnder: String = neste != nil ? T("Utenom planen", "Outside the plan") : T("Tilbake til lekene", "Back to the games")
-        ut.append(knapp("avslutt", lekTekst, under: lekUnder, stil: sikkerLek ? "nei" : "kort"))
+        let sikkerKveld: Bool = k.merker.contains("sikker:avslutt-kvelden")
+        if neste == nil {
+            for f in forslag(k, antall: 2) {
+                ut.append(knapp("forslag-start", f.navn, under: T("Start med én gang", "Starts right away"), attrs: ["lek": f.id, "modus": f.modus], stil: "kort"))
+            }
+        }
+        let lekUnder: String = neste != nil ? T("Utenom planen", "Outside the plan") : T("Se alle lekene", "See all the games")
+        ut.append(knapp("avslutt", T("Velg en annen lek", "Pick another game"), under: lekUnder, stil: "kort"))
         var kveldTekst: String = gjeng ? T("Avslutt gjengkvelden", "End the crew night") : T("Avslutt kvelden", "End the night")
         if sikkerKveld { kveldTekst = T("Trykk igjen – avslutt kvelden", "Tap again – end the night") }
         let kveldUnder: String = gjeng ? T("Lagres i gjengens sesong", "Saved to the crew’s season") : T("Kåringer og oppsummering", "Awards and recap")
@@ -215,7 +245,14 @@ enum KortLeker {
             // Kortene telefonen har sett følger med, så de nye kortene er nye
             let sett: [String] = SetteKort.liste(k.s["lek"]?.tekst ?? "")
             return k.vert ? ["handling": "kort-igjen", "sett": sett] : nil
-        case "avslutt", "avslutt-kvelden":
+        case "avslutt":
+            // Leken er over: rett tilbake til lekene
+            return k.vert ? ["handling": "avslutt"] : nil
+        case "forslag-start":
+            // Et forslag i «Hva nå?»: serveren avslutter leken som er ferdig og starter den nye
+            guard k.vert, let lek = attrs["lek"], !lek.isEmpty else { return nil }
+            return ["handling": "start", "lek": lek, "modus": attrs["modus"] ?? "*", "sett": SetteKort.liste(lek)]
+        case "avslutt-kvelden":
             guard k.vert else { return nil }
             // Trykk to ganger: det første spør, det andre gjør det
             if !k.merker.contains("sikker:" + g) { return ["_glem": "sikker:", "_merk": "sikker:" + g] }

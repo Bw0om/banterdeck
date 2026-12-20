@@ -183,12 +183,19 @@ export async function endreRom(kode: string, endring: (data: any) => any) {
     const data = structuredClone(rom.data);
     const svar = endring(data);
     if (svar && svar.feil && !svar.lagre) return svar;
-    const ny = await rpc('rom_lagre', { p_kode: kode, p_versjon: rom.versjon, p_data: data });
+    // Et skritt i leiligheten der ingenting annet i rommet endret seg: romverten sender bare skrittet til de andre
+    const arg: any = { p_kode: kode, p_versjon: rom.versjon, p_data: data };
+    const lett = !!(svar && svar.steg && utenSkritt(rom.data) === utenSkritt(data));
+    if (lett) arg.p_steg = svar.steg;
+    const ny = await rpc('rom_lagre', arg);
     // Noen feil skal likevel lagres (f.eks. at noen prøvde å bli med i et fullt rom, så verten ser det)
-    if (ny !== null && ny !== undefined) return svar && svar.feil ? svar : { data, versjon: ny as number, svar };
+    if (ny !== null && ny !== undefined) return svar && svar.feil ? svar : { data, versjon: ny as number, svar, lett };
   }
   return { feil: 'opptatt' as const };
 }
+/** Rommet uten det et skritt endrer: plassene i leiligheten, når hver enkelt sist gikk, og når noen sist gjorde noe
+    under en lek (vannAktiv – vises aldri, og en vannrunde som starter endrer mer enn den) */
+function utenSkritt(data: any) { return JSON.stringify(data, (k, v) => (k === 'lpos' || k === 'sistL' || k === 'vannAktiv' ? undefined : v)); }
 /** Et nytt, tomt rom med verten som eneste spiller. Uten lagring – brukes også av romverten i sky/. */
 export function nyttRom(navn: string, lek = '', modus = '', lang: Lang | string = 'no', tester = false) {
   const vert ={ id: nyId(), navn, pollett: nyPollett(), slurker: 0, lang: rensLang(lang) };
@@ -198,12 +205,14 @@ export function nyttRom(navn: string, lek = '', modus = '', lang: Lang | string 
   // tester: verten ser og kan starte leker som ikke er sluppet ennå (lib/godkjente.ts)
   return { vert, data: { laget: Date.now(), vert: vert.id, spillere: [vert], spill: null, hendelse: null, nr: 0, valgt, ...(tester ? { tester: true } : {}) } };
 }
-export async function lagRom(navn: string, lek = '', modus = '', lang: Lang | string = 'no', tester = false) {
+/** `fyll`: det verten tar med seg inn (figur, pynt, leilighet) legges på rommet før det lagres – én lagring, ikke to. */
+export async function lagRom(navn: string, lek = '', modus = '', lang: Lang | string = 'no', tester = false, fyll?: (data: any) => void) {
   const { vert, data } = nyttRom(navn, lek, modus, lang, tester);
+  if (fyll) fyll(data);
   for (let i = 0; i < 6; i++) {
     const kode = nyKode();
     const ok = await rpc('rom_lag', { p_kode: kode, p_data: data });
-    if (ok === true) return { kode, spiller: vert };
+    if (ok === true) return { kode, spiller: vert, data };
   }
   throw new Error('Fant ingen ledig kode');
 }
@@ -1697,7 +1706,7 @@ function handlingInne(data: any, meg: any, h: any) {
       // Står du stille, kommer retningen med (du snudde deg ved å trykke på figuren din)
       const r = Math.trunc(Number(h.r));
       st.lpos[meg.id] = r >= 0 && r <= 3 ? [x, y, r] : [x, y];
-      return { ok: true };
+      return { ok: true, steg: { id: meg.id, pos: st.lpos[meg.id] } };
     }
     case 'stua-flytt': {
       // Stua: noen ble flyttet. Plasseringen gjelder for alle skjermer.

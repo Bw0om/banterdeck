@@ -1,6 +1,7 @@
 // Lager et nytt rom. Svarer med koden og en hemmelig pollett som bare denne telefonen får.
 import type { APIRoute } from 'astro';
-import { lagRom, endreRom, rensNavn, lekelisteFor, loggRom, rensLang, klientFra } from '../../../lib/rom';
+import { lagRom, visning, rensNavn, lekelisteFor, loggRom, rensLang, klientFra } from '../../../lib/rom';
+import { etterpaa } from '../../../lib/etterpaa';
 import { rpc } from '../../../lib/spilt';
 import { innloggetBruker, laastFor, erTester } from '../../../lib/konto';
 import { rensPynt } from '../../../lib/pynt.js';
@@ -22,25 +23,35 @@ export const POST: APIRoute = async ({ request }) => {
   if (!navn) return json({ feil: 'navn', melding: en ? 'Enter a name.' : 'Skriv inn et navn.' }, 400);
   try {
     // Testere (admin-kontoene og simulatorsjekken) ser også lekene som ikke er sluppet ennå
-    const tester = await erTester(request).catch(() => false);
-    const { kode, spiller } = await lagRom(navn, String(d.lek || '').slice(0, 30), String(d.modus || ''), lang, tester);
-    // Innlogget vert: figuren tar med seg pynten sin, og kvelden teller på kontoen
-    if (request.headers.get('authorization')) {
+    // Innlogget vert: figuren tar med seg pynten sin, og kvelden teller på kontoen. Alt hentes samtidig, før rommet
+    // lages – så lagres rommet én gang, med alt på plass.
+    const medKonto = async () => {
+      if (!request.headers.get('authorization')) return null;
       try {
         const u = await innloggetBruker(request);
-        if (u) {
-          const ph: any = await rpc('pynt_hent', { p_user: u.id });
-          const laast = await laastFor(u.id, ph && Array.isArray(ph.laast) ? ph.laast : []);
-          const pynt = ph ? rensPynt(ph.valgt, laast) : {};
-          let fig: any = null, leil: any = null;
-          try { const le: any = await rpc('leilighet_hent', { p_user: u.id }); fig = le && le.data ? await figMedProf(rpc, rensFig, u.id, le) : null; leil = le && le.data ? rensRom(le.data.rom, le.data.prof && le.data.prof.dyr) : null; } catch { /* leilighetene bor bare hos Cloudflare */ }
-          await endreRom(kode, (data) => { const v = data.spillere[0]; if (leil) data.leil = leil; if (v) { v.bruker = u.id; v.pynt = pynt; if (fig) v.fig = fig; v.kvelder = Number(ph && ph.kvelder) || 0; v.laast = laast; } return { ok: true }; });
-        }
-      } catch { /* rommet virker uten */ }
-    }
-    await loggRom('lag', 'rom');
-    await loggRom('klient', klientFra(request));   // verten telles også som app eller nettside
-    return json({ kode, id: spiller.id, pollett: spiller.pollett, lang, leker: lekelisteFor(lang, tester) });
+        if (!u) return null;
+        const [ph, le]: any[] = await Promise.all([
+          rpc('pynt_hent', { p_user: u.id }),
+          rpc('leilighet_hent', { p_user: u.id }).catch(() => null),   // leilighetene bor bare hos Cloudflare
+        ]);
+        const laast = await laastFor(u.id, ph && Array.isArray(ph.laast) ? ph.laast : []);
+        const pynt = ph ? rensPynt(ph.valgt, laast) : {};
+        let fig: any = null, leil: any = null;
+        try { fig = le && le.data ? await figMedProf(rpc, rensFig, u.id, le) : null; leil = le && le.data ? rensRom(le.data.rom, le.data.prof && le.data.prof.dyr) : null; } catch { /* uten figur */ }
+        return { id: u.id, pynt, fig, leil, laast, kvelder: Number(ph && ph.kvelder) || 0 };
+      } catch { return null; /* rommet virker uten */ }
+    };
+    const [tester, konto] = await Promise.all([erTester(request).catch(() => false), medKonto()]);
+    const { kode, spiller, data } = await lagRom(navn, String(d.lek || '').slice(0, 30), String(d.modus || ''), lang, tester, (data) => {
+      const v = data.spillere[0];
+      if (!konto || !v) return;
+      if (konto.leil) data.leil = konto.leil;
+      v.bruker = konto.id; v.pynt = konto.pynt; if (konto.fig) v.fig = konto.fig; v.kvelder = konto.kvelder; v.laast = konto.laast;
+    });
+    // Tellingen skjer etter at svaret er sendt (verten telles også som app eller nettside)
+    etterpaa(loggRom('lag', 'rom').then(() => loggRom('klient', klientFra(request))));
+    // Rommet følger med i svaret, så telefonen slipper å hente det etterpå
+    return json({ ...visning(data, 1, spiller, lang), kode, id: spiller.id, pollett: spiller.pollett, lang, leker: lekelisteFor(lang, tester) });
   } catch (e) {
     console.warn('Rom kunne ikke lages:', (e as Error).message);
     return json({ feil: 'server', melding: en ? "Couldn't create the room right now. Try again in a bit." : 'Fikk ikke laget rommet akkurat nå. Prøv igjen om litt.' }, 503);

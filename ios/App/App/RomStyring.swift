@@ -128,14 +128,22 @@ final class RomLobbyModell {
     var folk: [RomFolk] = []
     var leker: [RomLek] = []
     /// Leken som står øverst i lekvelgeren: den første i denne rekkefølgen som passer antallet i rommet (og Pluss-lekene bare når rommet har Pluss)
+    /// Det som er spilt i kveld, foreslås ikke på nytt før alt som passer er spilt.
     var anbefalt: RomLek? {
-        let rekke: [String] = ["nyhetsrunden", "quiz", "gjettaret", "skal", "powerhour", "tjueen", "overunder", "ring-of-fire", "dealer", "veddelopet", "gris", "forraeder"]
         let n: Int = max(1, folk.count)
-        for id in rekke {
-            if let l = leker.first(where: { $0.id == id }), LekeData.romMin(id) <= n, !l.pluss || pluss { return l }
+        var passer: [RomLek] = []
+        for id in Blokk.forslagRekke {
+            if let l = leker.first(where: { $0.id == id }), LekeData.romMin(id) <= n, !l.pluss || pluss { passer.append(l) }
         }
-        return leker.first
+        return passer.first(where: { !spilt.contains($0.navn) }) ?? passer.first ?? leker.first
     }
+    /// Navnene på lekene som er spilt i kveld
+    var spilt: [String] = []
+    /// Gardinen: verten har dratt lekene opp over rommet. Ellers har rommet plassen, med en smal stripe nederst.
+    /// (Trykktestene starter med lekene oppe, slik de alltid har stått.)
+    var oppe: Bool = SjekkLogg.paa
+    /// ⓘ på et lekkort: leken som vises med «Se en runde» og forklaringen
+    var info: RomLek? = nil
     /// Kvelden er avsluttet (verten kan starte en ny lek)
     var ferdig = false
     /// Gjengkveld: du venter på å bli sluppet inn
@@ -191,6 +199,9 @@ final class RomLobbyModell {
         if nyePrat != ulest { ulest = nyePrat }
         vertNavn = t.spiller(t.vert)?.navn ?? ""
         ferdig = (t.raa["ferdig"]?.tall ?? 0) > 0
+        var sp: [String] = []
+        for x in t.raa["historikk"]?.liste ?? [] { if let n = x.tekst { sp.append(n) } }
+        if sp != spilt { spilt = sp }
         venter = t.venter
         pluss = t.raa["pluss"]?.objekt != nil
         gjengNavn = t.raa["gjeng"]?["navn"]?.tekst ?? ""
@@ -220,6 +231,7 @@ final class RomLobbyModell {
         guard travel.isEmpty else { return }
         travel = l.id
         feil = ""
+        info = nil
         Haptikk.trykk(.medium)
         let handling: [String: Any] = ["handling": "start", "lek": l.id, "modus": modus, "sett": SetteKort.liste(l.id)]
         Task {
@@ -276,6 +288,8 @@ final class RomStyring {
     @ObservationIgnored var spoerKode = ""
     /// Denne telefonen var rommets høyttaler sist (beskjeden kommer én gang)
     @ObservationIgnored private var varHoyttaler = false
+    /// Forrige oppdatering viste en lek (da kommer verten tilbake til lekene, ikke til rommet)
+    @ObservationIgnored private var varILek = false
     private var rom: RomKlient { RomKlient.delt }
 
     /// Rommet du var i sist (koden), så forsiden kan tilby veien tilbake
@@ -377,6 +391,7 @@ final class RomStyring {
         guard aktiv else { return }
         aktiv = false
         rom.eier = nil
+        rom.steget = nil
         rom.eierUte = nil
         Self.sistRom = ""
         sistNokkel = ""
@@ -418,6 +433,8 @@ final class RomStyring {
     private func overta(_ lang: String) {
         rom.lang = lang == "en" ? "en" : "no"
         rom.eier = { [weak self] t in MainActor.assumeIsolated { self?.oppdater(t) } }
+        // Et skritt i leiligheten: bare figurene flytter seg (lobbyen, lydene og leken står som de sto)
+        rom.steget = { [weak self] t in MainActor.assumeIsolated { if self?.aktiv == true { EtasjeStyring.felles.fest(t) } } }
         // Rommet er utløpt eller du er fjernet fra det: tilbake til forsiden med beskjeden fra serveren
         rom.eierUte = { [weak self] in
             MainActor.assumeIsolated {
@@ -430,6 +447,7 @@ final class RomStyring {
     private func slippOmUte() {
         guard !aktiv else { return }
         rom.eier = nil
+        rom.steget = nil
         rom.eierUte = nil
     }
 
@@ -688,6 +706,9 @@ final class RomStyring {
         let gi: Int = t.spiller(t.meg)?.gi ?? 0
         if Utdeling.delt.n != gi { Utdeling.delt.n = gi }
         let iLek: Bool = t.spill != nil && t.spill != .null
+        // Verten kom tilbake fra en lek («Velg en annen lek»): lekene står oppe, ett trykk starter den neste
+        if varILek && !iLek && t.jegErVert && !lobby.oppe { lobby.oppe = true }
+        varILek = iLek
         let vaaken: Bool = iLek || TvSkjerm.delt.koblet
         if UIApplication.shared.isIdleTimerDisabled != vaaken { UIApplication.shared.isIdleTimerDisabled = vaaken }
         let hva: String = Self.skjerm(for: t, ringSkjult: ringSkjult)
@@ -1033,14 +1054,11 @@ struct RomLobbySkjerm: View {
     @State private var vennValg: RomFolk? = nil
     /// Du skriver i rommet: tastaturet er oppe, rommet fyller plassen over det, og lekene viker
     @State private var skriver = false
-    /// Gardinen: verten har dratt lekene opp over rommet. Ellers har rommet plassen, med en smal stripe nederst.
-    /// (Trykktestene starter med lekene oppe, slik de alltid har stått.)
-    @State private var oppe = SjekkLogg.paa
     @Environment(\.accessibilityReduceMotion) private var roligere: Bool
 
     var body: some View {
         GeometryReader { g in
-            let aapen: Bool = oppe && m.erVert && !m.venter && !m.ferdig
+            let aapen: Bool = m.oppe && m.erVert && !m.venter && !m.ferdig
             let fyll: Bool = skriver || !aapen
             let romH: CGFloat = min(g.size.height * 0.16, 130)
             VStack(spacing: 0) {
@@ -1056,12 +1074,15 @@ struct RomLobbySkjerm: View {
             }
             .animation(roligere ? nil : .spring(response: 0.38, dampingFraction: 0.86), value: aapen)
         }
-        .onAppear { if !m.onsket.isEmpty { oppe = true } }
+        .onAppear { if !m.onsket.isEmpty { m.oppe = true } }
         .background(Tema.oransje.ignoresSafeArea())
         .overlay { if m.spoerNett { NettSporsmaal(vert: m.vertNavn, engelsk: m.engelsk) { RomStyring.delt.settNett($0) }.transition(.opacity) } }
         .animation(roligere ? nil : .easeOut(duration: 0.2), value: m.spoerNett)
         .sheet(isPresented: $m.visInviter) {
             InviterArk(m: m).presentationDetents([.large])
+        }
+        .sheet(item: $m.info) { l in
+            LekInfoArk(l: l, m: m).presentationDetents([.medium, .large])
         }
     }
 
@@ -1077,9 +1098,9 @@ struct RomLobbySkjerm: View {
     }
 
     private func gardin(_ opp: Bool) {
-        guard oppe != opp else { return }
+        guard m.oppe != opp else { return }
         Haptikk.valg()
-        oppe = opp
+        m.oppe = opp
     }
 
     /// Stripa nederst når rommet har plassen: hvem som er her, de som venter på å slippe inn, og «Velg lek» som drar gardinen opp
@@ -1353,6 +1374,7 @@ struct RomLobbySkjerm: View {
                     }
                 }
                 Spacer(minLength: 0)
+                infoKnapp(l)
             }
             if !l.om.isEmpty {
                 Text(l.om).font(.archivo(14, vekt: 500)).opacity(0.85).fixedSize(horizontal: false, vertical: true)
@@ -1369,6 +1391,21 @@ struct RomLobbySkjerm: View {
 
     /// Et lite kort med symbolet: hele kortet er startknappen
     @ViewBuilder private func litenStart(_ l: RomLek) -> some View {
+        litenStartKnapp(l).overlay(alignment: .topTrailing) { infoKnapp(l) }
+    }
+
+    /// ⓘ: hva leken går ut på og «Se en runde», uten å starte den
+    private func infoKnapp(_ l: RomLek) -> some View {
+        Button(action: { Haptikk.valg(); m.info = l }) {
+            Image(systemName: "info.circle").font(.system(size: 19, weight: .semibold)).foregroundColor(Tema.blekk.opacity(0.7))
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(m.T("Om ", "About ") + l.navn)
+        .accessibilityIdentifier("info-" + l.id)
+    }
+
+    @ViewBuilder private func litenStartKnapp(_ l: RomLek) -> some View {
         if l.moduser.count > 1 {
             Menu {
                 ForEach(l.moduser) { modus in
@@ -1444,6 +1481,60 @@ struct RomLobbySkjerm: View {
 }
 
 // MARK: - Med over nett?
+
+/// ⓘ på et lekkort i lekvelgeren: «Se en runde», hva leken går ut på, og Start for verten
+struct LekInfoArk: View {
+    let l: RomLek
+    var m: RomLobbyModell
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .center, spacing: 12) {
+                    LekSymbol(id: l.id, navn: l.navn, storrelse: 52)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(l.navn.uppercased()).font(.archivo(24, vekt: 900)).lineLimit(2).minimumScaleFactor(0.7)
+                        Text(LekeData.romSpillere(l.id)).font(.archivo(13, vekt: 700)).opacity(0.7)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.top, 22)
+                if SeEnRunde.finnes(l.id) { SeEnRunde(lek: l.id, en: m.engelsk) }
+                if !l.om.isEmpty { Text(l.om).font(.archivo(17, vekt: 500)).lineSpacing(3).fixedSize(horizontal: false, vertical: true) }
+                if LekeData.romMin(l.id) > m.folk.count {
+                    Text(m.T("Trenger ", "Needs ") + "\(LekeData.romMin(l.id)) " + m.T("spillere", "players")).font(.archivo(15, vekt: 900)).foregroundColor(Tema.rust)
+                } else if m.erVert {
+                    start
+                }
+            }
+            .padding(.horizontal, 20).padding(.bottom, 30)
+            .foregroundColor(Tema.blekk)
+        }
+        .background(Tema.papir.ignoresSafeArea())
+    }
+
+    /// Start – med flere varianter velger verten i en meny først
+    @ViewBuilder private var start: some View {
+        if l.moduser.count > 1 {
+            Menu {
+                ForEach(l.moduser) { modus in
+                    Button(modus.t) { m.start(l, modus: modus.v) }
+                }
+            } label: { etikett }
+        } else {
+            Button(action: { m.start(l, modus: l.moduser.first?.v ?? "*") }) { etikett }.buttonStyle(.plain)
+        }
+    }
+
+    private var etikett: some View {
+        Text((m.T("Start ", "Start ") + l.navn).uppercased()).font(.archivo(17, vekt: 900)).lineLimit(1).minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity).frame(height: 54).foregroundColor(Tema.morkBlekk)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Tema.gul))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.morkBlekk, lineWidth: 3))
+            .background(RoundedRectangle(cornerRadius: 14).fill(Tema.morkBlekk).offset(x: 4, y: 4))
+            .padding(.trailing, 4).padding(.top, 6)
+    }
+}
 
 /// «Sitter du sammen med verten?» – ligger over festen når du kom inn fra en delt lenke. Svaret bestemmer hvor lyden spilles,
 /// og de andre ser en klode på figuren din. Kan byttes senere under Mer.

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 import WebKit
 
 /// Rommet rett fra Swift, uten nettsiden imellom: lage rom, bli med, hente tilstanden og gjøre handlinger mot
@@ -51,6 +52,15 @@ enum JSONVerdi: Codable, Equatable {
     var bool: Bool? { if case .bool(let b) = self { return b }; return nil }
     var liste: [JSONVerdi]? { if case .liste(let l) = self { return l }; return nil }
     var objekt: [String: JSONVerdi]? { if case .objekt(let o) = self { return o }; return nil }
+
+    /// Samme verdi med `ny` satt inn på stien (objektene på veien lages om de mangler)
+    func med(_ sti: [String], _ ny: JSONVerdi) -> JSONVerdi {
+        guard let k = sti.first else { return ny }
+        var o: [String: JSONVerdi] = objekt ?? [:]
+        let under: JSONVerdi = o[k] ?? .objekt([:])
+        o[k] = under.med(Array(sti.dropFirst()), ny)
+        return .objekt(o)
+    }
 
     /// Som Foundation-verdier ([String: Any] osv.), slik de eksisterende skjermene leser data fra nettsiden
     var somAny: Any {
@@ -105,7 +115,7 @@ struct RomSpiller: Decodable, Identifiable, Equatable {
 struct RomTilstand: Decodable {
     struct Hendelse: Decodable, Equatable { let nr: Int; let tekst: String }
 
-    let versjon: Int
+    var versjon: Int
     let kode: String
     let vert: String
     let meg: String?
@@ -182,6 +192,8 @@ final class RomKlient {
     /// Appen eier rommet selv (RomStyring): får hvert nytt rom ved siden av leken som står på skjermen, og klienten
     /// fortsetter å følge rommet når en lek slipper det
     @ObservationIgnored var eier: ((RomTilstand) -> Void)? = nil
+    /// Noen tok et skritt i leiligheten, og ingenting annet i rommet er nytt (kalles i stedet for `eier`)
+    @ObservationIgnored var steget: ((RomTilstand) -> Void)? = nil
     /// Rommet er borte eller du er ute av det (bare når appen eier rommet)
     @ObservationIgnored var eierUte: (() -> Void)? = nil
     /// Hvor mange ganger sanntid har sagt fra (selvtesten bruker det)
@@ -210,6 +222,22 @@ final class RomKlient {
         k.requestCachePolicy = .reloadIgnoringLocalCacheData
         k.timeoutIntervalForRequest = 15
         okt = URLSession(configuration: k)
+        // Telefonen ble låst opp, eller appen kom fram igjen: rommet hentes med én gang, og linja prøves
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.vaaknet() }
+        }
+    }
+
+    /// Appen er framme igjen. Linja til romverten kan ha dødd mens telefonen sov uten at noen sa fra, og neste
+    /// sikkerhetsspørring er opptil et minutt unna: spør nå, og koble til på nytt hvis linja ikke svarer.
+    private func vaaknet() {
+        guard aktiv, !kode.isEmpty, meg != nil else { return }
+        Task { await hent() }
+        guard let w = ws else { kobleSanntid(); return }
+        w.sendPing { [weak self] feil in
+            guard feil != nil else { return }
+            Task { @MainActor [weak self] in self?.sanntidBrutt(w) }
+        }
     }
 
     // MARK: Inn i et rom
@@ -223,7 +251,11 @@ final class RomKlient {
         }
         bytt(til: svar.kode, meg: Meg(id: svar.id, pollett: svar.pollett))
         if let l = try? JSONDecoder().decode(MedLeker.self, from: data), let liste = l.leker { leker = liste; lekerLang = svar.lang ?? lang; lekerKode = svar.kode }
-        guard let t = try await hentNaa() else { throw RomFeil(kode: "server", melding: tekst("Fikk ikke hentet rommet.", "Couldn't load the room."), status: 0) }
+        // Rommet følger med i svaret (eldre servere: hent det)
+        var lest: RomTilstand? = nil
+        if let v = try? JSONDecoder().decode(MedVersjon.self, from: data), (v.versjon ?? 0) > 0 { lest = ta(data) }
+        if lest == nil { lest = try await hentNaa() }
+        guard let t = lest else { throw RomFeil(kode: "server", melding: tekst("Fikk ikke hentet rommet.", "Couldn't load the room."), status: 0) }
         start()
         return t
     }
@@ -364,6 +396,7 @@ final class RomKlient {
         let kode: String; let id: String; let pollett: String; let lang: String?
     }
     private struct MedLeker: Decodable { let leker: JSONVerdi? }
+    private struct MedVersjon: Decodable { let versjon: Double? }
     private struct Feilsvar: Decodable { let feil: String?; let melding: String? }
 
     private func tekst(_ no: String, _ en: String) -> String { lang == "en" ? en : no }
@@ -406,6 +439,10 @@ final class RomKlient {
     /// Leser et svar fra serveren. Et eldre svar enn det vi har (kom fram for sent), kastes.
     @discardableResult
     private func ta(_ data: Data) -> RomTilstand? {
+        // Den lette skrittmeldingen fra romverten: {steg: {id, pos}, versjon, kode}
+        if data.count < 400, let m = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let steg = m["steg"] as? [String: Any] {
+            return taSteg(steg, versjon: (m["versjon"] as? NSNumber)?.intValue ?? 0, kode: m["kode"] as? String ?? "")
+        }
         guard var t = try? JSONDecoder().decode(RomTilstand.self, from: data) else { return nil }
         // Samme rom en gang til (svaret på ditt eget trykk og linja fra romverten bærer samme versjon): ingenting er nytt
         if let gammel = tilstand, gammel.versjon == t.versjon, gammel.kode == t.kode, gammel.lang == t.lang, gammel.meg == t.meg { return gammel }
@@ -420,6 +457,22 @@ final class RomKlient {
         let ny: JSONVerdi = .objekt(o)
         if forste || ny != kjerne { kjerne = ny; endret?(t) }
         eier?(t)
+        return t
+    }
+
+    /// Et skritt i leiligheten: bare plassen til den som gikk og versjonen er ny. Mangler det noe imellom
+    /// (linja var nede), hentes hele rommet.
+    private func taSteg(_ steg: [String: Any], versjon v: Int, kode k: String) -> RomTilstand? {
+        guard var t = tilstand, k == t.kode, let id = steg["id"] as? String, !id.isEmpty,
+              let pos = steg["pos"] as? [NSNumber], pos.count >= 2 else { return tilstand }
+        if v <= t.versjon { return t }
+        if v != t.versjon + 1 { Task { await hent() }; return t }
+        var rute: [JSONVerdi] = []
+        for n in pos.prefix(3) { rute.append(.tall(n.doubleValue)) }
+        t.versjon = v
+        t.raa = t.raa.med(["stua", "lpos", id], .liste(rute)).med(["versjon"], .tall(Double(v)))
+        tilstand = t
+        if let steget { steget(t) } else { eier?(t) }
         return t
     }
 
@@ -506,7 +559,8 @@ final class RomKlient {
         ws = w
         w.resume()
         // Polletten går i første melding, aldri i adressen
-        send(w, ["handling": "hei", "id": m.id, "pollett": m.pollett, "lang": lang])
+        // d: 1 = denne telefonen forstår den lette skrittmeldingen
+        send(w, ["handling": "hei", "id": m.id, "pollett": m.pollett, "lang": lang, "d": 1])
         hjerteslag = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(25))

@@ -62,7 +62,9 @@ import { denne } from './erstatt/vercel';
 type Env = { ROM: DurableObjectNamespace<Romvert>; DB: D1Database };
 type Rom = { kode: string; data: any; versjon: number };
 /** Det verten husker om en linje mens den sover: hvem som er i andre enden, og når de meldte seg. */
-type Linje = { id: string; t?: number };
+type Linje = { id: string; t?: number; d?: 1 };
+/** Et skritt i leiligheten: hvem som gikk, og ruta ([x, y] eller [x, y, retning]) */
+type Steg = { id: string; pos: number[] };
 /** Telefonene pinger hvert 25. sekund. Den som ikke har gjort det på 70 sekunder, har mistet linja. */
 const BORTE_ETTER = 70_000;
 /** En linje som lukkes, gir noen sekunder til å koble til igjen før figuren går ut (nettet hakker, appen bytter nett) */
@@ -106,12 +108,12 @@ export class Romvert extends DurableObject<Env> {
     return true;
   }
   /** rom_lagre: ny versjon, eller null hvis noen andre rakk å endre rommet først */
-  async lagre(versjon: number, data: any) {
+  async lagre(versjon: number, data: any, steg?: Steg) {
     const r = await this.les();
     if (!r || r.versjon !== versjon) return null;
     this.rom = { kode: r.kode, data, versjon: versjon + 1 };
     await this.ctx.storage.put('rom', this.rom);
-    this.kringkast(this.rom);
+    this.kringkast(this.rom, steg && typeof steg.id === 'string' && Array.isArray(steg.pos) ? { id: steg.id, pos: steg.pos.slice(0, 3).map(Number) } : undefined);
     // En lek med skjult klokke (Seks minutter): verten vekkes når den ringer, også om alle telefonene sover
     const frist = romFrist(data);
     if (frist) await this.planlegg(frist + 50);
@@ -150,7 +152,8 @@ export class Romvert extends DurableObject<Env> {
     // Den som venter på å bli sluppet inn, får også en linje – den sier bare fra at noe har skjedd
     const venter = !meg && finnVenter(rom.data, id, pollett);
     if (!meg && !venter) { ws.send(JSON.stringify({ feil: 'ikke-med', melding: melding('ikke-med', rensLang(d.lang)) })); return; }
-    ws.serializeAttachment({ id, t: Date.now() } satisfies Linje);
+    // d: telefonen forstår den lette skrittmeldingen (ellers får den hele rommet, som før)
+    ws.serializeAttachment({ id, t: Date.now(), ...(d.d ? { d: 1 as const } : {}) } satisfies Linje);
     if (!meg) return;
     // Tilbake etter å ha falt ut: figuren kommer inn døra igjen og går dit den sto
     await this.endreBorte([], [id]);
@@ -235,13 +238,16 @@ export class Romvert extends DurableObject<Env> {
     await this.ctx.storage.deleteAll();
   }
 
-  /** Hver telefon får sin egen visning – hemmelighetene blir på verten. */
-  private kringkast(rom: Rom) {
+  /** Hver telefon får sin egen visning – hemmelighetene blir på verten.
+      `steg`: bare et skritt i leiligheten er nytt. Telefonene som forstår det, får skrittet og versjonen – ikke hele rommet. */
+  private kringkast(rom: Rom, steg?: Steg) {
     if (!Array.isArray(rom.data.spillere)) return;   // TV-kobling
+    const lett = steg ? JSON.stringify({ steg, versjon: rom.versjon, kode: rom.kode }) : '';
     for (const ws of this.ctx.getWebSockets()) {
       const linje = ws.deserializeAttachment() as Linje | null;
       if (!linje) continue;
       const meg = rom.data.spillere.find((p: any) => p.id === linje.id);
+      if (lett && linje.d && meg) { try { ws.send(lett); } catch { /* linja er borte */ } continue; }
       // Ikke (lenger) med i rommet – venter, eller kastet ut: telefonen spør selv og får riktig beskjed
       try { ws.send(JSON.stringify(meg ? this.svar(rom, meg, false) : { feil: 'ikke-med' })); } catch { /* linja er borte – telefonen kobler til på nytt */ }
     }

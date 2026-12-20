@@ -337,6 +337,10 @@ final class EtasjeStyring {
     @ObservationIgnored private var besokPid: String = ""
     @ObservationIgnored private var varselNr: Int = 0
     @ObservationIgnored private var festSist: String = ""
+    /// Vertens leilighet slik den sist ble sendt til kjernen (gjester): gjøres bare om når den er endret
+    @ObservationIgnored private var festRomKilde: JSONVerdi? = nil
+    @ObservationIgnored private var festRomAny: Any? = nil
+    @ObservationIgnored private var festRomV: String = ""
     @ObservationIgnored private var festSendt: String = ""
     @ObservationIgnored private var festKlokke: Timer?
     /// Hjemme sammen: leiligheten serveren har deg i ("" = ingen) – din egen eller en venns
@@ -665,8 +669,13 @@ final class EtasjeStyring {
         var d: [String: Any] = ["vertErMeg": t.jegErVert, "vert": t.vert, "vertNavn": t.spiller(t.vert)?.navn ?? "", "folk": folk, "romV": t.kode]
         if let pos = stua?["lpos"], pos.objekt != nil { d["pos"] = pos.somAny }
         if !t.jegErVert, let rom = stua?["leil"], rom.objekt != nil {
-            d["rom"] = rom.somAny
-            d["romV"] = t.kode + "|" + String(FigurTegner.figTekst(rom).hashValue)
+            if rom != festRomKilde {
+                festRomKilde = rom
+                festRomAny = rom.somAny
+                festRomV = String(FigurTegner.figTekst(rom).hashValue)
+            }
+            d["rom"] = festRomAny ?? rom.somAny
+            d["romV"] = t.kode + "|" + festRomV
         }
         guard JSONSerialization.isValidJSONObject(d), let data = try? JSONSerialization.data(withJSONObject: d, options: [.sortedKeys]) else { return }
         let tekst: String = String(decoding: data, as: UTF8.self)
@@ -731,7 +740,8 @@ final class EtasjeStyring {
                 Task { @MainActor in let _: [String: Any] = await Konto.delt.api("api/hjem", post: kropp) }
                 return
             }
-            var h: [String: Any] = ["handling": "leil-gaa", "x": p[0].intValue, "y": p[1].intValue]
+            // lett: svaret er bare skrittet, ikke hele rommet
+            var h: [String: Any] = ["handling": "leil-gaa", "lett": true, "x": p[0].intValue, "y": p[1].intValue]
             if p.count > 2 { h["r"] = p[2].intValue }
             Task { @MainActor in _ = try? await RomKlient.delt.gjor(h) }
         }
