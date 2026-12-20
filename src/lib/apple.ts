@@ -26,6 +26,10 @@ at+qIxUCMG1mihDK1A3UT82NQz60imOlM27jbdoXt2QfyFMm+YhidDkLF1vLUagM
 -----END CERTIFICATE-----`;
 const APPLE_ROT_FINGERAVTRYKK = '63:34:3A:BF:B8:9A:6A:03:EB:B5:7E:9B:3F:5F:A7:BE:7C:4F:5C:75:6F:30:17:B3:A8:C4:88:C3:65:3E:91:79';
 
+/** Merkene (OID) i sertifikatene, slik de står i DER: 1.2.840.113635.100.6.11.1 (kvitteringssignering) og …6.2.1 (mellomleddet) */
+const OID_KVITTERING = Buffer.from('060a2a864886f76364060b01', 'hex');
+const OID_MELLOMLEDD = Buffer.from('060a2a864886f76364060201', 'hex');
+
 export type AppleTransaksjon = {
   transactionId: string; originalTransactionId: string; productId: string; bundleId: string;
   purchaseDate: number; environment: string; type: string; revocationDate?: number; quantity?: number;
@@ -46,7 +50,11 @@ export function sjekkAppleJws(jws: string): AppleTransaksjon {
   let hode: any; try { hode = JSON.parse(b64url(deler[0]).toString('utf8')); } catch { throw new Error('Ikke en gyldig kvittering.'); }
   if (hode.alg !== 'ES256' || !Array.isArray(hode.x5c) || hode.x5c.length < 2) throw new Error('Kvitteringen har feil form.');
 
-  const kjede = hode.x5c.map((c: string) => new X509Certificate(pem(Buffer.from(c, 'base64'))));
+  const der: Buffer[] = hode.x5c.map((c: string) => Buffer.from(c, 'base64'));
+  const kjede = der.map((d) => new X509Certificate(pem(d)));
+  // Ikke et hvilket som helst sertifikat under Apples rot: bladet må være merket for App Store-kvitteringer, og leddet
+  // over må være Apples utviklermellomledd (de samme merkene Apples eget bibliotek krever).
+  if (!der[0].includes(OID_KVITTERING) || !der[1].includes(OID_MELLOMLEDD)) throw new Error('Kvitteringen er ikke signert av App Store.');
   const rot = new X509Certificate(APPLE_ROT_PEM);
   if (rot.fingerprint256 !== APPLE_ROT_FINGERAVTRYKK) throw new Error('Rotsertifikatet stemmer ikke.');
   const naa = Date.now();

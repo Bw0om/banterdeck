@@ -1,7 +1,7 @@
 // Kjøp i iPhone-appen: appen sender Apples signerte transaksjon, vi sjekker den og gir Pluss på kontoen.
 // Trygt å kalle flere ganger med samme transaksjon (gjenopprett kjøp): den gis bare én gang.
 import type { APIRoute } from 'astro';
-import { json, innloggetBruker } from '../../../lib/konto';
+import { json, innloggetBruker, adminBruker } from '../../../lib/konto';
 import { PRODUKTER, plussStatus } from '../../../lib/pluss';
 import { sjekkAppleJws, APPLE_PRODUKTER } from '../../../lib/apple';
 import { rpc } from '../../../lib/spilt';
@@ -16,7 +16,10 @@ export const POST: APIRoute = async ({ request }) => {
     if (!u) return json({ feil: 'logg-inn', melding: en ? 'Sign in first, so Plus ends up on your account.' : 'Logg inn først, så havner Pluss på kontoen din.' }, 401);
     let t;
     try { t = sjekkAppleJws(d.jws); } catch (e) { return json({ feil: 'kvittering', melding: (e as Error).message }, 400); }
-    const produkt = APPLE_PRODUKTER[t.productId], p = PRODUKTER[produkt];
+    // Testkjøp (TestFlight, Apples gjennomgang) er gratis hos Apple: de gir et døgn Pluss, aldri et år, og teller ikke
+    // som salg. Bare eierens konto får prøve hele produktet med et testkjøp.
+    const ekte = t.environment === 'Production' || !!(await adminBruker(request).catch(() => null));
+    const produkt = ekte ? APPLE_PRODUKTER[t.productId] : 'kveld', p = ekte ? PRODUKTER[produkt] : { ore: 0 };
     const ref = 'apple-' + t.transactionId;
     const finnes = await rpc('betaling_hent', { p_ref: ref });
     if (!finnes) {

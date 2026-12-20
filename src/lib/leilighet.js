@@ -3,6 +3,12 @@
 // den ser hva som er nytt siden sist, regner ut prisen fra katalogen (leilighet-varer.js) og trekker fra saldoen.
 // Det som ikke er betalt for, eller som ikke kan kjøpes, blir avvist – og appen får tilbake det som faktisk gjelder.
 import VARER from './leilighet-varer.js';
+// Katalogoppslag: bare varer som står i katalogen selv. Et navn som «constructor» eller «toString» finnes på alle
+// objekter i JavaScript, og må aldri regnes som en vare (da ble prisen «ikke et tall» og kjøpet gratis).
+const egen = (tabell, k) => (typeof k === 'string' && Object.prototype.hasOwnProperty.call(tabell, k) ? tabell[k] : undefined);
+const katMobel = (k) => egen(VARER.mobler, k);
+const katPlagg = (k) => egen(VARER.plagg, k);
+const katDyr = (k) => egen(VARER.dyr, k);
 
 export const START = 5;                       // rommet er 5 × 5 ruter til å begynne med
 export const MAKS_TING = 250;                 // møbler og veggting i ett rom
@@ -34,7 +40,7 @@ export const AUKSJON = { timer: [12, 24, 48], depositumPst: 2, okning: 5, forlen
 export const depositum = (start, timer) => Math.max(1, Math.ceil(start * AUKSJON.depositumPst / 100 * (timer / 12)));
 export const minsteBud = (start, bud) => (bud ? Math.max(bud + 1, Math.ceil(bud * (100 + AUKSJON.okning) / 100)) : start);
 /** Butikkprisen til en ting (0 = kan ikke kjøpes i butikken), og om den er sjelden (1 = sjelden, 2 = fås bare på andre måter) */
-export function vareInfo(k) { const v = VARER.mobler[k]; return v ? { pris: v[1] >= 2 ? 0 : v[0], sjelden: v[1] } : null; }
+export function vareInfo(k) { const v = katMobel(k); return v ? { pris: v[1] >= 2 ? 0 : v[0], sjelden: v[1] } : null; }
 /**
  * Nummererte opplag: så mange eksemplarer finnes det i alt av de sjeldneste tingene. Hvert eksemplar har et nummer som
  * følger tingen når den byttes eller gis bort. De kan ikke kjøpes og har ingen milepæl (SJELDNE i fremgang.js).
@@ -50,7 +56,7 @@ export const KOLLEKSJON_SLUTT = {};
 /** Er tingen gått ut av butikken? */
 export function utgatt(k, dag = new Date().toISOString().slice(0, 10)) { const s = VARER.kol && KOLLEKSJON_SLUTT[VARER.kol[k]]; return !!s && dag > s; }
 /** Selg tilbake til butikken: halv pris, og bare det butikken selger (ikke sjeldne ting). 0 = kan ikke selges tilbake. */
-export function tilbakePris(k) { const v = VARER.mobler[k]; return v && v[1] < 2 && v[0] > 0 && !OPPLAG[k] ? Math.floor(v[0] / 2) : 0; }
+export function tilbakePris(k) { const v = katMobel(k); return v && v[1] < 2 && v[0] > 0 && !OPPLAG[k] ? Math.floor(v[0] / 2) : 0; }
 /** Nivåbelønning (eier, 16. des 2026): hvert 5. nivå til og med 25 gir 20 × nivået (100, 200 … 500 – 1 500 i alt), én gang. */
 export const NIVA_KR = { hvert: 5, per: 20, til: 25 };
 /** Utvidelsene kostet 200 + 100 × n før 16. des 2026. Den som betalte mer enn dagens pris, får mellomlegget tilbake én gang. */
@@ -136,34 +142,34 @@ export function lagre(rad, inn, titler) {
   const ting = [], vegger = [], ute = {};
   for (const m of Array.isArray(inn.rom.ting) ? inn.rom.ting : []) {
     const k = tekst(m && m.k), x = tall(m && m.x, -1), y = tall(m && m.y, -1);
-    if (!VARER.mobler[k] || x < 0 || y < 0 || x >= nx || y >= ny) return { feil: 'ugyldig' };
+    if (!katMobel(k) || x < 0 || y < 0 || x >= nx || y >= ny) return { feil: 'ugyldig' };
     ting.push({ k, x, y, rot: tall(m.rot) & 3, ...(m.av ? { av: 1 } : {}) }); ute[k] = (ute[k] || 0) + 1;
   }
   for (const w of Array.isArray(inn.rom.vegger) ? inn.rom.vegger : []) {
     if (!w || w.t !== 'v') continue;                       // faste veggting (vindu, lys) hører ikke til startpakken
     const k = tekst(w.k), a = +w.a, b = +w.b;
-    if (!VARER.mobler[k] || !(a >= 0 && b > a && b <= VARER.maks) || (w.v !== 'x' && w.v !== 'y')) return { feil: 'ugyldig' };
+    if (!katMobel(k) || !(a >= 0 && b > a && b <= VARER.maks) || (w.v !== 'x' && w.v !== 'y')) return { feil: 'ugyldig' };
     vegger.push({ t: 'v', k, v: w.v, a, b, ...(w.av ? { av: 1 } : {}) }); ute[k] = (ute[k] || 0) + 1;
   }
   if (ting.length + vegger.length > MAKS_TING) return { feil: 'ugyldig' };
   const onsket = { ...ute }, kjopt = {};
-  for (const [k, n] of Object.entries(inn.sekk && typeof inn.sekk === 'object' ? inn.sekk : {})) if (VARER.mobler[k] && tall(n) > 0) onsket[k] = (onsket[k] || 0) + Math.min(tall(n), 99);
+  for (const [k, n] of Object.entries(inn.sekk && typeof inn.sekk === 'object' ? inn.sekk : {})) if (katMobel(k) && tall(n) > 0) onsket[k] = (onsket[k] || 0) + Math.min(tall(n), 99);
   for (const [k, n] of Object.entries(onsket)) {
     const nye = n - (eid.mobler[k] || 0);
     if (nye <= 0) continue;
     if (utgatt(k)) return { feil: 'utgaatt' };
-    for (let i = 0; i < nye; i++) { const f = kjop(VARER.mobler[k]); if (f) return { feil: f }; }
+    for (let i = 0; i < nye; i++) { const f = kjop(katMobel(k)); if (f) return { feil: f }; }
     eid.mobler[k] = n; kjopt[k] = nye;
   }
 
   // Klærne: nye plagg i skapet betales, og figuren kan bare ha på seg det som er gratis eller eid
   for (const id of Array.isArray(inn.eier) ? inn.eier.map((x) => tekst(x)) : []) {
     if (eid.plagg.includes(id)) continue;
-    const f = kjop(VARER.plagg[id]); if (f) return { feil: f };
+    const f = kjop(katPlagg(id)); if (f) return { feil: f };
     eid.plagg.push(id);
   }
   for (const slot of SLOTTER) {
-    const id = slot + ':' + paa(inn.fig, slot), p = VARER.plagg[id];
+    const id = slot + ':' + paa(inn.fig, slot), p = katPlagg(id);
     if (!p || ((p[0] > 0 || p[1] >= 2) && !eid.plagg.includes(id))) return { feil: 'ugyldig' };
   }
 
@@ -175,12 +181,13 @@ export function lagre(rad, inn, titler) {
   });
   for (const id of Object.keys(prof.dyrEid && typeof prof.dyrEid === 'object' ? prof.dyrEid : {})) {
     if (!prof.dyrEid[id] || eid.dyr.includes(id)) continue;
-    if (VARER.dyr[id] == null) return { feil: 'ugyldig' };
-    pris += VARER.dyr[id]; eid.dyr.push(id);
+    if (katDyr(id) == null) return { feil: 'ugyldig' };
+    pris += katDyr(id); eid.dyr.push(id);
   }
   // Mellomlegget for utvidelser til gammel pris, hvis det ikke er gitt ennå (vanligvis gjør frem() i api/konto/leilighet.ts det først)
   const e = engangs(eid, 0), gave = e ? e.poster : [], tilgode = e ? e.kr : 0;
   if (e) Object.assign(eid, e.eid);
+  if (!Number.isFinite(pris) || pris < 0) return { feil: 'ugyldig' };   // en pris som ikke er et tall, er aldri et kjøp
   if (pris > rad.saldo + tilgode) return { feil: 'saldo' };
   eid.nx = nx; eid.ny = ny;
 
@@ -223,7 +230,7 @@ export function kanGis(rad) {
 
 /** Ting med navn, slik appen viser dem: { sofa: 2 } → [{ id, navn, n }]. Opplagsting får numrene sine (nr) og opplaget (av). */
 export function medNavn(ting, nr) {
-  return Object.entries(ting || {}).filter(([k, n]) => VARER.mobler[k] && n > 0).map(([k, n]) => ({ id: k, navn: (VARER.navn && VARER.navn[k]) || k, n,
+  return Object.entries(ting || {}).filter(([k, n]) => katMobel(k) && n > 0).map(([k, n]) => ({ id: k, navn: (VARER.navn && VARER.navn[k]) || k, n,
     ...(OPPLAG[k] && nr && nr[k] && nr[k].length ? { nr: nr[k], av: OPPLAG[k] } : {}) }));
 }
 
@@ -243,14 +250,14 @@ export function rensRom(rom, dyr) {
   const ting = [], vegger = [];
   for (const m of Array.isArray(rom.ting) ? rom.ting.slice(0, MAKS_TING) : []) {
     const k = tekst(m && m.k), x = tall(m && m.x, -1), y = tall(m && m.y, -1);
-    if (VARER.mobler[k] && x >= 0 && y >= 0 && x < nx && y < ny) ting.push({ k, x, y, rot: tall(m.rot) & 3, ...(m.av ? { av: 1 } : {}) });
+    if (katMobel(k) && x >= 0 && y >= 0 && x < nx && y < ny) ting.push({ k, x, y, rot: tall(m.rot) & 3, ...(m.av ? { av: 1 } : {}) });
   }
   for (const w of Array.isArray(rom.vegger) ? rom.vegger.slice(0, MAKS_TING) : []) {
     const k = tekst(w && w.k), a = +(w && w.a), b = +(w && w.b);
-    if (w && w.t === 'v' && VARER.mobler[k] && a >= 0 && b > a && b <= VARER.maks && (w.v === 'x' || w.v === 'y')) vegger.push({ t: 'v', k, v: w.v, a, b, ...(w.av ? { av: 1 } : {}) });
+    if (w && w.t === 'v' && katMobel(k) && a >= 0 && b > a && b <= VARER.maks && (w.v === 'x' || w.v === 'y')) vegger.push({ t: 'v', k, v: w.v, a, b, ...(w.av ? { av: 1 } : {}) });
   }
   const gulv = Array.isArray(rom.gulv) && rom.gulv.length === 2 ? [farge(rom.gulv[0], '#F6E3C3'), farge(rom.gulv[1], '#EED3A8')] : ['#F6E3C3', '#EED3A8'];
-  return { nx, ny, vegg: farge(rom.vegg, '#BFEFD8'), veggM: monster(rom.veggM), gulv, gulvF: farge(rom.gulvF, undefined), gulvM: monster(rom.gulvM), soner: rensSoner(rom.soner, nx, ny), ting, vegger, ...(typeof dyr === 'string' && VARER.dyr[dyr] != null ? { dyr } : {}) };
+  return { nx, ny, vegg: farge(rom.vegg, '#BFEFD8'), veggM: monster(rom.veggM), gulv, gulvF: farge(rom.gulvF, undefined), gulvM: monster(rom.gulvM), soner: rensSoner(rom.soner, nx, ny), ting, vegger, ...(typeof dyr === 'string' && katDyr(dyr) != null ? { dyr } : {}) };
 }
 
 /**

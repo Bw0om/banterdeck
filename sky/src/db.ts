@@ -464,6 +464,7 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
   },
   /** Skriver leiligheten hvis ingen andre har skrevet siden den ble lest (p_versjon). false = les på nytt og prøv igjen. */
   async leilighet_skriv(db, a) {
+    if (!Number.isFinite(Number(a.p_saldo)) || Number(a.p_saldo) < 0) return false;   // aldri en saldo som ikke er et tall
     const r = await db.prepare('UPDATE leilighet SET saldo = ?, eid = ?, data = ?, versjon = versjon + 1, oppdatert = ? WHERE user_id = ? AND versjon = ?')
       .bind(Number(a.p_saldo) || 0, JSON.stringify(a.p_eid || {}), JSON.stringify(a.p_data || null), naa(), a.p_user, Number(a.p_versjon) || 0).run();
     return r.meta.changes > 0;
@@ -1187,10 +1188,13 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
       // Bud de siste minuttene: auksjonen forlenges, så ingen kan snike seg inn i siste sekund
       const slutt = Date.parse(m.slutt) - Date.now() < AUKSJON.forleng * 60000 ? om(AUKSJON.forleng * 60000) : m.slutt;
       const lik = 'EXISTS (SELECT 1 FROM marked WHERE id = ? AND status = 0 AND coalesce(bud, 0) = ? AND slutt > ?)';
+      // Trekket setter sitt eget merke i eiet (rev + 1). Budet står bare hvis akkurat det merket ligger der etterpå:
+      // en annen lagring som rakk imellom, gir samme versjonsnummer, men aldri samme eie.
+      const eid = JSON.stringify({ ...l.eid, rev: (Number(l.eid.rev) || 0) + 1 });
       const s = [
-        db.prepare(`UPDATE leilighet SET saldo = saldo - ?, versjon = versjon + 1, oppdatert = ? WHERE user_id = ? AND versjon = ? AND saldo >= ? AND ${lik}`).bind(trekk, t, u, l.versjon, trekk, id, gml, t),
-        db.prepare('UPDATE marked SET bud = ?, byder = ?, slutt = ?, endret = ? WHERE id = ? AND status = 0 AND coalesce(bud, 0) = ? AND EXISTS (SELECT 1 FROM leilighet WHERE user_id = ? AND versjon = ?)')
-          .bind(bud, u, slutt, t, id, gml, u, l.versjon + 1),
+        db.prepare(`UPDATE leilighet SET saldo = saldo - ?, eid = ?, versjon = versjon + 1, oppdatert = ? WHERE user_id = ? AND versjon = ? AND saldo >= ? AND ${lik}`).bind(trekk, eid, t, u, l.versjon, trekk, id, gml, t),
+        db.prepare(`UPDATE marked SET bud = ?, byder = ?, slutt = ?, endret = ? WHERE id = ? AND status = 0 AND coalesce(bud, 0) = ? AND ${SKREVET}`)
+          .bind(bud, u, slutt, t, id, gml, u, l.versjon + 1, eid),
       ];
       if (m.byder && m.byder !== u) s.push(db.prepare('UPDATE leilighet SET saldo = saldo + ?, versjon = versjon + 1, oppdatert = ? WHERE user_id = ? AND EXISTS (SELECT 1 FROM marked WHERE id = ? AND byder = ? AND bud = ? AND endret = ?)')
         .bind(gml, t, m.byder, id, u, bud, t));
