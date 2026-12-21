@@ -1,17 +1,17 @@
 ** BUILD SUCCEEDED **
 ----- siste linjer -----
-
-AppIntentsSSUTraining (in target 'App' from project 'App')
-2026-12-13 00:31:36.378 appintentsnltrainingprocessor[6026:20773] Parsing options for appintentsnltrainingprocessor
-2026-12-13 00:31:36.379 appintentsnltrainingprocessor[6026:20773] Starting AppIntents SSU YAML Generation
-2026-12-13 00:31:36.383 appintentsnltrainingprocessor[6026:20773] No AppShortcuts found - Skipping.
-
 RegisterExecutionPolicyException /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
 
 Validate /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
 
 Touch /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app (in target 'App' from project 'App')
     /usr/bin/touch -c /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Products/Debug-iphonesimulator/App.app
+
+PruneExplicitPrecompiledModules /Users/runner/work/banterdeck/banterdeck/build/sim/SDKExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/runner/work/banterdeck/banterdeck/build/sim/Build/Intermediates.noindex/ExplicitPrecompiledModules
 
 ** BUILD SUCCEEDED **
 
