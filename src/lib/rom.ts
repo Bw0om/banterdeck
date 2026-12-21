@@ -21,6 +21,7 @@ import { PLUSS_ROM, GRATIS_PLASSER } from './plussleker';
 import { romLekGodkjent } from './godkjente';
 import { BEVEG_GRATIS, rensPynt, temaLov, temaFor, figurNokkel, ekstraLov, EKSTRA as ROM_EKSTRA, rensStil, STIL_PLUSS } from './pynt.js';
 import { kveld, lekStartet, lekFerdig, velgVinner, kaarVinner, kveldVisning, utenKroner } from './kveld';
+import { ROM_RUTER } from './leilighet.js';
 import { MAKS_REGEL } from './lovbok';
 import { borsHandling, borsVisning, borsTilGjeng, settStart, nySpillerIBors, borsTilPluss, BUTIKK } from './bors';
 import { publiserteRunder, rundeId } from './nyhetsrunden';
@@ -1645,7 +1646,7 @@ function handlingInne(data: any, meg: any, h: any) {
       // Leiligheten: ruta jeg gikk til. Alle skjermer lar figuren min gå dit.
       const naa = Date.now();
       const x = Math.trunc(Number(h.x)), y = Math.trunc(Number(h.y));
-      if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > 9 || y > 9) return { ok: true };
+      if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x >= ROM_RUTER || y >= ROM_RUTER) return { ok: true };
       if (meg.sistL && naa - meg.sistL < 250) return { ok: true };
       meg.sistL = naa;
       const st = data.stua = data.stua || { pos: {} };

@@ -316,6 +316,11 @@ final class EtasjeStyring {
     @ObservationIgnored private var klokke: Timer?
     @ObservationIgnored private var forrige: CFTimeInterval = 0
     @ObservationIgnored private var raskTil: CFTimeInterval = 0
+    /// Sist noe skjedde (et trykk, noen gikk, noen sa noe). Etter HVILE_ETTER sekunder uten noe hviler skjermen.
+    @ObservationIgnored private var sistLiv: CFTimeInterval = CACurrentMediaTime()
+    private static let HVILE_ETTER: CFTimeInterval = 20, HVILE_TAKT: TimeInterval = 4
+    /// Ingenting har skjedd på en stund: bildet står stille, og kjernen får bare et lite steg nå og da
+    private var hviler: Bool { ark == nil && !innred && CACurrentMediaTime() - sistLiv > Self.HVILE_ETTER }
     /// Hvor mange steg på rad kjernen har gitt nøyaktig samme bilde
     @ObservationIgnored private var likeBilder: Int = 0
     /// Noe i rommet går i kjernens løkke (24 bilder i sekundet, alle ferdigtegnet etter første runde)
@@ -419,7 +424,9 @@ final class EtasjeStyring {
             if let b { self.likeBilder = 0; self.animerer = b.anim; self.ta(b) } else { self.likeBilder += 1 }
         }
         if tatt { forrige = naa }
-        planlegg(naa < raskTil ? 1.0 / 30.0 : animerer && likeBilder < 5 ? 1.0 / 24.0 : likeBilder >= 5 ? 0.5 : 1.0 / 10.0)
+        // Hvile: ingen har rørt skjermen og ingen figur har rørt seg på en stund. Da tegnes det ikke (pust, dans og møbler
+        // som rører seg står stille) – bare et lite steg hvert fjerde sekund, så et dyr eller en gjest kan begynne å gå og vekke rommet.
+        planlegg(naa < raskTil ? 1.0 / 30.0 : hviler ? Self.HVILE_TAKT : animerer && likeBilder < 5 ? 1.0 / 24.0 : likeBilder >= 5 ? 0.5 : 1.0 / 10.0)
     }
 
     /// Kjernens lyder → lydene appen har fra før (Lyd.swift). Bare egne, åpne handlinger og det alle i rommet ser.
@@ -429,7 +436,7 @@ final class EtasjeStyring {
 
     private func ta(_ b: EtasjeBilde) {
         siste = b
-        if b.rorer { raskTil = CACurrentMediaTime() + 0.5 }
+        if b.rorer { raskTil = CACurrentMediaTime() + 0.5; sistLiv = CACurrentMediaTime() }
         for flate in flater.allObjects { flate.bilde = b }
         if !b.lyder.isEmpty {
             let navn: [String] = b.lyder.compactMap { Self.lydnavn[$0] }
@@ -474,6 +481,7 @@ final class EtasjeStyring {
     /// Et trykk skal synes med en gang, også når klokka gikk sakte
     private func vekk() {
         raskTil = CACurrentMediaTime() + 0.6
+        sistLiv = CACurrentMediaTime()
         likeBilder = 0
         if klokke != nil { planlegg(0.01) }
     }
@@ -727,7 +735,8 @@ final class EtasjeStyring {
 
     /// Ruta du står på eller er på vei til, sendes til de andre når den endrer seg
     private func meldMaal() {
-        guard iFest, flater.allObjects.contains(where: { $0.synlig }) else { return }
+        // Mens skjermen hviler står du stille: da er det ingenting nytt å melde
+        guard iFest, !(hviler && !festSendt.isEmpty), flater.allObjects.contains(where: { $0.synlig }) else { return }
         // true: står du stille, kommer retningen med som tredje tall, så de andre ser at du snudde deg
         motor.kall("festMaal", [true]) { [weak self] tekst in
             guard let hva = self, hva.iFest, !tekst.isEmpty, tekst != hva.festSendt,
@@ -743,7 +752,10 @@ final class EtasjeStyring {
             // lett: svaret er bare skrittet, ikke hele rommet
             var h: [String: Any] = ["handling": "leil-gaa", "lett": true, "x": p[0].intValue, "y": p[1].intValue]
             if p.count > 2 { h["r"] = p[2].intValue }
-            Task { @MainActor in _ = try? await RomKlient.delt.gjor(h) }
+            // Kom ikke plassen fram, sendes den på nytt ved neste runde – ellers står du feil hos dem som blir med senere
+            Task { @MainActor [weak self] in
+                do { _ = try await RomKlient.delt.gjor(h) } catch { if self?.festSendt == tekst { self?.festSendt = "" } }
+            }
         }
     }
 

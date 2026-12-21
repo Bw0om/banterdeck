@@ -12,7 +12,7 @@
 import type { APIRoute } from 'astro';
 import { rpc } from '../../lib/spilt';
 import { json, innloggetBruker } from '../../lib/konto';
-import { rensFig, rensRom } from '../../lib/leilighet.js';
+import { rensFig, rensRom, ROM_RUTER } from '../../lib/leilighet.js';
 import { figMedProf } from '../../lib/fremgang.js';
 import { erSlurkeord, PRAT_TEGN } from '../../lib/rom';
 export const prerender = false;
@@ -108,7 +108,7 @@ export const POST: APIRoute = async ({ request }) => {
       if (jeg.eier && naa - (d.stempel || 0) > STEMPEL) { d.stempel = naa; stemple = true; }
       if (hva === 'gaa') {
         const x = Math.trunc(+h.x), y = Math.trunc(+h.y);
-        if (!(x >= 0 && x < 10 && y >= 0 && y < 10)) return { feil: 'ugyldig' };
+        if (!(x >= 0 && x < ROM_RUTER && y >= 0 && y < ROM_RUTER)) return { feil: 'ugyldig' };
         if (jeg.x === x && jeg.y === y && !gammel && !ryddet && !stemple) return { uendret: true };
         jeg.x = x; jeg.y = y; jeg.sist = naa; return {};
       }

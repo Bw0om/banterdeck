@@ -13,6 +13,8 @@ const katDyr = (k) => egen(VARER.dyr, k);
 export const START = 5;                       // rommet er 5 × 5 ruter til å begynne med
 export const MAKS_TING = 250;                 // møbler og veggting i ett rom
 // minKontoer (eier, 20. des 2026): minst to av spillerne må ha konto, så ingen tjener alene med gjester de har laget selv
+/** Største leilighet er 16 × 16 ruter (ROMMAKS i scripts/etasje/prototype.html): plasser serveren tar imot, må romme hele */
+export const ROM_RUTER = 16;
 export const KRONER = { perLek: 10, vinner: 25, dagstak: 150, minSpillere: 3, minKontoer: 2 };
 /**
  * Vertsbonus (eier, 16. des 2026): verten får 25 én gang om dagen, innenfor dagstaket, når minst 3 andre kontoer som er
