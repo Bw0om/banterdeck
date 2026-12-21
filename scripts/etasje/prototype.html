@@ -1229,12 +1229,14 @@ const DYRDEF = {
 };
 /* Kjæledyret: stort hode, blanke øyne, røde kinn og småting som hører arten til (bliss, værhår, halsbånd, sokker).
    Tegnet mot høyre med potene på y = 0. Bare M L H V Q T C A Z i stiene – appen tegner dem selv (SvgListe). */
+/* tt er appens løkke (APPLOOP) + et heltall per dyr: alt som gjentar seg (pust, blunk, hale) har hele tall som takt,
+   så bildene kommer igjen for hver runde og tegnes bare én gang – som figurene og møblene. */
 function dyrTegn(t, bak, fase, gaar, modus, tt, glad) {
   const D = DYRDEF[t], f = D.f, f2 = D.f2, f3 = D.f3, n = D.ben, mk = mork(f, .8), sk = mork(f, .88);
   const s = gaar ? Math.sin(fase) : 0, sov = modus === 'sov', sitt = modus === 'sitt', R = (v) => (+v).toFixed(1);
   const S = (w = 1.8) => st(w), ROSA = '#F29DB0', NESE = t === 'kanin' || t === 'katt' ? '#E9879B' : B;
   const hopp = gaar ? -Math.abs(Math.sin(fase)) * (t === 'kanin' ? 6 : 1.6) : glad ? -Math.abs(Math.sin(tt * 12)) * 7 : 0;
-  const kos = glad > .2, lukk = sov || kos, blunk = !lukk && (tt % 3.7) < .14, pust = Math.sin(tt * (sov ? 1.7 : 2.6)) * (sov ? .7 : .35);
+  const kos = glad > .2, lukk = sov || kos, blunk = !lukk && (tt % Math.PI) < .14, pust = Math.sin(tt * (sov ? 2 : 3)) * (sov ? .7 : .35);
   const axo = t === 'axolotl', sokk = t === 'rev' ? f3 : axo ? f : f2;
   const ben = (x, far, v, foran) => `<g transform="rotate(${R(v * 22)} ${x + 2.7} ${-n - 2})"><rect x="${x}" y="${-n - 3}" width="5.4" height="${n + 3}" rx="2.6" fill="${far}" ${S()}/><path d="M${x} -3.6h5.4v1q0 2.6 -2.7 2.6t-2.7 -2.6z" fill="${foran ? sokk : mork(sokk, .86)}" ${S(1.2)}/>${foran ? `<path d="M${x + 1.9} -2v1.5M${x + 3.5} -2v1.5" stroke="${B}" stroke-width=".7" stroke-linecap="round" opacity=".45"/>` : ''}</g>`;
 
@@ -1263,7 +1265,7 @@ function dyrTegn(t, bak, fase, gaar, modus, tt, glad) {
 
   // Hodet: stort og rundt. hx, hc = midten av hodet
   const hx = 8, hc = ky - 7.5 + pust;
-  const vipp = gaar ? s * 5 : Math.sin(tt * 2.1) * 2.5;
+  const vipp = gaar ? s * 5 : Math.sin(tt * 2) * 2.5;
   const spiss = (x, y, h, b, l, v, inn, tupp) => `<g transform="rotate(${R(v)} ${x} ${R(y)})"><path d="M${x - b} ${R(y + 1)}Q${x - b + l * .4} ${R(y - h * .62)} ${x + l} ${R(y - h)}Q${x + b + l * .4} ${R(y - h * .5)} ${x + b} ${R(y + 1)}z" fill="${f}" ${S()}/><path d="M${x - b * .5} ${R(y - .6)}Q${x - b * .5 + l * .5} ${R(y - h * .52)} ${x + l * .8} ${R(y - h * .74)}Q${x + b * .5 + l * .4} ${R(y - h * .42)} ${x + b * .5} ${R(y - .6)}z" fill="${inn}"/>${tupp ? `<path d="M${R(x + l - b * .46)} ${R(y - h * .66)}Q${R(x + l * .8)} ${R(y - h * .9)} ${x + l} ${R(y - h)}Q${R(x + l + b * .3)} ${R(y - h * .84)} ${R(x + l + b * .44)} ${R(y - h * .62)}z" fill="${tupp}" ${S(1.1)}/>` : ''}</g>`;
   const langt = (x, y, v) => `<g transform="rotate(${R(v)} ${x} ${R(y)})"><rect x="${x - 3.3}" y="${R(y - 21)}" width="6.6" height="23" rx="3.3" fill="${f}" ${S()}/>${bak ? '' : `<rect x="${x - 1.5}" y="${R(y - 18.6)}" width="3" height="15" rx="1.5" fill="#F9C9D3"/>`}</g>`;
   const gjelle = (x, y, v, l) => `<g transform="rotate(${R(v)} ${x} ${R(y)})"><rect x="${x - 2.1}" y="${R(y - l)}" width="4.2" height="${l + 2}" rx="2.1" fill="${f3}" ${S(1.4)}/><path d="M${x} ${R(y - l + 2)}v${l - 4}" stroke="${f}" stroke-width="1" stroke-linecap="round" opacity=".7"/></g>`;
@@ -2001,7 +2003,7 @@ function tegn() {
     if (sk > .5 && nSyn > .01) skilt += `<g transform="translate(${a.toFixed(1)} ${(b - (lg ? 90 - 44 * lg : 90 - 10 * (f.q || 0)) - (1 - nSyn) * 6).toFixed(1)})"${nSyn < 1 ? ` opacity="${nSyn.toFixed(2)}"` : ''}><rect x="${-bw / 2}" y="-9" width="${bw}" height="18" rx="9" fill="${f.meg ? F.mint : f.id === VERT || (FEST && f.id === FEST.vert) ? F.gul : HVIT}" ${st(1.6)}/><text y="4" text-anchor="middle" font-size="11" font-weight="800" fill="${B}">${navn}</text></g>`;
   });
   if (!innred) dyrene.forEach((d, i) => { const [a, b0] = P(d.x + .5, d.y + .5), b = b0 - hoydeAv(Math.round(d.x), Math.round(d.y)), snu = d.retning === 1 || d.retning === 2;
-    liste.push({ ref: d, fig: 1, x0: d.x + .3, y0: d.y + .3, x1: d.x + .7, y1: d.y + .7, s: `<g data-dyr="${i}" transform="translate(${a.toFixed(1)} ${b.toFixed(1)}) scale(${snu ? -KS : KS} ${KS})">${dyrTegn(d.t, d.retning >= 2, d.fase, d.sti.length > 0, d.modus, tid + i, d.glad)}</g>` });
+    liste.push({ ref: d, fig: 1, x0: d.x + .3, y0: d.y + .3, x1: d.x + .7, y1: d.y + .7, s: `<g data-dyr="${i}" transform="translate(${a.toFixed(1)} ${b.toFixed(1)}) scale(${snu ? -KS : KS} ${KS})">${dyrTegn(d.t, d.retning >= 2, d.fase, d.sti.length > 0, d.modus, (typeof APPLOOP === 'function' ? APPLOOP() : tid) + i, d.glad)}</g>` });
     if (d.glad > 0) { const e = 1 - d.glad / 1.6; skilt += `<path d="M0 -3q-4 -5 -8 -1q-3 4 8 12q11 -8 8 -12q-4 -4 -8 1z" fill="${F.rod}" ${st(1.4)} opacity="${(1 - e).toFixed(2)}" transform="translate(${a.toFixed(1)} ${(b - 46 - e * 16).toFixed(1)}) scale(${(.7 + e * .4).toFixed(2)})"/>`; }
     if (d.modus === 'sov') { const zt = (tid * .6 + i * .3) % 1; skilt += `<text x="${(a + 8 + zt * 6).toFixed(1)}" y="${(b - 22 - zt * 12).toFixed(1)}" font-size="${(8 + zt * 5).toFixed(1)}" font-weight="900" fill="${HVIT}" stroke="${B}" stroke-width="2.2" paint-order="stroke" opacity="${(1 - zt).toFixed(2)}">z</text>`; } });
   plask = plask.filter((q) => tid - q.t0 < 1.1);
