@@ -10,6 +10,8 @@ struct EtasjeDel {
     let liste: SvgListe
     let bilde: UIImage?
     let rute: CGRect
+    /// Figurer og dyr: bildet er tegnet uten plassen, og flyttes hit. Samme bilde brukes da om igjen uansett hvor de står eller går.
+    var flytt: CGPoint = .zero
 }
 
 /// Et lag som ligger over eller under tingene (markeringen på gulvet, snakkebobler og navn)
@@ -255,12 +257,15 @@ final class EtasjeMotor {
         var brukt: Set<Int> = []
         var figurer: [Int] = []
         for rad in d["d"] as? [[Any]] ?? [] {
-            guard rad.count == 3, let type = (rad[0] as? NSNumber)?.intValue, let id = (rad[1] as? NSNumber)?.intValue, let merke = rad[2] as? String else { continue }
+            guard rad.count >= 3, let type = (rad[0] as? NSNumber)?.intValue, let id = (rad[1] as? NSNumber)?.intValue, let merke = rad[2] as? String else { continue }
             brukt.insert(id)
             if type == 1 { figurer.append(id) }
             sistBrukt[id] = tellBilde
+            // Plassen kommer for seg (fjerde og femte tall) når bildet er tegnet uten den
+            var flytt: CGPoint = .zero
+            if rad.count >= 5, let fx = (rad[3] as? NSNumber)?.doubleValue, let fy = (rad[4] as? NSNumber)?.doubleValue { flytt = CGPoint(x: fx, y: fy) }
             if let f = faste[id] {
-                b.deler.append(f.merke == merke ? f : EtasjeDel(id: id, merke: merke, liste: f.liste, bilde: f.bilde, rute: f.rute))
+                b.deler.append(f.merke == merke && flytt == .zero ? f : EtasjeDel(id: id, merke: merke, liste: f.liste, bilde: f.bilde, rute: f.rute.offsetBy(dx: flytt.x, dy: flytt.y), flytt: flytt))
             } else {
                 let liste = SvgListe(tekstFra("svg", [id]))
                 let ferdig = liste.bilde(tetthet: tetthet)
@@ -269,7 +274,7 @@ final class EtasjeMotor {
                 let n: Int = Self.byte(del.bilde)
                 storrelse[id] = n
                 sumByte += n
-                b.deler.append(del)
+                b.deler.append(flytt == .zero ? del : EtasjeDel(id: id, merke: merke, liste: liste, bilde: del.bilde, rute: del.rute.offsetBy(dx: flytt.x, dy: flytt.y), flytt: flytt))
             }
         }
         tellBilde += 1

@@ -1248,9 +1248,10 @@ final class EtasjeFlate: UIView {
             lag.append(l)
             vist.append(-1)
         }
-        for (i, d) in b.deler.enumerated() where vist[i] != d.id {
+        // Samme bilde kan ha flyttet seg (figurer og dyr tegnes uten plassen): da flyttes bare laget
+        for (i, d) in b.deler.enumerated() where vist[i] != d.id || lag[i].frame != d.rute {
+            if vist[i] == -1 { lag[i].isHidden = false }
             vist[i] = d.id
-            lag[i].isHidden = false
             sett(lag[i], d.bilde, d.rute)
         }
         if b.deler.count < lag.count {
@@ -1270,7 +1271,7 @@ final class EtasjeFlate: UIView {
         let p = CGPoint(x: (q.x - m.dx) / m.s, y: (q.y - m.dy) / m.s)
         var merke: String = ""
         for d in b.deler.reversed() where !d.merke.isEmpty {
-            if d.rute.contains(p) && d.liste.treffer(p) {
+            if d.rute.contains(p) && d.liste.treffer(CGPoint(x: p.x - d.flytt.x, y: p.y - d.flytt.y)) {
                 merke = d.merke
                 break
             }

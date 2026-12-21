@@ -1317,6 +1317,9 @@ function dyrTegn(t, bak, fase, gaar, modus, tt, glad) {
 }
 let dyrene = [];
 const nyttDyr = (t, eier, x, y) => ({ t, eier, x, y, retning: 0, fase: 0, sti: [], vent: 1, modus: 'staa', glad: 0 });
+/* Appen: gangen tegnes i 24 faste trinn per runde, så bildene av en som går kommer igjen og tegnes bare én gang.
+   Sammen med s0/fl under (bildet uten plassen + plassen for seg) kan appen flytte ferdige bilder i stedet for å tegne nye. */
+function TRINN(fase) { return typeof APPLOOP === 'function' ? ((Math.round(fase / (Math.PI / 12)) % 24 + 24) % 24) * (Math.PI / 12) : fase; }
 function dyrFlytt(d, dt) {
   const c = ROM[naa], e = d.eier, avst = e ? Math.abs(e.x - d.x) + Math.abs(e.y - d.y) : 0; d.glad = Math.max(0, d.glad - dt);
   if (d.sti.length) {
@@ -1964,7 +1967,7 @@ function tegn() {
     const holder = !!f.haand && !lg && !f.stup && !ps.arm, slurk = holder ? Math.max(0, Math.sin((typeof APPLOOP === 'function' ? APPLOOP() : tid) + f.x * 3) - .8) * 5 : 0;
     if (holder && typeof APPA !== 'undefined') APPA = 1;
     const pz = { h: holder ? -26 - 96 * slurk : ps.arm ? ps.arm.h : null, v: ps.arm ? ps.arm.v : null, hb: ps.arm ? ps.arm.hb : null, vb: ps.arm ? ps.arm.vb : null, ting: ps.ting || (holder ? f.haand.t : null), lukk: !!ps.lukk || lg > .8 };
-    let kropp = fig(o, ps.retning ?? f.retning, ps.fase ?? f.fase, !!ps.gaar || (f.sti.length > 0 && !f.ov && !f.tp), lg || f.badS || ps.zen || ps.kryss ? 0 : (ps.sitt ?? (f.q || 0)), pz);
+    let kropp = fig(o, ps.retning ?? f.retning, ps.fase ?? TRINN(f.fase), !!ps.gaar || (f.sti.length > 0 && !f.ov && !f.tp), lg || f.badS || ps.zen || ps.kryss ? 0 : (ps.sitt ?? (f.q || 0)), pz);
     /* Bena i kryss: på sittepute (zen) og i eggstolen (kryss) */
     if (ps.zen || ps.kryss) { const un = o.under || { t: 'shorts', f: F.graa }, bf = { bukse: 1, jogge: 1, russ: 1 }[un.t] ? un.f : o.hud, sf = (o.sko || { f: HVIT }).f;
       kropp = `<g transform="translate(0 21)"><clipPath id="kz${i}"><rect x="-40" y="-150" width="80" height="120"/></clipPath><g clip-path="url(#kz${i})">${kropp.replace(/<ellipse cx="1" cy="0" rx="16" ry="4.5"[^>]*\/>/, '')}</g></g>${ps.zen ? `<ellipse cx="1" cy="-1" rx="21" ry="5" fill="${B}" opacity=".18"/>` : ''}<path d="M-17 -7q-3 -8 7 -9l11 2 11 -2q10 1 7 9q-2 5 -9 5h-18q-7 0 -9 -5z" fill="${bf}" ${st(2.3)}/><path d="M-5 -4l11 -8M7 -4l-11 -8" fill="none" stroke="${B}" stroke-width="1.3" opacity=".45"/><ellipse cx="-13" cy="-4" rx="5" ry="3" fill="${sf}" ${st(1.8)}/><ellipse cx="15" cy="-4" rx="5" ry="3" fill="${sf}" ${st(1.8)}/>`; }
@@ -1983,7 +1986,9 @@ function tegn() {
     if (sk < .04) return;
     const [tx, ty] = rute(f), fid = flisPaa[nk(tx, ty)];
     const grop = (g) => { if (!fid || kat[fid].h >= 0 || (f.gh || 0) > -3) return g; const X1 = flisPaa[nk(tx + 1, ty)] === fid ? tx + 30 : tx + 1, Y1 = flisPaa[nk(tx, ty + 1)] === fid ? ty + 30 : ty + 1; return `<clipPath id="kg${i}"><polygon points="${pk([P(X1, Y1), P(X1, -40), P(-40, -40), P(-40, Y1)])}"/></clipPath><g clip-path="url(#kg${i})">${g}</g>`; };
-    liste.push({ ref: f, fig: 1, etter: f.stup ? (f.stup.t < 1.7 ? f.stup.m : null) : f.tp ? (f.tp.byttet ? f.tp.til : f.tp.inn) : f.sete ? f.sete.m : seteAv(f) ? seteAv(f).m : null, x0: f.x + .15, y0: f.y + .15, x1: f.x + .85, y1: f.y + .85, s: grop(`<g transform="translate(${a.toFixed(1)} ${b.toFixed(1)}) scale(${(KS * sk).toFixed(3)})"${f.meg ? ' data-meg="1"' : ` data-f="${f.id}"`}>${kropp}</g>`) + (f.sete && f.sete.dyne && lg > .5 ? bakSort(f.sete.dyne(lok(P, f.sete.m))) : '') });
+    liste.push({ ref: f, fig: 1, etter: f.stup ? (f.stup.t < 1.7 ? f.stup.m : null) : f.tp ? (f.tp.byttet ? f.tp.til : f.tp.inn) : f.sete ? f.sete.m : seteAv(f) ? seteAv(f).m : null, x0: f.x + .15, y0: f.y + .15, x1: f.x + .85, y1: f.y + .85, ...(() => { const g = (tr) => `<g transform="${tr}scale(${(KS * sk).toFixed(3)})"${f.meg ? ' data-meg="1"' : ` data-f="${f.id}"`}>${kropp}</g>`, hel = g(`translate(${a.toFixed(1)} ${b.toFixed(1)}) `), gr = grop(hel), dyne = f.sete && f.sete.dyne && lg > .5 ? bakSort(f.sete.dyne(lok(P, f.sete.m))) : '';
+      /* s0/fl: bare når figuren er hele bildet (ikke klippet av en grop, ingen dyne over) */
+      return typeof APPLOOP === 'function' && gr === hel && !dyne ? { s: hel, s0: g(''), fl: [+a.toFixed(1), +b.toFixed(1)] } : { s: gr + dyne }; })() });
     { const utkast = f.meg && f.skriver != null, naaB = utkast ? { l: bobLinjer(f.skriver) } : f.sier && tid < f.sier.til ? f.sier : null, gml = f.sagt && tid < f.sagt.til ? f.sagt : null;
       if ((naaB || gml) && sk > .5) { if (bobTid !== tid) { bobTid = tid; bobler = []; }
         let bunn = b - (lg ? 58 : 102 - 10 * (f.q || 0)); const lag = [];
@@ -2003,7 +2008,8 @@ function tegn() {
     if (sk > .5 && nSyn > .01) skilt += `<g transform="translate(${a.toFixed(1)} ${(b - (lg ? 90 - 44 * lg : 90 - 10 * (f.q || 0)) - (1 - nSyn) * 6).toFixed(1)})"${nSyn < 1 ? ` opacity="${nSyn.toFixed(2)}"` : ''}><rect x="${-bw / 2}" y="-9" width="${bw}" height="18" rx="9" fill="${f.meg ? F.mint : f.id === VERT || (FEST && f.id === FEST.vert) ? F.gul : HVIT}" ${st(1.6)}/><text y="4" text-anchor="middle" font-size="11" font-weight="800" fill="${B}">${navn}</text></g>`;
   });
   if (!innred) dyrene.forEach((d, i) => { const [a, b0] = P(d.x + .5, d.y + .5), b = b0 - hoydeAv(Math.round(d.x), Math.round(d.y)), snu = d.retning === 1 || d.retning === 2;
-    liste.push({ ref: d, fig: 1, x0: d.x + .3, y0: d.y + .3, x1: d.x + .7, y1: d.y + .7, s: `<g data-dyr="${i}" transform="translate(${a.toFixed(1)} ${b.toFixed(1)}) scale(${snu ? -KS : KS} ${KS})">${dyrTegn(d.t, d.retning >= 2, d.fase, d.sti.length > 0, d.modus, (typeof APPLOOP === 'function' ? APPLOOP() : tid) + i, d.glad)}</g>` });
+    liste.push({ ref: d, fig: 1, x0: d.x + .3, y0: d.y + .3, x1: d.x + .7, y1: d.y + .7, ...(() => { const inni = dyrTegn(d.t, d.retning >= 2, TRINN(d.fase), d.sti.length > 0, d.modus, typeof APPLOOP !== 'function' ? tid + i : d.sti.length > 0 ? TRINN(d.fase) : Math.round(APPLOOP() / (Math.PI / 24)) * (Math.PI / 24) + i /* 48 trinn per runde: nok til pust, blunk og hale, og få nok til at bildene huskes */, d.glad), g = (tr) => `<g data-dyr="${i}" transform="${tr}scale(${snu ? -KS : KS} ${KS})">${inni}</g>`;
+      return typeof APPLOOP === 'function' ? { s: '', s0: g(''), fl: [+a.toFixed(1), +b.toFixed(1)] } : { s: g(`translate(${a.toFixed(1)} ${b.toFixed(1)}) `) }; })() });
     if (d.glad > 0) { const e = 1 - d.glad / 1.6; skilt += `<path d="M0 -3q-4 -5 -8 -1q-3 4 8 12q11 -8 8 -12q-4 -4 -8 1z" fill="${F.rod}" ${st(1.4)} opacity="${(1 - e).toFixed(2)}" transform="translate(${a.toFixed(1)} ${(b - 46 - e * 16).toFixed(1)}) scale(${(.7 + e * .4).toFixed(2)})"/>`; }
     if (d.modus === 'sov') { const zt = (tid * .6 + i * .3) % 1; skilt += `<text x="${(a + 8 + zt * 6).toFixed(1)}" y="${(b - 22 - zt * 12).toFixed(1)}" font-size="${(8 + zt * 5).toFixed(1)}" font-weight="900" fill="${HVIT}" stroke="${B}" stroke-width="2.2" paint-order="stroke" opacity="${(1 - zt).toFixed(2)}">z</text>`; } });
   plask = plask.filter((q) => tid - q.t0 < 1.1);

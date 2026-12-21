@@ -87,7 +87,8 @@ globalThis.APP = (() => {
       const ly = APPLYD.splice(0);
       /* me: der figuren din står (føttene), så appen kan følge den når rommet er zoomet inn */
       return JSON.stringify({ vb: [vb[2], vb[3]], s: sv, f: fv, ly, m: __el.merke.innerHTML, k: APPUT.skilt, me: meg ? P(meg.x, meg.y, 0).map(Math.round) : null,
-        d: APPUT.deler.map((t) => t.ref.__s === t.s ? [0, t.ref.__id, merkeAv(t.ref, c)] : [1, figNr(t.s), merkeAv(t.ref, c)]),
+        /* Figurer og dyr: bildet (uten plassen) og plassen for seg, så samme bilde brukes om igjen der figuren står eller går */
+        d: APPUT.deler.map((t) => t.s0 ? [1, figNr(t.s0), merkeAv(t.ref, c), t.fl[0], t.fl[1]] : t.ref.__s === t.s ? [0, t.ref.__id, merkeAv(t.ref, c)] : [1, figNr(t.s), merkeAv(t.ref, c)]),
         st: __el.status.textContent, ti: naa === MITT ? 'Leiligheten din' : c.navn, mitt: naa === MITT ? 1 : 0, g: folk.some((x) => x.sti.length || x.navnTil > tid || (x.gest && tid < x.gest.til)) || dyrene.some((x) => x.sti && x.sti.length) ? 1 : 0, a: APPA, op: !__el.oppgang.hidden, ko: fkort ? fkort.id : '', rom: naa, inn: innred ? 1 : 0, by: bytte ? JSON.stringify([bytte.med, bytte.mitt, bytte.deres, bytte.kr, bytte.okMeg, bytte.okDem]) : '', saldo, v: valgtInfo(c), pr: (() => { const l = proveListe(c); return [l.length, l.reduce((n, [, k]) => n + k.pris, 0)]; })(), lik: [c.liker, LIKT.has(naa) ? 1 : 0], gave: GAVER.length ? FOLK[GAVER[0].fra].navn : '' });
     },
     svg(id) { return APPSVG[id] || ''; },

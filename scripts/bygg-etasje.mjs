@@ -66,7 +66,7 @@ const ARBEIDER = String.raw`
     if (b.s !== sist.s) { sist.s = b.s; ut.s = APP.lag('s'); endret = true; }
     if (b.f !== sist.f) { sist.f = b.f; ut.f = APP.lag('f'); endret = true; }
     if (b.m !== sist.m) { sist.m = b.m; ut.m = b.m; endret = true; }
-    var d = ''; for (var i = 0; i < b.d.length; i++) d += '<g data-t="' + b.d[i][2] + '">' + APP.svg(b.d[i][1]) + '</g>'; d += b.k;
+    var d = ''; for (var i = 0; i < b.d.length; i++) d += '<g data-t="' + b.d[i][2] + '"' + (b.d[i].length > 4 ? ' transform="translate(' + b.d[i][3] + ' ' + b.d[i][4] + ')"' : '') + '>' + APP.svg(b.d[i][1]) + '</g>'; d += b.k;   /* figurer og dyr kommer uten plassen i bildet: den settes her */
     if (d !== sist.d) { sist.d = d; ut.d = d; endret = true; }
     if (b.ti !== sist.ti) { sist.ti = b.ti; ut.ti = b.ti; endret = true; }
     rolig = b.g ? 0 : rolig + 1;
