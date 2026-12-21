@@ -359,7 +359,7 @@ export function skjermVisning(data: any, versjon: number, sprak: Lang | string =
     spillere: data.spillere.map((p: any) => ({ id: p.id, navn: p.navn, pynt: p.pynt || null, fig: p.fig || null, figur: p.konto || p.bruker ? figurNokkel(p.konto || p.bruker) : p.id, par: erPar(p), nett: !!p.nett, slurker: p.slurker || 0 })),
     spill: lok(spill, lang), valgt: data.valgt ? { lek: data.valgt.lek, navn: tr(lekNavnL(data.valgt.lek), lang) } : null,
     hendelse: hd ? { nr: hd.nr, tekst: lang === 'en' && hd.en ? hd.en : tr(hd.tekst, lang) } : null,
-    reak: data.reak || [], stuaHend: data.stuaHend || null, utdeling: data.utdeling || null, utdelinger: data.utdelinger || [], kveld: lok(kveldVisning(data), lang), bors: lok(bors, lang),
+    reak: data.reak || [], stuaHend: data.stuaHend || null, utdeling: utenGiver(data.utdeling), utdelinger: (data.utdelinger || []).map(utenGiver), kveld: lok(kveldVisning(data), lang), bors: lok(bors, lang),
     stua: stuaVisning(data, null),
     alkoholfri: !!data.alkoholfri, ferdig: data.ferdig || null, kaaringer: data.ferdig ? lok(kaaringer(data), lang) : null, rofRegler: data.rofRegler || null,
     gjeng: data.gjeng ? { navn: data.gjeng.navn } : null,
@@ -422,10 +422,10 @@ export function visning(data: any, versjon: number, meg: any, sprak: Lang | stri
   const hd = data.hendelse;
   return {
     versjon, vert: data.vert, meg: meg ? meg.id : null, lang,
-    spillere: data.spillere.map((p: any) => ({ id: p.id, navn: p.navn, pynt: p.pynt || null, fig: p.fig || null, figur: p.konto || p.bruker ? figurNokkel(p.konto || p.bruker) : p.id, par: erPar(p), nett: !!p.nett, bruker: !!(p.konto || p.bruker), medlem: !!p.konto, invitert: !!p.invitert, immun: p.immun || 0, slurker: p.slurker || 0, gi: p.gi || 0, sendt: p.sendt || 0, mottatt: p.mottatt || 0, quiz: p.quiz || 0, lang: rensLang(p.lang) })),
+    spillere: data.spillere.map((p: any) => ({ id: p.id, navn: p.navn, pynt: p.pynt || null, fig: p.fig || null, figur: p.konto || p.bruker ? figurNokkel(p.konto || p.bruker) : p.id, par: erPar(p), nett: !!p.nett, bruker: !!(p.konto || p.bruker), medlem: !!p.konto, invitert: !!p.invitert, immun: p.immun || 0, slurker: p.slurker || 0, gi: p === meg ? p.gi || 0 : 0, sendt: p === meg || data.ferdig ? p.sendt || 0 : 0, mottatt: p.mottatt || 0, quiz: p.quiz || 0, lang: rensLang(p.lang) })),
     spill: lok(spill, lang),
     hendelse: hd ? { nr: hd.nr, tekst: lang === 'en' && hd.en ? hd.en : tr(hd.tekst, lang) } : null,
-    nr: data.nr, reak: data.reak || [], stuaHend: data.stuaHend || null, utdeling: data.utdeling || null, utdelinger: data.utdelinger || [], valgt: data.valgt || null, naa: Date.now(), hjul: data.hjul ? hjulVisning(data, lang) : null,
+    nr: data.nr, reak: data.reak || [], stuaHend: data.stuaHend || null, utdeling: utenGiver(data.utdeling), utdelinger: (data.utdelinger || []).map(utenGiver), valgt: data.valgt || null, naa: Date.now(), hjul: data.hjul ? hjulVisning(data, lang) : null,
     stua: stuaVisning(data, meg), prat: data.prat || [], tvEkstra: null, kroner: meg && data.kroner ? data.kroner[meg.id] || 0 : 0,
     hjulListe: data.hjulListe || (lang === 'en' ? HJUL_STANDARD_EN : HJUL_STANDARD), oppdrag: lok(oppdragVisning(data, meg), lang), bors: lok(borsVisning(data, meg), lang), pluss: data.pluss && data.pluss.til > Date.now() ? { til: data.pluss.til } : null, gratisPlasser: GRATIS_PLASSER, fullForsok: data.fullForsok || null, laget: data.laget, ferdig: data.ferdig || null, historikk: lok(data.historikk || [], lang),
     alkoholfri: !!data.alkoholfri, gjeng: data.gjeng ? { navn: data.gjeng.navn, kode: meg && (meg.id === data.vert || meg.medlem || meg.invitert) ? data.gjeng.kode : null, kveld: !!data.gjengKveld, regler: data.gjeng.regler || [] } : null,
@@ -843,6 +843,8 @@ function makkereTil(data: any, id: string): string[] {
 /** Gjengkveld: gi et nytt medlem startsaldoen sin fra gjengens lommebok hvis børsen er i gang. */
 export function startSaldoFor(data: any, id: string, kr: any) { if (data.bors && kr != null) settStart(data, { [id]: Number(kr) }); }
 /** Slurker spilleren har vunnet og kan sende til andre (🍺-knappen). */
+/** En utdeling slik telefonene og TV-en får den: hvem som fikk og hvor mange – aldri hvem som delte ut. */
+function utenGiver(u: any) { return u ? { nr: u.nr, sum: u.sum, liste: u.liste } : null; }
 function giUtdeling(data: any, id: string, n: number) { const p = data.spillere.find((x: any) => x.id === id); if (p) p.gi = Math.max(0, Math.min(99, (p.gi || 0) + n)); }
 
 /** Kort id for et kort (fra den norske teksten) – brukes til å huske hva telefonen har sett før. */

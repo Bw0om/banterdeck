@@ -276,6 +276,7 @@ final class RomStyring {
     @ObservationIgnored private var varMinTur = false
     @ObservationIgnored private var sisteFase = ""
     @ObservationIgnored private var sisteSlurker = -1
+    @ObservationIgnored private var sisteUtNr = -1
     /// Boblene over figurene i festen: siste reaksjon som er vist, og rommet den hørte til
     @ObservationIgnored private var sisteReak = -1
     @ObservationIgnored private var reakKode = ""
@@ -454,7 +455,7 @@ final class RomStyring {
         aktiv = true
         Self.sistRom = rom.kode
         sistNokkel = ""
-        varMinTur = false; sisteFase = ""; sisteSlurker = -1; ringSkjult = -1
+        varMinTur = false; sisteFase = ""; sisteSlurker = -1; sisteUtNr = -1; ringSkjult = -1
         oppdater(t)
         Task { await hentInnlogging() }
     }
@@ -610,13 +611,33 @@ final class RomStyring {
         sisteFase = fase
         let slurker: Int = t.spiller(t.meg)?.slurker ?? 0
         let nye: Int = slurker - sisteSlurker
+        // Slurker som er delt ut siden sist: alle ser hvem som fikk, med stor skrift – aldri hvem som delte ut
+        let utdelt: [JSONVerdi] = t.raa["utdelinger"]?.liste ?? []
+        var fikk: [String: Int] = [:], rekke: [String] = [], utNr: Int = max(sisteUtNr, 0)
+        for u in utdelt {
+            let nr: Int = Int(u["nr"]?.tall ?? 0)
+            if nr > utNr { utNr = nr }
+            guard sisteUtNr >= 0, nr > sisteUtNr else { continue }
+            for x in u["liste"]?.liste ?? [] {
+                guard let id = x["id"]?.tekst else { continue }
+                if fikk[id] == nil { rekke.append(id) }
+                fikk[id, default: 0] += Int(x["n"]?.tall ?? 0)
+            }
+        }
+        sisteUtNr = utNr
+        let alkoholfri: Bool = t.raa["alkoholfri"]?.bool == true
+        if !rekke.isEmpty {
+            let rader: [UtdelingRad] = rekke.map { id in UtdelingRad(id: id, navn: id == t.meg ? T("Du", "You") : (t.spiller(id)?.navn ?? "?"), n: fikk[id] ?? 0, meg: id == t.meg) }
+            SkallViewController.delt?.visUtdeling(rader.sorted { $0.meg && !$1.meg }, alkoholfri: alkoholfri, engelsk: rom.lang == "en")
+        }
+        let iUtdeling: Int = fikk[t.meg ?? ""] ?? 0
         // Power hour: du trykker «Drukket» selv hvert minutt – da trengs ikke «Drikk!»-varselet
         if !forste, nye > 0, nye < 60, !fase.hasPrefix("powerhour:") {
             Lyd.spill("slurk")
             Haptikk.melding(.warning)
-            let alkoholfri: Bool = t.raa["alkoholfri"]?.bool == true
             let hva: String = alkoholfri ? (nye == 1 ? T("straffepoeng", "point") : T("straffepoeng", "points")) : (nye == 1 ? T("slurk", "sip") : T("slurker", "sips"))
-            SkallViewController.delt?.visToast((alkoholfri ? T("⚠️ STRAFFEPOENG! ", "⚠️ PENALTY! ") : T("🍺 DRIKK! ", "🍺 DRINK! ")) + "\(nye) " + hva)
+            // Kom alt fra en utdeling, står det allerede med stor skrift
+            if nye > iUtdeling { SkallViewController.delt?.visToast((alkoholfri ? T("⚠️ STRAFFEPOENG! ", "⚠️ PENALTY! ") : T("🍺 DRIKK! ", "🍺 DRINK! ")) + "\(nye) " + hva) }
         }
         sisteSlurker = slurker
     }
@@ -1640,6 +1661,68 @@ struct RomStuaArk: View {
 }
 
 /// Del ut slurkene du har fått: pluss og minus per person, til du har delt ut det du vil
+/// Én som fikk slurker i en utdeling
+struct UtdelingRad: Identifiable { let id: String; let navn: String; let n: Int; let meg: Bool }
+
+/// Slurker er delt ut: hvem som fikk, med stor skrift, midt på skjermen hos alle. Hvem som delte ut, vises aldri.
+struct UtdelingVarsel: View {
+    let rader: [UtdelingRad]
+    let alkoholfri: Bool
+    let engelsk: Bool
+    @State private var inne = false
+    private func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
+    var body: some View {
+        let blekk: Color = Color(red: 0.086, green: 0.071, blue: 0.059), krem: Color = Color(red: 1, green: 0.973, blue: 0.933), gul: Color = Color(red: 1, green: 0.824, blue: 0.247)
+        let jeg: Bool = rader.contains { $0.meg }
+        let vist: [UtdelingRad] = Array(rader.prefix(5)), flere: Int = rader.count - vist.count
+        let tittel: String = jeg ? (alkoholfri ? T("⚠️ STRAFFEPOENG!", "⚠️ PENALTY!") : T("🍺 DRIKK!", "🍺 DRINK!")) : (alkoholfri ? T("Straffepoeng delt ut", "Penalty points handed out") : T("Slurker delt ut", "Sips handed out"))
+        VStack(spacing: 10) {
+            Text(tittel).font(.archivo(jeg ? 30 : 16, vekt: 900)).foregroundColor(jeg ? gul : krem.opacity(0.75)).textCase(jeg ? nil : .uppercase)
+            ForEach(vist) { r in
+                HStack(spacing: 12) {
+                    Text(r.navn).font(.archivo(r.meg ? 44 : 36, vekt: 900)).lineLimit(1).minimumScaleFactor(0.5)
+                    Spacer(minLength: 8)
+                    Text("+\(r.n)").font(.archivo(r.meg ? 44 : 36, vekt: 900)).monospacedDigit()
+                }
+                .foregroundColor(r.meg ? blekk : krem)
+                .padding(.horizontal, 16).padding(.vertical, r.meg ? 10 : 4)
+                .background(RoundedRectangle(cornerRadius: 14).fill(r.meg ? gul : Color.clear))
+            }
+            if flere > 0 { Text(T("og \(flere) til", "and \(flere) more")).font(.archivo(15, vekt: 700)).foregroundColor(krem.opacity(0.75)) }
+        }
+        .padding(20).frame(maxWidth: 340)
+        .background(RoundedRectangle(cornerRadius: 22).fill(blekk))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(krem.opacity(0.25), lineWidth: 2))
+        .padding(24)
+        .scaleEffect(inne ? 1 : 0.9).opacity(inne ? 1 : 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black.opacity(inne ? 0.45 : 0))
+        .onAppear { withAnimation(.spring(response: 0.32, dampingFraction: 0.72)) { inne = true } }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private var utdelingVert: UIViewController?
+private var utdelingArbeid: DispatchWorkItem?
+extension SkallViewController {
+    /// Viser utdelingen midt på skjermen i noen sekunder. Den tar ikke imot trykk, så leken under virker som før.
+    func visUtdeling(_ rader: [UtdelingRad], alkoholfri: Bool, engelsk: Bool) {
+        utdelingArbeid?.cancel(); utdelingVert?.view.removeFromSuperview()
+        let vert = UIHostingController(rootView: UtdelingVarsel(rader: rader, alkoholfri: alkoholfri, engelsk: engelsk))
+        vert.view.backgroundColor = .clear
+        vert.view.isUserInteractionEnabled = false
+        vert.view.frame = view.bounds
+        vert.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(vert.view)
+        utdelingVert = vert
+        let arbeid = DispatchWorkItem {
+            UIView.animate(withDuration: 0.25, animations: { vert.view.alpha = 0 }) { _ in vert.view.removeFromSuperview(); if utdelingVert === vert { utdelingVert = nil } }
+        }
+        utdelingArbeid = arbeid
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(3800), execute: arbeid)
+    }
+}
+
 struct DelUtArk: View {
     let folk: [RomFolk]
     let gi: Int
