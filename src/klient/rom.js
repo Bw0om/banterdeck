@@ -427,6 +427,7 @@ export function startRom(LEKNAVN, LANG) {
     vibrer([300, 120, 300, 120, 500]);
     clearTimeout(drikkTimer); drikkTimer = setTimeout(function () { if (drikkEl) { drikkEl.remove(); drikkEl = null; } }, 3600);
   }
+  var kronerSagt = false;
   function sjekkSlurker(gammel, ny) {
     if (!gammel || !ny || !ny.meg) return;
     var f = (gammel.spillere || []).find(function (p) { return p.id === ny.meg; }), e = (ny.spillere || []).find(function (p) { return p.id === ny.meg; });
@@ -570,6 +571,8 @@ export function startRom(LEKNAVN, LANG) {
     // Testere får også lekene som ikke er sluppet ennå (test: true) – de merkes i navnet, så det synes overalt
     if (d.leker) { d.leker = d.leker.map(function (l) { return l.test && !/ · Test$/.test(l.navn) ? Object.assign({}, l, { navn: l.navn + ' · Test' }) : l; }); lekerHar = { lang: d.lang || (d.leker && tilstand && tilstand.lang) || '', kode: kode, liste: d.leker }; }
     else if (lekerHar.liste && lekerHar.kode === kode) d.leker = lekerHar.liste;
+    // Verten får vite én gang hvorfor leken ikke gir vorskroner (ellers ser det bare ut som om de mangler)
+    if (d.utenKroner && !kronerSagt) { kronerSagt = true; toast(d.utenKroner === 'faa' ? T('Ingen vorskroner i denne leken: minst tre må være med.', 'No vorskroner for this game: at least three must play.') : T('Ingen vorskroner i denne leken: minst to av dere må være logget inn.', 'No vorskroner for this game: at least two of you must be signed in.')); }
     sjekkSlurker(tilstand, d);
     try { sjekkHendelser(d); } catch (x) {}
     try { sjekkVann(d); } catch (x) {}
@@ -5196,12 +5199,12 @@ export function startRom(LEKNAVN, LANG) {
      Verten velger målet (først til 5, 10 eller 15 poeng) og trykker «Spill sangen»: smakebiten spilles på TV-en, eller på
      vertens telefon når ingen TV er koblet til. Alle – verten også – skriver artist og sang og velger et år: ett poeng for hver.
      Er noe «nesten» riktig, sier telefonen fra én gang før svaret låses. Fasiten kommer når alle har låst, eller når verten viser den. */
-  var gyAar = 1995, gySang = '', gyBom = 0, smLaster = false, gyArt = '', gyTit = '';
+  var gyAar = 1995, gySang = '', gyBom = 0, smLaster = false, smEtter = null, gyArt = '', gyTit = '';
   function smakebit(spor, nr, feil) {
     if (window.mvSmakebit) return window.mvSmakebit(spor, nr, feil);
     if (smLaster) return;
     smLaster = true;
-    var e = document.createElement('script'); e.src = '/smakebit.js?v=4'; e.onload = function () { window.mvSmakebit(spor, nr, feil); }; document.head.appendChild(e);
+    var e = document.createElement('script'); e.src = '/smakebit.js?v=5'; e.onload = function () { window.mvSmakebit(spor, nr, feil); if (smEtter) smEtter(); }; document.head.appendChild(e);
   }
   function gyTopp(s, chip, gul) {
     var mal = T('først til ', 'first to ') + (s.mal || 10);
@@ -5213,6 +5216,16 @@ export function startRom(LEKNAVN, LANG) {
     // Over nett får du ikke sporet (da kunne fasiten slås opp): serveren finner sangen ut fra romkoden og hvem du er
     var spor = spiller ? s.spor : 0;
     if (spiller && !spor && fjern && s.fase !== 'klar' && meg) { spor = 'r:' + kode + ':' + (s.runde || 1) + '.' + (s.i || 0) + '.' + (s.nr || 1); window.mvSmakebitHoder = { 'x-spiller': meg.id, 'x-pollett': meg.pollett }; }
+    // Hent sangen før den skal spilles: den som venter på «Spill sangen», og den neste i bingo og Seks minutter
+    smEtter = !spiller ? null : function () {
+      var K = window.mvSmakebitKlar, nr = s.nr || 0;
+      if (s.spor || s.nesteSpor) { K(s.spor); K(s.nesteSpor); return; }
+      if (!spor) return;
+      var nokkel = function (n) { return 'r:' + kode + ':' + (s.runde || 1) + '.' + (s.i || 0) + '.' + n; };
+      if (nr) K(spor, nr);
+      if (s.type !== 'gjettaret') K(nokkel(nr + 1), nr + 1, true);
+    };
+    if (smEtter && window.mvSmakebitKlar) smEtter();
     smakebit(spor, spiller ? s.spilt : 0, function (hva) {
       // Sangen lot seg ikke hente: prøv en annen (høyst tre på rad, så det ikke går i ring uten nett). Bare verten hopper.
       if (hva === 'mangler' && erVert() && (s.type === 'gjettaret' || s.type === 'seksmin') && gyBom++ < 3) gjor({ handling: s.type === 'seksmin' ? 'sm-hopp' : 'gy-hopp' });

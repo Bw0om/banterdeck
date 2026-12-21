@@ -10,7 +10,7 @@ import { verifiserApple, hentAppleNokler, appleBruker, lagOkt, innlogget, loggUt
 
 /** Rommene: metodene på verten (index.ts), slik de ser ut utenfra */
 type Vert = { hent(): Promise<any>; lag(kode: string, data: any): Promise<boolean>; lagre(versjon: number, data: any): Promise<number | null>; fetch(request: Request): Promise<Response> };
-export type Env = { ROM: { idFromName(navn: string): any; get(id: any): Vert }; DB: D1Database };
+export type Env = { ROM: { idFromName(navn: string): any; get(id: any): Vert }; DB: D1Database } & import('./vern').Vern;
 
 export const CORS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',

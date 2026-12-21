@@ -1018,10 +1018,12 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
     var smLaster = false;
     function tvGyLyd(g) {
       var spor = g && startet ? g.spor : 0, nr = g && startet ? g.spilt : 0;
-      if (window.mvSmakebit) return window.mvSmakebit(spor, nr);
+      // Hent sangen før den skal spilles (den som venter, og den neste i bingo og Seks minutter)
+      var klar = function () { if (g && startet) { window.mvSmakebitKlar(g.spor); window.mvSmakebitKlar(g.nesteSpor); } };
+      if (window.mvSmakebit) { klar(); return window.mvSmakebit(spor, nr); }
       if (!g || smLaster) return;
       smLaster = true;
-      var e = document.createElement('script'); e.src = '/smakebit.js?v=4'; e.onload = function () { window.mvSmakebit(spor, nr); }; document.head.appendChild(e);
+      var e = document.createElement('script'); e.src = '/smakebit.js?v=5'; e.onload = function () { window.mvSmakebit(spor, nr); klar(); }; document.head.appendChild(e);
     }
     function gyScene(d, s) {
       var g = s.gy, alle = d.spillere || [], har = g.harSvart || [], sum = {};

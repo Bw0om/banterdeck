@@ -4,6 +4,7 @@ import { handle } from '@astrojs/cloudflare/handler';
 import { gyldigKode, rensLang } from '../../src/lib/rom';
 import { kobleTil, kontoRute, feil, type Env } from './kobling';
 import { denne } from './erstatt/vercel';
+import { forMange } from './vern';
 
 const KONTO = new Set(['apple', 'meg', 'ut', 'slett']);
 /** Ord som ser ut som romkoder, men ikke er det (samme liste som i vercel.json) */
@@ -13,6 +14,8 @@ export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     kobleTil(env);
     const deler = new URL(request.url).pathname.split('/').filter(Boolean);
+    const stopp = await forMange(request, env, deler);
+    if (stopp) return stopp;
     if (deler[0] === 'api' && request.method !== 'OPTIONS') {
       // Logg inn med Apple, hvem er jeg, logg ut, slett kontoen
       if (deler[1] === 'konto' && deler.length === 3 && KONTO.has(deler[2])) return kontoRute(request, env, deler[2], rensLang(request.headers.get('x-lang')));

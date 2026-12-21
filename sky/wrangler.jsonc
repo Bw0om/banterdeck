@@ -9,6 +9,11 @@
   "compatibility_flags": ["nodejs_compat"],
   // Kontoer, gjenger, Pluss og pynt (det som skal overleve at et rom forsvinner)
   "d1_databases": [{ "binding": "DB", "database_name": "mittvors", "database_id": "c39d8b1e-9f0f-4270-b709-ec68be75f096", "migrations_dir": "migrations" }],
+  // Vern mot misbruk (src/vern.ts): forespørsler til API-et per adresse i minuttet. Romverten og nettsiden deler tellerne.
+  "ratelimits": [
+    { "name": "GRENSE_ALT", "namespace_id": "1001", "simple": { "limit": 1200, "period": 60 } },
+    { "name": "GRENSE_VAR", "namespace_id": "1002", "simple": { "limit": 40, "period": 60 } }
+  ],
   "durable_objects": { "bindings": [{ "name": "ROM", "class_name": "Romvert" }] },
   // SQLite-lagring: den eneste typen som er med i gratisnivået
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Romvert"] }]

@@ -218,8 +218,16 @@ final class BgModell {
             let aktiv: Bool = (sp?["fase"]?.tekst ?? "spill") == "spill" && !ferdig && nr > 0
             // Musikken: sporet kommer bare til den som er høyttaler. Over nett (Mer-menyen) henter telefonen lyden via rommet.
             let tv: Bool = !(t.raa["skjermPin"]?.tekst ?? "").isEmpty
-            if Lyd.fjern && spor == 0 { lyd.oppdaterRom(sang: aktiv ? "\(runde).\(nr)" : "", nr: spilt) }
-            else { lyd.oppdater(spor: aktiv && Lyd.felles(vert: t.jegErVert, tv: tv) ? spor : 0, nr: spilt) { } }
+            // Neste sang hentes mens denne spilles, så den starter uten pause
+            let iSpill: Bool = (sp?["fase"]?.tekst ?? "spill") == "spill" && !ferdig
+            if Lyd.fjern && spor == 0 {
+                if iSpill { lyd.forberedRom(sang: "\(runde).\(nr + 1)", nr: nr + 1, neste: true) }
+                lyd.oppdaterRom(sang: aktiv ? "\(runde).\(nr)" : "", nr: spilt)
+            } else {
+                let hoyttaler: Bool = Lyd.felles(vert: t.jegErVert, tv: tv)
+                if iSpill && hoyttaler { lyd.forbered(spor: Int(sp?["nesteSpor"]?.tall ?? 0)) }
+                lyd.oppdater(spor: aktiv && hoyttaler ? spor : 0, nr: spilt) { }
+            }
             // En ny dom vises til neste sang
             let n: Int = Int(sp?["dom"]?["n"]?.tall ?? 0)
             if n != domN { domN = n; domSang = nr }
@@ -519,7 +527,7 @@ struct SmPlass: Identifiable { let id: String; let navn: String; let png: String
 
 struct SmData {
     var en = false
-    var fase = "klar", runde = 1, nr = 0, spilt = 0, spor = 0, sangNr = 0, sanger = 3
+    var fase = "klar", runde = 1, nr = 0, spilt = 0, spor = 0, nesteSpor = 0, sangNr = 0, sanger = 3
     var vert = false, vertNavn = "", tv = false
     var tur = "", turNavn = "", dommerNavn = "", minTur = false, jegDommer = false
     var fasitTittel = "", fasitUnder = ""
@@ -542,7 +550,7 @@ struct SmData {
         func navn(_ id: String) -> String { id == meg ? T("Du", "You") : (t.spiller(id)?.navn ?? "?") }
 
         fase = s["fase"]?.tekst ?? "klar"
-        runde = max(1, tall(s["runde"])); nr = tall(s["nr"]); spilt = tall(s["spilt"]); spor = tall(s["spor"])
+        runde = max(1, tall(s["runde"])); nr = tall(s["nr"]); spilt = tall(s["spilt"]); spor = tall(s["spor"]); nesteSpor = tall(s["nesteSpor"])
         sangNr = tall(s["sangNr"]); sanger = max(1, tall(s["sanger"]))
         vert = t.jegErVert
         vertNavn = t.spiller(t.vert)?.navn ?? "?"
@@ -624,8 +632,9 @@ final class SmModell: HarFigurer {
         let hoyttaler: Bool = Lyd.felles(vert: ny.vert, tv: ny.tv)
         let aktiv: Bool = ny.fase == "spill" && ny.nr > 0
         // Musikken: sporet kommer bare til den som er høyttaler. Over nett (Mer-menyen) henter telefonen lyden via rommet.
-        if Lyd.fjern && ny.spor == 0 { lyd.oppdaterRom(sang: aktiv ? "\(ny.runde).0.\(ny.nr)" : "", nr: ny.spilt) }
-        else { lyd.oppdater(spor: aktiv && hoyttaler ? ny.spor : 0, nr: ny.spilt) { [weak self] in self?.send(["handling": "sm-hopp"], "sm-teknisk") } }   // sangen lot seg ikke hente: en ny, og den teller ikke
+        // Neste sang hentes mens denne spilles, så den starter uten pause
+        if Lyd.fjern && ny.spor == 0 { if aktiv { lyd.forberedRom(sang: "\(ny.runde).0.\(ny.nr + 1)", nr: ny.nr + 1, neste: true) }; lyd.oppdaterRom(sang: aktiv ? "\(ny.runde).0.\(ny.nr)" : "", nr: ny.spilt) }
+        else { if aktiv && hoyttaler { lyd.forbered(spor: ny.nesteSpor) }; lyd.oppdater(spor: aktiv && hoyttaler ? ny.spor : 0, nr: ny.spilt) { [weak self] in self?.send(["handling": "sm-hopp"], "sm-teknisk") } }   // sangen lot seg ikke hente: en ny, og den teller ikke
         // Bomba når klokka ringer – bare hos den som er høyttaler
         if ny.fase == "ferdig", forrigeFase == "spill", hoyttaler { Lyd.spill("bom") }
         forrigeFase = ny.fase

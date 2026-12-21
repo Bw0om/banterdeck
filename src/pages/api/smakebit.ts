@@ -3,6 +3,8 @@
 //   GET /api/smakebit?id=SPOR       verten og TV-en, som kjenner sporet  →  { url }
 //   GET /api/smakebit?rom=KODE      de som er med over nett (x-spiller + x-pollett): sangen som spilles i rommet nå.
 //                                   Sporet sendes aldri til dem, for da kunne fasiten slås opp. De får bare lydadressen.
+//        &neste=1                   sangen som kommer etterpå (bingo og Seks minutter), så den kan hentes på forhånd
+//        &nr=N                      svar bare hvis sangen er nummer N i runden (rommet kan ha gått videre i mellomtiden)
 // Selve lydfila spilles rett fra Apple. Ingenting om den som spør lagres.
 import type { APIRoute } from 'astro';
 import { json } from '../../lib/konto';
@@ -32,8 +34,11 @@ export const GET: APIRoute = async ({ url, request }) => {
       if (!rom || !meg) return json({ feil: 'ikke-med' }, 403);
       const s = rom.data.spill;
       // Gjett året og Drikke-bingo har begge «sang» for den som spilles nå
-      if (!s || !['gjettaret', 'bingo', 'seksmin'].includes(s.type) || s.fase === 'klar' || s.ferdig || !s.sang) return json({ feil: 'mangler' }, 404);
-      id = String(s.sang.id);
+      if (!s || !['gjettaret', 'bingo', 'seksmin'].includes(s.type) || s.fase === 'klar' || s.ferdig) return json({ feil: 'mangler' }, 404);
+      const neste = url.searchParams.get('neste') === '1', nr = Number(url.searchParams.get('nr') || 0);
+      const sang = !neste ? s.sang : s.type === 'bingo' ? (s.liste || [])[s.pos + 1] : s.type === 'seksmin' ? s.nesteSang : null;
+      if (!sang || (nr && nr !== (s.nr || 0) + (neste ? 1 : 0))) return json({ feil: 'mangler' }, 404);
+      id = String(sang.id);
     }
     if (!/^\d{1,15}$/.test(id)) return json({ feil: 'ugyldig' }, 400);
     const u = await adresse(id);

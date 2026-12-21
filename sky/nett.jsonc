@@ -9,6 +9,11 @@
   // mittvors.no uten www går til videresenderen (videre.jsonc), som sender til www
   "workers_dev": true,
   "routes": [{ "pattern": "www.mittvors.no", "custom_domain": true }],
+  // Vern mot misbruk (src/vern.ts): forespørsler til API-et per adresse i minuttet. Romverten og nettsiden deler tellerne.
+  "ratelimits": [
+    { "name": "GRENSE_ALT", "namespace_id": "1001", "simple": { "limit": 1200, "period": 60 } },
+    { "name": "GRENSE_VAR", "namespace_id": "1002", "simple": { "limit": 40, "period": 60 } }
+  ],
   "d1_databases": [{ "binding": "DB", "database_name": "mittvors", "database_id": "c39d8b1e-9f0f-4270-b709-ec68be75f096" }],
   "durable_objects": { "bindings": [{ "name": "ROM", "class_name": "Romvert", "script_name": "mittvors-rom" }] }
 }

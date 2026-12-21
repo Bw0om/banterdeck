@@ -94,6 +94,15 @@ export function lekFerdig(data: any) {
   else if (data.spillere.length >= 2) k.sporsmal = { navn: a.navn, t: Date.now() };   // verten velger vinneren selv
 }
 
+/** Hvorfor leken som spilles nå ikke gir vorskroner – til verten, som ellers ikke får vite det: 'faa' (færre enn tre med)
+ *  eller 'kontoer' (færre enn to med konto). null når leken teller, når ingen lek er i gang, eller når verten selv er gjest. */
+export function utenKroner(data: any, meg: any): string | null {
+  const a = data.kveld && data.kveld.aktiv;
+  if (!a || !data.spill || !meg || meg.id !== data.vert || !(meg.konto || meg.bruker)) return null;
+  const med = data.spillere.map((p: any) => p.id).filter((id: string) => a.start[id]);
+  return med.length < MIN_MED ? 'faa' : kontoerBlant(data, med) < MIN_KONTOER ? 'kontoer' : null;
+}
+
 /** Verten velger vinneren av en lek appen ikke kunne måle (eller hopper over). */
 export function velgVinner(data: any, hvem: string | null) {
   const k = kveld(data); if (!k.sporsmal) return { ok: true };

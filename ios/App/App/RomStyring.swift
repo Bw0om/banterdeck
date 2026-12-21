@@ -277,6 +277,8 @@ final class RomStyring {
     @ObservationIgnored private var sisteFase = ""
     @ObservationIgnored private var sisteSlurker = -1
     @ObservationIgnored private var sisteUtNr = -1
+    /// Verten har fått vite hvorfor leken ikke gir vorskroner (sies én gang per rom)
+    @ObservationIgnored private var kronerSagt = false
     /// Boblene over figurene i festen: siste reaksjon som er vist, og rommet den hørte til
     @ObservationIgnored private var sisteReak = -1
     @ObservationIgnored private var reakKode = ""
@@ -455,7 +457,7 @@ final class RomStyring {
         aktiv = true
         Self.sistRom = rom.kode
         sistNokkel = ""
-        varMinTur = false; sisteFase = ""; sisteSlurker = -1; sisteUtNr = -1; ringSkjult = -1
+        varMinTur = false; sisteFase = ""; sisteSlurker = -1; sisteUtNr = -1; kronerSagt = false; ringSkjult = -1
         oppdater(t)
         Task { await hentInnlogging() }
     }
@@ -625,6 +627,11 @@ final class RomStyring {
             }
         }
         sisteUtNr = utNr
+        // Verten får vite én gang hvorfor leken ikke gir vorskroner (ellers ser det bare ut som om de mangler)
+        if !kronerSagt, let hvorfor = t.raa["utenKroner"]?.tekst {
+            kronerSagt = true
+            SkallViewController.delt?.visToast(hvorfor == "faa" ? T("Ingen vorskroner i denne leken: minst tre må være med.", "No vorskroner for this game: at least three must play.") : T("Ingen vorskroner i denne leken: minst to av dere må være logget inn.", "No vorskroner for this game: at least two of you must be signed in."))
+        }
         let alkoholfri: Bool = t.raa["alkoholfri"]?.bool == true
         if !rekke.isEmpty {
             let rader: [UtdelingRad] = rekke.map { id in UtdelingRad(id: id, navn: id == t.meg ? T("Du", "You") : (t.spiller(id)?.navn ?? "?"), n: fikk[id] ?? 0, meg: id == t.meg) }

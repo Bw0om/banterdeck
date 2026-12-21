@@ -20,7 +20,7 @@ struct GyPlass: Identifiable { let id: String; let navn: String; let png: String
 
 struct GyData {
     var en = false
-    var fase = "lytt", sang = "", spilt = 0, fra = 1950, til = 2026, vert = false, siste = false
+    var fase = "lytt", sang = "", nr = 0, spilt = 0, fra = 1950, til = 2026, vert = false, siste = false
     var tittel = "", chip = "", gul = false, vertNavn = ""
     var folk: [GyFolk] = [], status = "", mitt: GySvar? = nil
     /// Målet verten har valgt (først til …), valgene, og hvilke felt telefonen har sagt «Nesten!» om
@@ -41,6 +41,7 @@ struct GyData {
 
         fase = s["fase"]?.tekst ?? "lytt"
         sang = "\(tall(s["runde"])):\(tall(s["nr"]))"
+        nr = tall(s["nr"])
         spilt = tall(s["spilt"])
         if tall(s["fra"]) > 0 { fra = tall(s["fra"]) }
         if tall(s["til"]) > 0 { til = tall(s["til"]) }
@@ -152,8 +153,9 @@ final class GyModell: HarFigurer {
         if Lyd.fjern { ny.hoyttaler = true }
         if ny.sang != sang { sang = ny.sang; aar = 1995; artist = ""; tittel = "" }
         // Vertens telefon er høyttaleren når ingen TV er koblet til. Lot sangen seg ikke hente, prøves en annen.
-        if overNett && ny.spor == 0 { lyd.oppdaterRom(sang: ny.fase == "klar" ? "" : ny.sang, nr: ny.spilt) }
-        else { lyd.oppdater(spor: ny.hoyttaler ? ny.spor : 0, nr: ny.hoyttaler ? ny.spilt : 0) { [weak self] in self?.send(["handling": "gy-hopp"], "gy-hopp") } }
+        // Sangen hentes mens dere venter på «Spill sangen», så den starter med en gang
+        if overNett && ny.spor == 0 { if ny.fase == "lytt" { lyd.forberedRom(sang: ny.sang, nr: ny.nr, neste: false) }; lyd.oppdaterRom(sang: ny.fase == "klar" ? "" : ny.sang, nr: ny.spilt) }
+        else { if ny.hoyttaler { lyd.forbered(spor: ny.spor) }; lyd.oppdater(spor: ny.hoyttaler ? ny.spor : 0, nr: ny.hoyttaler ? ny.spilt : 0) { [weak self] in self?.send(["handling": "gy-hopp"], "gy-hopp") } }
         withAnimation(.spring(response: 0.42, dampingFraction: 0.8)) { d = ny }
     }
 
@@ -561,7 +563,8 @@ struct GjettAaretSkjerm: View {
 }
 
 /// Spiller Apples smakebit (30 sekunder) av ett spor – samme oppførsel som public/smakebit.js på TV-en og nettsiden:
-/// når `nr` øker spilles sporet fra start, og nytt spor eller ingen spor stopper lyden. Lydadressen hentes fersk hver gang.
+/// når `nr` øker spilles sporet fra start, og nytt spor eller ingen spor stopper lyden. Lydadressen slås opp én gang per sang,
+/// og `forbered` henter en sang før den skal spilles (den som venter, eller den neste), så den starter uten pause.
 @MainActor
 final class Smakebit {
     private var spiller: AVPlayer? = nil
@@ -569,10 +572,36 @@ final class Smakebit {
     private var henter: Task<Void, Never>? = nil
     /// Spor på rad som ikke lot seg hente: etter tre gir vi oss, så det ikke går i ring uten nett
     private var bom: Int = 0
+    /// Lydadresser som alt er slått opp (sangens nøkkel → adresse), hva vi har prøvd å hente på forhånd,
+    /// og avspilleren som står klar med en sang som ikke er startet ennå
+    private var adresser: [String: URL] = [:]
+    private var forsokt: Set<String> = []
+    private var varm: (nokkel: String, spiller: AVPlayer)? = nil
 
     private func stopp() { henter?.cancel(); henter = nil; spiller?.pause(); spiller = nil }
     /// Leken er over: neste lek begynner med blanke ark
-    func glem() { stopp(); sist = nil; bom = 0 }
+    func glem() { stopp(); sist = nil; bom = 0; adresser = [:]; forsokt = []; varm = nil }
+
+    /// Henter en sang før den skal spilles. Sporet er kjent hos den som er høyttaler (verten uten TV).
+    func forbered(spor: Int) {
+        if spor > 0 { forbered(nokkel: "\(spor)") { await Smakebit.adresse(spor) } }
+    }
+    /// Over nett: `sang` er sangens nummer i rommet (samme som i oppdaterRom), `nr` nummeret serveren skal kjenne den igjen på.
+    func forberedRom(sang: String, nr: Int, neste: Bool) {
+        forbered(nokkel: "r:" + sang) { await RomKlient.delt.smakebit(nr: nr, neste: neste) }
+    }
+    private func forbered(nokkel: String, hent: @escaping @MainActor () async -> URL?) {
+        guard !forsokt.contains(nokkel) else { return }
+        forsokt.insert(nokkel)
+        Task { @MainActor [weak self] in
+            let adresse: URL? = await hent()
+            guard let self, let adresse, self.forsokt.contains(nokkel) else { return }
+            self.adresser[nokkel] = adresse
+            // Spilles sangen alt, trengs ingen ekstra avspiller
+            let iGang: Bool = self.spiller != nil && (self.sist ?? "").hasPrefix(nokkel + ":")
+            if !iGang { self.varm = (nokkel: nokkel, spiller: AVPlayer(url: adresse)) }
+        }
+    }
 
     func oppdater(spor: Int, nr: Int, mangler: @escaping @MainActor () -> Void) {
         spill(nokkel: spor > 0 ? "\(spor)" : "", nr: nr, hent: { await Smakebit.adresse(spor) }, mangler: mangler)
@@ -590,6 +619,7 @@ final class Smakebit {
         sist = naa
         stopp()
         guard !nokkel.isEmpty, nr > 0 else { return }
+        if let kjent = adresser[nokkel] { start(kjent, nokkel); return }
         henter = Task { @MainActor [weak self] in
             let adresse: URL? = await hent()
             guard let self, !Task.isCancelled, self.sist == naa else { return }
@@ -599,14 +629,21 @@ final class Smakebit {
                 if self.bom <= 3 { mangler() }
                 return
             }
-            self.bom = 0
-            // Musikken er hele leken: den spilles også med lydbryteren av, og demper annen lyd på telefonen
-            try? AVAudioSession.sharedInstance().setCategory(.playback, options: [])
-            try? AVAudioSession.sharedInstance().setActive(true)
-            let p = AVPlayer(url: adresse)
-            self.spiller = p
-            p.play()
+            self.adresser[nokkel] = adresse
+            self.start(adresse, nokkel)
         }
+    }
+
+    private func start(_ adresse: URL, _ nokkel: String) {
+        bom = 0
+        // Musikken er hele leken: den spilles også med lydbryteren av, og demper annen lyd på telefonen
+        try? AVAudioSession.sharedInstance().setCategory(.playback, options: [])
+        try? AVAudioSession.sharedInstance().setActive(true)
+        let p: AVPlayer
+        // Står sangen klar fra før, starter den med en gang
+        if let v = varm, v.nokkel == nokkel { p = v.spiller; varm = nil; p.seek(to: .zero) } else { p = AVPlayer(url: adresse) }
+        spiller = p
+        p.play()
     }
 
     private static func adresse(_ spor: Int) async -> URL? {

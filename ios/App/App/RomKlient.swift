@@ -346,8 +346,13 @@ final class RomKlient {
     /// Henter rommet nå (svarer ingenting nytt når versjonen er den samme)
     /// Gjett året over nett: sporet kommer ikke til deg (da kunne fasiten slås opp), så nettsiden gir lydadressen
     /// til sangen som spilles i rommet nå (src/pages/api/smakebit.ts). x-spiller og x-pollett viser at du er med.
-    func smakebit() async -> URL? {
-        guard !kode.isEmpty, let d = try? await be("GET", "api/smakebit", query: [URLQueryItem(name: "rom", value: kode)]),
+    /// Med `nr` svarer serveren bare hvis sangen har det nummeret i runden, og `neste` ber om sangen som kommer etterpå
+    /// (bingo og Seks minutter) – begge brukes når sangen hentes på forhånd.
+    func smakebit(nr: Int = 0, neste: Bool = false) async -> URL? {
+        var sporring: [URLQueryItem] = [URLQueryItem(name: "rom", value: kode)]
+        if nr > 0 { sporring.append(URLQueryItem(name: "nr", value: "\(nr)")) }
+        if neste { sporring.append(URLQueryItem(name: "neste", value: "1")) }
+        guard !kode.isEmpty, let d = try? await be("GET", "api/smakebit", query: sporring),
               let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any], let s = j["url"] as? String else { return nil }
         return URL(string: s)
     }

@@ -58,8 +58,9 @@ import * as adminBilde from '../../src/pages/api/admin/bilde';
 import * as forslag from '../../src/pages/api/forslag';
 import { CORS, json, feil, kontoRute, kobleTil } from './kobling';
 import { denne } from './erstatt/vercel';
+import { forMange, type Vern } from './vern';
 
-type Env = { ROM: DurableObjectNamespace<Romvert>; DB: D1Database };
+type Env = { ROM: DurableObjectNamespace<Romvert>; DB: D1Database } & Vern;
 type Rom = { kode: string; data: any; versjon: number };
 /** Det verten husker om en linje mens den sover: hvem som er i andre enden, og når de meldte seg. */
 type Linje = { id: string; t?: number; d?: 1 };
@@ -270,6 +271,8 @@ async function svar(request: Request, env: Env): Promise<Response> {
   const deler = url.pathname.split('/').filter(Boolean);
   const hLang = rensLang(request.headers.get('x-lang'));
   if (deler[0] !== 'api' || deler.length < 2 || deler.length > 4) return json({ feil: 'finnes-ikke' }, 404);
+  const stopp = await forMange(request, env, deler);
+  if (stopp) return stopp;
   if (Number(request.headers.get('content-length') || 0) > MAKS_BODY) return json({ feil: 'for-stor' }, 413);
   const sti = deler.slice(1).join('/');
   if (deler[1] === 'konto' && deler.length === 3 && !RUTER[sti]) return kontoRute(request, env as any, deler[2], hLang);

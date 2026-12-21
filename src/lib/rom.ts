@@ -20,7 +20,7 @@ import SOSIAL_EN from '../data/sosial.en.json';
 import { PLUSS_ROM, GRATIS_PLASSER } from './plussleker';
 import { romLekGodkjent } from './godkjente';
 import { BEVEG_GRATIS, rensPynt, temaLov, temaFor, figurNokkel, ekstraLov, EKSTRA as ROM_EKSTRA, rensStil, STIL_PLUSS } from './pynt.js';
-import { kveld, lekStartet, lekFerdig, velgVinner, kaarVinner, kveldVisning } from './kveld';
+import { kveld, lekStartet, lekFerdig, velgVinner, kaarVinner, kveldVisning, utenKroner } from './kveld';
 import { MAKS_REGEL } from './lovbok';
 import { borsHandling, borsVisning, borsTilGjeng, settStart, nySpillerIBors, borsTilPluss, BUTIKK } from './bors';
 import { publiserteRunder, rundeId } from './nyhetsrunden';
@@ -425,7 +425,7 @@ export function visning(data: any, versjon: number, meg: any, sprak: Lang | stri
     spillere: data.spillere.map((p: any) => ({ id: p.id, navn: p.navn, pynt: p.pynt || null, fig: p.fig || null, figur: p.konto || p.bruker ? figurNokkel(p.konto || p.bruker) : p.id, par: erPar(p), nett: !!p.nett, bruker: !!(p.konto || p.bruker), medlem: !!p.konto, invitert: !!p.invitert, immun: p.immun || 0, slurker: p.slurker || 0, gi: p === meg ? p.gi || 0 : 0, sendt: p === meg || data.ferdig ? p.sendt || 0 : 0, mottatt: p.mottatt || 0, quiz: p.quiz || 0, lang: rensLang(p.lang) })),
     spill: lok(spill, lang),
     hendelse: hd ? { nr: hd.nr, tekst: lang === 'en' && hd.en ? hd.en : tr(hd.tekst, lang) } : null,
-    nr: data.nr, reak: data.reak || [], stuaHend: data.stuaHend || null, utdeling: utenGiver(data.utdeling), utdelinger: (data.utdelinger || []).map(utenGiver), valgt: data.valgt || null, naa: Date.now(), hjul: data.hjul ? hjulVisning(data, lang) : null,
+    nr: data.nr, reak: data.reak || [], stuaHend: data.stuaHend || null, utenKroner: utenKroner(data, meg), utdeling: utenGiver(data.utdeling), utdelinger: (data.utdelinger || []).map(utenGiver), valgt: data.valgt || null, naa: Date.now(), hjul: data.hjul ? hjulVisning(data, lang) : null,
     stua: stuaVisning(data, meg), prat: data.prat || [], tvEkstra: null, kroner: meg && data.kroner ? data.kroner[meg.id] || 0 : 0,
     hjulListe: data.hjulListe || (lang === 'en' ? HJUL_STANDARD_EN : HJUL_STANDARD), oppdrag: lok(oppdragVisning(data, meg), lang), bors: lok(borsVisning(data, meg), lang), pluss: data.pluss && data.pluss.til > Date.now() ? { til: data.pluss.til } : null, gratisPlasser: GRATIS_PLASSER, fullForsok: data.fullForsok || null, laget: data.laget, ferdig: data.ferdig || null, historikk: lok(data.historikk || [], lang),
     alkoholfri: !!data.alkoholfri, gjeng: data.gjeng ? { navn: data.gjeng.navn, kode: meg && (meg.id === data.vert || meg.medlem || meg.invitert) ? data.gjeng.kode : null, kveld: !!data.gjengKveld, regler: data.gjeng.regler || [] } : null,
@@ -1173,6 +1173,8 @@ function bgFelles(s: any, meg: any, data: any, lang: Lang) {
     tittel: valgte.length ? kat.filter((k) => valgte.includes(k.id)).map((k) => k.navn).join(' · ') : (lang === 'en' ? 'All songs' : 'Alle sanger'),
     kategorier: klar ? kat : null, valgte: klar ? valgte : null, pott: klar ? bgPott(valgte).length : null, minst: BG_MINST,
     spor: s.sang && !s.ferdig && (!meg || meg.id === data.vert) ? s.sang.id : null,
+    // Neste sang, så den kan hentes på forhånd og starte uten pause (bare til den som spiller lyden)
+    nesteSpor: !klar && !s.ferdig && (!meg || meg.id === data.vert) && (s.liste || [])[s.pos + 1] ? s.liste[s.pos + 1].id : null,
     rekker: s.rekker || [], bingo: s.bingo || [], ferdig: !!s.ferdig,
     dom: s.dom ? { id: s.dom.id, hva: s.dom.hva, ok: s.dom.ok, n: s.dom.n, falsk: meg && meg.id === s.dom.id ? s.dom.falsk : null } : null,
   };
@@ -3998,10 +4000,12 @@ function smDommer(s: any, data: any): string {
 /** En sang rommet ikke har hørt i kveld, fra de valgte kategoriene. */
 function smNySang(data: any) {
   const s = data.spill, pott = bgPott(s.valgte || []), brukt: number[] = data.gyBrukt || (data.gyBrukt = []);
-  const ledige = pott.filter((x) => !brukt.includes(x.id)), fra = ledige.length ? ledige : pott;
-  const sang = fra[tilfeldig(fra.length)];
+  const trekk = (uten?: number) => { const ledige = pott.filter((x) => !brukt.includes(x.id) && x.id !== uten), fra = ledige.length ? ledige : pott; return fra[tilfeldig(fra.length)]; };
+  // Neste sang er trukket på forhånd (nesteSang), så den som spiller lyden kan hente den mens denne spilles
+  const sang = (s.nesteSang && pott.find((x) => x.id === s.nesteSang.id)) || trekk();
   if (!brukt.includes(sang.id)) brukt.push(sang.id);
   s.sang = sang; s.spilt = 1; s.nr = (s.nr || 0) + 1;
+  s.nesteSang = trekk(sang.id);
 }
 /** Sangen er dømt (eller hoppet over, som teller som bom): slurker, fasit til alle, og neste sang – etter tre går turen videre. */
 function smDom(data: any, dom: string, hopp: boolean) {
@@ -4098,7 +4102,7 @@ function smVisning(s: any, meg: any, data: any, lang: Lang) {
     fase: s.fase, runde: s.runde || 1, nr: s.nr || 0, spilt: s.spilt || 0, vert: data.vert, tur, dommer, sangNr: s.sangNr || 0, sanger: SM_SANGER,
     tittel: valgte.length ? kat.filter((k) => valgte.includes(k.id)).map((k) => k.navn).join(' · ') : (lang === 'en' ? 'All songs' : 'Alle sanger'),
     kategorier: klar ? kat : null, valgte: klar ? valgte : null, pott: klar ? bgPott(valgte).length : null, minst: BG_MINST,
-    spor: spiller && s.sang && lyd ? s.sang.id : null, igjen: spiller && lyd ? Math.max(0, s.slutt - Date.now()) : null, tikk: SM_TIKK,
+    spor: spiller && s.sang && lyd ? s.sang.id : null, nesteSpor: spiller && lyd && s.nesteSang ? s.nesteSang.id : null, igjen: spiller && lyd ? Math.max(0, s.slutt - Date.now()) : null, tikk: SM_TIKK,
     fasit: spiller && s.sang && meg && meg.id === dommer ? { a: s.sang.a, t: s.sang.t, y: s.sang.y } : null,
     dom: s.dom || null, taper: s.taper || null, lunte: spiller && !!s.lunte,
     tavle: data.spillere.map((p: any) => ({ id: p.id, navn: p.navn, ...(s.stat[p.id] || { poeng: 0, sanger: 0, slurker: 0 }) })).sort((a: any, b: any) => b.poeng - a.poeng || a.slurker - b.slurker),
