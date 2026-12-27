@@ -4,11 +4,11 @@ import UIKit
 import WebKit
 
 /// Rommet rett fra Swift, uten nettsiden imellom: lage rom, bli med, hente tilstanden og gjøre handlinger mot
-/// /api/rom, og høre fra Supabase Realtime når noen andre endrer rommet. Rom med fem tegn i koden bor hos romverten på
-/// Cloudflare (sky/): samme kall mot en annen adresse, og en åpen linje som sender hele rommet i stedet for et varsel. Samme regler som rom.js:
+/// /api/rom. Rommene bor hos romverten på Cloudflare (sky/), og telefonen har en åpen linje dit som sender hele rommet
+/// hver gang noe endrer seg. Samme regler som rom.js:
 /// - GET med ?v=versjon svarer 204 når ingenting er nytt
 /// - handlingene sendes én om gangen, i rekkefølge
-/// - sanntid sier bare «endret» (med versjonsnummer), så henter vi selv. Uten sanntid spør vi oftere.
+/// - uten åpen linje spør vi oftere.
 /// Spillogikken bor på serveren (src/lib/rom.ts) – denne klienten bare spør og tegner ingenting.
 
 // MARK: - Rå JSON
@@ -182,7 +182,7 @@ final class RomKlient {
     private(set) var feil: RomFeil? = nil
     var lang: String
 
-    /// Innloggingen (Supabase access token), så serveren kan sjekke Pluss, pynt og gjeng
+    /// Innloggingen (polletten fra Apple-innloggingen), så serveren kan sjekke Pluss, pynt og gjeng
     @ObservationIgnored var token: (() -> String?)? = nil
     /// Innloggingen når appen eier rommet (RomStyring): `sky` = kontoen bor hos romverten (Logg inn med Apple), og
     /// innloggingen sendes bare dit den hører hjemme
@@ -209,7 +209,6 @@ final class RomKlient {
     @ObservationIgnored private var planlagt: Task<Void, Never>? = nil
     @ObservationIgnored private var ko: Task<Void, Never>? = nil
     @ObservationIgnored private var ws: URLSessionWebSocketTask? = nil
-    @ObservationIgnored private var wsRef = 0
     @ObservationIgnored private var hjerteslag: Task<Void, Never>? = nil
     /// Appen ligger i bakgrunnen: spør sjeldnere
     @ObservationIgnored var iBakgrunnen = false { didSet { if aktiv { planlegg() } } }
@@ -517,42 +516,12 @@ final class RomKlient {
         }
     }
 
-    // MARK: Sanntid (Supabase Realtime, Phoenix-protokollen)
-
-    private struct Oppsett: Decodable { let url: String; let anon: String }
-    private static var oppsett: Oppsett? = nil
+    // MARK: Sanntid (åpen linje til romverten)
 
     private func kobleSanntid() {
-        guard ws == nil, sanntid == .av, !kode.isEmpty else { return }
+        guard ws == nil, sanntid == .av, !kode.isEmpty, Self.iSky(kode) else { return }
         sanntid = .kobler
-        let k = kode
-        if Self.iSky(k) { kobleLinje(k); return }
-        Task { [weak self] in
-            guard let o = await Self.hentOppsett() else { self?.sanntidBrutt(nil); return }
-            guard let self, self.aktiv, self.kode == k, self.ws == nil else { return }
-            var u = URLComponents(string: o.url.replacingOccurrences(of: "https://", with: "wss://") + "/realtime/v1/websocket")
-            u?.queryItems = [URLQueryItem(name: "apikey", value: o.anon), URLQueryItem(name: "vsn", value: "1.0.0")]
-            guard let url = u?.url else { self.sanntidBrutt(nil); return }
-            let w = self.okt.webSocketTask(with: url)
-            self.ws = w
-            w.resume()
-            let emne = "realtime:rom-" + k
-            self.wsRef += 1
-            let ref = String(self.wsRef)
-            let config: [String: Any] = ["broadcast": ["ack": false, "self": false] as [String: Any], "presence": ["key": ""],
-                                         "postgres_changes": [Any](), "private": false]
-            let payload: [String: Any] = ["config": config, "access_token": o.anon]
-            self.send(w, ["topic": emne, "event": "phx_join", "ref": ref, "join_ref": ref, "payload": payload])
-            self.hjerteslag = Task { [weak self] in
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(25))
-                    guard let self, self.ws === w else { return }
-                    self.wsRef += 1
-                    self.send(w, ["topic": "phoenix", "event": "heartbeat", "payload": [String: Any](), "ref": String(self.wsRef)])
-                }
-            }
-            self.lytt(w, emne: emne)
-        }
+        kobleLinje(kode)
     }
 
     /// Romverten: åpen linje rett til rommet. Den sender hele rommet hver gang noe endrer seg.
@@ -590,14 +559,6 @@ final class RomKlient {
         planlegg()
     }
 
-    private static func hentOppsett() async -> Oppsett? {
-        if let o = oppsett { return o }
-        guard let svar = try? await URLSession.shared.data(from: base.appendingPathComponent("api/oppsett")),
-              let o = try? JSONDecoder().decode(Oppsett.self, from: svar.0), !o.url.isEmpty, !o.anon.isEmpty else { return nil }
-        oppsett = o
-        return o
-    }
-
     private func send(_ w: URLSessionWebSocketTask, _ m: [String: Any]) {
         guard let d = try? JSONSerialization.data(withJSONObject: m), let s = String(data: d, encoding: .utf8) else { return }
         w.send(.string(s)) { _ in }
@@ -620,20 +581,7 @@ final class RomKlient {
         }
     }
 
-    private func sanntidMelding(_ data: Data, emne: String) {
-        if emne.isEmpty { linjeMelding(data); return }
-        guard let m = try? JSONSerialization.jsonObject(with: data) as? [String: Any], m["topic"] as? String == emne else { return }
-        let event = m["event"] as? String, payload = m["payload"] as? [String: Any]
-        if event == "phx_reply", payload?["status"] as? String == "ok", sanntid != .paa {
-            sanntid = .paa
-            planlegg()
-        }
-        if event == "broadcast", payload?["event"] as? String == "endret" {
-            sanntidVarsler += 1
-            let v = ((payload?["payload"] as? [String: Any])?["v"] as? NSNumber)?.intValue ?? 0
-            if v == 0 || v > (tilstand?.versjon ?? 0) { Task { await hent() } }
-        }
-    }
+    private func sanntidMelding(_ data: Data, emne: String) { linjeMelding(data) }
 
     /// Forbindelsen falt (eller kom aldri opp): spør oftere, og prøv igjen om fem sekunder
     private func sanntidBrutt(_ w: URLSessionWebSocketTask?) {

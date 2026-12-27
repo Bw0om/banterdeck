@@ -8,7 +8,7 @@ import { json } from './kobling';
 type Teller = { limit(o: { key: string }): Promise<{ success: boolean }> };
 export type Vern = { GRENSE_ALT?: Teller; GRENSE_VAR?: Teller };
 
-const VAR = new Set(['konto/logginn', 'konto/registrer', 'konto/apple', 'konto/slett', 'rom', 'tv', 'forslag']);
+const VAR = new Set(['konto/apple', 'konto/slett', 'rom', 'tv', 'forslag']);
 
 /** Svaret «for mange forespørsler» når adressen er over grensen, ellers null. `deler` er adressen delt på «/». */
 export async function forMange(request: Request, env: Vern, deler: string[]): Promise<Response | null> {

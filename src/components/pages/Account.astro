@@ -1,15 +1,11 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { supabaseUrl, supabaseAnonKey } from '../../config';
 import { ui, type Lang } from '../../lib/i18n';
 import '../../styles/profil.css';
 /** Farger og ideKnapper til egne kortstokker */
 const STOKK_FARGER = ['#FF9CC2', '#FFD23F', '#63E2A8', '#5A8DEE', '#FF5B1F'];
 const { lang = 'en' } = Astro.props as { lang?: Lang };
 const L = ui(lang);
-const SUPABASE_URL = supabaseUrl();
-const SUPABASE_ANON_KEY = supabaseAnonKey();
-const configured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 const no = lang === 'no';
 const T = no ? {
   tabLogin: 'Logg inn', tabNew: 'Ny konto', tabLink: 'E-postlenke',
@@ -100,66 +96,10 @@ const T = no ? {
 
   {(
     <>
-      <section id="signin" class={configured ? 'konto' : 'konto uten-epost'}>
-        {!configured && (
+      <section id="signin" class="konto uten-epost">
           <div class="notice uten-epost-tekst">
             <p>{no ? 'Kontoer hører til i Mittvors-appen, der du logger inn med Apple. På nettsiden spiller du som gjest.' : 'Accounts live in the Mittvors app, where you sign in with Apple. On the website you play as a guest.'}</p>
           </div>
-        )}
-        <div class="konto-faner" role="tablist">
-          <button type="button" role="tab" data-fane="inn" aria-selected="true">{T.tabLogin}</button>
-          <button type="button" role="tab" data-fane="ny" aria-selected="false">{T.tabNew}</button>
-          <button type="button" role="tab" data-fane="lenke" aria-selected="false">{T.tabLink}</button>
-        </div>
-
-        <form class="form" id="innForm" data-panel="inn" novalidate>
-          <div class="field">
-            <label class="lab" for="innNavn">{T.userOrEmail}</label>
-            <input id="innNavn" autocomplete="username" autocapitalize="none" spellcheck="false" required />
-          </div>
-          <div class="field">
-            <label class="lab" for="innPw">{T.password}</label>
-            <input id="innPw" type="password" autocomplete="current-password" required />
-          </div>
-          <button class="btn gold" type="submit">{T.login}</button>
-          <p><button type="button" class="linkbtn" data-fane="glemt">{T.forgot}</button></p>
-        </form>
-
-        <form class="form" id="nyForm" data-panel="ny" novalidate hidden>
-          <div class="field">
-            <label class="lab" for="nyEpost">{L.email}</label>
-            <input id="nyEpost" type="email" autocomplete="email" required placeholder="deg@example.com" />
-          </div>
-          <div class="field">
-            <label class="lab" for="nyNavn">{T.username}</label>
-            <input id="nyNavn" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" pattern="[A-Za-z0-9_.\-]{3,20}" required />
-            <p class="help">{T.usernameHelp}</p>
-          </div>
-          <div class="field">
-            <label class="lab" for="nyPw">{T.newPw}</label>
-            <input id="nyPw" type="password" autocomplete="new-password" minlength="8" required />
-          </div>
-          <button class="btn gold" type="submit">{T.create}</button>
-        </form>
-
-        <form class="form" id="loginForm" data-panel="lenke" novalidate hidden>
-          <p class="small">{T.linkLead}</p>
-          <div class="field">
-            <label class="lab" for="email">{L.email}</label>
-            <input id="email" type="email" autocomplete="email" required placeholder="deg@example.com" />
-          </div>
-          <button class="btn gold" type="submit" id="linkBtn">{L.sendLink}</button>
-        </form>
-
-        <form class="form" id="glemtForm" data-panel="glemt" novalidate hidden>
-          <p class="small">{T.forgotLead}</p>
-          <div class="field">
-            <label class="lab" for="glemtEpost">{L.email}</label>
-            <input id="glemtEpost" type="email" autocomplete="email" required />
-          </div>
-          <button class="btn gold" type="submit">{T.sendReset}</button>
-          <p><button type="button" class="linkbtn" data-fane="inn">{T.back}</button></p>
-        </form>
 
         <p id="loginMsg" class="formmsg" role="status" aria-live="polite"></p>
       </section>
@@ -327,7 +267,7 @@ const T = no ? {
         var root = document.getElementById('signin');
         if (!root || root.dataset.bound || !window.BDKonto) return; root.dataset.bound = '1';
         var K = window.BDKonto, UTKAST = 'bd_stokk_utkast';
-        var bruker = null, stokker = [], redigerer = null, erGjenoppretting = false;
+        var bruker = null, stokker = [], redigerer = null;
         var $ = function (id) { return document.getElementById(id); };
         function say(el, text, kind) { el.textContent = text; el.className = 'formmsg' + (kind ? ' ' + kind : ''); }
         function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -335,106 +275,7 @@ const T = no ? {
         function skrivLS(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
         var msg = $('loginMsg');
 
-        /* ---------- faner ---------- */
-        function fane(navn) {
-          root.querySelectorAll('[role=tab]').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.fane === navn); });
-          root.querySelectorAll('[data-panel]').forEach(function (p) { p.hidden = p.dataset.panel !== navn; });
-          say(msg, '');
-        }
-        root.addEventListener('click', function (e) { var b = e.target.closest('[data-fane]'); if (b) fane(b.dataset.fane); });
-
-        function loggInnMed(d) {
-          K.lagre({ access_token: d.access_token, refresh_token: d.refresh_token });
-          start();
-        }
         function feilFra(r) { return r.json().catch(function () { return {}; }).then(function (d) { return d.melding || T.generic; }); }
-
-        $('innForm').addEventListener('submit', function (e) {
-          e.preventDefault();
-          var navn = $('innNavn').value.trim(), pw = $('innPw').value;
-          if (!navn || !pw) return say(msg, T.fillAll, 'err');
-          var knapp = this.querySelector('button[type=submit]'); knapp.disabled = true;
-          fetch('/api/konto/logginn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ navn: navn, passord: pw }) })
-            .then(function (r) { return r.ok ? r.json().then(loggInnMed) : feilFra(r).then(function (m) { say(msg, m, 'err'); }); })
-            .catch(function () { say(msg, T.generic, 'err'); })
-            .then(function () { knapp.disabled = false; });
-        });
-
-        $('nyForm').addEventListener('submit', function (e) {
-          e.preventDefault();
-          var epost = $('nyEpost').value.trim(), navn = $('nyNavn').value.trim(), pw = $('nyPw').value;
-          if (!epost || !navn || !pw) return say(msg, T.fillAll, 'err');
-          if (pw.length < 8) return say(msg, T.pwShort, 'err');
-          var knapp = this.querySelector('button[type=submit]'); knapp.disabled = true;
-          fetch('/api/konto/registrer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ epost: epost, brukernavn: navn, passord: pw }) })
-            .then(function (r) {
-              if (!r.ok) return feilFra(r).then(function (m) { say(msg, m, 'err'); });
-              return r.json().then(function (d) { if (d.access_token) loggInnMed(d); else { say(msg, T.confirmSent, 'ok'); $('nyForm').reset(); } });
-            })
-            .catch(function () { say(msg, T.generic, 'err'); })
-            .then(function () { knapp.disabled = false; });
-        });
-
-        $('loginForm').addEventListener('submit', function (e) {
-          e.preventDefault();
-          var email = $('email').value.trim(); if (!email) return;
-          $('linkBtn').disabled = true;
-          var back = (window.__MV_ORIGIN || location.origin) + location.pathname;
-          K.sb('/auth/v1/otp?redirect_to=' + encodeURIComponent(back), { method: 'POST', body: JSON.stringify({ email: email, create_user: true }) })
-            .then(function (r) { say(msg, r.ok ? T.linkSent : T.generic, r.ok ? 'ok' : 'err'); })
-            .catch(function () { say(msg, T.generic, 'err'); })
-            .then(function () { $('linkBtn').disabled = false; });
-        });
-
-        $('glemtForm').addEventListener('submit', function (e) {
-          e.preventDefault();
-          var email = $('glemtEpost').value.trim(); if (!email) return;
-          var back = (window.__MV_ORIGIN || location.origin) + location.pathname;
-          K.sb('/auth/v1/recover?redirect_to=' + encodeURIComponent(back), { method: 'POST', body: JSON.stringify({ email: email }) })
-            .then(function (r) { say(msg, r.ok ? T.resetSent : T.generic, r.ok ? 'ok' : 'err'); })
-            .catch(function () { say(msg, T.generic, 'err'); });
-        });
-
-        /* ---------- lenker fra e-post via mittvors.no (…?token_hash=…&type=…) ----------
-           E-postmalene peker hit i stedet for til Supabase, så lenken viser vår egen adresse. */
-        try { if (sessionStorage.getItem('bd_gjenoppretting') === '1') { erGjenoppretting = true; sessionStorage.removeItem('bd_gjenoppretting'); } } catch (x) {}
-        (function tokenHash() {
-          var q = new URLSearchParams(location.search), th = q.get('token_hash'), ty = q.get('type');
-          if (!th || !ty) return;
-          history.replaceState(null, '', location.pathname);
-          // Ulike Supabase-versjoner vil ha ulik type – prøv den fra lenken først, så «email»
-          var typer = [ty].concat(ty === 'signup' || ty === 'magiclink' || ty === 'invite' ? ['email'] : []);
-          say(msg, document.documentElement.lang === 'en' ? 'Checking the link …' : 'Sjekker lenken …', 'ok');
-          try { K.lagre(null); } catch (x) {}   // en gammel innlogging skal ikke blande seg inn
-          function prov(i) {
-            return fetch(K.cfg.url + '/auth/v1/verify', { method: 'POST', headers: { apikey: K.cfg.anon, 'Content-Type': 'application/json' }, body: JSON.stringify({ type: typer[i], token_hash: th }) })
-              .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._ok = r.ok; return d; }); })
-              .then(function (d) { return (!d._ok || !d.access_token) && i + 1 < typer.length ? prov(i + 1) : d; });
-          }
-          prov(0).then(function (d) {
-            if (!d._ok || !d.access_token) { say(msg, T.linkBad + (d.msg || d.error_description ? ' (' + (d.msg || d.error_description) + ')' : ''), 'err'); return; }
-            K.lagre({ access_token: d.access_token, refresh_token: d.refresh_token });
-            try { if (ty === 'recovery') sessionStorage.setItem('bd_gjenoppretting', '1'); } catch (x) {}
-            location.replace(location.pathname);
-          }).catch(function () { say(msg, T.generic, 'err'); });
-        })();
-
-        /* ---------- lenker fra e-post (innlogging, bekreftelse, nytt passord) ---------- */
-        (function catchHash() {
-          var h = location.hash || '';
-          if (h.indexOf('error') !== -1) {
-            var ep = new URLSearchParams(h.slice(1));
-            var why = (ep.get('error_description') || ep.get('error') || '').replace(/\+/g, ' ');
-            say(msg, T.linkBad + (why ? ' (' + why + ')' : ''), 'err');
-            history.replaceState(null, '', location.pathname);
-            return;
-          }
-          if (h.indexOf('access_token') === -1) return;
-          var p = new URLSearchParams(h.slice(1));
-          if (p.get('access_token')) K.lagre({ access_token: p.get('access_token'), refresh_token: p.get('refresh_token') });
-          erGjenoppretting = p.get('type') === 'recovery';
-          history.replaceState(null, '', location.pathname);
-        })();
 
         /* ---------- passord og brukernavn ---------- */
         $('pwForm').addEventListener('submit', function (e) {
@@ -709,13 +550,6 @@ const T = no ? {
           });
         }
 
-        /** Lenke til siste kvittering (lagret på denne enheten etter kjøp). */
-        function kvitteringer(el) {
-          var l = []; try { l = JSON.parse(localStorage.getItem('bd_kvitteringer') || '[]'); } catch (x) {}
-          if (!l.length) return;
-          el.innerHTML += ' · <a href="' + (LANG === 'no' ? '/no/kvittering?ref=' : '/receipt?ref=') + encodeURIComponent(l[0]) + '">' + (LANG === 'no' ? 'Kvittering' : 'Receipt') + '</a>';
-        }
-
         /* ---------- Figuren din: frisyre, skjegg og farger (klær og resten ligger i leiligheten i appen) ---------- */
         var figur = { laast: [], valgt: {}, kvelder: 0, sesong: null }, figurTimer = null, velger = null;
         function tegnFigur() {
@@ -770,8 +604,7 @@ const T = no ? {
             var af = $('appFigur'); if (af) af.hidden = true; var ai = document.querySelector('.app-innstillinger'); if (ai) $('dash').after(ai);   // appen: figuren først, innstillingene under
             visHvem(); meldDeg();
             $('navnForm').hidden = !!u.brukernavn;
-            if (erGjenoppretting) { $('pwForm').hidden = false; $('pwTittel').textContent = T.choosePw; $('pwLead').hidden = true; $('pwNy').focus(); }
-            else if (!u.brukernavn) $('pwForm').hidden = false;
+            if (!u.brukernavn) $('pwForm').hidden = false;
             hentStokker();
             hentDel('pluss', '/api/pluss/status').then(function (r) { return r.json(); }).then(function (d) {
               var el = $('plussLinje'); el.hidden = false;
@@ -782,14 +615,12 @@ const T = no ? {
                 el.innerHTML = d.aktiv
                   ? '✨ <b>Pluss</b> until ' + esc(new Date(d.til).toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })) + ' · <a href="/plus">More</a>'
                   : '✨ <a href="/plus">' + (d.gratisBrukt ? 'Get mittvors pluss' : 'Try mittvors pluss free tonight') + '</a>';
-                kvitteringer(el);
                 return;
               }
               if (kode) { el.innerHTML = '🎁 Du har en gavekode som venter – <a href="/no/pluss">aktiver den nå</a>'; return; }
               el.innerHTML = d.aktiv
                 ? '✨ <b>Pluss</b> til ' + esc(new Date(d.til).toLocaleString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric' })) + ' · <a href="/no/pluss">Mer</a>'
                 : '✨ <a href="/no/pluss">' + (d.gratisBrukt ? 'Få mittvors pluss' : 'Prøv mittvors pluss gratis i kveld') + '</a>';
-              kvitteringer(el);
             }).catch(function () {});
             {
               // Kom man hit for å logge inn fra en annen side (f.eks. en gjenglenke), gå tilbake dit

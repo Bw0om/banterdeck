@@ -24,6 +24,6 @@ export const GET: APIRoute = async ({ request }) => {
     return json(s);
   } catch (e) {
     console.warn('Statistikk feilet:', (e as Error).message);
-    return json({ feil: 'server', melding: 'Fikk ikke hentet statistikken. Har du kjørt konto-supabase.sql?' }, 503);
+    return json({ feil: 'server', melding: 'Fikk ikke hentet statistikken.' }, 503);
   }
 };

@@ -131,32 +131,9 @@ if (Capacitor.isNativePlatform() && !window.__mvApp) {
     ferdig: () => { try { window.__mvPlussEtter && window.__mvPlussEtter(); } catch (e) {} },
   };
   document.addEventListener('mv-pluss', (e) => { if (harSkall) Skall.pluss(e.detail || {}).catch(() => {}); });
-  // Pluss-siden i appen: «Kjøp med Vipps» blir «Kjøp», og åpner arket
-  const plussSide = () => {
-    if (!harSkall) return;
-    document.querySelectorAll('[data-kjop]').forEach((b) => { b.textContent = engelsk() ? 'Buy' : 'Kjøp'; b.dataset.app = '1'; });
-  };
-  document.addEventListener('click', (e) => {
-    if (!harSkall || !e.target.closest) return;
-    const b = e.target.closest('[data-kjop][data-app]'); if (!b) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    document.dispatchEvent(new CustomEvent('mv-pluss', { detail: { produkt: b.dataset.kjop } }));
-  }, true);
-  document.addEventListener('astro:page-load', plussSide);
   // Kontoen i appen: logg inn / ny konto / lenke som native ark (ios/App/App/LoggInnArk.swift). Nettsiden gjør jobben.
   const kontoFeil = (r) => r.json().catch(() => ({})).then((d) => ({ feil: d.feil || 'feil', melding: d.melding || (engelsk() ? 'Something went wrong. Try again.' : 'Noe gikk galt. Prøv igjen.') }));
-  const loggInnMed = (d) => { const K = window.BDKonto; if (K && K.lagre) K.lagre({ access_token: d.access_token, refresh_token: d.refresh_token }); return { ok: true }; };
-  const tilbake = () => (window.__MV_ORIGIN || location.origin) + (engelsk() ? '/account' : '/no/account');
   window.__mvKonto = {
-    inn: (navn, pw) => fetch('/api/konto/logginn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ navn, passord: pw }) })
-      .then((r) => r.ok ? r.json().then(loggInnMed) : kontoFeil(r)).catch(() => ({ feil: 'nett', melding: engelsk() ? 'No connection. Try again.' : 'Ingen kontakt. Prøv igjen.' })),
-    ny: (epost, navn, pw) => fetch('/api/konto/registrer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ epost, brukernavn: navn, passord: pw }) })
-      .then((r) => r.ok ? r.json().then((d) => d.access_token ? loggInnMed(d) : { ok: true, sendt: true, melding: engelsk() ? 'Check your email and confirm the account.' : 'Sjekk e-posten din og bekreft kontoen.' }) : kontoFeil(r))
-      .catch(() => ({ feil: 'nett', melding: engelsk() ? 'No connection. Try again.' : 'Ingen kontakt. Prøv igjen.' })),
-    lenke: (epost) => { const K = window.BDKonto; if (!K || !K.sb) return Promise.resolve({ feil: 'ikke-klar' }); return K.sb('/auth/v1/otp?redirect_to=' + encodeURIComponent(tilbake()), { method: 'POST', body: JSON.stringify({ email: epost, create_user: true }) })
-      .then((r) => r.ok ? { ok: true, sendt: true, melding: engelsk() ? 'The link is sent – check your email.' : 'Lenken er sendt – sjekk e-posten.' } : kontoFeil(r)).catch(() => ({ feil: 'nett' })); },
-    glemt: (epost) => { const K = window.BDKonto; if (!K || !K.sb) return Promise.resolve({ feil: 'ikke-klar' }); return K.sb('/auth/v1/recover?redirect_to=' + encodeURIComponent(tilbake()), { method: 'POST', body: JSON.stringify({ email: epost }) })
-      .then((r) => r.ok ? { ok: true, sendt: true, melding: engelsk() ? 'We’ve sent a link to set a new password.' : 'Vi har sendt en lenke for å sette nytt passord.' } : kontoFeil(r)).catch(() => ({ feil: 'nett' })); },
     innlogget: () => { const K = window.BDKonto; return !!(K && K.les && K.les()); },
     // Logg inn med Apple (ios/App/App/LoggInnArk.swift): iOS gir oss Apples id-token, romverten på Cloudflare sjekker det
     // og gir en innlogging. Første gang finnes ingen konto – da lages den, og arket spør om brukernavn etterpå (brukernavn: '').
@@ -207,7 +184,7 @@ if (Capacitor.isNativePlatform() && !window.__mvApp) {
     .then((r) => {
       harSkall = true; minFane = (r && r.fane) || fanenNaa(); h.classList.add('har-skall');
       if (r && r.gaaTil) { location.replace(r.gaaTil); return; }   // skjermen ble åpnet for en bestemt adresse
-      synkSkall(); sendSkjerm(); plussSide();
+      synkSkall(); sendSkjerm();
       if (r && r.rull) setTimeout(() => window.scrollTo({ top: 700, behavior: 'smooth' }), 1500);
       if (r && r.moerk) h.dataset.theme = 'dark';   // simulator-sjekken: bilde i mørk modus
       // Simulator-sjekken: testnøkkelen (MV_TESTER) gjør rommene den lager til testrom, så den ser lekene som ikke er sluppet ennå

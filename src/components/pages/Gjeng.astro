@@ -103,7 +103,7 @@ const LEKER = [{ id: 'bors', navn: no ? '📈 Vorsbørsen (hele kvelden)' : '�
         '<li><b>Start the night</b> from the crew page and pick the games – everyone gets a notification and joins without a code.</li>' +
         '<li><b>The winner of the night</b> writes a rule in the crew’s law book – and the season table keeps score.</li></ol>';
       return '<ol class="gj-slik"><li><b>Lag gjengen</b> og del lenken med vennene dine.</li>' +
-        '<li><b>Start kvelden</b> fra gjengsiden og velg lekene – alle får varsel og blir med uten kode.</li>' +
+        '<li><b>Start kvelden</b> fra gjengsiden og velg lekene – alle blir med uten kode.</li>' +
         '<li><b>Kveldens vinner</b> skriver en regel i gjengens lovbok – og sesongtabellen fører regnskap.</li></ol>';
     }
 
@@ -224,13 +224,8 @@ const LEKER = [{ id: 'bors', navn: no ? '📈 Vorsbørsen (hele kvelden)' : '�
             : '<p class="small">' + (EN ? esc(gm.vert) + ' hosted it and can end it. Starting a new night ends it too.' : esc(gm.vert) + ' var vert og kan avslutte den. Starter noen en ny kveld, avsluttes den også.') + '</p>') + '</div>';
       }
       return gmBoks + '<div class="gj-start"><p><a class="btn gold" href="' + lenke + '">' + (EN ? '🎲 Start the night' : '🎲 Start kvelden') + '</a></p>' +
-        '<p class="small">' + (EN ? 'The crew gets a notification and joins without a code. You pick the games in the room.' : 'Gjengen får varsel og blir med uten kode. Lekene velger du i rommet.') + '</p></div>';
+        '<p class="small">' + (EN ? 'The crew joins without a code. You pick the games in the room.' : 'Gjengen blir med uten kode. Lekene velger du i rommet.') + '</p></div>';
     }
-    function varselBoks() {
-      if (!G.medlem || !('serviceWorker' in navigator) || !('PushManager' in window)) return '';
-      return '<p class="small gj-varsel"><button class="linkbtn" data-g="varsel" type="button">' + (localStorage.getItem('bd_gjvarsel_' + G.id) ? (EN ? '🔔 Notifications on – turn off' : '🔔 Varsler er på – skru av') : (EN ? '🔔 Notify me when the crew starts a night' : '🔔 Varsle meg når gjengen starter kveld')) + '</button></p>';
-    }
-    function tilNokkel(b64) { var p = '='.repeat((4 - b64.length % 4) % 4), r = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/')), a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; }
     function vis() {
       var aar = {}; (G.kvelder || []).forEach(function (k) { aar[new Date(k.dato).getFullYear()] = 1; });
       aar[new Date().getFullYear()] = 1;
@@ -247,11 +242,11 @@ const LEKER = [{ id: 'bors', navn: no ? '📈 Vorsbørsen (hele kvelden)' : '�
         '<h1 class="gj-tittel">' + esc(G.navn) + '</h1>' +
         (ny ? (EN
           ? '<div class="gj-ny"><b>The crew is ready! 🎉</b><p>Share the link with the crew. When you play: tap “Start the night” – everyone gets a notification and joins without a code.</p></div>'
-          : '<div class="gj-ny"><b>Gjengen er klar! 🎉</b><p>Del lenken med gjengen. Når dere skal spille: trykk «Start kvelden» – alle får varsel og blir med uten kode.</p></div>') : '') +
+          : '<div class="gj-ny"><b>Gjengen er klar! 🎉</b><p>Del lenken med gjengen. Når dere skal spille: trykk «Start kvelden» – alle blir med uten kode.</p></div>') : '') +
         '<div class="gj-knapper"><button class="btn gold" data-g="inviter" type="button">' + (EN ? 'Invite the crew' : 'Inviter gjengen') + '</button>' +
 
           (!G.medlem ? '<button class="btn ghost" data-g="bli-med" type="button">' + (G.innlogget ? (EN ? 'Join the crew' : 'Bli med i gjengen') : (EN ? 'Log in to join' : 'Logg inn for å bli med')) + '</button>' : '') + '</div>' +
-        kveldBoks() + varselBoks() + lommeBoks() +
+        kveldBoks() + lommeBoks() +
         lovbok() +
         '<div class="rom-mod gj-sesong" role="group" aria-label="' + (EN ? 'Season' : 'Sesong') + '">' + aarListe.map(function (a) { return '<button type="button" data-sesong="' + a + '" aria-pressed="' + (sesong === a) + '">' + a + '</button>'; }).join('') +
           '<button type="button" data-sesong="alle" aria-pressed="' + (sesong === 'alle') + '">' + (EN ? 'All' : 'Alle') + '</button></div>' +
@@ -398,28 +393,6 @@ const LEKER = [{ id: 'bors', navn: no ? '📈 Vorsbørsen (hele kvelden)' : '�
       if (g === 'lov-opphev') {
         if (!confirm(EN ? 'Repeal this rule?' : 'Oppheve denne regelen?')) return;
         return kall('/api/gjeng', { handling: 'lov-valg', id: G.id, kveld: G.lovbok.ventende.kveldId, type: 'opphev', regel: b.dataset.regel }).then(function (d) { if (!d._ok) return mld(d.melding || ikke); hent(); });
-      }
-      if (g === 'varsel') {
-        var paa = !!localStorage.getItem('bd_gjvarsel_' + G.id);
-        b.disabled = true;
-        return navigator.serviceWorker.register('/sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
-          if (paa) return reg.pushManager.getSubscription().then(function (sub) {
-            localStorage.removeItem('bd_gjvarsel_' + G.id);
-            return kall('/api/gjeng', { handling: 'varsel', id: G.id, paa: false, endpoint: sub ? sub.endpoint : '' });
-          });
-          return Notification.requestPermission().then(function (svar) {
-            if (svar !== 'granted') throw new Error(EN ? 'You need to allow notifications.' : 'Du må tillate varsler.');
-            return reg.pushManager.getSubscription().then(function (sub) {
-              if (sub) return sub;
-              return fetch('/api/push/nokkel').then(function (r) { return r.json(); }).then(function (x) {
-                if (!x.nokkel) throw new Error(EN ? 'Notifications aren’t set up yet.' : 'Varsler er ikke satt opp ennå.');
-                return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: tilNokkel(x.nokkel) });
-              });
-            }).then(function (sub) {
-              return kall('/api/gjeng', { handling: 'varsel', id: G.id, sub: sub.toJSON() }).then(function (d) { if (!d._ok) throw new Error(d.melding || ikke); localStorage.setItem('bd_gjvarsel_' + G.id, '1'); });
-            });
-          });
-        }).then(function () { vis(); }, function (e) { b.disabled = false; mld(e.message || ikke); });
       }
       if (g === 'lov-anke' || g === 'lov-veto') {
         var mitt = ''; try { mitt = JSON.parse(localStorage.getItem('bd_mittnavn') || '""') || ''; } catch (x) {}

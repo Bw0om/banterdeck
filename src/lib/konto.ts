@@ -1,95 +1,33 @@
-// Felles for kontoene på serveren. Service-nøkkelen brukes bare til databasefunksjonene (rpc),
-// mens selve innloggingen går mot Supabase Auth med den offentlige anon-nøkkelen.
-import { supabaseServer } from './spilt';
-import { supabaseAnonKey } from '../config';
+// Felles for kontoene på serveren. Innloggingen (Logg inn med Apple) og databasen bor hos Cloudflare (sky/).
 
 export const json = (d: any, status = 200) =>
   new Response(JSON.stringify(d), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
-export function anon() {
-  const { url } = supabaseServer();
-  return { url, nokkel: supabaseAnonKey() };
-}
-
-/** Kaller Supabase Auth som en vanlig nettleser ville gjort. */
-export async function auth(sti: string, init: { method?: string; body?: any; token?: string } = {}) {
-  const { url, nokkel } = anon();
-  if (!url || !nokkel) throw new Error('Supabase mangler i miljøvariablene');
-  const r = await fetch(url + '/auth/v1' + sti, {
-    method: init.method || 'GET',
-    headers: {
-      apikey: nokkel,
-      Authorization: 'Bearer ' + (init.token || nokkel),
-      'Content-Type': 'application/json',
-    },
-    body: init.body ? JSON.stringify(init.body) : undefined,
-  });
-  const tekst = await r.text();
-  let data: any = null;
-  try { data = tekst ? JSON.parse(tekst) : null; } catch { data = null; }
-  return { ok: r.ok, status: r.status, data };
-}
-
 type Innlogging = (request: Request) => Promise<any>;
 let egenInnlogging: Innlogging | null = null;
-/** Romverten på Cloudflare (sky/) har egne innlogginger (Logg inn med Apple) og setter inn sin sjekk her. */
+/** Cloudflare-delen (sky/) setter inn sjekken av hvem som er innlogget her. */
 export function brukInnlogging(f: Innlogging | null) { egenInnlogging = f; }
-/** Hvem er innlogget? Leser Bearer-tokenen fra forespørselen og spør Supabase. */
+/** Hvem er innlogget? */
 export async function innloggetBruker(request: Request) {
-  if (egenInnlogging) return egenInnlogging(request);
-  const h = request.headers.get('authorization') || '';
-  const token = h.startsWith('Bearer ') ? h.slice(7) : '';
-  if (!token) return null;
-  const r = await auth('/user', { token });
-  return r.ok && r.data && r.data.id ? r.data : null;
+  return egenInnlogging ? egenInnlogging(request) : null;
 }
 
 export const BRUKERNAVN = /^[A-Za-z0-9_.-]{3,20}$/;
 
-/** Ting bare én konto får: eieren (Bw0om) og Ida. Kontoen i miljøvariabelen, ellers brukernavnet.
+/** Ting bare én konto får: eieren (Bw0om) og Ida. Kontoen står i miljøvariabelen.
     Eieren (som designer appen) har i tillegg alt som ikke er laget for én bestemt person (alt: true). */
-const EKSKLUSIV: { navn?: string; epost?: string; env: string; ting: string[]; alt?: boolean }[] = [
-  { navn: 'bw0om', env: 'EIER_KONTO', ting: ['eierkrone', 'axolotl'], alt: true },
-  { navn: 'ida', env: 'IDA_KONTO', ting: ['idakrans', 'idapanda'] },
-  { epost: 'sondre.stefanussen@gmail.com', env: 'SONDRE_KONTO', ting: ['mainecoon'] },
+const EKSKLUSIV: { env: string; ting: string[]; alt?: boolean }[] = [
+  { env: 'EIER_KONTO', ting: ['eierkrone', 'axolotl'], alt: true },
+  { env: 'IDA_KONTO', ting: ['idakrans', 'idapanda'] },
+  { env: 'SONDRE_KONTO', ting: ['mainecoon'] },
 ];
-const epostSvar = new Map<string, string>();
-/** E-posten til en konto (fra Supabase sin admin-API med servernøkkelen). Huskes så lenge funksjonen lever. */
-async function epostFor(userId: string) {
-  if (epostSvar.has(userId)) return epostSvar.get(userId)!;
-  try {
-    const { url, nokkel } = supabaseServer();
-    const r = await fetch(`${url}/auth/v1/admin/users/${encodeURIComponent(userId)}`, { headers: { apikey: nokkel, Authorization: `Bearer ${nokkel}` } });
-    const d: any = r.ok ? await r.json() : null;
-    const e = String((d && d.email) || '').toLowerCase();
-    epostSvar.set(userId, e);
-    return e;
-  } catch { return ''; }
-}
-const navnSvar = new Map<string, string>();
-async function brukernavnFor(userId: string) {
-  if (navnSvar.has(userId)) return navnSvar.get(userId)!;
-  try {
-    const { url, nokkel } = supabaseServer();
-    const r = await fetch(`${url}/rest/v1/profiler?select=brukernavn&user_id=eq.${encodeURIComponent(userId)}`, { headers: { apikey: nokkel, Authorization: `Bearer ${nokkel}` } });
-    const rader: any = r.ok ? await r.json() : [];
-    const navn = String((Array.isArray(rader) && rader[0] && rader[0].brukernavn) || '').toLowerCase();
-    navnSvar.set(userId, navn);
-    return navn;
-  } catch { return ''; }
-}
 export async function eksklusivFor(userId: string) {
   if (!userId) return [] as string[];
   const env: any = (typeof process !== 'undefined' && process.env) || {};
-  let navn: string | null = null, epost: string | null = null;
   const ut: string[] = [];
   for (const e of EKSKLUSIV) {
     const faste = String(env[e.env] || '').split(',').map((x) => x.trim()).filter(Boolean);
-    let ja: boolean;
-    if (faste.length) ja = faste.includes(userId);
-    else if (e.epost) { if (epost === null) epost = await epostFor(userId); ja = !!epost && epost === e.epost; }
-    else { if (navn === null) navn = await brukernavnFor(userId); ja = navn === e.navn; }
-    if (ja) ut.push(...e.ting);
+    if (faste.includes(userId)) ut.push(...e.ting);
   }
   return ut;
 }
@@ -100,7 +38,6 @@ export async function laastFor(userId: string, laast: string[]) {
   (await eksklusivFor(userId)).forEach((id) => { if (!ut.includes(id)) ut.push(id); });
   return ut;
 }
-export const gyldigEpost = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) && e.length <= 200;
 
 /** Adressene som får se statistikksiden, fra miljøvariabelen ADMIN_EPOSTER (kommaseparert). */
 export function adminEposter() {

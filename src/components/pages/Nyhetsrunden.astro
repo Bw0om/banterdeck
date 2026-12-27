@@ -1,7 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
 import { publiserteRunder, rundeId } from '../../lib/nyhetsrunden';
-import NyhetsVarsel from '../NyhetsVarsel.astro';
 const { runde, erSiste = false, neste = null } = Astro.props as { runde: any; erSiste?: boolean; neste?: any };
 import { publiseringstid } from '../../lib/nyhetsrunden';
 const nesteTid = neste ? new Intl.DateTimeFormat('nb-NO', { timeZone: 'Europe/Oslo', weekday: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(publiseringstid(neste))) : '';
@@ -181,7 +180,6 @@ const andre = publiserteRunder().filter((r) => rundeId(r) !== rundeId(runde));
     </script>
   </section>
 
-  <NyhetsVarsel />
   {andre.length > 0 && (
     <section class="more">
       <h2>Tidligere uker</h2>

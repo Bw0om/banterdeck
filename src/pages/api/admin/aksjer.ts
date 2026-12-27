@@ -10,7 +10,7 @@ export const GET: APIRoute = async ({ request }) => {
   if (!admin) return json({ feil: 'nei', melding: 'Logg inn med admin-kontoen.' }, 403);
   let rader: any[] = [];
   try { rader = (await rpc('admin_bors_stat', {})) || []; }
-  catch (e) { return json({ feil: 'server', melding: 'Fikk ikke hentet statistikken. Har du kjørt gjengkveld-supabase.sql?' }, 503); }
+  catch (e) { return json({ feil: 'server', melding: 'Fikk ikke hentet statistikken.' }, 503); }
   const kart: Record<string, any> = {}; rader.forEach((r: any) => { kart[r.nokkel] = r; });
   // Alle aksjene som finnes, også de som aldri er vist
   const alle = HVEM.map((q, i) => ({ nokkel: 'h' + i, q: q.no, type: 'hvem', kat: HVEM_KAT[i] }))
@@ -20,6 +20,6 @@ export const GET: APIRoute = async ({ request }) => {
       return { ...a, vist: r.vist || 0, kjop: r.kjop || 0, kjopere: r.kjopere || 0, meldt: r.meldt || 0, avgjort: r.avgjort || 0, skjedde: r.skjedde || 0, vinnere: r.vinnere || 0 };
     });
   let egne: any[] = [];
-  try { egne = (await rpc('admin_bors_egne', {})) || []; } catch { /* bors-egne-supabase.sql ikke kjørt */ }
+  try { egne = (await rpc('admin_bors_egne', {})) || []; } catch { /* tabellen mangler */ }
   return json({ aksjer: alle, kategorier: KATEGORIER.map((k) => ({ id: k.id, navn: k.no })), egne });
 };

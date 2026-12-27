@@ -1,4 +1,4 @@
-// Admin: den automatiske feilloggen (anonym, se /api/feil og feillogg-supabase.sql).
+// Admin: den automatiske feilloggen (anonym, se /api/feil).
 // GET ?dager=30 lister feilene. POST { fjern: nokkel } fjerner en feil som er fikset.
 import type { APIRoute } from 'astro';
 import { rpc } from '../../../lib/spilt';
@@ -11,7 +11,7 @@ export const GET: APIRoute = async ({ request, url }) => {
   if (!(await adminBruker(request).catch(() => null))) return ikkeAdmin();
   const dager = Math.max(1, Math.min(365, Number(url.searchParams.get('dager')) || 30));
   try { return json({ liste: (await rpc('feillogg_liste', { p_dager: dager })) || [], dager }); }
-  catch { return json({ feil: 'server', melding: 'Fikk ikke hentet feilloggen. Har du kjørt feillogg-supabase.sql?' }, 503); }
+  catch { return json({ feil: 'server', melding: 'Fikk ikke hentet feilloggen.' }, 503); }
 };
 
 export const POST: APIRoute = async ({ request }) => {

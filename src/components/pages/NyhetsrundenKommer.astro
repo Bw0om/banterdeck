@@ -1,7 +1,6 @@
 ---
 // Vises før ukas runde er sluppet: nedtelling til fredag kl. 12 og «varsle meg».
 import Base from '../../layouts/Base.astro';
-import NyhetsVarsel from '../NyhetsVarsel.astro';
 import { publiserteRunder, publiseringstid, rundeId } from '../../lib/nyhetsrunden';
 const { neste } = Astro.props as { neste: any };
 const fra = neste ? publiseringstid(neste) : 0;
@@ -18,7 +17,6 @@ const tidligere = publiserteRunder().slice(0, 6);
       <p class="nr-nedtelling" id="nrNed" aria-live="off"></p>
     </div>
   ) : <p class="lead">Første runde kommer snart.</p>}
-  <NyhetsVarsel />
   {tidligere.length > 0 && (
     <section class="more">
       <h2>Spill en tidligere uke</h2>

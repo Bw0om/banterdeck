@@ -3,7 +3,7 @@
  * All spillogikk kjører her på serveren. Nettleseren får bare det den skal se:
  * ingen polletter, og hemmeligheter bare til spilleren de gjelder.
  */
-import { rpc, supabaseServer } from './spilt';
+import { rpc } from './spilt';
 import DECKS from '../data/decks.json';
 import BINGO from '../data/bingo.json';
 import SMAKEBITER from '../data/smakebiter.json';
@@ -3090,23 +3090,6 @@ export function ekstraVisning(s: any, meg: any, data: any, lang: Lang = 'no') {
   return {};
 }
 
-/* =====================================================================
-   Raskere rom: etter hver endring sendes et lite signal via Supabase
-   Realtime («rommet har versjon N»). Telefonene henter da med én gang.
-   Selve innholdet går aldri via signalet – bare versjonsnummeret.
-   ===================================================================== */
-export async function varsle(kode: string, versjon: number) {
-  const { url, nokkel } = supabaseServer();
-  if (!url || !nokkel) return;
-  try {
-    await fetch(url + '/realtime/v1/api/broadcast', {
-      method: 'POST',
-      headers: { apikey: nokkel, Authorization: 'Bearer ' + nokkel, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: [{ topic: 'rom-' + kode, event: 'endret', payload: { v: versjon }, private: false }] }),
-      signal: AbortSignal.timeout(1500),
-    });
-  } catch { /* polling tar over */ }
-}
 /** Teller rom og leker per dag, uten navn. Feiler stille hvis tabellen ikke finnes ennå. */
 export async function loggRom(hva: string, ref: string, antall = 1) {
   try { await Promise.race([rpc('logg_rom', { p_hva: hva, p_ref: ref.slice(0, 40), p_antall: antall }), new Promise((r) => setTimeout(r, 1500))]); } catch { /* ignorert */ }

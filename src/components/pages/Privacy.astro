@@ -1,10 +1,11 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { CONTACT_EMAIL, ADSENSE_CLIENT, SUPABASE_URL } from '../../config';
+import { CONTACT_EMAIL, ADSENSE_CLIENT } from '../../config';
 import { ui, type Lang } from '../../lib/i18n';
 const { lang = 'en' } = Astro.props as { lang?: Lang };
 const no = lang === 'no';
-const accounts = Boolean(SUPABASE_URL);
+// Avsnittene om e-postkontoer gjaldt den gamle databasen. Kontoene er nå Logg inn med Apple i appen.
+const accounts = false;
 ---
 <Base title={no ? 'Personvern' : 'Privacy'} lang={lang}
       description={no ? 'Hvilke data mittvors lagrer, og hvordan.' : 'What data mittvors stores, and how.'}>

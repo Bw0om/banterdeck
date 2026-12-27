@@ -8,13 +8,11 @@ import '@fontsource-variable/fraunces/wght-italic.css';
 import '../../styles/natt.css';
 import '../../styles/champagne.css';
 import '../../styles/stua.css';
-import { supabaseUrl, supabaseAnonKey } from '../../config';
 import type { Lang } from '../../lib/i18n';
 import FeilFangst from '../FeilFangst.astro';
 const { lang = 'no' } = Astro.props as { lang?: Lang };
 const EN = lang === 'en';
 const LANG = EN ? 'en' : 'no';
-const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
 ---
 <!doctype html>
 <html lang={LANG} data-theme="dark">
@@ -66,7 +64,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
     (window as any).mvLeil = { lag: lagLeilighet, data: festData };
     document.dispatchEvent(new CustomEvent('mv-stua-klar'));
   </script>
-  <script is:inline define:vars={{ LANG, SB }}>
+  <script is:inline define:vars={{ LANG }}>
   (function () {
     var EN = LANG === 'en';
     function T(no, en) { return EN ? en : no; }
@@ -154,30 +152,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
           feil++; planlegg();
         });
     }
-    function planlegg() { clearTimeout(timer); timer = setTimeout(hent, rt.ok ? 15000 : Math.min(2000 + feil * 1500, 8000)); }
-
-    // Sanntid: Supabase sier fra når rommet endres (samme kanal som telefonene)
-    var rt = { ws: null, ok: false, hb: null, ref: 0 };
-    function rtKobl() {
-      if (!SB.url || !SB.anon || !window.WebSocket || rt.ws) return;
-      var emne = 'realtime:rom-' + kode, ws;
-      try { ws = new WebSocket(SB.url.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(SB.anon) + '&vsn=1.0.0'); } catch (e) { return; }
-      rt.ws = ws;
-      function send(m) { try { ws.readyState === 1 && ws.send(JSON.stringify(m)); } catch (e) {} }
-      ws.onopen = function () {
-        var ref = String(++rt.ref);
-        send({ topic: emne, event: 'phx_join', ref: ref, join_ref: ref, payload: { config: { broadcast: { ack: false, self: false }, presence: { key: '' }, postgres_changes: [], private: false }, access_token: SB.anon } });
-        rt.hb = setInterval(function () { send({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++rt.ref) }); }, 25000);
-      };
-      ws.onmessage = function (e) {
-        var m; try { m = JSON.parse(e.data); } catch (x) { return; }
-        if (!m || m.topic !== emne) return;
-        if (m.event === 'phx_reply' && m.payload && m.payload.status === 'ok') rt.ok = true;
-        if (m.event === 'broadcast' && m.payload && m.payload.event === 'endret') { var v = m.payload.payload && m.payload.payload.v; if (!v || v > versjon) hent(); }
-      };
-      ws.onclose = function () { clearInterval(rt.hb); rt.ws = null; rt.ok = false; setTimeout(function () { if (tilstand) rtKobl(); }, 5000); };
-      ws.onerror = function () { try { ws.close(); } catch (x) {} };
-    }
+    function planlegg() { clearTimeout(timer); timer = setTimeout(hent, Math.min(2000 + feil * 1500, 8000)); }
 
     /* Lyd ved faseskifte i de sosiale lekene. «hemmelig» spilles én gang for alle når rollene er delt ut – den sier ingenting om hvem. */
     function tvSosLyd(s) {
@@ -2175,7 +2150,7 @@ const SB = { url: supabaseUrl().replace(/\/$/, ''), anon: supabaseAnonKey() };
       api().then(function (d) {
         try { localStorage.setItem('mv_tv', JSON.stringify({ k: kode, p: pin })); } catch (e) {}
         if (history.replaceState) history.replaceState(null, '', location.pathname);   // PIN-en skal ikke bli stående i adressefeltet
-        ta(d); rtKobl(); planlegg();
+        ta(d); planlegg();
       }).catch(function (e) { tegnKobling(e.message); });
     }
     kobleTil();

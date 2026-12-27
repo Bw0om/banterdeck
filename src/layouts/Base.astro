@@ -77,11 +77,11 @@ const isCurrent = (href: string) => {
   {(noindex || UTVIKLING.paa) && <meta name="robots" content="noindex, nofollow" />}
   {UTVIKLING.paa && (
     <script is:inline define:vars={{ KODE: UTVIKLING.kode }}>
-      /* «Under utvikling»: skjul siden til riktig kode er skrevet inn (unntatt sidene Vipps må se).
+      /* «Under utvikling»: skjul siden til riktig kode er skrevet inn (unntatt vilkår, personvern, Pluss og kontosiden).
          Tilgangen huskes i localStorage, sessionStorage OG en informasjonskapsel – noen nettlesere
          (f.eks. Chrome på iPhone med blokkerte informasjonskapsler) nekter localStorage. */
       (function () {
-        var APEN = /^\/(no\/)?(vilkar|terms|privacy|pluss|plus|kvittering|receipt|account)(\/|$)/;
+        var APEN = /^\/(no\/)?(vilkar|terms|privacy|pluss|plus|account)(\/|$)/;
         window.mvSlippInn = function () {
           window.__mvTilgang = true;
           try { localStorage.setItem('mv_tilgang', 'ja'); } catch (e) {}
@@ -228,43 +228,6 @@ const isCurrent = (href: string) => {
   </script>
   <Alkoholfri />
   <Verving />
-  <script is:inline>
-    /* Innloggingslenker fra Supabase kan lande på feil side – send dem til kontosiden. */
-    (function () {
-      var h = location.hash || '';
-      if ((h.indexOf('access_token=') !== -1 || h.indexOf('error_description=') !== -1)
-          && !/\/account\/?$/.test(location.pathname)) {
-        var acc = location.pathname.indexOf('/no/') === 0 || location.pathname === '/no' ? '/no/account' : '/account';
-        location.replace(acc + h);
-      }
-    })();
-    /* Kjenner igjen enheten før siden tegnes, så innholdet kan tilpasses uten hopp.
-       Sidenavigasjonen bytter ut merkene på <html> ved hvert klikk, så sjekken må kjøre på nytt da også. */
-    (function merkEnhet() {
-      document.addEventListener('astro:after-swap', merkEnhet);
-      var h = document.documentElement, ua = navigator.userAgent || '';
-      var ios = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-      var android = /Android/.test(ua);
-      var coarse = window.matchMedia && window.matchMedia('(pointer:coarse)').matches;
-      var mobile = ios || android || (coarse && window.innerWidth < 900);
-      var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
-      h.classList.add(mobile ? 'is-mobile' : 'is-desktop');
-      if (ios) h.classList.add('is-ios');
-      if (android) h.classList.add('is-android');
-      if (standalone) h.classList.add('is-standalone');
-      /* iPhone-appen (Capacitor): kjennes igjen FØR siden tegnes, så app-skallet (fanelinja nederst, ingen
-         sidemeny/topplinje/bunntekst) vises fra første bilde. Capacitor legger inn window.Capacitor og
-         «mittvors-app» i user agent (capacitor.config.json); ?app=1 er adressen appen starter på. */
-      var c = window.Capacitor, app = window.__MV_APP__ || (c && c.isNativePlatform && c.isNativePlatform()) || /mittvors-app/.test(ua) || /[?&]app=1(&|$)/.test(location.search);
-      /* Huskes for resten av økta, så app-skallet blir med videre selv om adressen mister ?app=1 */
-      try { if (app) sessionStorage.setItem('mv_app', '1'); else app = sessionStorage.getItem('mv_app') === '1'; } catch (e) {}
-      if (app) h.classList.add('is-app', 'is-standalone');
-      // iPhonens egen fanelinje (ios/App/App/Skall.swift) finnes: nettsidens egen skal ikke vises i det hele tatt
-      try { if (app && c && c.isPluginAvailable && c.isPluginAvailable('Skall')) h.classList.add('har-skall'); } catch (e) {}
-      /* Appen er norsk: roten i app-pakken (index.html = engelsk forside) sender rett til forsiden i appen (Spill-fanen) */
-      if (app && /^\/(en\/?)?$/.test(location.pathname)) location.replace('/no/rom');
-    })();
-  </script>
   <ClientRouter />
   <script is:inline>
     /* Appen: sidene ligger i app-pakken, men rommet, kontoen og Pluss bor på serveren.

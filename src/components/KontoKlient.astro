@@ -1,17 +1,11 @@
 ---
 // Felles innlogging for hele siden: window.BDKonto.
-// Bruker bare den offentlige anon-nøkkelen. Radsikkerheten i databasen gjør at hver konto
-// bare ser sine egne rader. Innloggingen ligger i nettleseren under 'bd_session'.
-// I iPhone-appen speiles den også i telefonens eget lager (Capacitor Preferences), fordi iOS kan tømme
-// nettleserlageret inne i appen. Da hentes den tilbake derfra ved oppstart, så ingen blir logget ut.
-// Logg inn med Apple (iPhone-appen) gir en innlogging hos romverten på Cloudflare i stedet: { access_token, sky: true }.
-// Da går alle kontokall (/api/konto, /api/pluss, /api/gjeng) dit, også egne kortstokker.
-// Bygges siden uten Supabase-adresse (nettsiden hos Cloudflare), finnes bare de kontoene.
-import { supabaseUrl, supabaseAnonKey } from '../config';
-const URL_ = supabaseUrl().replace(/\/$/, '');
-const KEY = supabaseAnonKey();
+// Kontoene er Logg inn med Apple (iPhone-appen): innloggingen { access_token, sky: true } gjelder hos romverten på
+// Cloudflare, og alle kontokall (/api/konto, /api/pluss, /api/gjeng, egne kortstokker) går dit.
+// Innloggingen ligger i nettleseren under 'bd_session'. I iPhone-appen speiles den også i telefonens eget lager
+// (Capacitor Preferences), fordi iOS kan tømme nettleserlageret inne i appen. Da hentes den tilbake derfra ved oppstart.
 ---
-<script is:inline define:vars={{ URL_, KEY }}>
+<script is:inline>
 (function () {
   if (window.BDKonto) return;
   var NOKKEL = 'bd_session', BRUKER_NOKKEL = 'bd_bruker';
@@ -31,9 +25,9 @@ const KEY = supabaseAnonKey();
     try { u ? localStorage.setItem(BRUKER_NOKKEL, JSON.stringify(u)) : localStorage.removeItem(BRUKER_NOKKEL); } catch (e) {}
     nativSkriv(BRUKER_NOKKEL, u);
   }
-  var lyttere = [], brukerLagret = null, oppfrisker = null, avvist = false;   // avvist: serveren sa klart nei til fornyelsen
-  // Uten den gamle databasen (nettsiden hos Cloudflare) finnes bare Apple-kontoene: en gammel e-postinnlogging er over
-  if (!URL_) { var gammel = les(); if (gammel && !gammel.sky) lagre(null); }
+  var lyttere = [], brukerLagret = null;
+  // Bare Apple-kontoene finnes: en gammel e-postinnlogging er over
+  { var gammel = les(); if (gammel && !gammel.sky) lagre(null); }
   // Admin-knappen i appen åpner statistikksiden med innloggingen etter #. Den tas imot bare der, og fjernes fra adressen med en gang.
   try {
     var hm = /^#s=([A-Za-z0-9_-]{20,200})$/.exec(location.hash || '');
@@ -50,7 +44,7 @@ const KEY = supabaseAnonKey();
     klarLofte = Promise.all([NATIV.get({ key: NOKKEL }), NATIV.get({ key: BRUKER_NOKKEL })]).then(function (r) {
       var s = null, u = null;
       try { s = JSON.parse((r[0] && r[0].value) || 'null'); u = JSON.parse((r[1] && r[1].value) || 'null'); } catch (e) {}
-      if (!les() && s && (s.sky || (URL_ && s.refresh_token))) {
+      if (!les() && s && s.sky) {
         try { localStorage.setItem(NOKKEL, JSON.stringify(s)); if (u) localStorage.setItem(BRUKER_NOKKEL, JSON.stringify(u)); } catch (e) {}
         lyttere.forEach(function (f) { try { f(s); } catch (e) {} });
         document.dispatchEvent(new CustomEvent('bd:konto'));
@@ -60,55 +54,15 @@ const KEY = supabaseAnonKey();
   /** Når innloggingen er lest ferdig (med én gang på nettet, etter telefonens lager i appen). */
   function naarKlar(f) { return klarLofte.then(function () { return f(); }); }
 
-  /** Når går innloggingen ut? Leses ut av selve nøkkelen, uten å spørre nettet. */
-  function utloper(s) {
-    try { return JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp * 1000; } catch (e) { return 0; }
-  }
-
-  function oppfrisk() {
-    var s = les();
-    if (!URL_ || !s || !s.refresh_token) return Promise.resolve(false);
-    if (oppfrisker) return oppfrisker;
-    oppfrisker = fetch(URL_ + '/auth/v1/token?grant_type=refresh_token', {
-      method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: s.refresh_token })
-    }).then(function (r) {
-      // Bare et klart «nei» fra serveren logger deg ut. Dårlig nett eller serverfeil skal ikke kaste noen ut.
-      if (r.status === 400 || r.status === 401 || r.status === 403) { oppfrisker = null; avvist = true; lagre(null); return false; }
-      avvist = false;
-      return r.ok ? r.json().then(function (d) {
-        oppfrisker = null;
-        if (!d || !d.access_token) return false;
-        lagre({ access_token: d.access_token, refresh_token: d.refresh_token });
-        return true;
-      }) : (oppfrisker = null, false);
-    }).catch(function () { oppfrisker = null; avvist = false; return false; });
-    return oppfrisker;
-  }
-
-  /** Supabase-kall med innloggingen. Prøver å fornye den én gang hvis den er utløpt. */
-  function sb(sti, opts, igjen) {
-    opts = Object.assign({}, opts || {});
-    var s = les();
-    if (!URL_ || (s && s.sky)) return Promise.resolve(new Response('null', { status: 404 }));   // finnes ikke hos Cloudflare
-    opts.headers = Object.assign({ apikey: KEY, 'Content-Type': 'application/json' }, opts.headers || {});
-    if (s && s.access_token) opts.headers.Authorization = 'Bearer ' + s.access_token;
-    return fetch(URL_ + sti, opts).then(function (r) {
-      if (r.status === 401 && s && !igjen) return oppfrisk().then(function (ok) { return ok ? sb(sti, opts, true) : r; });
-      return r;
-    });
-  }
+  /** Den gamle databasen er borte: kall dit svarer «finnes ikke». Står igjen fordi eldre sider spør etter den. */
+  function sb() { return Promise.resolve(new Response('null', { status: 404 })); }
   /** Kall til våre egne /api-ruter med innloggingen. */
-  function api(sti, opts, igjen) {
+  function api(sti, opts) {
     opts = Object.assign({}, opts || {});
     var s = les();
     opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
     if (s && s.access_token) opts.headers.Authorization = 'Bearer ' + s.access_token;
-    if (s && s.sky) return fetch(SKY + sti, opts);
-    return fetch(sti, opts).then(function (r) {
-      if (r.status === 401 && s && !igjen) return oppfrisk().then(function (ok) { return ok ? api(sti, opts, true) : r; });
-      return r;
-    });
+    return fetch(s && s.sky ? SKY + sti : sti, opts);
   }
 
   /** Hvem er logget inn? Gir { id, email, brukernavn } eller null.
@@ -122,16 +76,7 @@ const KEY = supabaseAnonKey();
       if (!r.ok) return undefined;
       return r.json().then(function (u) { return { id: u.id, email: '', brukernavn: u.brukernavn || '' }; });
     }).catch(function () { return undefined; });
-    return sb('/auth/v1/user').then(function (r) {
-      // 401 etter at fornyelsen ble avvist: innloggingen er død. 401 fordi nettet sviktet underveis: behold den, prøv igjen neste gang.
-      if (!r.ok) { if ((r.status === 401 || r.status === 403) && avvist) { lagre(null); return null; } return undefined; }
-      return r.json();
-    }).then(function (u) {
-      if (!u) return u;
-      return sb('/rest/v1/profiler?select=brukernavn&user_id=eq.' + u.id).then(function (r) { return r.ok ? r.json() : []; })
-        .catch(function () { return []; })
-        .then(function (rader) { return { id: u.id, email: u.email || '', brukernavn: (rader[0] && rader[0].brukernavn) || '' }; });
-    }).catch(function () { return undefined; });   // undefined: fikk ikke svar – behold det vi husker
+    return Promise.resolve(null);
   }
   var sjekker = null;
   function sjekkBruker() {
@@ -149,57 +94,41 @@ const KEY = supabaseAnonKey();
   }
   function bruker(tving) {
     var s = les();
-    if (!s || (!s.sky && (!URL_ || !KEY))) return Promise.resolve(null);
+    if (!s || !s.sky) return Promise.resolve(null);
     var husket = lesBruker();
     if (husket && husket.id) { if (tving || !brukerLagret) sjekkBruker(); brukerLagret = Promise.resolve(husket); return brukerLagret; }
     if (brukerLagret && !tving) return brukerLagret;
     brukerLagret = sjekkBruker().then(function (u) { return u || null; });
     return brukerLagret;
   }
-  // Nær utløp ved oppstart? Forny med én gang, så første kall ikke må gjøres to ganger.
-  naarKlar(function () { var s = les(); if (s && s.refresh_token && utloper(s) - Date.now() < 10 * 60e3) oppfrisk(); });
-
   /* ---------- lagrede kortstokker ---------- */
-  /** Apple-kontoer har alt hos Cloudflare (egne /api-ruter); de gamle kontoene snakker rett med den gamle databasen. */
-  function erSky() { var s = les(); return !!(s && s.sky); }
   function skyStokk(kropp, feil) {
     return api('/api/konto/stokker', { method: 'POST', body: JSON.stringify(kropp) }).then(function (r) { if (!r.ok) throw new Error(feil); return r; });
   }
   var stokker = {
     liste: function () {
-      if (erSky()) return api('/api/konto/stokker').then(function (r) { if (!r.ok) throw new Error('Fikk ikke hentet kortstokkene.'); return r.json(); });
-      return sb('/rest/v1/kortstokker?select=id,navn,kort,oppdatert,delt&order=oppdatert.desc').then(function (r) {
-        if (!r.ok) throw new Error('Fikk ikke hentet kortstokkene.'); return r.json();
-      });
+      return api('/api/konto/stokker').then(function (r) { if (!r.ok) throw new Error('Fikk ikke hentet kortstokkene.'); return r.json(); });
     },
     lagre: function (st) {
       var kropp = { navn: String(st.navn || 'Uten navn').slice(0, 40), kort: (st.kort || []).slice(0, 300).map(function (t) { return String(t).slice(0, 140); }), oppdatert: new Date().toISOString() };
-      if (erSky()) return skyStokk({ handling: 'lagre', id: st.id || '', navn: kropp.navn, kort: kropp.kort }, 'Fikk ikke lagret kortstokken.').then(function (r) { return r.json(); });
-      var sti = '/rest/v1/kortstokker' + (st.id ? '?id=eq.' + encodeURIComponent(st.id) : '');
-      return sb(sti, { method: st.id ? 'PATCH' : 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(kropp) })
-        .then(function (r) { if (!r.ok) throw new Error('Fikk ikke lagret kortstokken.'); return r.json(); })
-        .then(function (rader) { return rader[0]; });
+      return skyStokk({ handling: 'lagre', id: st.id || '', navn: kropp.navn, kort: kropp.kort }, 'Fikk ikke lagret kortstokken.').then(function (r) { return r.json(); });
     },
     del: function (id, delt) {
-      if (erSky()) return skyStokk({ handling: 'del', id: id, delt: !!delt }, 'Fikk ikke endret delingen.').then(function () {});
-      return sb('/rest/v1/kortstokker?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ delt: !!delt }) })
-        .then(function (r) { if (!r.ok) throw new Error('Fikk ikke endret delingen.'); });
+      return skyStokk({ handling: 'del', id: id, delt: !!delt }, 'Fikk ikke endret delingen.').then(function () {});
     },
     slett: function (id) {
-      if (erSky()) return skyStokk({ handling: 'slett', id: id }, 'Fikk ikke slettet.').then(function () {});
-      return sb('/rest/v1/kortstokker?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }).then(function (r) { if (!r.ok) throw new Error('Fikk ikke slettet.'); });
+      return skyStokk({ handling: 'slett', id: id }, 'Fikk ikke slettet.').then(function () {});
     }
   };
 
   window.BDKonto = {
-    klar: Boolean(URL_ && KEY),
-    cfg: { url: URL_, anon: KEY }, sky: SKY,
+    klar: false,   // «klar» betydde e-postkontoene i den gamle databasen
+    cfg: { url: '', anon: '' }, sky: SKY,
     les: les, lagre: function (s) { brukerLagret = null; lagreBruker(null); lagre(s); },
     naarKlar: naarKlar, brukerKjent: lesBruker,
     loggUt: function () {
       var s = les();
       if (s && s.sky) api('/api/konto/ut', { method: 'POST' }).catch(function () {});
-      else if (s && s.access_token) sb('/auth/v1/logout', { method: 'POST' }).catch(function () {});
       brukerLagret = null; lagre(null); lagreBruker(null);
       try { localStorage.removeItem('mv_deg_husk'); } catch (e) {}
     },

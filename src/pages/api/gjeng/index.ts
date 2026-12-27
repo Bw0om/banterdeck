@@ -3,8 +3,7 @@ import type { APIRoute } from 'astro';
 import { rpc } from '../../../lib/spilt';
 import { json, innloggetBruker } from '../../../lib/konto';
 import { stemBort, vinnerValg, reglerForRom, startSaldo, settNavn, profilNavn, stemUtsatt } from '../../../lib/lovbok';
-import { lagRom, hentRom, endreRom, blimed, startSaldoFor, rensNavn as romNavn, lekeliste, lekelisteFor, varsle, loggRom } from '../../../lib/rom';
-import { sendTilGjeng, gyldigAbonnement } from '../../../lib/push';
+import { lagRom, hentRom, endreRom, blimed, startSaldoFor, rensNavn as romNavn, lekelisteFor, loggRom } from '../../../lib/rom';
 import { gammelKveld, avsluttKveldForGjeng } from '../../../lib/kveldslutt';
 export const prerender = false;
 
@@ -77,7 +76,7 @@ export const POST: APIRoute = async ({ request }) => {
         return json({ ok: true });
       }
       case 'start-kveld': {
-        // Verten starter kveld fra gjengen: rommet lages, gjengen får pushvarsel, medlemmene kommer rett inn
+        // Verten starter kveld fra gjengen: rommet lages, og medlemmene kommer rett inn
         if (!UUID.test(id)) return json({ feil: 'ugyldig' }, 400);
         const g = await rpc('gjeng_tilgang', { p_user: u.id, p_id: id });
         if (!g) return json({ feil: 'medlem', melding: en ? 'Only crew members can start a night.' : 'Bare medlemmer kan starte kveld.' }, 403);
@@ -103,16 +102,6 @@ export const POST: APIRoute = async ({ request }) => {
         });
         await rpc('gjeng_kveld_aktiv_sett', { p_gjeng: id, p_rom: kode }).catch(() => null);
         await loggRom('lag', 'gjengkveld').catch(() => null);
-        const navnPaa = (x: string) => x === 'bors' ? 'Vorsbørsen' : ((lekeliste('no').find((y: any) => y.id === x) || {}) as any).navn || x;
-        const liste = leker.slice(0, 3).map(navnPaa).join(', ') + (leker.length > 3 ? ' …' : '');
-        const hva = liste ? ` – ${liste}` : '';
-        try {
-          await Promise.race([
-            // Lenken går rett til rommet: rom-siden (og appens Spill-fane) blir med i kvelden selv
-            sendTilGjeng(id, u.id, { tittel: `${g.navn}: kvelden starter! 🎉`, tekst: `${navn} har startet kveld${hva}. Trykk for å bli med.`, url: '/no/rom?gjeng=' + g.id }),
-            new Promise((ok) => setTimeout(ok, 4000)),
-          ]);
-        } catch (e) { console.warn('Gjengvarsel feilet:', (e as Error).message); }
         return json({ ok: true, kode, id: spiller.id, pollett: spiller.pollett });
       }
       case 'avslutt-kveld': {
@@ -169,15 +158,6 @@ export const POST: APIRoute = async ({ request }) => {
         const r = await endreBok(id, (bok) => { const x: any = stemUtsatt(bok, String(d.aksje || ''), u.id, String(d.v || ''), antall); return x.feil ? { feil: en ? x.en : x.feil } : x.bok; });
         return r.feil ? json({ feil: 'stem', melding: r.feil }, 409) : json({ ok: true });
       }
-      case 'varsel': {
-        // Pushvarsel når gjengen starter kveld (bare for medlemmer)
-        if (!UUID.test(id)) return json({ feil: 'ugyldig' }, 400);
-        if (!(await rpc('gjeng_tilgang', { p_user: u.id, p_id: id }))) return json({ feil: 'medlem' }, 403);
-        if (d.paa === false) { await rpc('gjeng_varsel_fjern', { p_gjeng: id, p_endpoint: String((d.sub && d.sub.endpoint) || d.endpoint || '').slice(0, 1000) }); return json({ ok: true }); }
-        if (!gyldigAbonnement(d.sub)) return json({ feil: 'ugyldig' }, 400);
-        await rpc('gjeng_varsel_lagre', { p_user: u.id, p_gjeng: id, p_endpoint: d.sub.endpoint, p_nokler: { p256dh: d.sub.keys.p256dh, auth: d.sub.keys.auth } });
-        return json({ ok: true });
-      }
       case 'slett-kveld': {
         const kveld = Number(d.kveld);
         if (!UUID.test(id) || !(kveld > 0)) return json({ feil: 'ugyldig' }, 400);
@@ -219,7 +199,6 @@ async function inn(kode: string, konto: string, navn: string, lang: 'no' | 'en')
     return { ok: true };
   });
   if (res.feil) return { feil: res.feil, melding: res.melding || (lang === 'en' ? 'Couldn’t join the night.' : 'Fikk ikke blitt med i kvelden.') };
-  await varsle(kode, res.versjon);
   return { ok: true, kode, id: meg.id, pollett: meg.pollett };
 }
 /** Leser og lagrer lovboka med versjonssjekk. Endringen kan svare { feil }. */

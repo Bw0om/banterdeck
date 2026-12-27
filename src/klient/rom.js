@@ -156,7 +156,7 @@ export function startRom(LEKNAVN, LANG) {
     timer = setTimeout(hent, ms);
   }
 
-  /* ---------- sanntid: Supabase Realtime sier fra når rommet endres ---------- */
+  /* ---------- sanntid: åpen linje til rommet hos romverten ---------- */
   var rt = { ws: null, ok: false, hb: null, ref: 0, kode: '', stopp: false };
   function rtSend(m) { try { rt.ws && rt.ws.readyState === 1 && rt.ws.send(JSON.stringify(m)); } catch (e) {} }
   /** Linja falt: spør oftere, og prøv igjen om fem sekunder. */
@@ -190,30 +190,7 @@ export function startRom(LEKNAVN, LANG) {
     ws.onerror = function () { try { ws.close(); } catch (x) {} };
   }
   function rtKobl() {
-    if (iSky(kode)) return linjeKobl();
-    var K = window.BDKonto;
-    if (!K || !K.cfg || !K.cfg.url || !K.cfg.anon || !kode || !meg || !window.WebSocket) return;
-    if (rt.ws && rt.kode === kode) return;
-    rtStopp(); rt.stopp = false; rt.kode = kode;
-    var emne = 'realtime:rom-' + kode, ws;
-    try { ws = new WebSocket(K.cfg.url.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(K.cfg.anon) + '&vsn=1.0.0'); } catch (e) { return; }
-    rt.ws = ws;
-    ws.onopen = function () {
-      var ref = String(++rt.ref);
-      rtSend({ topic: emne, event: 'phx_join', ref: ref, join_ref: ref, payload: { config: { broadcast: { ack: false, self: false }, presence: { key: '' }, postgres_changes: [], private: false }, access_token: K.cfg.anon } });
-      rt.hb = setInterval(function () { rtSend({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++rt.ref) }); }, 25000);
-    };
-    ws.onmessage = function (e) {
-      var m; try { m = JSON.parse(e.data); } catch (x) { return; }
-      if (!m || m.topic !== emne) return;
-      if (m.event === 'phx_reply' && m.payload && m.payload.status === 'ok' && !rt.ok) { rt.ok = true; planlegg(); }
-      if (m.event === 'broadcast' && m.payload && m.payload.event === 'endret') {
-        var v = m.payload.payload && m.payload.payload.v;
-        if (!v || v > versjon) hent();
-      }
-    };
-    ws.onclose = function () { rtFalt(ws); };
-    ws.onerror = function () { try { ws.close(); } catch (x) {} };
+    if (iSky(kode)) linjeKobl();
   }
   function rtStopp() {
     rt.stopp = true; rt.ok = false; clearInterval(rt.hb);

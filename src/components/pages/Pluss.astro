@@ -1,15 +1,12 @@
 ---
-// mittvors pluss: hva man får, prøv gratis, kjøp med Vipps, og spill pakkene.
+// mittvors pluss: hva man får, prøv gratis, og spill pakkene. Pluss kjøpes i appen (Apple).
 // Felles for /no/pluss (lang="no") og /plus (lang="en").
 import Base from '../../layouts/Base.astro';
 import Icon from '../Icon.astro';
 import { PAKKER } from '../../lib/rom';
 import type { Lang } from '../../lib/i18n';
-import { supabaseUrl } from '../../config';
 const { lang = 'no' } = Astro.props as { lang?: Lang };
 const no = lang === 'no';
-// Kjøp på nett (Vipps) finnes bare der den gamle databasen er koblet til. Hos Cloudflare kjøpes Pluss i appen.
-const nettkjop = Boolean(supabaseUrl());
 // Pakkene med navn og beskrivelse på riktig språk (kortene selv hentes fra serveren).
 const pakker = PAKKER.map((p) => ({
   id: p.pakke,
@@ -63,21 +60,14 @@ const antKort = pakker.reduce((sum, p) => sum + p.antall, 0);
   <section class="pluss-priser" id="priser">
     <article class="pluss-pris">
       <b>{no ? 'Kveldspass' : 'Night pass'}</b><span class="pluss-kr">{no ? '29 kr' : '29 NOK'}</span><small>{no ? '24 timer. Perfekt til én fest.' : '24 hours. Perfect for one party.'}</small>
-      {nettkjop && <button class="btn gold" type="button" data-kjop="kveld">{no ? 'Kjøp med Vipps' : 'Buy with Vipps'}</button>}
     </article>
     <article class="pluss-pris beste">
       <span class="pluss-merke">{no ? 'Best verdi' : 'Best value'}</span>
       <b>{no ? 'Årspass' : 'Year pass'}</b><span class="pluss-kr">{no ? '199 kr' : '199 NOK'}</span><small>{no ? 'Et helt år – billigere enn 7 kvelder.' : 'A whole year – cheaper than 7 nights.'}</small>
-      {nettkjop && <button class="btn gold" type="button" data-kjop="aar">{no ? 'Kjøp med Vipps' : 'Buy with Vipps'}</button>}
     </article>
-    {!nettkjop ? <p class="small bare-nett">{no ? 'Pluss kjøpes i Mittvors-appen. Har du en gavekode, kan du løse den inn der.' : 'Pluss is bought in the Mittvors app. If you have a gift code, you can redeem it there.'}</p> : no
-      ? <label class="pluss-samtykke bare-nett"><input type="checkbox" id="samtykke"><span>Jeg vil at Pluss starter med en gang, og forstår at angreretten da faller bort. Jeg har lest <a href="/no/vilkar">salgsvilkårene</a>.</span></label>
-      : <label class="pluss-samtykke bare-nett"><input type="checkbox" id="samtykke"><span>I want Pluss to start right away, and I understand that I then lose my right of withdrawal. I have read the <a href="/terms">terms of sale</a>.</span></label>}
+    <p class="small bare-nett">{no ? 'Pluss kjøpes i Mittvors-appen. Har du en gavekode, kan du løse den inn der.' : 'Pluss is bought in the Mittvors app. If you have a gift code, you can redeem it there.'}</p>
     <p class="small bare-app">{no ? 'Kjøp av Pluss kommer i appen. Prøv gratis-kvelden virker som før.' : 'Buying Pluss is coming to the app. The free night works as before.'}</p>
-    {nettkjop && <p class="small bare-nett">{no ? 'Engangskjøp – ingenting fornyes av seg selv. Tiden legges til hvis du allerede har Pluss.' : 'One-off purchase – nothing renews automatically. The time is added on if you already have Pluss.'}</p>}
-    {nettkjop && !no && <p class="small">Payment is by Vipps, the Norwegian mobile payment app – it requires a Norwegian Vipps account. Gift codes and free nights from referrals work for everyone.</p>}
     <p class="formmsg" id="kjopMsg" role="status" aria-live="polite"></p>
-    <p><a class="btn ghost" id="kvLenke" href="#" hidden>{no ? 'Se kvitteringen (lagre som PDF)' : 'See the receipt (save as PDF)'}</a></p>
   </section>
 
   <section class="pluss-kode konto-boks">
@@ -167,38 +157,6 @@ const antKort = pakker.reduce((sum, p) => sum + p.antall, 0);
       return api('/api/pluss/status').then(function (d) { status = d; tegnStatus(); if (d && !d.feil && d.innlogget) { try { localStorage.setItem('mv_pluss_v2', JSON.stringify({ a: d.aktiv ? 1 : 0, t: Date.now() })); } catch (e) {} if (window.mvPlussSjekk) window.mvPlussSjekk(); } }).catch(function () { status = null; tegnStatus(); });
     }
 
-    // Tilbake fra Vipps: sjekk betalingen til den er godkjent
-    function sjekk(ref, forsok) {
-      api('/api/pluss/sjekk', { method: 'POST', body: JSON.stringify({ ref: ref }) }).then(function (d) {
-        if (d.status === 'fullfort') {
-          try { localStorage.removeItem('bd_pluss_ref'); } catch (e) {}
-          say(EN ? 'Thanks! Pluss is activated ✨' : 'Takk! Pluss er aktivert ✨', 'ok'); hentStatus();
-          // Kvitteringen (varig medium): vis lenken, og husk den på denne enheten
-          var kv = document.getElementById('kvLenke');
-          if (kv) { kv.href = (EN ? '/receipt?ref=' : '/no/kvittering?ref=') + encodeURIComponent(ref); kv.hidden = false; }
-        } else if (d.status === 'avbrutt') {
-          try { localStorage.removeItem('bd_pluss_ref'); } catch (e) {}
-          say(EN ? 'The payment was cancelled. No money has been taken.' : 'Betalingen ble avbrutt. Ingen penger er trukket.', 'err');
-        } else if (forsok < 15) { say(EN ? 'Waiting for confirmation from Vipps …' : 'Venter på bekreftelse fra Vipps …'); setTimeout(function () { sjekk(ref, forsok + 1); }, 2000); }
-        else say(EN ? 'Vipps hasn’t confirmed yet. Pluss will turn on by itself as soon as the payment is approved.' : 'Vipps har ikke bekreftet ennå. Pluss kommer av seg selv så snart betalingen er godkjent.', '');
-      }).catch(function () { if (forsok < 15) setTimeout(function () { sjekk(ref, forsok + 1); }, 2500); });
-    }
-    var qs = new URLSearchParams(location.search), ref = qs.get('ref');
-    try { ref = ref || localStorage.getItem('bd_pluss_ref'); } catch (e) {}
-    if (ref) { if (qs.get('ref')) history.replaceState(null, '', location.pathname); sjekk(ref, 0); }
-
-    document.querySelector('.pluss-priser').addEventListener('click', function (e) {
-      var b = e.target.closest('[data-kjop]'); if (!b) return;
-      if (!K || !K.les()) { say(EN ? 'Log in first, so Pluss ends up on your account.' : 'Logg inn først, så havner Pluss på kontoen din.', 'err'); return; }
-      if (!$('samtykke').checked) { say(EN ? 'Tick the box to confirm that Pluss starts right away.' : 'Kryss av for at Pluss starter med en gang.', 'err'); $('samtykke').focus(); return; }
-      b.disabled = true; say(EN ? 'Sending you to Vipps …' : 'Sender deg til Vipps …');
-      api('/api/pluss/kjop', { method: 'POST', body: JSON.stringify({ produkt: b.dataset.kjop, samtykke: true, lang: EN ? 'en' : 'no' }) }).then(function (d) {
-        if (!d._ok || !d.url) { say(d.melding || (EN ? 'Couldn’t start the payment.' : 'Fikk ikke startet betalingen.'), 'err'); b.disabled = false; return; }
-        try { localStorage.setItem('bd_pluss_ref', d.ref); } catch (x) {}
-        location.href = d.url;
-      }).catch(function () { say(EN ? 'No connection. Try again.' : 'Ingen kontakt. Prøv igjen.', 'err'); b.disabled = false; });
-    });
-
     /* ---------- spill en pakke på én telefon ---------- */
     var rekke = [], pos = 0;
     function visKort() { $('ssKort').textContent = rekke[pos].t; $('ssTeller').textContent = (rekke[pos].k || '') + ' · ' + (pos + 1) + (EN ? ' of ' : ' av ') + rekke.length; }
@@ -223,7 +181,7 @@ const antKort = pakker.reduce((sum, p) => sum + p.antall, 0);
     $('ssLukk').addEventListener('click', function () { $('stokkSpill').hidden = true; document.body.classList.remove('stokk-aapen'); });
 
     /* ---------- gavekode ---------- */
-    var kodeFra = qs.get('kode');
+    var kodeFra = new URLSearchParams(location.search).get('kode');
     try { if (kodeFra) { localStorage.setItem('bd_gavekode', kodeFra); history.replaceState(null, '', location.pathname); } kodeFra = kodeFra || localStorage.getItem('bd_gavekode'); } catch (e) {}
     if (kodeFra) $('kodeInput').value = kodeFra.toUpperCase();
     function brukKode() {

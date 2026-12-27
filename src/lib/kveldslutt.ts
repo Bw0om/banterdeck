@@ -1,6 +1,6 @@
 // Når kvelden er over: sesongtabellen, lovboka, pynt til kontoene – og gjengen frigjøres.
 // Brukes både av rommet («Avslutt kvelden» i Mer-menyen) og av gjengsiden (en kveld som aldri ble avsluttet).
-import { kaaringer, hentRom, endreRom, handling, varsle, kveldForGjeng } from './rom';
+import { kaaringer, hentRom, endreRom, handling, kveldForGjeng } from './rom';
 import { rpc } from './spilt';
 import { etterpaa } from './etterpaa';
 import { kveldInn } from './lovbok';
@@ -95,8 +95,7 @@ export async function delUtKroner(kode: string, slutt = false) {
       } catch { /* bare hos Cloudflare */ }
     }
     if (!Object.keys(fikk).length) return;
-    const r2: any = await endreRom(kode, (d) => { const kr = d.kroner || (d.kroner = {}); for (const id in fikk) kr[id] = (kr[id] || 0) + fikk[id]; return { ok: true }; });
-    if (!r2.feil) await varsle(kode, r2.versjon);
+    await endreRom(kode, (d) => { const kr = d.kroner || (d.kroner = {}); for (const id in fikk) kr[id] = (kr[id] || 0) + fikk[id]; return { ok: true }; });
   } catch (e) { console.warn('Vorskroner ble ikke delt ut:', (e as Error).message); }
 }
 
@@ -180,7 +179,6 @@ export async function avsluttKveldForGjeng(kode: string): Promise<boolean> {
     return handling(data, vert, { handling: 'avslutt-kvelden' });
   });
   if (res.feil) return false;
-  etterpaa(varsle(kode, res.versjon));
   await etterAvslutt(kode, res.data);
   return true;
 }

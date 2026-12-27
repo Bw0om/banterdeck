@@ -21,7 +21,7 @@ export const GET: APIRoute = async ({ request }) => {
     if (sok.length < 2) return json({ treff: [] });
     return json({ treff: await rpc('admin_finn_bruker', { p_sok: sok }) });
   } catch (e) {
-    return json({ feil: 'server', melding: 'Fikk ikke kontakt med databasen. Har du kjørt pluss-gave-supabase.sql?' }, 503);
+    return json({ feil: 'server', melding: 'Fikk ikke kontakt med databasen.' }, 503);
   }
 };
 
@@ -54,6 +54,6 @@ export const POST: APIRoute = async ({ request }) => {
     return json({ feil: 'ugyldig' }, 400);
   } catch (e) {
     console.warn('Admin Pluss feilet:', (e as Error).message);
-    return json({ feil: 'server', melding: 'Det gikk ikke. Har du kjørt pluss-gave-supabase.sql?' }, 503);
+    return json({ feil: 'server', melding: 'Det gikk ikke.' }, 503);
   }
 };

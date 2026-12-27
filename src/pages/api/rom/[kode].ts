@@ -1,7 +1,7 @@
 // Ett rom: hente tilstanden (GET) eller gjøre noe i det (POST).
 // Telefonen identifiserer seg med spiller-id og pollett i egne felt, aldri i adressen.
 import type { APIRoute } from 'astro';
-import { kobleTv, hentRom, endreRom, visning, skjermVisning, skjermPinOk, handling, blimed, startSaldoFor, venteInn, finnVenter, finnSpiller, gyldigKode, rensNavn, lekelisteFor, varsle, loggRom, erPlussLek, rensLang, maalFor, maalEtter, klientFra, loggTellinger, type Telling } from '../../../lib/rom';
+import { kobleTv, hentRom, endreRom, visning, skjermVisning, skjermPinOk, handling, blimed, startSaldoFor, venteInn, finnVenter, finnSpiller, gyldigKode, rensNavn, lekelisteFor, loggRom, erPlussLek, rensLang, maalFor, maalEtter, klientFra, loggTellinger, type Telling } from '../../../lib/rom';
 import { rpc } from '../../../lib/spilt';
 import { melding } from '../../../lib/rommelding';
 import { etterpaa } from '../../../lib/etterpaa';
@@ -191,14 +191,13 @@ export const POST: APIRoute = async ({ params, request }) => {
       tell = ut && ut.feil ? [] : maalEtter(data, d, foer);
       return ut;
     });
-    if (res.feil === 'fullt-gratis') etterpaa(varsle(kode, 0));
     // Verten skannet QR-koden på TV-en: legg romkode + PIN på TV-koblingen
     if (!res.feil && d.handling === 'skjerm-kobl') {
       const tv = String(d.tv || '').toUpperCase();
       const koblet = gyldigKode(tv) && res.data && res.data.skjerm ? await kobleTv(tv, kode, res.data.skjerm.pin) : false;
       if (!koblet) return json({ feil: 'tv-utlopt', melding: 'Fant ikke TV-en. Last siden på TV-en på nytt og skann igjen.', en: 'Couldn’t find the TV. Reload the page on the TV and scan again.' }, 404);
     }
-    if (vent && !res.feil) { etterpaa(varsle(kode, res.versjon)); return json(venterSvar(res.data, res.versjon, vent, kode)); }   // verten får se at noen prøvde å bli med
+    if (vent && !res.feil) { return json(venterSvar(res.data, res.versjon, vent, kode)); }   // verten får se at noen prøvde å bli med
     if (res.feil) {
       const status = res.feil === 'finnes-ikke' ? 404 : res.feil === 'ikke-med' ? 403 : res.feil === 'opptatt' ? 409 : 400;
       // Feilen vises på språket til den som trykket (bli-med: body.lang / x-lang)
@@ -206,8 +205,6 @@ export const POST: APIRoute = async ({ params, request }) => {
       return json({ feil: res.feil, melding: melding(res.feil, lang, res) }, status);
     }
     // Si fra til de andre telefonene, og tell hvilke leker som startes (uten navn).
-    // Dette skjer etter at svaret er sendt – telefonen som trykket, slipper å vente på det.
-    etterpaa(varsle(kode, res.versjon));
     // Et skritt i leiligheten: telefonen som gikk, får bare skrittet tilbake (den har resten av rommet fra før)
     if (d.handling === 'leil-gaa' && d.lett === true && res.lett && res.svar && res.svar.steg) return json({ steg: res.svar.steg, versjon: res.versjon, kode });
     if (tell.length) etterpaa(loggTellinger(tell));
@@ -223,7 +220,7 @@ export const POST: APIRoute = async ({ params, request }) => {
     // Kveldens vinner har valgt regel: skriv den inn i lovboka
     if (d.handling === 'lov-valg' && res.data.gjeng && res.data.kveld && res.data.kveld.lovValg && !res.data.kveld.lovValg.lagret) {
       const ok = await lagreLovValg(res.data, kode);
-      if (ok) { const r2: any = await endreRom(kode, (data) => { if (data.kveld && data.kveld.lovValg) data.kveld.lovValg.lagret = true; if (data.gjeng) data.gjeng.regler = ok; return { ok: true }; }); if (!r2.feil) { res.data = r2.data; res.versjon = r2.versjon; etterpaa(varsle(kode, r2.versjon)); } }
+      if (ok) { const r2: any = await endreRom(kode, (data) => { if (data.kveld && data.kveld.lovValg) data.kveld.lovValg.lagret = true; if (data.gjeng) data.gjeng.regler = ok; return { ok: true }; }); if (!r2.feil) { res.data = r2.data; res.versjon = r2.versjon; } }
     }
     // Vorsbørsen: anonym statistikk over hvilke aksjer som blir kjøpt og skjer
     if (res.svar && Array.isArray(res.svar.stat) && res.svar.stat.length) etterpaa(rpc('bors_stat_logg', { p_rader: res.svar.stat }));
