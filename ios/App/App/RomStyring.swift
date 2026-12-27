@@ -187,6 +187,8 @@ final class RomLobbyModell {
         var pl: [PratMelding] = []
         for x in t.raa["prat"]?.liste ?? [] {
             guard let tekst = x["t"]?.tekst, !tekst.isEmpty else { continue }
+            // Blokkerte (og de som har blokkert deg) synes ikke i praten
+            if let fra = x["fra"]?.tekst, fra != t.meg, Trygg.delt.erSkjult(spiller: fra) { continue }
             pl.append(PratMelding(id: Int(x["nr"]?.tall ?? 0), navn: x["navn"]?.tekst ?? "", tekst: tekst, meg: x["fra"]?.tekst == t.meg))
         }
         if pl != prat { prat = pl }
@@ -651,6 +653,11 @@ final class RomStyring {
 
     /// Det folk skriver og reagerer med, står som boble over figuren deres i leiligheten (det som skjedde før du kom, vises ikke)
     private func bobler(_ t: RomTilstand) {
+        Trygg.delt.rom(t.kode, folk: t.spillere.map { $0.id })
+        // Det hver enkelt sist skrev (til «Rapporter meldingen»)
+        for x in t.raa["prat"]?.liste ?? [] {
+            if let fra = x["fra"]?.tekst, fra != t.meg, let tekst = x["t"]?.tekst { Trygg.delt.husk(fra, nr: Int(x["nr"]?.tall ?? 0), tekst: tekst) }
+        }
         let liste: [JSONVerdi] = t.raa["reak"]?.liste ?? []
         let nyeste: Int = Int(liste.last?["nr"]?.tall ?? 0)
         if reakKode != t.kode { reakKode = t.kode; sisteReak = nyeste; return }
@@ -660,6 +667,7 @@ final class RomStyring {
             guard nr > sisteReak, let fra = r["fra"]?.tekst, !fra.isEmpty else { continue }
             // En slurk sendt til noen er ikke noe figuren sier
             if let til = r["til"]?.tekst, !til.isEmpty { continue }
+            if fra != t.meg && Trygg.delt.erSkjult(spiller: fra) { continue }
             let tekst: String = r["t"]?.tekst ?? r["e"]?.tekst ?? ""
             let skrevet: Bool = !(r["t"]?.tekst ?? "").isEmpty
             // Det du selv skrev, står der allerede (si)
@@ -1303,6 +1311,12 @@ struct RomLobbySkjerm: View {
             Button(m.T("Legg til som venn", "Add as a friend")) {
                 let kode: String = m.kode
                 Task { await Venner.delt.spor(rom: kode, spiller: p.id, navn: p.navn) }
+            }
+            Button(m.T("Rapporter", "Report")) {
+                if let maal = Trygg.maal(figur: p.id, navn: p.navn) { TryggVis.rapporter(maal) }
+            }
+            Button(m.T("Blokker", "Block"), role: .destructive) {
+                if let maal = Trygg.maal(figur: p.id, navn: p.navn) { TryggVis.blokker(maal) }
             }
             if m.erVert && !p.vert {
                 Button(m.T("Fjern fra rommet", "Remove from the room"), role: .destructive) { RomStyring.delt.fjern(p.id) }

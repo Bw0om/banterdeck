@@ -15,6 +15,7 @@ import { json, innloggetBruker } from '../../lib/konto';
 import { rensFig, rensRom, ROM_RUTER } from '../../lib/leilighet.js';
 import { figMedProf } from '../../lib/fremgang.js';
 import { erSlurkeord, PRAT_TEGN } from '../../lib/rom';
+import { pratStoppet } from '../../lib/trygg';
 export const prerender = false;
 
 const erPid = (x: any) => typeof x === 'string' && /^[a-z0-9]{6,20}$/.test(x);
@@ -98,6 +99,8 @@ export const POST: APIRoute = async ({ request }) => {
 
     // Resten gjelder en leilighet du alt er inne i: tilgangen ble sjekket da du kom inn
     if (!erPid(h.pid)) return feil('ugyldig', request);
+    // Praten skrudd av etter rapporter: meldingen går ikke ut, og du får vite hvorfor
+    if (hva === 'si') { const stopp = await pratStoppet(u.id, request.headers.get('x-lang') === 'en'); if (stopp) return json({ feil: 'stum', melding: stopp }, 403); }
     let stemple = false, borte = false;
     const r: any = await endre(h.pid, false, (d) => {
       const ryddet = rydd(d, naa), jeg = d.folk.find((p: any) => p.u === u.id);

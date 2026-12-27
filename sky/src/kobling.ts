@@ -6,7 +6,7 @@ import { brukRpc } from '../../src/lib/spilt';
 import { brukInnlogging, erAdminKonto } from '../../src/lib/konto';
 import { brukKodelengde } from '../../src/lib/rom';
 import { d1Rpc } from './db';
-import { verifiserApple, hentAppleNokler, appleBruker, lagOkt, innlogget, loggUt, slettKonto } from './konto';
+import { verifiserApple, hentAppleNokler, appleBruker, lagOkt, innlogget, loggUt, slettKonto, erStengt } from './konto';
 
 /** Rommene: metodene på verten (index.ts), slik de ser ut utenfra */
 type Vert = { hent(): Promise<any>; lag(kode: string, data: any): Promise<boolean>; lagre(versjon: number, data: any): Promise<number | null>; fetch(request: Request): Promise<Response> };
@@ -35,6 +35,7 @@ export async function kontoRute(request: Request, env: Env, hva: string, lang: s
     catch { return json({ feil: 'server', melding: en ? "Couldn't reach Apple. Try again." : 'Fikk ikke kontakt med Apple. Prøv igjen.' }, 503); }
     if (!a) return json({ feil: 'apple', melding: en ? "Apple sign-in didn't go through. Try again." : 'Innloggingen med Apple gikk ikke gjennom. Prøv igjen.' }, 401);
     const b = await appleBruker(db, a.sub, a.epost);
+    if (await erStengt(db, b.id)) return json({ feil: 'stengt', melding: en ? 'This account is closed after reports from other players. Write to post@mittvors.no if you think that is wrong.' : 'Kontoen er stengt etter rapporter fra andre spillere. Skriv til post@mittvors.no hvis du mener det er feil.' }, 403);
     const pr = await db.prepare('SELECT brukernavn FROM profiler WHERE user_id = ?').bind(b.id).first<any>();
     return json({ access_token: await lagOkt(db, b.id), user: { id: b.id }, ny: b.ny, brukernavn: (pr && pr.brukernavn) || '' });
   }

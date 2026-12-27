@@ -106,6 +106,11 @@ final class Venner {
             Haptikk.melding(.success)
             EtasjeStyring.felles.oppfrisk(nil)
         }
+        // En advarsel, eller beskjed om at praten er skrudd av (etter en rapport): vises én gang
+        if let b = d["beskjed"] as? String, !b.isEmpty {
+            SkallViewController.delt?.visToast(b)
+            Haptikk.melding(.warning)
+        }
         // Vorskroner betalt siden sist: oppdrag, ukeskista, invitasjoner og salg på markedet (etter en gave-beskjed, ikke oppå den)
         let varsler: [String] = d["varsler"] as? [String] ?? []
         if !varsler.isEmpty {

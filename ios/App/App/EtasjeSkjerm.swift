@@ -347,6 +347,8 @@ final class EtasjeStyring {
     @ObservationIgnored private var hjemPid: String = ""
     @ObservationIgnored private var hjemEier: Bool = false
     @ObservationIgnored private var hjemNavn: String = ""
+    /// Navnene på dem som er i leiligheten sammen med deg (adresse → navn)
+    @ObservationIgnored private var hjemFolkNavn: [String: String] = [:]
     @ObservationIgnored private var hjemRom: [String: Any]? = nil
     @ObservationIgnored private var hjemRomNr: Int = -1
     @ObservationIgnored private var hjemPratNr: Int = -1
@@ -521,6 +523,7 @@ final class EtasjeStyring {
             self.serverLest = true
             self.lesInn(d)
             Venner.delt.start()
+            Trygg.delt.hent()
             self.hjemStart()
         }
     }
@@ -699,6 +702,20 @@ final class EtasjeStyring {
         vekk()
     }
 
+    /// Figuren du peker på når dere er hjemme sammen: adressen deres, og leiligheten dere står i (i en fest er det plassen i rommet)
+    func tryggHjem(_ id: String) -> TryggMaal? {
+        guard hjemFest, !hjemPid.isEmpty, !id.isEmpty else { return nil }
+        return TryggMaal(navn: hjemFolkNavn[id] ?? "", pid: id, hjem: hjemPid)
+    }
+
+    /// Fingeren ble holdt på en annen spillers figur (eller bobla deres): rapporter, blokker eller se profilen
+    func holdtFigur(_ id: String, fra visning: UIView, punkt: CGPoint, profil: @escaping () -> Void) {
+        Task { @MainActor in
+            guard let m = Trygg.maal(figur: id, navn: "") else { return }
+            TryggVis.meny(m, fra: visning, punkt: punkt, profil: profil)
+        }
+    }
+
     /// Noen i festen sier noe: boble over figuren deres
     func festSi(_ id: String, _ tekst: String, erMeg: Bool) {
         guard iFest else { return }
@@ -832,6 +849,7 @@ final class EtasjeStyring {
             let meg: Bool = (p["meg"] as? NSNumber)?.boolValue == true
             if meg { minId = id }
             var rad: [String: Any] = ["id": id, "navn": p["navn"] as? String ?? "", "nokkel": id, "meg": meg]
+            hjemFolkNavn[id] = p["navn"] as? String ?? ""
             if let f = p["fig"] as? [String: Any] { rad["fig"] = f }
             folk.append(rad)
         }
@@ -844,6 +862,9 @@ final class EtasjeStyring {
         for p in d["prat"] as? [[String: Any]] ?? [] {
             guard let nr = (p["nr"] as? NSNumber)?.intValue, let t = p["t"] as? String else { continue }
             let fra: String = p["fra"] as? String ?? ""
+            // Blokkerte synes ikke i praten
+            if fra != minId && Trygg.delt.erSkjult(pid: fra) { siste = max(siste, nr); continue }
+            if fra != minId { Trygg.delt.husk(fra, nr: nr, tekst: t) }
             liste.append(PratMelding(id: nr, navn: p["navn"] as? String ?? "", tekst: t, meg: fra == minId))
             if hjemPratNr >= 0 && nr > hjemPratNr && fra != minId { bobler.append((fra, t)) }
             siste = max(siste, nr)
@@ -1279,22 +1300,34 @@ final class EtasjeFlate: UIView {
 
     @objc private func trykket(_ g: UITapGestureRecognizer) {
         guard let b = bilde else { return }
-        let m = maal(b.vb)
-        let q: CGPoint = g.location(in: self)
-        let p = CGPoint(x: (q.x - m.dx) / m.s, y: (q.y - m.dy) / m.s)
-        var merke: String = ""
-        for d in b.deler.reversed() where !d.merke.isEmpty {
-            if d.rute.contains(p) && d.liste.treffer(CGPoint(x: p.x - d.flytt.x, y: p.y - d.flytt.y)) {
-                merke = d.merke
-                break
-            }
-        }
+        _ = b
+        let (p, merke) = merkeVed(g.location(in: self))
         // Du trykker for å gå (eller innreder): bildet følger figuren din igjen
         folg = true
         trykk?(p, merke)
     }
 
+    /// Det som ligger under fingeren: «i:3», «f:p:ida», «meg» … (tomt = gulvet)
+    private func merkeVed(_ q: CGPoint) -> (CGPoint, String) {
+        guard let b = bilde else { return (.zero, "") }
+        let m = maal(b.vb)
+        let p = CGPoint(x: (q.x - m.dx) / m.s, y: (q.y - m.dy) / m.s)
+        for d in b.deler.reversed() where !d.merke.isEmpty {
+            if d.rute.contains(p) && d.liste.treffer(CGPoint(x: p.x - d.flytt.x, y: p.y - d.flytt.y)) { return (p, d.merke) }
+        }
+        return (p, "")
+    }
+
     @objc private func holdt(_ g: UILongPressGestureRecognizer) {
+        // Holder du på en annen spiller, kommer menyen deres. Ellers vises alle navnene.
+        if g.state == .began {
+            let q: CGPoint = g.location(in: self)
+            let (p, merke) = merkeVed(q)
+            if merke.hasPrefix("f:p:") {
+                styring?.holdtFigur(String(merke.dropFirst(4)), fra: self, punkt: q) { [weak self] in self?.trykk?(p, merke) }
+                return
+            }
+        }
         switch g.state {
         case .began: styring?.alleNavn(true)
         case .ended, .cancelled, .failed: styring?.alleNavn(false)
@@ -1738,6 +1771,14 @@ struct EtasjeSkjerm: View {
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(Tema.blekk, lineWidth: 2))
         }
         .buttonStyle(.plain).disabled(e.her).accessibilityIdentifier("besok-" + e.id)
+        // Hold på en leilighet: si fra om navnet, eller steng eieren ute
+        .contextMenu {
+            if !e.her {
+                let hvem = TryggMaal(navn: e.eier.isEmpty ? e.navn : e.eier, pid: e.id)
+                Button("Rapporter") { TryggVis.rapporter(hvem) { if styring.ark == .besok { styring.aapneBesok() } } }
+                Button("Blokker", role: .destructive) { TryggVis.blokker(hvem) { if styring.ark == .besok { styring.aapneBesok() } } }
+            }
+        }
     }
 
     // MARK: Bytting
@@ -2194,6 +2235,7 @@ private struct EtasjeKortArk: View {
                 }
                 knapper
                 if girGave { gavevalg }
+                if k.id.hasPrefix("p:") { trygg }
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -2239,6 +2281,24 @@ private struct EtasjeKortArk: View {
                 knapp(k.venn ? "Fjern venn" : "Legg til venn", fylt: false) { styring.kortValg("venn") }
                 knapp("Lukk", fylt: false) { styring.kortValg("lukk") }
             }
+        }
+    }
+
+    /// Si fra om en ekte spiller, eller steng dem ute
+    private var trygg: some View {
+        let hvem: String = String(k.id.dropFirst(2))
+        return VStack(alignment: .leading, spacing: 8) {
+            Rectangle().fill(Tema.blekk.opacity(0.15)).frame(height: 1.5).padding(.top, 4)
+            Text("NOE SOM IKKE ER GREIT?").font(.archivo(12, vekt: 900)).opacity(0.6)
+            HStack(spacing: 8) {
+                knapp("Rapporter", fylt: false) {
+                    if let m = Trygg.maal(figur: hvem, navn: k.navn) { TryggVis.rapporter(m) { styring.kortValg("lukk") } }
+                }
+                knapp("Blokker", fylt: false) {
+                    if let m = Trygg.maal(figur: hvem, navn: k.navn) { TryggVis.blokker(m) { styring.kortValg("lukk") } }
+                }
+            }
+            Text(k.navn + " får ikke vite hvem som rapporterer eller blokkerer.").font(.archivo(12, vekt: 600)).opacity(0.6).fixedSize(horizontal: false, vertical: true)
         }
     }
 

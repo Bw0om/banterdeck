@@ -116,6 +116,7 @@ struct DegSkjerm: View {
     @FocusState private var navnFokus: Bool
     @State private var spoerLoggUt = false
     @State private var visSprak = false
+    @State private var visBlokkerte = false
 
     private var kort: Color { Tema.kort }
 
@@ -167,6 +168,8 @@ struct DegSkjerm: View {
                         strek
                         rad(m.T("Gjenopprett kjøp", "Restore purchases"), action: { m.handling?("gjenopprett") })
                         strek
+                        rad(m.T("Blokkerte", "Blocked"), verdi: Trygg.delt.blokkerte.isEmpty ? "" : "\(Trygg.delt.blokkerte.count)", action: { Haptikk.valg(); visBlokkerte = true })
+                        strek
                         rad(m.T("Slett kontoen", "Delete account"), action: m.slettKonto)
                     }
                 }
@@ -203,6 +206,7 @@ struct DegSkjerm: View {
         .foregroundColor(blekk)
         .scrollDismissesKeyboard(.interactively)
         .sheet(isPresented: $visSprak) { sprakArk.presentationDetents([.medium]) }
+        .sheet(isPresented: $visBlokkerte) { BlokkerteArk(engelsk: m.engelsk) }
     }
 
     /// Språklista: «Følg telefonen» og språkene med sitt eget navn. Haken står ved det som gjelder nå.
@@ -370,6 +374,7 @@ struct AdminSkjerm: View {
                 if apnet.contains(3) { side(3) { AdminFeillogg(engelsk: engelsk) } }
                 if apnet.contains(4) { side(4) { AdminAksjer(engelsk: engelsk) } }
                 if apnet.contains(5) { side(5) { AdminOnsker(engelsk: engelsk) } }
+                if apnet.contains(6) { side(6) { AdminRapporter(engelsk: engelsk) } }
             }
         }
         .background(Tema.lys.ignoresSafeArea())
@@ -397,6 +402,7 @@ struct AdminSkjerm: View {
             FlytLayout(spacing: 8) {
                 faneKnapp(T("Statistikk", "Statistics"), 0)
                 faneKnapp(T("Innboks", "Inbox"), 1)
+                faneKnapp(T("Rapporter", "Reports"), 6)
                 faneKnapp(T("Ønsker", "Wishes"), 5)
                 faneKnapp(T("Salg", "Sales"), 2)
                 faneKnapp(T("Feillogg", "Error log"), 3)
@@ -3057,6 +3063,207 @@ private struct AdminOnsker: View {
             }
             alle = l
             Haptikk.melding(.success)
+        }
+    }
+}
+
+// MARK: Admin – Rapporter
+
+private struct AdminRapport: Identifiable {
+    let id: Int
+    let navn: String
+    let gjest: Bool
+    let grunn: String
+    let tekst: String
+    /// Det spilleren skrev der det skjedde. `den` er meldingen rapporten peker på.
+    let meldinger: [(t: String, den: Bool)]
+    let hvor: String
+    let laget: String
+    let ny: Bool
+    let tiltak: String
+    let ulike: Int
+    let kontoLaget: String
+    let tidligere: Int
+    let pratAv: Bool
+    let auto: Bool
+    let stengt: Bool
+
+    init?(_ d: [String: Any]) {
+        guard let id = (d["id"] as? NSNumber)?.intValue else { return nil }
+        self.id = id
+        navn = d["navn"] as? String ?? ""
+        gjest = (d["gjest"] as? NSNumber)?.boolValue ?? false
+        grunn = d["grunn"] as? String ?? ""
+        tekst = d["tekst"] as? String ?? ""
+        meldinger = (d["meldinger"] as? [[String: Any]] ?? []).map { (t: $0["t"] as? String ?? "", den: ($0["den"] as? NSNumber)?.boolValue ?? false) }
+        hvor = d["hvor"] as? String ?? ""
+        laget = d["laget"] as? String ?? ""
+        ny = (d["status"] as? String ?? "") == "ny"
+        tiltak = d["tiltak"] as? String ?? ""
+        ulike = (d["ulike"] as? NSNumber)?.intValue ?? 0
+        kontoLaget = d["kontoLaget"] as? String ?? ""
+        tidligere = (d["tidligere"] as? NSNumber)?.intValue ?? 0
+        pratAv = (d["pratAv"] as? NSNumber)?.boolValue ?? false
+        auto = (d["auto"] as? NSNumber)?.boolValue ?? false
+        stengt = (d["stengt"] as? NSNumber)?.boolValue ?? false
+    }
+}
+
+/// Det spillerne har sagt fra om. Eieren avgjør: ingen grunn, advarsel, prat av i sju dager eller stengt konto.
+/// Kontoer vises med brukernavn – id-ene blir på serveren.
+private struct AdminRapporter: View {
+    let engelsk: Bool
+    @State private var alle: [AdminRapport]? = nil
+    @State private var feil = ""
+    @State private var melding = ""
+    @State private var sender = 0
+    @State private var steng: AdminRapport? = nil
+    @State private var visFerdige = false
+
+    private func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
+
+    private func grunnNavn(_ g: String) -> String {
+        switch g {
+        case "prat": return T("Stygg eller truende prat", "Nasty or threatening chat")
+        case "navn": return T("Støtende navn eller motto", "Offensive name or motto")
+        case "juks": return T("Juks i bytte eller på markedet", "Cheating in a trade or on the market")
+        default: return T("Noe annet", "Something else")
+        }
+    }
+    private func tiltakNavn(_ t: String) -> String {
+        switch t {
+        case "advarsel": return T("Advarsel", "Warning")
+        case "prat7": return T("Prat av i 7 dager", "Chat off for 7 days")
+        case "steng": return T("Kontoen stengt", "Account closed")
+        default: return T("Ingen grunn", "No reason")
+        }
+    }
+    private func tid(_ iso: String, klokke: Bool) -> String {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        var d: Date? = f.date(from: iso)
+        if d == nil { f.formatOptions = [.withInternetDateTime]; d = f.date(from: iso) }
+        guard let d else { return "" }
+        let ut = DateFormatter()
+        ut.locale = Locale(identifier: engelsk ? "en_GB" : "nb_NO")
+        ut.dateFormat = klokke ? "d. MMM HH:mm" : "d. MMM yyyy"
+        return ut.string(from: d)
+    }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 18) {
+                if !melding.isEmpty {
+                    Text(melding).font(.archivo(14, vekt: 800)).foregroundColor(AdminFarge.feil).fixedSize(horizontal: false, vertical: true)
+                }
+                if let l = alle {
+                    let nye: [AdminRapport] = l.filter { $0.ny }
+                    let ferdige: [AdminRapport] = l.filter { !$0.ny }
+                    if nye.isEmpty { AdminSmaa(T("Ingen nye rapporter.", "No new reports.")) }
+                    ForEach(nye) { r in kort(r) }
+                    if !ferdige.isEmpty {
+                        Button { visFerdige.toggle() } label: {
+                            AdminPille(tekst: (visFerdige ? T("Skjul ferdige", "Hide handled") : T("Vis ferdige", "Show handled")) + " (\(ferdige.count))", valgt: visFerdige)
+                        }
+                        .buttonStyle(.plain).accessibilityIdentifier("admin-rapport-ferdige")
+                        if visFerdige { ForEach(ferdige) { r in kort(r) } }
+                    }
+                    AdminSmaa(T("Advarsel: spilleren får beskjeden «Noen har sagt fra om det du skrev. Hold en hyggelig tone, ellers kan praten bli skrudd av.» Tre ulike rapportører på ett døgn setter praten på pause til du har avgjort saken.",
+                                "Warning: the player gets the message “Someone reported what you wrote. Keep it friendly, or your chat can be turned off.” Three different reporters within 24 hours pause the chat until you have decided."))
+                } else if !feil.isEmpty {
+                    AdminFeilBoks(melding: feil, knapp: T("Prøv igjen", "Try again")) { Task { await hent() } }
+                } else {
+                    AdminHenter(tekst: T("Henter …", "Loading…"))
+                }
+            }
+            .padding(.leading, 16).padding(.trailing, 21).padding(.top, 4).padding(.bottom, 40)
+        }
+        .task { if alle == nil { await hent() } }
+        .confirmationDialog(T("Stenge kontoen til ", "Close the account of ") + (steng?.navn ?? "") + "?", isPresented: Binding(get: { steng != nil }, set: { if !$0 { steng = nil } }), titleVisibility: .visible) {
+            Button(T("Steng kontoen", "Close the account"), role: .destructive) { if let r = steng { avgjor(r, "steng") } }
+            Button(T("Avbryt", "Cancel"), role: .cancel) {}
+        } message: {
+            Text(T("Spilleren blir logget ut og kommer ikke inn igjen.", "The player is logged out and can’t get back in."))
+        }
+    }
+
+    private func kort(_ r: AdminRapport) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(r.navn.isEmpty ? T("Uten navn", "No name") : r.navn).font(.archivo(20, vekt: 900)).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 6)
+                Text(tid(r.laget, klokke: true)).font(.archivo(13, vekt: 700)).monospacedDigit()
+            }
+            FlytLayout(spacing: 6) {
+                AdminMerke(tekst: grunnNavn(r.grunn), farge: Tema.gul)
+                if r.ny && r.ulike > 1 { AdminMerke(tekst: T("Rapportert av \(r.ulike) ulike", "Reported by \(r.ulike) different"), farge: Tema.oransje) }
+                if r.gjest { AdminMerke(tekst: T("Gjest uten konto", "Guest, no account")) }
+                if r.stengt { AdminMerke(tekst: T("Stengt", "Closed"), farge: Tema.rosa) }
+                else if r.auto { AdminMerke(tekst: T("Prat på pause", "Chat paused"), farge: Tema.rosa) }
+                else if r.pratAv { AdminMerke(tekst: T("Prat av", "Chat off"), farge: Tema.rosa) }
+            }
+            if !r.meldinger.isEmpty {
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(Array(r.meldinger.suffix(8).enumerated()), id: \.offset) { _, m in
+                        Text("«" + m.t + "»").font(.archivo(14, vekt: m.den ? 900 : 600)).fixedSize(horizontal: false, vertical: true)
+                    }
+                    if r.meldinger.count > 8 { AdminSmaa(T("… og \(r.meldinger.count - 8) eldre meldinger", "… and \(r.meldinger.count - 8) older messages")) }
+                }
+                .adminLinje()
+            }
+            if !r.tekst.isEmpty {
+                AdminEtikett(T("Rapportøren skriver", "The reporter writes"))
+                Text(r.tekst).font(.archivo(15, vekt: 700)).fixedSize(horizontal: false, vertical: true)
+            }
+            AdminSmaa([r.hvor.isEmpty ? "" : T("Hvor: ", "Where: ") + r.hvor,
+                       r.kontoLaget.isEmpty ? "" : T("Konto fra ", "Account from ") + tid(r.kontoLaget, klokke: false),
+                       r.gjest ? "" : (r.tidligere == 0 ? T("ingen tidligere tiltak", "no earlier measures") : T("\(r.tidligere) tidligere tiltak", "\(r.tidligere) earlier measures"))]
+                .filter { !$0.isEmpty }.joined(separator: " · "))
+            if r.ny {
+                FlytLayout(spacing: 8) {
+                    knapp(r, "ingen", .white)
+                    if !r.gjest {
+                        knapp(r, "advarsel", Tema.gul)
+                        knapp(r, "prat7", Tema.oransje)
+                        Button { steng = r } label: { AdminKnappTekst(tekst: T("Steng kontoen", "Close the account"), farge: Tema.rosa, liten: true) }
+                            .buttonStyle(.plain).disabled(sender != 0).accessibilityIdentifier("admin-rapport-steng-\(r.id)")
+                    }
+                }
+            } else {
+                AdminEtikett(T("Avgjort: ", "Decided: ") + tiltakNavn(r.tiltak))
+            }
+        }
+        .adminKort()
+        .opacity(sender == r.id ? 0.5 : 1)
+    }
+
+    private func knapp(_ r: AdminRapport, _ tiltak: String, _ farge: Color) -> some View {
+        Button { avgjor(r, tiltak) } label: { AdminKnappTekst(tekst: tiltakNavn(tiltak), farge: farge, liten: true) }
+            .buttonStyle(.plain).disabled(sender != 0).accessibilityIdentifier("admin-rapport-\(tiltak)-\(r.id)")
+    }
+
+    private func les(_ d: [String: Any]) {
+        alle = (d["rapporter"] as? [[String: Any]] ?? []).compactMap { AdminRapport($0) }
+    }
+
+    @MainActor
+    private func hent() async {
+        feil = ""
+        let d: [String: Any] = await Konto.delt.api("api/admin/rapporter", lang: engelsk ? "en" : "no")
+        if d["feil"] != nil { feil = d["melding"] as? String ?? T("Fikk ikke hentet rapportene.", "Couldn’t load the reports."); return }
+        les(d)
+    }
+
+    private func avgjor(_ r: AdminRapport, _ tiltak: String) {
+        if sender != 0 { return }
+        sender = r.id
+        melding = ""
+        Task { @MainActor in
+            let d: [String: Any] = await Konto.delt.api("api/admin/rapporter", post: ["id": r.id, "tiltak": tiltak], lang: engelsk ? "en" : "no")
+            sender = 0
+            if d["feil"] != nil { melding = d["melding"] as? String ?? T("Det gikk ikke.", "That didn’t work."); Haptikk.melding(.error); return }
+            Haptikk.melding(.success)
+            les(d)
         }
     }
 }

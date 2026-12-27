@@ -16,6 +16,7 @@
 //   POST     /api/hjem              hjemme sammen: eieren og vennene i samme leilighet utenom fest
 //   GET      /api/oppdrag           dagens stempel, ukens oppdrag, stempelkortet og invitasjonene
 //   GET/POST /api/marked            markedsplassen: legg ut, ta ned og kjøp ting for vorskroner
+//   GET/POST /api/trygg             rapporter og blokker andre spillere
 //   GET      /api/smakebit          Gjett året: lydadressen til sangen (?id= for verten, ?rom= for dem som er med over nett)
 //   POST /api/konto/apple        Logg inn med Apple: { id_token, nonce } → { access_token, user: { id }, ny, brukernavn }
 //   GET  /api/konto/meg          hvem er innlogget, med Pluss og pynt (Authorization: Bearer …)
@@ -56,6 +57,8 @@ import * as adminOnsker from '../../src/pages/api/admin/onsker';
 import * as adminUtbedre from '../../src/pages/api/admin/utbedre';
 import * as adminBilde from '../../src/pages/api/admin/bilde';
 import * as forslag from '../../src/pages/api/forslag';
+import * as trygg from '../../src/pages/api/trygg';
+import * as adminRapporter from '../../src/pages/api/admin/rapporter';
 import { CORS, json, feil, kontoRute, kobleTil } from './kobling';
 import { denne } from './erstatt/vercel';
 import { forMange, type Vern } from './vern';
@@ -81,7 +84,7 @@ const MAKS_BODY = 512 * 1024;
 /** Nettsidens API-filer, på samme adresser som der */
 const RUTER: Record<string, any> = {
   rom: romNytt, tv, gjeng, 'gjeng/vis': gjengVis, 'konto/pynt': pynt, 'konto/brukernavn': brukernavn, 'konto/dyronske': dyronske, 'konto/stokker': stokker, 'konto/data': kontodata, 'konto/samlet': kontoSamlet, 'konto/leilighet': kontoLeilighet, leilighet, venner, hjem, oppdrag, marked, smakebit,
-  verv, 'verv/fullfor': vervFullfor, statistikk, 'admin/pluss': adminPluss, 'admin/forslag': adminForslag, 'admin/onsker': adminOnsker, 'admin/utbedre': adminUtbedre, 'admin/bilde': adminBilde, forslag,
+  verv, 'verv/fullfor': vervFullfor, statistikk, 'admin/pluss': adminPluss, 'admin/forslag': adminForslag, 'admin/onsker': adminOnsker, 'admin/utbedre': adminUtbedre, 'admin/bilde': adminBilde, 'admin/rapporter': adminRapporter, forslag, trygg,
   'pluss/status': plussStatus, 'pluss/gratis': plussGratis, 'pluss/kode': plussKode, 'pluss/apple': plussApple,
 };
 

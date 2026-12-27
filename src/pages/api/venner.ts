@@ -18,6 +18,7 @@ import { nyLeilighet, tilEier, medNavn, kanGis, KR_BYTTE } from '../../lib/leili
 import { fremgang } from '../../lib/fremgang.js';
 import { hentRom } from '../../lib/rom';
 import { oppdragTekst } from '../../lib/oppdrag.js';
+import { tiltakTekst } from '../../lib/trygg';
 export const prerender = false;
 
 const erPid = (x: any) => typeof x === 'string' && /^[a-z0-9]{6,20}$/.test(x);
@@ -80,11 +81,12 @@ export const GET: APIRoute = async ({ request }) => {
       rpc('oppdrag_nye', { p_user: u.id }).catch(() => []), rpc('marked_solgt_nye', { p_user: u.id }).catch(() => [])]);
     // Beskjeder om vorskroner som er betalt siden sist: oppdrag, ukeskista, invitasjoner og salg på markedet
     const en = request.headers.get('x-lang') === 'en', navn = (k: string) => (medNavn({ [k]: 1 })[0] || { navn: k }).navn;
+    const beskjed = tiltakTekst(Number(await rpc('tiltak_beskjed', { p_user: u.id }).catch(() => 0)) || 0, en);
     const varsler = [
       ...(nye || []).map((x: any) => auksjonTekst(x, en, navn) || `${oppdragTekst(x.id, en)}: +${x.kr} vorskroner`),
       ...(solgt || []).map((x: any) => en ? `${navn(x.ting)} sold: +${x.faar} vorskroner` : `${navn(x.ting)} er solgt: +${x.faar} vorskroner`),
     ];
-    return json({ ...liste, gaver: (gaver || []).map((g: any) => ({ fra: g.fra, ...(g.fra ? {} : { premie: true }), ...(medNavn({ [g.ting]: 1 })[0] || { id: g.ting, navn: g.ting, n: 1 }) })), bytte: bytteUt(bytte), varsler });
+    return json({ ...liste, ...(beskjed ? { beskjed } : {}), gaver: (gaver || []).map((g: any) => ({ fra: g.fra, ...(g.fra ? {} : { premie: true }), ...(medNavn({ [g.ting]: 1 })[0] || { id: g.ting, navn: g.ting, n: 1 }) })), bytte: bytteUt(bytte), varsler });
   } catch (e) {
     console.warn('Venner feilet:', (e as Error).message);
     return feil('server', request);

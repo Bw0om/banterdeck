@@ -5,6 +5,7 @@ import { kobleTv, hentRom, endreRom, visning, skjermVisning, skjermPinOk, handli
 import { rpc } from '../../../lib/spilt';
 import { melding } from '../../../lib/rommelding';
 import { etterpaa } from '../../../lib/etterpaa';
+import { pratStoppet } from '../../../lib/trygg';
 import { innloggetBruker, laastFor, erTester, harTesterNokkel } from '../../../lib/konto';
 import { romLekGodkjent } from '../../../lib/godkjente';
 import { plussStatus } from '../../../lib/pluss';
@@ -95,6 +96,15 @@ export const POST: APIRoute = async ({ params, request }) => {
         try { const le: any = await rpc('leilighet_hent', { p_user: u.id }); const f = le && le.data ? await figMedProf(rpc, rensFig, u.id, le) : null; if (f) d._fig = f; const lr = le && le.data ? rensRom(le.data.rom, le.data.prof && le.data.prof.dyr) : null; if (lr) d._leil = lr; } catch { /* leilighetene bor bare hos Cloudflare */ }
       }
     } catch { /* uten pynt */ }
+  }
+  // Praten skrudd av etter rapporter: kontoen bak figuren slås opp her, så det ikke hjelper å la være å sende innloggingen
+  if (d.handling === 'si') {
+    try {
+      const rom = await hentRom(kode);
+      const p: any = rom && finnSpiller(rom.data, String(d.id || ''), String(d.pollett || ''));
+      const stopp = p ? await pratStoppet(String(p.konto || p.bruker || ''), bLang === 'en') : null;
+      if (stopp) return json({ feil: 'stum', melding: stopp }, 403);
+    } catch { /* praten går som før */ }
   }
   // Gjengkveld: medlemmer kommer rett inn, alle andre venter på å bli sluppet inn
   if (d.handling === 'bli-med') {

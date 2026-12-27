@@ -67,6 +67,11 @@ export async function appleBruker(db: Db, sub: string, epost: string | null) {
 /** Fingeravtrykket av en Apple-id som har brukt gratiskvelden (gratis_husk). Kan ikke leses tilbake til id-en. */
 const gratisHash = (sub: string) => sha256('gratis-pluss:' + sub);
 
+/** Er kontoen stengt av eieren etter rapporter? */
+export async function erStengt(db: Db, userId: string) {
+  return !!(await db.prepare('SELECT 1 AS j FROM tiltak WHERE user_id = ? AND stengt = 1').bind(userId).first());
+}
+
 /** Ny innlogging. Nøkkelen vises bare her – databasen lagrer fingeravtrykket. */
 export async function lagOkt(db: Db, userId: string) {
   const a = new Uint8Array(32); crypto.getRandomValues(a);
@@ -83,8 +88,8 @@ function bearer(request: Request) {
 export async function innlogget(db: Db, request: Request) {
   const token = bearer(request);
   if (token.length < 20) return null;
-  const r = await db.prepare('SELECT user_id, sist FROM okter WHERE hash = ?').bind(await sha256(token)).first<any>();
-  if (!r) return null;
+  const r = await db.prepare('SELECT o.user_id, o.sist, t.stengt FROM okter o LEFT JOIN tiltak t ON t.user_id = o.user_id WHERE o.hash = ?').bind(await sha256(token)).first<any>();
+  if (!r || r.stengt) return null;   // en stengt konto er ikke innlogget noe sted
   // «Sist brukt» oppdateres høyst én gang i døgnet, så vanlig bruk ikke skriver til databasen
   if (r.sist < new Date(Date.now() - 864e5).toISOString()) await db.prepare('UPDATE okter SET sist = ? WHERE hash = ?').bind(naa(), await sha256(token)).run();
   return { id: r.user_id as string };
@@ -114,6 +119,11 @@ export async function slettKonto(db: Db, u: string) {
   s.push(db.prepare('DELETE FROM marked WHERE selger = ? AND (status != 0 OR byder IS NULL)').bind(u));
   s.push(db.prepare('UPDATE marked SET kjoper = NULL WHERE kjoper = ?').bind(u));
   s.push(db.prepare('DELETE FROM venner WHERE a = ? OR b = ?').bind(u, u));
+  s.push(db.prepare('DELETE FROM blokk WHERE a = ? OR b = ?').bind(u, u));
+  // Rapportene om kontoen forsvinner med den. De kontoen selv har sendt, står igjen uten avsender.
+  s.push(db.prepare('DELETE FROM rapporter WHERE om = ?').bind(u));
+  s.push(db.prepare("UPDATE rapporter SET fra = '' WHERE fra = ?").bind(u));
+  s.push(db.prepare('DELETE FROM tiltak WHERE user_id = ?').bind(u));
   s.push(db.prepare('DELETE FROM gaver WHERE fra = ? OR til = ?').bind(u, u));
   s.push(db.prepare('DELETE FROM bytter WHERE a = ? OR b = ?').bind(u, u));
   s.push(db.prepare('UPDATE betalinger SET user_id = NULL WHERE user_id = ?').bind(u));

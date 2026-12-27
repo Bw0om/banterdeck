@@ -13,6 +13,10 @@ const DOGN = 24 * 60 * 60 * 1000;
 const KODETEGN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const json = (t: unknown, ellers: any) => { try { return t == null ? ellers : JSON.parse(String(t)); } catch { return ellers; } };
 /** Leiligheten til en konto, med versjonen den ble lest i (for venner, gaver og bytte) */
+/** Har en av de to blokkert den andre? */
+async function erBlokkert(db: any, a: string, b: string) {
+  return !!(a && b && await db.prepare('SELECT 1 FROM blokk WHERE (a = ?1 AND b = ?2) OR (a = ?2 AND b = ?1)').bind(a, b).first());
+}
 async function lesLeil(db: any, u: string) {
   const r = await db.prepare('SELECT user_id, saldo, eid, data, versjon FROM leilighet WHERE user_id = ?').bind(String(u || '')).first();
   return r ? { u: r.user_id as string, saldo: Number(r.saldo) || 0, eid: json(r.eid, {}) as any, data: json(r.data, null) as any, versjon: r.versjon as number } : null;
@@ -474,6 +478,7 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
     const r = await db.prepare('SELECT l.user_id, l.pid, l.data, l.besok, l.liker, p.brukernavn FROM leilighet l LEFT JOIN profiler p ON p.user_id = l.user_id WHERE l.pid = ? AND l.data IS NOT NULL')
       .bind(String(a.p_pid || '')).first<any>();
     if (!r) return null;
+    if (a.p_gjest && a.p_gjest !== r.user_id && await erBlokkert(db, String(a.p_gjest), r.user_id)) return null;
     let besok = r.besok;
     if (a.p_gjest && a.p_gjest !== r.user_id) {
       const ny = await db.prepare('INSERT INTO leilighet_besok (eier, gjest, dag) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(r.user_id, a.p_gjest, naa().slice(0, 10)).run();
@@ -498,14 +503,14 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
   },
   /** Leiligheter å besøke: de i lobbyen (p_pider), noen tilfeldige, de mest besøkte og de minst besøkte. Aldri din egen. */
   async leilighet_liste(db, a) {
-    const fra = 'SELECT l.pid, l.besok, l.liker, p.brukernavn FROM leilighet l JOIN profiler p ON p.user_id = l.user_id WHERE l.data IS NOT NULL AND p.brukernavn IS NOT NULL AND l.user_id != ?';
+    const fra = 'SELECT l.pid, l.besok, l.liker, p.brukernavn FROM leilighet l JOIN profiler p ON p.user_id = l.user_id WHERE l.data IS NOT NULL AND p.brukernavn IS NOT NULL AND l.user_id != ?1 AND l.user_id NOT IN (SELECT b FROM blokk WHERE a = ?1 UNION SELECT a FROM blokk WHERE b = ?1)';
     const ut = (r: any) => ({ pid: r.pid, navn: r.brukernavn, besok: r.besok, liker: r.liker });
     const u = String(a.p_user || ''), pider: string[] = (Array.isArray(a.p_pider) ? a.p_pider : []).map(String).slice(0, 16);
     const [tilf, pop, lite, lobby] = await Promise.all([
       db.prepare(fra + ' ORDER BY random() LIMIT 8').bind(u).all<any>(),
       db.prepare(fra + ' AND l.besok > 0 ORDER BY l.besok DESC LIMIT 8').bind(u).all<any>(),
       db.prepare(fra + ' ORDER BY l.besok ASC, l.oppdatert DESC LIMIT 8').bind(u).all<any>(),
-      pider.length ? db.prepare(fra + ` AND l.pid IN (${pider.map(() => '?').join(',')})`).bind(u, ...pider).all<any>() : Promise.resolve({ results: [] as any[] }),
+      pider.length ? db.prepare(fra + ` AND l.pid IN (${pider.map((_, i) => '?' + (i + 2)).join(',')})`).bind(u, ...pider).all<any>() : Promise.resolve({ results: [] as any[] }),
     ]);
     return { lobby: lobby.results.map(ut), tilfeldige: tilf.results.map(ut), populaere: pop.results.map(ut), lite: lite.results.map(ut) };
   },
@@ -589,6 +594,7 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
     const u = String(a.p_user || ''), v = String(a.p_annen || '');
     if (!u || !v || u === v) return { feil: 'ugyldig' };
     if (a.p_hva === 'fjern') { await db.prepare('DELETE FROM venner WHERE (a = ?1 AND b = ?2) OR (a = ?2 AND b = ?1)').bind(u, v).run(); return { ok: true }; }
+    if (await erBlokkert(db, u, v)) return { feil: 'finnes-ikke' };
     const godta = await db.prepare('UPDATE venner SET status = 1 WHERE a = ? AND b = ? AND status = 0').bind(v, u).run();
     if (godta.meta.changes > 0 || a.p_hva === 'godta') return { ok: true, venn: godta.meta.changes > 0 };
     const n = await db.prepare('SELECT COUNT(*) AS n FROM venner WHERE a = ?1 OR b = ?1').bind(u).first<any>();
@@ -1109,13 +1115,117 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
     return r.results.map((x: any) => ({ id: x.id, kr: x.kr }));
   },
 
+  // ---------- rapporter og blokker ----------
+  async blokk_mellom(db, a) { return erBlokkert(db, String(a.p_user || ''), String(a.p_annen || '')); },
+  /** Blokker (eller opphev, p_av). Blokkering fjerner vennskapet og avbryter byttet dere er i. */
+  async blokk_sett(db, a) {
+    const u = String(a.p_user || ''), v = String(a.p_annen || '');
+    if (!u || !v || u === v) return { feil: 'ugyldig' };
+    if (a.p_av) { await db.prepare('DELETE FROM blokk WHERE a = ? AND b = ?').bind(u, v).run(); return { ok: true }; }
+    const n = await db.prepare('SELECT COUNT(*) AS n FROM blokk WHERE a = ?').bind(u).first<any>();
+    if ((n ? n.n : 0) >= 500) return { feil: 'fullt' };
+    await db.batch([
+      db.prepare('INSERT INTO blokk (a, b, tid) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(u, v, naa()),
+      db.prepare('DELETE FROM venner WHERE (a = ?1 AND b = ?2) OR (a = ?2 AND b = ?1)').bind(u, v),
+      db.prepare('UPDATE bytter SET status = 2 WHERE status = 0 AND ((a = ?1 AND b = ?2) OR (a = ?2 AND b = ?1))').bind(u, v),
+    ]);
+    return { ok: true };
+  },
+  /** De du har blokkert (aldri konto-id-er ut: leilighetsadressen peker dem ut) */
+  async blokk_liste(db, a) {
+    const r = await db.prepare('SELECT k.tid, l.pid, l.data, p.brukernavn FROM blokk k LEFT JOIN leilighet l ON l.user_id = k.b LEFT JOIN profiler p ON p.user_id = k.b WHERE k.a = ? ORDER BY k.tid DESC LIMIT 500').bind(String(a.p_user || '')).all<any>();
+    return r.results.map((x: any) => ({ pid: x.pid || '', navn: x.brukernavn || '', tid: x.tid, fig: (json(x.data, null) || {}).fig || null }));
+  },
+  /** Kontoene du ikke skal se praten til, og som ikke skal se din: blokkert av deg eller har blokkert deg */
+  async blokk_kontoer(db, a) {
+    const r = await db.prepare('SELECT b AS k FROM blokk WHERE a = ?1 UNION SELECT a AS k FROM blokk WHERE b = ?1').bind(String(a.p_user || '')).all<any>();
+    return r.results.map((x: any) => String(x.k));
+  },
+  /**
+   * Ny rapport. Én per par per døgn (sier du fra igjen, oppdateres den), og høyst 20 om dagen fra samme konto.
+   * Har tre ulike kontoer rapportert samme konto på ett døgn, skrus praten dens av til eieren har sett på saken (auto).
+   */
+  async rapport_ny(db, a) {
+    const fra = String(a.p_fra || ''), om = a.p_om ? String(a.p_om) : null;
+    const grunn = String(a.p_grunn || '');
+    if (!fra || fra === om || !['prat', 'navn', 'juks', 'annet'].includes(grunn)) return { feil: 'ugyldig' };
+    const dogn = new Date(Date.now() - 864e5).toISOString();
+    const n = await db.prepare('SELECT COUNT(*) AS n FROM rapporter WHERE fra = ? AND laget > ?').bind(fra, dogn).first<any>();
+    if ((n ? n.n : 0) >= 20) return { feil: 'for-mange' };
+    const tekst = String(a.p_tekst || '').slice(0, 300), meld = JSON.stringify((Array.isArray(a.p_meldinger) ? a.p_meldinger : []).slice(-20)).slice(0, 6000);
+    const navn = String(a.p_om_navn || '').slice(0, 30), hvor = String(a.p_hvor || '').slice(0, 40);
+    const forrige = om ? await db.prepare("SELECT id FROM rapporter WHERE fra = ? AND om = ? AND status = 'ny' AND laget > ?").bind(fra, om, dogn).first<any>() : null;
+    if (forrige) await db.prepare('UPDATE rapporter SET grunn = ?, tekst = ?, meldinger = ?, hvor = ?, laget = ? WHERE id = ?').bind(grunn, tekst, meld, hvor, naa(), forrige.id).run();
+    else await db.prepare('INSERT INTO rapporter (fra, om, om_navn, grunn, tekst, meldinger, hvor, laget) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(fra, om, navn, grunn, tekst, meld, hvor, naa()).run();
+    let auto = false;
+    if (om) {
+      const ulike = await db.prepare("SELECT COUNT(DISTINCT fra) AS n FROM rapporter WHERE om = ? AND status = 'ny' AND laget > ?").bind(om, dogn).first<any>();
+      if ((ulike ? ulike.n : 0) >= 3) {
+        const r = await db.prepare("INSERT INTO tiltak (user_id, prat_av_til, auto, oppdatert) VALUES (?1, '9999', 1, ?2) ON CONFLICT (user_id) DO UPDATE SET prat_av_til = '9999', auto = 1, oppdatert = ?2 WHERE tiltak.stengt = 0 AND (tiltak.prat_av_til IS NULL OR tiltak.prat_av_til < ?2)").bind(om, naa()).run();
+        auto = r.meta.changes > 0;
+      }
+    }
+    return { ok: true, auto };
+  },
+  /** Eierens liste: nye rapporter først, med hvor mange ulike som har sagt fra om kontoen det siste døgnet */
+  async rapport_liste(db) {
+    const dogn = new Date(Date.now() - 864e5).toISOString();
+    const r = await db.prepare(`SELECT r.id, r.om, r.om_navn, r.grunn, r.tekst, r.meldinger, r.hvor, r.laget, r.status, r.tiltak, r.behandlet, p.brukernavn, b.laget AS konto_laget,
+      t.prat_av_til, t.auto, t.stengt, t.antall,
+      (SELECT COUNT(DISTINCT x.fra) FROM rapporter x WHERE x.om = r.om AND x.status = 'ny' AND x.laget > ?1) AS ulike
+      FROM rapporter r LEFT JOIN profiler p ON p.user_id = r.om LEFT JOIN brukere b ON b.id = r.om LEFT JOIN tiltak t ON t.user_id = r.om
+      ORDER BY (r.status = 'ny') DESC, r.id DESC LIMIT 200`).bind(dogn).all<any>();
+    const t = naa();
+    return r.results.map((x: any) => ({ id: x.id, navn: x.brukernavn || x.om_navn || '', gjest: !x.om, grunn: x.grunn, tekst: x.tekst, meldinger: json(x.meldinger, []), hvor: x.hvor, laget: x.laget,
+      status: x.status, tiltak: x.tiltak || '', behandlet: x.behandlet || '', ulike: x.ulike || 0, kontoLaget: x.konto_laget || '', tidligere: x.antall || 0,
+      pratAv: !!(x.prat_av_til && x.prat_av_til > t), auto: !!x.auto, stengt: !!x.stengt }));
+  },
+  /**
+   * Eierens avgjørelse på en rapport: ingen | advarsel | prat7 | steng. Gjelder kontoen rapporten handler om, og alle
+   * nye rapporter om samme konto merkes ferdige. «ingen» og «advarsel» skrur på igjen prat som ble skrudd av automatisk.
+   */
+  async rapport_tiltak(db, a) {
+    const hva = String(a.p_tiltak || '');
+    if (!['ingen', 'advarsel', 'prat7', 'steng'].includes(hva)) return null;
+    const r = await db.prepare('SELECT id, om FROM rapporter WHERE id = ?').bind(Number(a.p_id) || 0).first<any>();
+    if (!r) return null;
+    const t = naa(), s: any[] = [];
+    if (r.om) {
+      s.push(db.prepare("UPDATE rapporter SET status = 'ferdig', tiltak = ?, behandlet = ? WHERE om = ? AND status = 'ny'").bind(hva, t, r.om));
+      s.push(db.prepare('INSERT INTO tiltak (user_id, oppdatert) VALUES (?, ?) ON CONFLICT (user_id) DO NOTHING').bind(r.om, t));
+      if (hva === 'ingen') s.push(db.prepare('UPDATE tiltak SET prat_av_til = NULL, auto = 0, oppdatert = ? WHERE user_id = ? AND auto = 1').bind(t, r.om));
+      if (hva === 'advarsel') s.push(db.prepare('UPDATE tiltak SET prat_av_til = CASE WHEN auto = 1 THEN NULL ELSE prat_av_til END, auto = 0, beskjed = 1, antall = antall + 1, oppdatert = ? WHERE user_id = ?').bind(t, r.om));
+      if (hva === 'prat7') s.push(db.prepare('UPDATE tiltak SET prat_av_til = ?, auto = 0, beskjed = 2, antall = antall + 1, oppdatert = ? WHERE user_id = ?').bind(new Date(Date.now() + 7 * 864e5).toISOString(), t, r.om));
+      if (hva === 'steng') {
+        s.push(db.prepare('UPDATE tiltak SET stengt = 1, auto = 0, antall = antall + 1, oppdatert = ? WHERE user_id = ?').bind(t, r.om));
+        s.push(db.prepare('DELETE FROM okter WHERE user_id = ?').bind(r.om));
+      }
+    } else s.push(db.prepare("UPDATE rapporter SET status = 'ferdig', tiltak = ?, behandlet = ? WHERE id = ?").bind(hva, t, r.id));
+    await db.batch(s);
+    return true;
+  },
+  /** Får kontoen skrive i praten nå? { stum, auto, stengt } */
+  async tiltak_hent(db, a) {
+    const r = await db.prepare('SELECT prat_av_til, auto, stengt FROM tiltak WHERE user_id = ?').bind(String(a.p_user || '')).first<any>();
+    const stum = !!(r && (r.stengt || (r.prat_av_til && r.prat_av_til > naa())));
+    return { stum, auto: !!(r && r.auto && stum), stengt: !!(r && r.stengt) };
+  },
+  /** Beskjeden kontoen ikke har sett ennå (1 = advarsel, 2 = praten er skrudd av) – og så er den sett */
+  async tiltak_beskjed(db, a) {
+    const u = String(a.p_user || '');
+    const r = await db.prepare('SELECT beskjed FROM tiltak WHERE user_id = ? AND beskjed != 0').bind(u).first<any>();
+    if (!r) return 0;
+    await db.prepare('UPDATE tiltak SET beskjed = 0 WHERE user_id = ?').bind(u).run();
+    return Number(r.beskjed) || 0;
+  },
+
   // ---------- markedsplassen ----------
   /** Annonsene til salgs (p_ting: bare den tingen), nyeste først, med snittprisen for hver ting */
   async marked_liste(db, a) {
     await avsluttAuksjoner(db);
     const u = String(a.p_user || ''), k = a.p_ting ? String(a.p_ting) : '';
     const r = await db.prepare(`SELECT m.id, m.ting, m.nr, m.pris, m.laget, m.start, m.bud, m.slutt, m.byder = ?1 AS leder, m.selger = ?1 AS min, p.brukernavn FROM marked m LEFT JOIN profiler p ON p.user_id = m.selger
-      WHERE m.status = 0${k ? ' AND m.ting = ?2' : ''} ORDER BY m.id DESC LIMIT 200`).bind(...(k ? [u, k] : [u])).all<any>();
+      WHERE m.status = 0 AND m.selger NOT IN (SELECT b FROM blokk WHERE a = ?1 UNION SELECT a FROM blokk WHERE b = ?1)${k ? ' AND m.ting = ?2' : ''} ORDER BY m.id DESC LIMIT 200`).bind(...(k ? [u, k] : [u])).all<any>();
     const snitt = await snittFor(db, r.results.map((x: any) => x.ting).concat(k ? [k] : []));
     return { annonser: r.results.map((x: any) => ({ id: x.id, ting: x.ting, nr: x.nr, pris: x.pris, laget: x.laget, min: !!x.min, selger: x.brukernavn || '',
       ...(x.start != null ? { auksjon: { start: x.start, bud: x.bud || 0, slutt: x.slutt, leder: !!x.leder, minste: minsteBud(x.start, x.bud || 0) } } : {}) })), snitt };
