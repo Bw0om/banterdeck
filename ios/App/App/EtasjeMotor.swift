@@ -99,6 +99,7 @@ final class EtasjeMotor {
     private var kontekst: JSContext?
     private var faste: [Int: EtasjeDel] = [:]
     private var forrigeFigurer: [Int] = []
+    private var forrigeDyr: [Int] = []
     private var merkeTekst: String = ""
     private var merkeLag: EtasjeLag?
     private var skiltTekst: String = ""
@@ -256,10 +257,11 @@ final class EtasjeMotor {
 
         var brukt: Set<Int> = []
         var figurer: [Int] = []
+        var dyr: [Int] = []
         for rad in d["d"] as? [[Any]] ?? [] {
             guard rad.count >= 3, let type = (rad[0] as? NSNumber)?.intValue, let id = (rad[1] as? NSNumber)?.intValue, let merke = rad[2] as? String else { continue }
             brukt.insert(id)
-            if type == 1 { figurer.append(id) }
+            if type == 1 { if merke.hasPrefix("dyr:") { dyr.append(id) } else { figurer.append(id) } }
             sistBrukt[id] = tellBilde
             // Plassen kommer for seg (fjerde og femte tall) når bildet er tegnet uten den
             var flytt: CGPoint = .zero
@@ -278,10 +280,15 @@ final class EtasjeMotor {
             }
         }
         tellBilde += 1
-        b.anim = (d["a"] as? NSNumber)?.intValue == 1
-        // Bytter en figur bilde fordi den danser i løkka, er det ikke «rører seg»: da holder løkkas 24 bilder i sekundet
-        b.rorer = (d["g"] as? NSNumber)?.intValue == 1 || (!b.anim && figurer != forrigeFigurer)
+        // a: 1 = noe går i løkka (dans, møbler som rører seg), 2 = bare et kjæledyr som står og puster
+        let lokke: Int = (d["a"] as? NSNumber)?.intValue ?? 0
+        b.anim = lokke == 1
+        // Bytter en figur bilde fordi den danser i løkka, er det ikke «rører seg»: da holder løkkas 24 bilder i sekundet.
+        // Et dyr som puster har under 8 bilder i sekundet, og da holder klokkas vanlige 10 – men en figur som bytter
+        // bilde ved siden av dyret (hopper ned i en sofa) skal fortsatt gå mykt.
+        b.rorer = (d["g"] as? NSNumber)?.intValue == 1 || (lokke != 1 && figurer != forrigeFigurer) || (lokke == 0 && dyr != forrigeDyr)
         forrigeFigurer = figurer
+        forrigeDyr = dyr
         ryddFaste(brukt)
 
         b.status = d["st"] as? String ?? ""
