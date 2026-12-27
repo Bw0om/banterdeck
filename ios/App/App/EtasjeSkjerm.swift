@@ -354,6 +354,8 @@ final class EtasjeStyring {
     @ObservationIgnored private var hjemNekt: String = ""
     @ObservationIgnored private var hjemKlokke: Timer?
     @ObservationIgnored private var hjemTeller: Int = 0
+    /// Hvor mange svar på rad som ikke hadde noe nytt (ingen har gått, ingen har sagt noe)
+    @ObservationIgnored private var hjemRolig: Int = 0
     @ObservationIgnored private var hjemSpor: Bool = false
     @ObservationIgnored private var hjemGen: Int = 0
     /// Scenen viser de andre (kjernen er i «fest» uten at det er en fest)
@@ -737,6 +739,7 @@ final class EtasjeStyring {
                 let pid: String = hva.hjemPid
                 if pid.isEmpty { return }
                 let kropp: [String: Any] = ["hva": "gaa", "pid": pid, "x": p[0].intValue, "y": p[1].intValue]
+                hva.hjemRolig = 0
                 Task { @MainActor in let _: [String: Any] = await Konto.delt.api("api/hjem", post: kropp) }
                 return
             }
@@ -754,7 +757,7 @@ final class EtasjeStyring {
 
     /// Venner kan være i samme leilighet uten at det er fest: eieren og eierens venner ser hverandre gå, og det som
     /// blir sagt står som bobler. Serveren holder styr på hvem som er inne; telefonen melder seg jevnlig mens
-    /// leiligheten står på skjermen – sjeldnere når du er alene.
+    /// leiligheten står på skjermen – sjeldnere når du er alene, og sjeldnere når ingen har rørt seg på en stund.
     func hjemStart() {
         if hjemKlokke != nil { return }
         let k = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
@@ -800,6 +803,9 @@ final class EtasjeStyring {
         }
         // Alene: det holder å si fra av og til
         if hjemAndre == 0 && hjemTeller % (hjemEier ? 7 : 3) != 0 { return }
+        // Med andre i rommet: hvert 2. sekund mens noe skjer. Etter ti rolige sekunder holder det med hvert 6.,
+        // til noen går eller sier noe – da er farten oppe igjen med en gang.
+        if hjemAndre > 0 && hjemRolig >= 5 && hjemTeller % 3 != 0 { return }
         hjemSpor = true
         let d: [String: Any] = await Konto.delt.api("api/hjem", post: ["hva": "puls", "pid": hjemPid])
         hjemSpor = false
@@ -810,11 +816,14 @@ final class EtasjeStyring {
         }
         // Eieren har innredet: gjesten henter rommet på nytt
         if !hjemEier, let nr = (d["romNr"] as? NSNumber)?.intValue, nr != hjemRomNr { hjemPid = ""; return }
-        hjemLes(d)
+        if hjemLes(d) { hjemRolig = 0 } else { hjemRolig += 1 }
     }
 
     /// Det serveren sier om leiligheten du er i: hvem som er her, hvor de står, og hva som er sagt
-    @MainActor private func hjemLes(_ d: [String: Any]) {
+    /// Svarer om noe var nytt: noen kom, gikk, flyttet seg eller sa noe.
+    @discardableResult
+    @MainActor private func hjemLes(_ d: [String: Any]) -> Bool {
+        var nytt: Bool = false
         let raa: [[String: Any]] = d["folk"] as? [[String: Any]] ?? []
         var folk: [[String: Any]] = []
         var minId: String = ""
@@ -827,7 +836,7 @@ final class EtasjeStyring {
             folk.append(rad)
         }
         let andre: Int = folk.count - (minId.isEmpty ? 0 : 1)
-        if hjemAndre != andre { hjemAndre = andre }
+        if hjemAndre != andre { hjemAndre = andre; nytt = true }
 
         var liste: [PratMelding] = []
         var bobler: [(String, String)] = []
@@ -840,20 +849,21 @@ final class EtasjeStyring {
             siste = max(siste, nr)
         }
         hjemPratNr = siste
-        if liste != hjemPrat { hjemPrat = liste }
+        if liste != hjemPrat { hjemPrat = liste; nytt = true }
 
         if andre <= 0 {
             // Alene igjen: eieren får leiligheten sin som vanlig. En gjest blir stående der han er.
             if hjemEier { hjemFestAv() }
-            return
+            return nytt
         }
         var scene: [String: Any] = ["vertErMeg": hjemEier, "vert": hjemPid, "vertNavn": hjemNavn, "folk": folk,
                                     "pos": d["pos"] as? [String: Any] ?? [:], "romV": "hjem|" + hjemPid + "|" + String(hjemRomNr)]
         if !hjemEier, let rom = hjemRom { scene["rom"] = rom }
-        guard JSONSerialization.isValidJSONObject(scene), let data = try? JSONSerialization.data(withJSONObject: scene, options: [.sortedKeys]) else { return }
+        guard JSONSerialization.isValidJSONObject(scene), let data = try? JSONSerialization.data(withJSONObject: scene, options: [.sortedKeys]) else { return nytt }
         let tekst: String = String(decoding: data, as: UTF8.self)
         if tekst != festSist {
             festSist = tekst
+            nytt = true
             if !hjemFest { hjemFest = true; iFest = true; festSendt = "" }
             motor.kall("fest", [tekst])
             vekk()
@@ -865,12 +875,14 @@ final class EtasjeStyring {
         }
         for b in bobler { motor.kall("festSi", [b.0, b.1, false]) }
         if !bobler.isEmpty { vekk() }
+        return nytt
     }
 
     /// Si noe til de som er i leiligheten: boble over figuren din, og meldingen går til de andre
     func hjemSi(_ t: String) {
         let pid: String = hjemPid
         if pid.isEmpty { return }
+        hjemRolig = 0
         if hjemFest { motor.kall("festSi", ["", t, true]); vekk() }
         Task { @MainActor in
             let d: [String: Any] = await Konto.delt.api("api/hjem", post: ["hva": "si", "pid": pid, "tekst": t])
@@ -903,6 +915,7 @@ final class EtasjeStyring {
         hjemRomNr = -1
         hjemPratNr = -1
         hjemNekt = ""
+        hjemRolig = 0
         if hjemAndre != 0 { hjemAndre = 0 }
         if !hjemPrat.isEmpty { hjemPrat = [] }
         if skriver { skriver = false }

@@ -1846,7 +1846,7 @@ function flytt(f, dt) {
     if (f.vilR != null) { if (!f.sete) f.retning = f.vilR; f.vilR = null; }
     /* Festen: den andre har gått og står nå i døra – ut */
     if (f.gaarUt) { folk = folk.filter((x) => x !== f); return; }
-    if (!f.styrt && (!f.meg || megFri)) { f.vent -= dt; if (f.vent < 0) { f.vent = 3 + Math.random() * 5; rusle(f); } }
+    if (!f.styrt && (!f.meg || megFri)) { f.vent -= dt; if (f.vent < 0) { f.vent = 9 + Math.random() * 11; rusle(f); } }   /* lange pauser mellom rusleturene: hver tur koster 30 bilder i sekundet på telefonen */
     return;
   }
   { const [nx2, ny2] = f.sti[0], her = rute(f);
