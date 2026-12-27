@@ -709,10 +709,11 @@ final class EtasjeStyring {
     }
 
     /// Fingeren ble holdt på en annen spillers figur (eller bobla deres): rapporter, blokker eller se profilen
-    func holdtFigur(_ id: String, fra visning: UIView, punkt: CGPoint, profil: @escaping () -> Void) {
+    func holdtFigur(_ id: String, profil: @escaping () -> Void) {
         Task { @MainActor in
             guard let m = Trygg.maal(figur: id, navn: "") else { return }
-            TryggVis.meny(m, fra: visning, punkt: punkt, profil: profil)
+            Haptikk.trykk(.medium)
+            TryggVis.meny(m, profil: profil)
         }
     }
 
@@ -1324,7 +1325,7 @@ final class EtasjeFlate: UIView {
             let q: CGPoint = g.location(in: self)
             let (p, merke) = merkeVed(q)
             if merke.hasPrefix("f:p:") {
-                styring?.holdtFigur(String(merke.dropFirst(4)), fra: self, punkt: q) { [weak self] in self?.trykk?(p, merke) }
+                styring?.holdtFigur(String(merke.dropFirst(4))) { [weak self] in self?.trykk?(p, merke) }
                 return
             }
         }

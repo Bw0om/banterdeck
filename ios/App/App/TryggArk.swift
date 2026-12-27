@@ -157,19 +157,13 @@ enum TryggVis {
     static var en: Bool { SkallViewController.delt?.spraak == "en" }
     static func T(_ no: String, _ en: String) -> String { self.en ? en : no }
 
-    private static func topp() -> UIViewController? {
-        var v: UIViewController? = SkallViewController.delt
-        while let p = v?.presentedViewController, !p.isBeingDismissed { v = p }
-        return v
-    }
-
     private static func ark<V: View>(_ innhold: V) {
         let h = UIHostingController(rootView: innhold)
         if let s = h.sheetPresentationController {
             s.detents = [.large()]
             s.prefersGrabberVisible = true
         }
-        topp()?.present(h, animated: true)
+        MenyVis.topp()?.present(h, animated: true)
     }
 
     private static func innlogget() -> Bool {
@@ -188,17 +182,14 @@ enum TryggVis {
         ark(TryggArk(maal: m, steg: .blokkerer, engelsk: en, etter: etter))
     }
 
-    /// Fingeren ble holdt på en figur eller bobla deres
-    static func meny(_ m: TryggMaal, fra visning: UIView, punkt: CGPoint, profil: (() -> Void)?) {
-        Haptikk.trykk(.medium)
-        let a = UIAlertController(title: m.navn, message: m.sitat.isEmpty ? nil : "«" + m.sitat + "»", preferredStyle: .actionSheet)
-        a.addAction(UIAlertAction(title: m.sitat.isEmpty ? T("Rapporter", "Report") : T("Rapporter meldingen", "Report the message"), style: .default) { _ in rapporter(m) })
-        a.addAction(UIAlertAction(title: T("Blokker ", "Block ") + m.navn, style: .destructive) { _ in blokker(m) })
-        if let profil { a.addAction(UIAlertAction(title: T("Se profilen", "View profile"), style: .default) { _ in profil() }) }
-        a.addAction(UIAlertAction(title: T("Avbryt", "Cancel"), style: .cancel))
-        a.popoverPresentationController?.sourceView = visning
-        a.popoverPresentationController?.sourceRect = CGRect(x: punkt.x, y: punkt.y, width: 1, height: 1)
-        topp()?.present(a, animated: true)
+    /// Fingeren ble holdt på en figur eller bobla deres (eller navnelappen ble trykket): appens egen meny
+    static func meny(_ m: TryggMaal, profil: (() -> Void)? = nil, mer: ((inout MenyVis.Liste) -> Void)? = nil) {
+        MenyVis.vis(m.navn, under: m.sitat.isEmpty ? "" : "«" + m.sitat + "»", lukk: T("Lukk", "Close")) { l in
+            if let profil { l.valg(T("Se profilen", "View profile"), "person.crop.circle") { profil() } }
+            mer?(&l)
+            l.valg(m.sitat.isEmpty ? T("Rapporter", "Report") : T("Rapporter meldingen", "Report the message"), "flag.fill") { rapporter(m) }
+            l.valg(T("Blokker ", "Block ") + m.navn, "hand.raised.fill", farlig: true) { blokker(m) }
+        }
     }
 }
 

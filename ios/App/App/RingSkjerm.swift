@@ -575,6 +575,7 @@ struct RingSkjerm: View {
         Button(action: action) {
             Image(systemName: sym).font(.system(size: 14, weight: .bold)).frame(width: 36, height: 34)
                 .background(Capsule().fill(kort)).overlay(Capsule().stroke(blekk, lineWidth: 2))
+                .padding(5).contentShape(Rectangle()).padding(-5)
         }.buttonStyle(.plain)
     }
 

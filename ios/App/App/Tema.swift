@@ -126,6 +126,8 @@ struct LitenKnapp: View {
             }
             .padding(.horizontal, 11).frame(height: 34)
             .background(Capsule().fill(Tema.kort)).overlay(Capsule().stroke(Tema.blekk, lineWidth: 2))
+            // Knappen er 34 punkter høy, men tar imot trykk i 44 – uten at noe flytter seg
+            .padding(5).contentShape(Rectangle()).padding(-5)
         }.buttonStyle(.plain).accessibilityLabel(t)
     }
 }

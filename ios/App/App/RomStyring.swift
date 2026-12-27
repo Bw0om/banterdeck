@@ -987,51 +987,45 @@ final class RomStyring {
         }
     }
 
-    /// Mer: lyd, inviter, og vertens valg (avslutt leken / kvelden) – iPhonens egen meny
+    /// Mer: lyd, inviter, og vertens valg (avslutt leken / kvelden) – appens egen meny (MenyArk)
     private func visMer() {
-        guard let s = SkallViewController.delt, let t = rom.tilstand else { return }
-        let a = UIAlertController(title: T("Rom ", "Room ") + rom.kode, message: nil, preferredStyle: .actionSheet)
-        let lydTekst: String = Lyd.paa ? T("Slå av lyden", "Turn sound off") : T("Slå på lyden", "Turn sound on")
-        a.addAction(UIAlertAction(title: lydTekst, style: .default) { _ in Lyd.paa.toggle() })
-        // Over nett: felleslyden (sangen, fasiten, kommentatoren) på denne telefonen også. Verten uten TV har den alt.
-        // Verten også: er verten borte uten TV, spilles lyden i tillegg på en telefon hos dem som sitter sammen.
-        let fjernTekst: String = Lyd.overNett ? T("Jeg er i samme rom som de andre", "I’m in the same room as the others") : T("Jeg er med over nett", "I’m joining online")
-        a.addAction(UIAlertAction(title: fjernTekst, style: .default) { [weak self] _ in self?.settNett(!Lyd.overNett) })
+        guard let t = rom.tilstand else { return }
         let iLek: Bool = t.spill != nil && t.spill != .null
-        // Inviter ligger her: i festen åpner den avgangstavla med koden og TV-en, under en lek deler den lenka
-        a.addAction(UIAlertAction(title: T("Inviter", "Invite"), style: .default) { [weak self] _ in
-            if iLek { self?.inviter() } else { self?.lobby.visInviter = true }
-        })
         let regler: [String: Any] = reglerData(t)
-        if !regler.isEmpty {
-            a.addAction(UIAlertAction(title: T("Slik spiller dere", "How to play"), style: .default) { _ in
-                SkallViewController.delt?.visReglerFraRom(regler)
-            })
-        }
-        if t.jegErVert {
-            if iLek {
-                a.addAction(UIAlertAction(title: T("Avslutt leken", "End the game"), style: .default) { [weak self] _ in
-                    let h: [String: Any] = ["handling": "avslutt"]
-                    self?.gjor(h)
-                })
+        MenyVis.vis(T("Rom ", "Room ") + rom.kode, lukk: T("Lukk", "Close")) { l in
+            l.valg(Lyd.paa ? T("Slå av lyden", "Turn sound off") : T("Slå på lyden", "Turn sound on"), Lyd.paa ? "speaker.slash.fill" : "speaker.wave.2.fill") { Lyd.paa.toggle() }
+            // Over nett: felleslyden (sangen, fasiten, kommentatoren) på denne telefonen også. Verten uten TV har den alt.
+            // Verten også: er verten borte uten TV, spilles lyden i tillegg på en telefon hos dem som sitter sammen.
+            l.valg(Lyd.overNett ? T("Jeg er i samme rom som de andre", "I’m in the same room as the others") : T("Jeg er med over nett", "I’m joining online"), Lyd.overNett ? "person.2.fill" : "wifi") { [weak self] in
+                self?.settNett(!Lyd.overNett)
             }
-            a.addAction(UIAlertAction(title: T("Avslutt kvelden", "End the night"), style: .default) { [weak self] _ in
-                guard let hva = self else { return }
-                hva.spoer(hva.T("Avslutte kvelden for alle?", "End the night for everyone?"), hva.T("Avslutt kvelden", "End the night")) {
-                    let h: [String: Any] = ["handling": "avslutt-kvelden"]
-                    hva.gjor(h)
+            // Inviter ligger her: i festen åpner den avgangstavla med koden og TV-en, under en lek deler den lenka
+            l.valg(T("Inviter", "Invite"), "person.badge.plus") { [weak self] in
+                if iLek { self?.inviter() } else { self?.lobby.visInviter = true }
+            }
+            if !regler.isEmpty {
+                l.valg(T("Slik spiller dere", "How to play"), "book.fill") { SkallViewController.delt?.visReglerFraRom(regler) }
+            }
+            if t.jegErVert {
+                if iLek {
+                    l.valg(T("Avslutt leken", "End the game"), "stop.fill") { [weak self] in
+                        let h: [String: Any] = ["handling": "avslutt"]
+                        self?.gjor(h)
+                    }
                 }
-            })
+                l.valg(T("Avslutt kvelden", "End the night"), "moon.fill") { [weak self] in
+                    guard let hva = self else { return }
+                    hva.spoer(hva.T("Avslutte kvelden for alle?", "End the night for everyone?"), hva.T("Avslutt kvelden", "End the night")) {
+                        let h: [String: Any] = ["handling": "avslutt-kvelden"]
+                        hva.gjor(h)
+                    }
+                }
+            }
+            l.valg(T("Forlat rommet", "Leave the room"), "rectangle.portrait.and.arrow.right", farlig: true) { [weak self] in
+                guard let hva = self else { return }
+                hva.spoer(hva.T("Forlate rommet?", "Leave the room?"), hva.T("Forlat", "Leave")) { hva.forlatSelv() }
+            }
         }
-        a.addAction(UIAlertAction(title: T("Forlat rommet", "Leave the room"), style: .destructive) { [weak self] _ in
-            guard let hva = self else { return }
-            hva.spoer(hva.T("Forlate rommet?", "Leave the room?"), hva.T("Forlat", "Leave")) { hva.forlatSelv() }
-        })
-        a.addAction(UIAlertAction(title: T("Avbryt", "Cancel"), style: .cancel))
-        a.popoverPresentationController?.sourceView = s.view
-        a.popoverPresentationController?.sourceRect = CGRect(x: s.view.bounds.maxX - 40, y: 60, width: 1, height: 1)
-        Haptikk.valg()
-        (s.presentedViewController ?? s).present(a, animated: true)
     }
 
     /// Ett spørsmål før noe som ikke kan angres
@@ -1086,7 +1080,6 @@ final class RomStyring {
 struct RomLobbySkjerm: View {
     @Bindable var m: RomLobbyModell
     /// Den du trykket på i navnerekka (for å legge til som venn)
-    @State private var vennValg: RomFolk? = nil
     /// Du skriver i rommet: tastaturet er oppe, rommet fyller plassen over det, og lekene viker
     @State private var skriver = false
     @Environment(\.accessibilityReduceMotion) private var roligere: Bool
@@ -1275,11 +1268,15 @@ struct RomLobbySkjerm: View {
                 }
                 .buttonStyle(.plain).accessibilityIdentifier("si-noe")
                 Button(action: { Haptikk.valg(); m.visInviter = true }) {
-                    Image(systemName: "person.badge.plus").font(.system(size: 18, weight: .bold)).frame(width: 44, height: 48)
+                    Image(systemName: "person.badge.plus").font(.system(size: 17, weight: .bold)).frame(width: 44, height: 44)
+                        .background(Circle().fill(Tema.kort)).overlay(Circle().stroke(Tema.morkBlekk, lineWidth: 2.5))
+                        .frame(height: 48).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).accessibilityLabel(m.T("Inviter", "Invite")).accessibilityIdentifier("inviter")
                 Button(action: { RomStyring.delt.trykk("mer-ark") }) {
-                    Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).frame(width: 44, height: 48)
+                    Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).frame(width: 44, height: 44)
+                        .background(Circle().fill(Tema.kort)).overlay(Circle().stroke(Tema.morkBlekk, lineWidth: 2.5))
+                        .frame(height: 48).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).accessibilityLabel(m.T("Mer", "More")).accessibilityIdentifier("mer")
             }
@@ -1301,28 +1298,27 @@ struct RomLobbySkjerm: View {
                         .background(RoundedRectangle(cornerRadius: 7).fill(p.vert ? Tema.gul : Tema.kort))
                         .overlay(RoundedRectangle(cornerRadius: 7).stroke(Tema.blekk, lineWidth: 2))
                         .contentShape(Rectangle())
-                        .onTapGesture { if !p.meg { Haptikk.valg(); vennValg = p } }
+                        .onTapGesture { if !p.meg { folkMeny(p) } }
                 }
             }
             .padding(.vertical, 1)
         }
-        // Trykk på et navn: legg dem til som venn (de må ha konto, og de må godta)
-        .confirmationDialog(vennValg?.navn ?? "", isPresented: Binding(get: { vennValg != nil }, set: { if !$0 { vennValg = nil } }), titleVisibility: .visible, presenting: vennValg) { p in
-            Button(m.T("Legg til som venn", "Add as a friend")) {
-                let kode: String = m.kode
+    }
+
+    /// Trykk på et navn: legg dem til som venn (de må ha konto, og de må godta), si fra om dem, eller – for verten – ta dem ut
+    private func folkMeny(_ p: RomFolk) {
+        guard let maal = Trygg.maal(figur: p.id, navn: p.navn) else { return }
+        let m: RomLobbyModell = self.m
+        let kode: String = m.kode
+        let kanFjerne: Bool = m.erVert && !p.vert
+        TryggVis.meny(maal, mer: { l in
+            l.valg(m.T("Legg til som venn", "Add as a friend"), "person.fill.badge.plus") {
                 Task { await Venner.delt.spor(rom: kode, spiller: p.id, navn: p.navn) }
             }
-            Button(m.T("Rapporter", "Report")) {
-                if let maal = Trygg.maal(figur: p.id, navn: p.navn) { TryggVis.rapporter(maal) }
+            if kanFjerne {
+                l.valg(m.T("Fjern fra rommet", "Remove from the room"), "xmark.circle.fill", farlig: true) { RomStyring.delt.fjern(p.id) }
             }
-            Button(m.T("Blokker", "Block"), role: .destructive) {
-                if let maal = Trygg.maal(figur: p.id, navn: p.navn) { TryggVis.blokker(maal) }
-            }
-            if m.erVert && !p.vert {
-                Button(m.T("Fjern fra rommet", "Remove from the room"), role: .destructive) { RomStyring.delt.fjern(p.id) }
-            }
-            Button(m.T("Avbryt", "Cancel"), role: .cancel) {}
-        }
+        })
     }
 
     /// Gjengkveld: gjestene som står utenfor. Verten og medlemmene slipper dem inn (som gjest, eller invitert inn i gjengen).
