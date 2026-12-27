@@ -619,11 +619,10 @@ private struct GaveArk: View {
         .background(Tema.oransje.ignoresSafeArea())
         .foregroundColor(Tema.morkBlekk)
         .task { m.melding = ""; await m.hentSekk(); lastet = true }
-        .confirmationDialog("Gi bort?", isPresented: Binding(get: { valgt != nil }, set: { if !$0 { valgt = nil } }), titleVisibility: .visible, presenting: valgt) { t in
-            Button("Gi " + t.navn + " til " + venn.navn) { Task { _ = await m.gi(venn, t) } }
-            Button("Avbryt", role: .cancel) {}
-        } message: { _ in
-            Text("Gaven kan ikke tas tilbake.")
+        .menySpor($valgt) { t, l in
+            l.tittel = "Gi bort?"
+            l.under = "Gaven kan ikke tas tilbake."
+            l.valg("Gi " + t.navn + " til " + venn.navn, "gift.fill") { Task { _ = await m.gi(venn, t) } }
         }
     }
 }
@@ -731,16 +730,16 @@ struct EkteBytteArk: View {
                         Button(action: { Task { await m.bytteEndre(t.id, -1) } }) { TingRad(t: t, merke: "Ta ut") }.buttonStyle(.plain).disabled(m.opptatt)
                         // Du eier flere nummer enn du legger inn: velg hvilket som går
                         if t.egne.count > t.nr.count {
-                            Menu {
-                                ForEach(t.egne, id: \.self) { nr in
-                                    Button(action: { Task { await m.bytteNr(t.id, nr) } }) {
-                                        if t.nr.contains(nr) { Label("Nr. \(nr)", systemImage: "checkmark") } else { Text("Nr. \(nr)") }
-                                    }
+                            Button(action: {
+                                MenyVis.vis(t.navn, under: "Velg hvilket nummer som går", lukk: "Lukk") { l in
+                                    for nr in t.egne { l.valg("Nr. \(nr)", t.nr.contains(nr) ? "checkmark.circle.fill" : "circle") { Task { await m.bytteNr(t.id, nr) } } }
                                 }
-                            } label: {
-                                Text("Velg nummer").font(.archivo(13, vekt: 900)).padding(.horizontal, 12).padding(.vertical, 7)
+                            }) {
+                                Text("Velg nummer").font(.archivo(13, vekt: 900)).padding(.horizontal, 12).frame(minHeight: 44)
                                     .background(Tema.kort, in: Capsule()).overlay(Capsule().stroke(Tema.blekk, lineWidth: 2))
+                                    .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
                             .foregroundStyle(Tema.blekk).disabled(m.opptatt).accessibilityIdentifier("bytte-nr-" + t.id)
                         }
                     } else {
@@ -1080,17 +1079,15 @@ struct MarkedArk: View {
         .background(Tema.oransje.ignoresSafeArea())
         .foregroundColor(Tema.morkBlekk)
         .task { d = await Konto.delt.api("api/marked"); lastet = true }
-        .confirmationDialog("Kjøpe?", isPresented: Binding(get: { kjop != nil }, set: { if !$0 { kjop = nil } }), titleVisibility: .visible, presenting: kjop) { v in
-            Button("Kjøp " + v.navn + " for \(v.pris) vorskroner") { Task { await send(["hva": "kjop", "id": v.id], ok: { n in "Du kjøpte " + n + ". Den ligger i Sekken." }) } }
-            Button("Avbryt", role: .cancel) {}
-        } message: { v in
-            Text("Du har \(saldo) vorskroner." + (v.snitt > 0 ? " Snittprisen siste uke er \(v.snitt)." : ""))
+        .menySpor($kjop) { v, l in
+            l.tittel = "Kjøpe?"
+            l.under = "Du har \(saldo) vorskroner." + (v.snitt > 0 ? " Snittprisen siste uke er \(v.snitt)." : "")
+            l.valg("Kjøp " + v.navn + " for \(v.pris) vorskroner", "cart.fill") { Task { await send(["hva": "kjop", "id": v.id], ok: { n in "Du kjøpte " + n + ". Den ligger i Sekken." }) } }
         }
-        .confirmationDialog("Selge tilbake?", isPresented: Binding(get: { tilbake != nil }, set: { if !$0 { tilbake = nil } }), titleVisibility: .visible, presenting: tilbake) { s in
-            Button("Selg " + s.t.navn + " for \(s.tilbake) vorskroner") { Task { await send(["hva": "tilbake", "ting": s.t.id], ok: { n in n + " er solgt tilbake til butikken." }) } }
-            Button("Avbryt", role: .cancel) {}
-        } message: { s in
-            Text("Butikken gir halv pris, og tingen forsvinner for godt." + (s.snitt > s.tilbake ? " På Markedet er snittprisen \(s.snitt)." : ""))
+        .menySpor($tilbake) { s, l in
+            l.tittel = "Selge tilbake?"
+            l.under = "Butikken gir halv pris, og tingen forsvinner for godt." + (s.snitt > s.tilbake ? " På Markedet er snittprisen \(s.snitt)." : "")
+            l.valg("Selg " + s.t.navn + " for \(s.tilbake) vorskroner", "arrow.uturn.backward.circle.fill", farlig: true) { Task { await send(["hva": "tilbake", "ting": s.t.id], ok: { n in n + " er solgt tilbake til butikken." }) } }
         }
         .sheet(item: $selg) { s in
             SelgArk(vare: s, avgift: oTall(d["avgift"]), maksAuksjoner: oTall((d["auksjon"] as? [String: Any])?["maks"])) { ekstra, tekst in
@@ -1397,17 +1394,17 @@ private struct SelgArk: View {
                     VStack(alignment: .leading, spacing: 10) {
                         TingRad(t: vare.t)
                         if vare.t.egne.count > 1 {
-                            Menu {
-                                ForEach(vare.t.egne, id: \.self) { n in
-                                    Button(action: { nr = n }) {
-                                        if (nr ?? vare.t.egne.last) == n { Label("Nr. \(n)", systemImage: "checkmark") } else { Text("Nr. \(n)") }
-                                    }
+                            Button(action: {
+                                let naa: Int = nr ?? vare.t.egne.last ?? 0
+                                MenyVis.vis(vare.t.navn, under: "Velg hvilket nummer du selger", lukk: "Lukk") { l in
+                                    for n in vare.t.egne { l.valg("Nr. \(n)", naa == n ? "checkmark.circle.fill" : "circle") { nr = n } }
                                 }
-                            } label: {
-                                Text("Selg nr. \(nr ?? vare.t.egne.last ?? 0)").font(.archivo(13, vekt: 900)).padding(.horizontal, 12).padding(.vertical, 7)
+                            }) {
+                                Text("Selg nr. \(nr ?? vare.t.egne.last ?? 0)").font(.archivo(13, vekt: 900)).padding(.horizontal, 12).frame(minHeight: 44)
                                     .background(Capsule().fill(Color.white)).overlay(Capsule().stroke(Tema.morkBlekk, lineWidth: 2))
+                                    .contentShape(Rectangle())
                             }
-                            .foregroundStyle(Tema.morkBlekk)
+                            .buttonStyle(.plain).foregroundStyle(Tema.morkBlekk)
                         }
                         Text(vare.snitt > 0 ? "Snittpris siste uke: \(vare.snitt)" : (vare.butikk > 0 ? "Ingen salg siste uke. Butikkpris: \(vare.butikk)" : "Ingen salg siste uke."))
                             .font(.archivo(14, vekt: 800))

@@ -39,6 +39,7 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         super.viewDidLoad()
         SkallViewController.delt = self
         delegate = self
+        Versjon.start()
         view.backgroundColor = UIColor(red: 1, green: 0.973, blue: 0.933, alpha: 1)   // #FFF8EE
         tabBar.tintColor = UIColor(red: 0.776, green: 0.235, blue: 0.067, alpha: 1)   // rust, som den aktive fanen på nettsiden
 
@@ -228,16 +229,17 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
             }
             // Radiovalg (f.eks. «hvilken er løgnen?») tas i et eget valg etterpå
             if let r = d["radio"] as? [String: Any], let navn = r["navn"] as? String, let valg = r["valg"] as? [[String: Any]], !valg.isEmpty {
-                let b = UIAlertController(title: (r["sporsmal"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (self.spraak == "en" ? "Which one is the lie?" : "Hvilken er løgnen?"), message: nil, preferredStyle: .actionSheet)
-                for x in valg {
-                    b.addAction(UIAlertAction(title: x["tekst"] as? String ?? "", style: .default) { _ in
-                        verdier[navn] = x["v"] as? String ?? ""
-                        self.sendSkjema(v, id, verdier)
-                    })
+                let sporsmal: String = (r["sporsmal"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (self.spraak == "en" ? "Which one is the lie?" : "Hvilken er løgnen?")
+                let ferdige: [String: String] = verdier
+                MenyVis.vis(sporsmal, lukk: d["avbryt"] as? String ?? "Avbryt") { l in
+                    for (i, x) in valg.enumerated() {
+                        l.valg(x["tekst"] as? String ?? "", "\(min(i + 1, 50)).circle.fill") {
+                            var alle: [String: String] = ferdige
+                            alle[navn] = x["v"] as? String ?? ""
+                            self.sendSkjema(v, id, alle)
+                        }
+                    }
                 }
-                b.addAction(UIAlertAction(title: d["avbryt"] as? String ?? "Avbryt", style: .cancel))
-                b.popoverPresentationController?.sourceView = self.view
-                (self.presentedViewController ?? self).present(b, animated: true)
                 return
             }
             self.sendSkjema(v, id, verdier)

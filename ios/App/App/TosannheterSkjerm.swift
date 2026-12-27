@@ -230,11 +230,10 @@ final class TsModell: HarFigurer {
                     return
                 }
                 // Hvilken er løgnen? Et eget valg etter teksten, som i skallets skjemadialog
-                let valg = UIAlertController(title: en ? "Which one is the lie?" : "Hvilken er løgnen?", message: nil, preferredStyle: .actionSheet)
-                for i in 0..<3 {
-                    let tekst: String = p[i].count > 60 ? String(p[i].prefix(60)) + "…" : p[i]
-                    valg.addAction(UIAlertAction(title: tekst, style: .default) { [weak self] _ in
-                        MainActor.assumeIsolated {
+                MenyVis.vis(en ? "Which one is the lie?" : "Hvilken er løgnen?", lukk: avbryt) { l in
+                    for i in 0..<3 {
+                        let tekst: String = p[i].count > 60 ? String(p[i].prefix(60)) + "…" : p[i]
+                        l.valg(tekst, "\(i + 1).circle.fill") { [weak self] in
                             guard let self else { return }
                             let h: [String: Any] = ["handling": "pastander", "p": p, "logn": i]
                             Task { @MainActor in
@@ -242,13 +241,8 @@ final class TsModell: HarFigurer {
                                 if !ok { Haptikk.melding(.error) }
                             }
                         }
-                    })
+                    }
                 }
-                valg.addAction(UIAlertAction(title: avbryt, style: .cancel))
-                guard let skall = SkallViewController.delt else { return }
-                valg.popoverPresentationController?.sourceView = skall.view
-                valg.popoverPresentationController?.sourceRect = CGRect(x: skall.view.bounds.midX, y: skall.view.bounds.midY, width: 1, height: 1)
-                (skall.presentedViewController ?? skall).present(valg, animated: true)
             }
             return
         }

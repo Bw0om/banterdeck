@@ -34,6 +34,7 @@
 		A1B2C3D4E5F60718293A4BF4 /* PratArk.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4BF3 /* PratArk.swift */; };
 		A1B2C3D4E5F60718293A4D92 /* TryggArk.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4D91 /* TryggArk.swift */; };
 		A1B2C3D4E5F60718293A4D94 /* MenyArk.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4D93 /* MenyArk.swift */; };
+		A1B2C3D4E5F60718293A4D96 /* Versjon.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4D95 /* Versjon.swift */; };
 		A1B2C3D4E5F60718293A4BF6 /* VennerArk.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4BF5 /* VennerArk.swift */; };
 		A1B2C3D4E5F60718293A4B85 /* VeddelopSkjerm.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B84 /* VeddelopSkjerm.swift */; };
 		A1B2C3D4E5F60718293A4B87 /* YatzySkjerm.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B86 /* YatzySkjerm.swift */; };
@@ -109,6 +110,7 @@
 		A1B2C3D4E5F60718293A4BF3 /* PratArk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PratArk.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4D91 /* TryggArk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TryggArk.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4D93 /* MenyArk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenyArk.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4D95 /* Versjon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Versjon.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4BF5 /* VennerArk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VennerArk.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B84 /* VeddelopSkjerm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeddelopSkjerm.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B86 /* YatzySkjerm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YatzySkjerm.swift; sourceTree = "<group>"; };
@@ -205,6 +207,7 @@
 				A1B2C3D4E5F60718293A4BF3 /* PratArk.swift */,
 				A1B2C3D4E5F60718293A4D91 /* TryggArk.swift */,
 				A1B2C3D4E5F60718293A4D93 /* MenyArk.swift */,
+				A1B2C3D4E5F60718293A4D95 /* Versjon.swift */,
 				A1B2C3D4E5F60718293A4BF5 /* VennerArk.swift */,
 				A1B2C3D4E5F60718293A4B84 /* VeddelopSkjerm.swift */,
 				A1B2C3D4E5F60718293A4B86 /* YatzySkjerm.swift */,
@@ -366,6 +369,7 @@
 				A1B2C3D4E5F60718293A4BF4 /* PratArk.swift in Sources */,
 				A1B2C3D4E5F60718293A4D92 /* TryggArk.swift in Sources */,
 				A1B2C3D4E5F60718293A4D94 /* MenyArk.swift in Sources */,
+				A1B2C3D4E5F60718293A4D96 /* Versjon.swift in Sources */,
 				A1B2C3D4E5F60718293A4BF6 /* VennerArk.swift in Sources */,
 				A1B2C3D4E5F60718293A4B85 /* VeddelopSkjerm.swift in Sources */,
 				A1B2C3D4E5F60718293A4B87 /* YatzySkjerm.swift in Sources */,

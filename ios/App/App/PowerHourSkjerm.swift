@@ -175,9 +175,8 @@ struct PowerHourSkjerm: View {
             }
         }
         .foregroundColor(blekk)
-        .confirmationDialog(m.d?.en == true ? "End Power hour now?" : "Avslutte Power hour nå?", isPresented: $spor, titleVisibility: .visible) {
-            Button(m.d?.en == true ? "End now" : "Avslutt nå", role: .destructive) { m.avslutt() }
-            Button(m.d?.en == true ? "Keep going" : "Fortsett", role: .cancel) {}
+        .menySpor($spor, m.d?.en == true ? "End Power hour now?" : "Avslutte Power hour nå?", lukk: m.d?.en == true ? "Keep going" : "Fortsett") { l in
+            l.valg(m.d?.en == true ? "End now" : "Avslutt nå", "stop.fill", farlig: true) { m.avslutt() }
         }
     }
 

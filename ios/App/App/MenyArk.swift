@@ -23,9 +23,12 @@ enum MenyVis {
     }
 
     /// Bygg lista med `valg("Tekst", "symbol") { … }`. Raden lukker menyen først og gjør så det den skal.
-    static func vis(_ tittel: String, under: String = "", lukk: String, _ bygg: (inout Liste) -> Void) {
+    static func vis(_ tittel0: String, under under0: String = "", lukk: String, _ bygg: (inout Liste) -> Void) {
         var l = Liste()
         bygg(&l)
+        // Lista kan sette overskriften selv (når den avhenger av det som ble valgt)
+        let tittel: String = l.tittel.isEmpty ? tittel0 : l.tittel
+        let under: String = l.under.isEmpty ? under0 : l.under
         let valg: [MenyValg] = l.rader
         if valg.isEmpty { return }
         var vert: UIHostingController<MenyArk>? = nil
@@ -36,7 +39,7 @@ enum MenyVis {
         let h = UIHostingController(rootView: ark)
         vert = h
         // Arket er akkurat så høyt som radene trenger
-        let hoyde: CGFloat = 34 + (tittel.isEmpty ? 0 : 34) + (under.isEmpty ? 0 : 44) + CGFloat(valg.count + 1) * 64 + 8
+        let hoyde: CGFloat = 34 + (tittel.isEmpty ? 0 : 34) + (under.isEmpty ? 0 : 66) + CGFloat(valg.count + 1) * 64 + 8
         if let s = h.sheetPresentationController {
             s.detents = [.custom { ctx in min(hoyde, ctx.maximumDetentValue) }]
             s.prefersGrabberVisible = true
@@ -48,6 +51,8 @@ enum MenyVis {
 
     struct Liste {
         fileprivate(set) var rader: [MenyValg] = []
+        var tittel: String = ""
+        var under: String = ""
         mutating func valg(_ tekst: String, _ symbol: String, farlig: Bool = false, _ gjor: @escaping () -> Void) {
             rader.append(MenyValg(id: rader.count, tekst: tekst, symbol: symbol, farlig: farlig, gjor: gjor))
         }
@@ -66,7 +71,7 @@ struct MenyArk: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 if !tittel.isEmpty { Text(tittel).font(.archivo(24, vekt: 900)).lineLimit(1).minimumScaleFactor(0.6).padding(.bottom, 2) }
-                if !under.isEmpty { Text(under).font(.archivo(15, vekt: 700)).opacity(0.75).lineLimit(2).padding(.bottom, 4) }
+                if !under.isEmpty { Text(under).font(.archivo(15, vekt: 700)).opacity(0.75).lineLimit(3).fixedSize(horizontal: false, vertical: true).padding(.bottom, 4) }
                 ForEach(valg) { v in
                     Button(action: { Haptikk.valg(); velg(v) }) {
                         HStack(spacing: 12) {
@@ -92,5 +97,25 @@ struct MenyArk: View {
         .scrollBounceBehavior(.basedOnSize)
         .background(Tema.papir.ignoresSafeArea())
         .foregroundColor(Tema.blekk)
+    }
+}
+
+extension View {
+    /// Et spørsmål før noe skjer («Logge ut?»): appens meny med valgene, i stedet for iPhonens grå rullgardin
+    func menySpor(_ vises: Binding<Bool>, _ tittel: String, under: String = "", lukk: String = "Avbryt", _ bygg: @escaping (inout MenyVis.Liste) -> Void) -> some View {
+        onChange(of: vises.wrappedValue) { _, ny in
+            guard ny else { return }
+            vises.wrappedValue = false
+            MenyVis.vis(tittel, under: under, lukk: lukk, bygg)
+        }
+    }
+
+    /// Det samme når spørsmålet gjelder én bestemt ting (en gave, en vare): lista setter overskriften selv
+    func menySpor<T>(_ valgt: Binding<T?>, lukk: String = "Avbryt", _ bygg: @escaping (T, inout MenyVis.Liste) -> Void) -> some View {
+        onChange(of: valgt.wrappedValue != nil) { _, har in
+            guard har, let t = valgt.wrappedValue else { return }
+            valgt.wrappedValue = nil
+            MenyVis.vis("", lukk: lukk) { l in bygg(t, &l) }
+        }
     }
 }

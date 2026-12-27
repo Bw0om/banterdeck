@@ -818,10 +818,18 @@ const SLURKEORD_RE: RegExp[] = ([] as string[]).concat(SLURKEORD.no, SLURKEORD.e
   const pre = o.endsWith('*'), ord = (pre ? o.slice(0, -1) : o).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+');
   return new RegExp('(^|[^a-zæøåäö])' + ord + (pre ? '' : '(?=$|[^a-zæøåäö])'), 'i');
 });
+/** Vanlige ord som begynner likt som et ord i lista (drinken, belgfrukten): de tas ut før sjekken */
+const SLURKEORD_UNNTAK = /negroni(er|en|s)?|kikert(er|ene|en)?/g;
 export function erSlurkeord(tekst: string) {
-  const t = String(tekst || '').toLowerCase().replace(/[0@]/g, (c) => (c === '0' ? 'o' : 'a')).replace(/1/g, 'i').replace(/3/g, 'e').replace(/\$/g, 's').replace(/[*._\-]+/g, '');
+  const t = String(tekst || '').toLowerCase().replace(SLURKEORD_UNNTAK, ' ').replace(/[0@]/g, (c) => (c === '0' ? 'o' : 'a')).replace(/1/g, 'i').replace(/3/g, 'e').replace(/\$/g, 's').replace(/[*._\-]+/g, '');
   return SLURKEORD_RE.some((re) => re.test(t));
 }
+/** Navn (spillernavn, brukernavn, gjengnavn): det samme filteret, men også når ordet er limt sammen med tall, tegn eller StoreBokstaver */
+export function erStygtNavn(navn: string) {
+  const n = String(navn || '');
+  return erSlurkeord(n) || erSlurkeord(n.replace(/[._\-]+/g, ' ')) || erSlurkeord(n.replace(/([a-zæøå])([A-ZÆØÅ])/g, '$1 $2').replace(/[._\-\d]+/g, ' '));
+}
+export const STYGT_NAVN = { no: 'Det navnet går ikke. Velg et annet.', en: 'That name won’t work. Pick another.' };
 function navnPaa(data: any, id: string) { const p = data.spillere.find((x: any) => x.id === id); return p ? p.navn : '?'; }
 function giSlurker(data: any, id: string, n: number, viaMakker = false) {
   const p = data.spillere.find((x: any) => x.id === id); if (!p) return;

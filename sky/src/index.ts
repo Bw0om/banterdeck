@@ -35,6 +35,7 @@ import * as pynt from '../../src/pages/api/konto/pynt';
 import * as brukernavn from '../../src/pages/api/konto/brukernavn';
 import * as dyronske from '../../src/pages/api/konto/dyronske';
 import * as plussStatus from '../../src/pages/api/pluss/status';
+import * as versjon from '../../src/pages/api/versjon';
 import * as plussGratis from '../../src/pages/api/pluss/gratis';
 import * as plussKode from '../../src/pages/api/pluss/kode';
 import * as plussApple from '../../src/pages/api/pluss/apple';
@@ -85,6 +86,7 @@ const MAKS_BODY = 512 * 1024;
 const RUTER: Record<string, any> = {
   rom: romNytt, tv, gjeng, 'gjeng/vis': gjengVis, 'konto/pynt': pynt, 'konto/brukernavn': brukernavn, 'konto/dyronske': dyronske, 'konto/stokker': stokker, 'konto/data': kontodata, 'konto/samlet': kontoSamlet, 'konto/leilighet': kontoLeilighet, leilighet, venner, hjem, oppdrag, marked, smakebit,
   verv, 'verv/fullfor': vervFullfor, statistikk, 'admin/pluss': adminPluss, 'admin/forslag': adminForslag, 'admin/onsker': adminOnsker, 'admin/utbedre': adminUtbedre, 'admin/bilde': adminBilde, 'admin/rapporter': adminRapporter, forslag, trygg,
+  versjon,
   'pluss/status': plussStatus, 'pluss/gratis': plussGratis, 'pluss/kode': plussKode, 'pluss/apple': plussApple,
 };
 

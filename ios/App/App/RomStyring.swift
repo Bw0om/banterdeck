@@ -228,6 +228,13 @@ final class RomLobbyModell {
     }
 
     /// Verten starter en lek
+    /// Leken har flere varianter (snill/drøy, uke, tiår): verten velger i appens meny
+    func velgVariant(_ l: RomLek) {
+        MenyVis.vis(l.navn, under: T("Velg variant", "Pick a variant"), lukk: T("Lukk", "Close")) { liste in
+            for modus in l.moduser { liste.valg(modus.t, "play.fill") { self.start(l, modus: modus.v) } }
+        }
+    }
+
     func start(_ l: RomLek, modus: String) {
         guard travel.isEmpty else { return }
         travel = l.id
@@ -1444,11 +1451,8 @@ struct RomLobbySkjerm: View {
 
     @ViewBuilder private func litenStartKnapp(_ l: RomLek) -> some View {
         if l.moduser.count > 1 {
-            Menu {
-                ForEach(l.moduser) { modus in
-                    Button(modus.t) { m.start(l, modus: modus.v) }
-                }
-            } label: { litenKort(l) }
+            Button(action: { m.velgVariant(l) }) { litenKort(l) }
+                .buttonStyle(.plain)
             .accessibilityIdentifier("start-" + l.id)
         } else {
             Button(action: { m.start(l, modus: l.moduser.first?.v ?? "*") }) { litenKort(l) }
@@ -1492,11 +1496,8 @@ struct RomLobbySkjerm: View {
     /// Start – med flere varianter (snill/drøy, uke, tiår) velger verten i en meny først
     @ViewBuilder private func startKnapp(_ l: RomLek) -> some View {
         if l.moduser.count > 1 {
-            Menu {
-                ForEach(l.moduser) { modus in
-                    Button(modus.t) { m.start(l, modus: modus.v) }
-                }
-            } label: { startEtikett(l) }
+            Button(action: { m.velgVariant(l) }) { startEtikett(l) }
+                .buttonStyle(.plain)
             .accessibilityIdentifier("start-" + l.id)
         } else {
             Button(action: { m.start(l, modus: l.moduser.first?.v ?? "*") }) { startEtikett(l) }
@@ -1553,11 +1554,7 @@ struct LekInfoArk: View {
     /// Start – med flere varianter velger verten i en meny først
     @ViewBuilder private var start: some View {
         if l.moduser.count > 1 {
-            Menu {
-                ForEach(l.moduser) { modus in
-                    Button(modus.t) { m.start(l, modus: modus.v) }
-                }
-            } label: { etikett }
+            Button(action: { m.velgVariant(l) }) { etikett }.buttonStyle(.plain)
         } else {
             Button(action: { m.start(l, modus: l.moduser.first?.v ?? "*") }) { etikett }.buttonStyle(.plain)
         }

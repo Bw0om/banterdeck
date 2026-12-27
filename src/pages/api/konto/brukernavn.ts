@@ -2,6 +2,7 @@
 import type { APIRoute } from 'astro';
 import { rpc } from '../../../lib/spilt';
 import { json, innloggetBruker, BRUKERNAVN } from '../../../lib/konto';
+import { erStygtNavn, STYGT_NAVN } from '../../../lib/rom';
 export const prerender = false;
 
 export const POST: APIRoute = async ({ request }) => {
@@ -9,6 +10,7 @@ export const POST: APIRoute = async ({ request }) => {
   try { d = await request.json(); } catch { return json({ feil: 'ugyldig' }, 400); }
   const brukernavn = String(d.brukernavn || '').trim();
   if (!BRUKERNAVN.test(brukernavn)) return json({ feil: 'brukernavn', melding: 'Brukernavnet må være 3–20 tegn: bokstaver, tall, punktum, bindestrek eller understrek.' }, 400);
+  if (erStygtNavn(brukernavn)) return json({ feil: 'brukernavn', melding: request.headers.get('x-lang') === 'en' ? STYGT_NAVN.en : STYGT_NAVN.no }, 400);
   try {
     const bruker = await innloggetBruker(request);
     if (!bruker) return json({ feil: 'logg-inn', melding: 'Logg inn på nytt.' }, 401);

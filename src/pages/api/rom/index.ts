@@ -1,6 +1,6 @@
 // Lager et nytt rom. Svarer med koden og en hemmelig pollett som bare denne telefonen får.
 import type { APIRoute } from 'astro';
-import { lagRom, visning, rensNavn, lekelisteFor, loggRom, rensLang, klientFra } from '../../../lib/rom';
+import { lagRom, visning, rensNavn, erStygtNavn, STYGT_NAVN, lekelisteFor, loggRom, rensLang, klientFra } from '../../../lib/rom';
 import { etterpaa } from '../../../lib/etterpaa';
 import { rpc } from '../../../lib/spilt';
 import { innloggetBruker, laastFor, erTester, harTesterNokkel } from '../../../lib/konto';
@@ -23,6 +23,7 @@ export const POST: APIRoute = async ({ request }) => {
   const en = lang === 'en';
   const navn = rensNavn(d.navn);
   if (!navn) return json({ feil: 'navn', melding: en ? 'Enter a name.' : 'Skriv inn et navn.' }, 400);
+  if (erStygtNavn(navn)) return json({ feil: 'navn', melding: en ? STYGT_NAVN.en : STYGT_NAVN.no }, 400);
   // Ingen trenger mange nye rom på kort tid: høyst 6 i minuttet og 40 i timen fra samme adresse
   if (!harTesterNokkel(request) && sperret('rom', adresseFra(request), [{ ms: 60000, maks: 6 }, { ms: 3600000, maks: 40 }])) {
     return json({ feil: 'for-mange', melding: en ? 'Too many new rooms. Wait a minute and try again.' : 'For mange nye rom. Vent et minutt og prøv igjen.' }, 429);

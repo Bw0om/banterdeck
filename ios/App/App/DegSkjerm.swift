@@ -192,9 +192,8 @@ struct DegSkjerm: View {
                             .background(RoundedRectangle(cornerRadius: 14).fill(kort))
                             .overlay(RoundedRectangle(cornerRadius: 14).stroke(blekk.opacity(0.2), lineWidth: 1.5))
                     }
-                    .confirmationDialog(m.T("Logge ut?", "Sign out?"), isPresented: $spoerLoggUt, titleVisibility: .visible) {
-                        Button(m.T("Logg ut", "Sign out"), role: .destructive, action: m.loggUt)
-                        Button(m.T("Avbryt", "Cancel"), role: .cancel) {}
+                    .menySpor($spoerLoggUt, m.T("Logge ut?", "Sign out?"), lukk: m.T("Avbryt", "Cancel")) { l in
+                        l.valg(m.T("Logg ut", "Sign out"), "rectangle.portrait.and.arrow.right", farlig: true) { m.loggUt() }
                     }
                 }
 
