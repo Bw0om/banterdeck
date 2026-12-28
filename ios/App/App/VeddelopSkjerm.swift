@@ -607,8 +607,7 @@ final class VlKommentator: NSObject, AVAudioPlayerDelegate {
     var opptatt: Bool { stemme != nil || !ko.isEmpty || Date() < pause }
 
     private func spiller(_ navn: String) -> AVAudioPlayer? {
-        try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
-        try? AVAudioSession.sharedInstance().setActive(true)
+        Lyd.okt()
         guard let url = Bundle.main.url(forResource: navn, withExtension: "mp3", subdirectory: "public/lyd/veddelop") else {
             SjekkLogg.skriv("lyd: fant ikke veddelop/\(navn).mp3")
             return nil

@@ -578,7 +578,7 @@ final class Smakebit {
     private var forsokt: Set<String> = []
     private var varm: (nokkel: String, spiller: AVPlayer)? = nil
 
-    private func stopp() { henter?.cancel(); henter = nil; spiller?.pause(); spiller = nil }
+    private func stopp() { henter?.cancel(); henter = nil; spiller?.pause(); if spiller != nil { Lyd.musikk(false) }; spiller = nil }
     /// Leken er over: neste lek begynner med blanke ark
     func glem() { stopp(); sist = nil; bom = 0; adresser = [:]; forsokt = []; varm = nil }
 
@@ -637,8 +637,7 @@ final class Smakebit {
     private func start(_ adresse: URL, _ nokkel: String) {
         bom = 0
         // Musikken er hele leken: den spilles også med lydbryteren av, og demper annen lyd på telefonen
-        try? AVAudioSession.sharedInstance().setCategory(.playback, options: [])
-        try? AVAudioSession.sharedInstance().setActive(true)
+        Lyd.musikk(true)
         let p: AVPlayer
         // Står sangen klar fra før, starter den med en gang
         if let v = varm, v.nokkel == nokkel { p = v.spiller; varm = nil; p.seek(to: .zero) } else { p = AVPlayer(url: adresse) }

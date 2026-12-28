@@ -38,7 +38,6 @@ enum Lyd {
     private static var spillere: [String: AVAudioPlayer] = [:]
     private static var sist: [String: Date] = [:]
     private static var lunteStopp: Task<Void, Never>? = nil
-    private static var oktKlar: Bool = false
 
     /// Spiller lyden `navn`. `tall`: 3 – 2 – 1 i nedtellingen («tell»).
     static func spill(_ navn: String, tall: Int? = nil) {
@@ -73,14 +72,29 @@ enum Lyd {
         s.play()
     }
 
+    /// Lydløs-bryteren på telefonen gjelder for lydene og stemmene (.ambient), og annen musikk i rommet får gå videre.
+    /// Unntaket er sangen i Gjett året og Musikkbingo: den er hele leken, og høres uansett (musikk(true) mens den spilles).
+    private static var oktModus = 0 // 0 ikke satt · 1 lyder · 2 sang
+    static func okt() {
+        guard oktModus == 0 else { return }
+        oktModus = 1
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [])
+        try? AVAudioSession.sharedInstance().setActive(true)
+    }
+    static func musikk(_ paa: Bool) {
+        if paa {
+            guard oktModus != 2 else { return }
+            oktModus = 2
+            try? AVAudioSession.sharedInstance().setCategory(.playback, options: [])
+            try? AVAudioSession.sharedInstance().setActive(true)
+        } else if oktModus == 2 {
+            oktModus = 0; okt()
+        }
+    }
+
     private static func spiller(_ fil: String) -> AVAudioPlayer? {
         if let s = spillere[fil] { return s }
-        if !oktKlar {
-            oktKlar = true
-            // Som nettsidens lyd: høres selv om telefonen står på lydløs, og musikken som spilles i rommet får gå videre
-            try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
-            try? AVAudioSession.sharedInstance().setActive(true)
-        }
+        okt()
         guard let url = Bundle.main.url(forResource: fil, withExtension: "mp3", subdirectory: "public/lyd"), let s = try? AVAudioPlayer(contentsOf: url) else {
             SjekkLogg.skriv("lyd: fant ikke \(fil).mp3")
             return nil

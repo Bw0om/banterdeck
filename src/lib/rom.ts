@@ -824,6 +824,12 @@ export function erSlurkeord(tekst: string) {
   const t = String(tekst || '').toLowerCase().replace(SLURKEORD_UNNTAK, ' ').replace(/[0@]/g, (c) => (c === '0' ? 'o' : 'a')).replace(/1/g, 'i').replace(/3/g, 'e').replace(/\$/g, 's').replace(/[*._\-]+/g, '');
   return SLURKEORD_RE.some((re) => re.test(t));
 }
+/** Bremsen på praten: høyst fem meldinger på ti sekunder fra samme spiller. Tidene huskes på spilleren (i rommet og hjemme). */
+export function pratBrems(hvem: any, naa: number) {
+  const t = (hvem.pratT || []).filter((x: number) => naa - x < 10000);
+  if (t.length >= 5) { hvem.pratT = t; return true; }
+  hvem.pratT = t.concat([naa]); return false;
+}
 /** Navn (spillernavn, brukernavn, gjengnavn): det samme filteret, men også når ordet er limt sammen med tall, tegn eller StoreBokstaver */
 export function erStygtNavn(navn: string) {
   const n = String(navn || '');
@@ -1707,6 +1713,7 @@ function handlingInne(data: any, meg: any, h: any) {
       } else if (h.handling === 'si') {
         // Praten: meldingen står som boble over figuren hos alle (og på TV-en), og blir liggende i rommets prat (de 40 siste)
         const t = rens(h.tekst, PRAT_TEGN); if (!t) return { ok: true };
+        if (pratBrems(meg, naa)) return feilL('for-fort', 'Rolig litt! Vent noen sekunder før du skriver mer.', 'Easy! Wait a few seconds before you write more.');
         if (erSlurkeord(t)) {
           // Hatefulle ord: meldingen vises ikke – figuren får en slurk i stedet
           giSlurker(data, meg.id, 1);
@@ -1744,6 +1751,7 @@ function handlingInne(data: any, meg: any, h: any) {
       if (h.std) { delete data.rofRegler[v]; if (!Object.keys(data.rofRegler).length) delete data.rofRegler; return { ok: true }; }
       const navn = rens(h.navn, 30), tekst = rens(h.tekst, 160);
       if (!navn || !tekst) return feilL('ugyldig', 'Skriv både navn og regel.', 'Write both a name and a rule.');
+      if (erSlurkeord(navn) || erSlurkeord(tekst)) return feilL('ord', 'Det ordet går ikke her. Skriv noe annet.', 'That word doesn’t work here. Write something else.');
       data.rofRegler[v] = [navn, tekst];
       return { ok: true };
     }
@@ -4571,6 +4579,7 @@ function sosHandling(data: any, meg: any, h: any): any {
     if (hd === 'hs-skriv') {
       if (s.fase !== 'skriv') return feilL('for-sent', 'Skrivetiden er ute.', 'Writing time is up.');
       const t = rens(h.tekst, 160); if (!t) return { ok: true };
+      if (erSlurkeord(t)) return feilL('ord', 'Det ordet går ikke her. Skriv noe annet.', 'That word doesn’t work here. Write something else.');
       s.svar[meg.id] = t;
       if (alleHar(data, s.svar)) sosPust(s);   // alle har svart: et lite pust, så starter gjettingen
       return { ok: true };
@@ -4604,6 +4613,7 @@ function sosHandling(data: any, meg: any, h: any): any {
       if (s.fase !== 'skriv') return feilL('for-sent', 'Skrivetiden er ute.', 'Writing time is up.');
       // Løgnene vises som fasiten: stor forbokstav og uten punktum, så det ekte svaret ikke skiller seg ut på skrivemåten
       const t = rens(h.tekst, 80).replace(/[\s.!]+$/, '').replace(/^./, (c: string) => c.toUpperCase()); if (!t) return { ok: true };
+      if (erSlurkeord(t)) return feilL('ord', 'Det ordet går ikke her. Skriv noe annet.', 'That word doesn’t work here. Write something else.');
       // Sjekk mot det riktige svaret på begge språk
       const sante = erL(s.sant) ? [s.sant.no, s.sant.en] : [String(s.sant || '')];
       if (sante.some((sa) => bfForRiktig(t, sa))) return feilL('for-riktig', 'Det der er jo det riktige svaret! Finn på en løgn.', "That's the actual answer! Make up a lie.");
@@ -4635,6 +4645,7 @@ function sosHandling(data: any, meg: any, h: any): any {
     if (hd === 'sm-skriv') {
       if (s.fase !== 'skriv') return feilL('for-sent', 'Tiden er ute.', "Time's up.");
       const t = rens(h.tekst, 40); if (!t) return { ok: true };
+      if (erSlurkeord(t)) return feilL('ord', 'Det ordet går ikke her. Skriv noe annet.', 'That word doesn’t work here. Write something else.');
       s.svar[meg.id] = t; if (alleHar(data, s.svar)) sosPust(s); return { ok: true };
     }
     if (hd === 'sm-slaa') {
@@ -4676,7 +4687,9 @@ function sosHandling(data: any, meg: any, h: any): any {
     }
     if (hd === 'sp-gjett') {
       if (s.fase !== 'gjett' || meg.id !== s.spion) return { ok: true };
-      const v = rens(h.ord, 60); s.gjett = v;
+      const v = rens(h.ord, 60);
+      if (erSlurkeord(v)) return feilL('ord', 'Det ordet går ikke her. Skriv noe annet.', 'That word doesn’t work here. Write something else.');
+      s.gjett = v;
       spSlutt(data, v === s.ordA ? 'spion-gjettet' : 'fanget');
       return { ok: true };
     }
@@ -4688,6 +4701,7 @@ function sosHandling(data: any, meg: any, h: any): any {
       const t = rens(h.tekst, 40); if (!t) return { ok: true };
       const til = s.tildelt[meg.id]; if (!til) return { ok: true };
       const kat = rens(h.kat, 24) || '';   // kategorien er et hint til den som skal gjette
+      if (erSlurkeord(t) || erSlurkeord(kat)) return feilL('ord', 'Det ordet går ikke her. Skriv noe annet.', 'That word doesn’t work here. Write something else.');
       s.ord[til] = { t, fra: meg.id, kat };
       if (Object.keys(s.tildelt).every((fra) => s.ord[s.tildelt[fra]])) pkStartSpill(data);
       return { ok: true };

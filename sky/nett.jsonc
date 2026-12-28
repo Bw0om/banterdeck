@@ -5,6 +5,8 @@
   "account_id": "59586ac3983c41b0a838efd64d0759ec",
   "main": "src/nett.ts",
   "compatibility_date": "2026-11-01",
+  // Loggene lagres hos Cloudflare, så en feil i natt kan leses i morgen (Workers → Logs)
+  "observability": { "enabled": true },
   "compatibility_flags": ["nodejs_compat"],
   // mittvors.no uten www går til videresenderen (videre.jsonc), som sender til www
   "workers_dev": true,

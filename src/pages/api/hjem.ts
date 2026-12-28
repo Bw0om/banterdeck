@@ -14,7 +14,7 @@ import { rpc } from '../../lib/spilt';
 import { json, innloggetBruker } from '../../lib/konto';
 import { rensFig, rensRom, ROM_RUTER } from '../../lib/leilighet.js';
 import { figMedProf } from '../../lib/fremgang.js';
-import { erSlurkeord, PRAT_TEGN } from '../../lib/rom';
+import { erSlurkeord, pratBrems, PRAT_TEGN } from '../../lib/rom';
 import { pratStoppet } from '../../lib/trygg';
 export const prerender = false;
 
@@ -119,6 +119,7 @@ export const POST: APIRoute = async ({ request }) => {
         if (jeg.sistS && naa - jeg.sistS < 900) return { feil: 'for-fort' };
         const tekst = rens(h.tekst, PRAT_TEGN);
         if (!tekst) return { uendret: true };
+        if (pratBrems(jeg, naa)) return { feil: 'for-fort' };
         jeg.sistS = naa; jeg.sist = naa;
         // Hatefulle ord vises ikke (som i festen) – her uten slurk, det er ingen lek i gang
         if (erSlurkeord(tekst)) return { stille: true };

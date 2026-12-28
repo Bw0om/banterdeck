@@ -161,6 +161,12 @@ struct LoggInnArk: View {
         Text(m.T("Ingen passord å huske. Vi får ikke e-posten din om du velger å skjule den.",
                  "No password to remember. We don’t get your email if you choose to hide it."))
             .font(.archivo(13, vekt: 500)).opacity(0.6)
+        // Vilkårene godtas ved å fortsette (Apples krav når spillerne selv skriver navn og prat). Lenkene åpner nettsiden.
+        Text(.init(m.T("Ved å fortsette godtar du [vilkårene](https://www.mittvors.no/no/vilkar) og [personvernerklæringen](https://www.mittvors.no/no/privacy). Hatprat og trakassering tåles ikke, og kan stenge kontoen.",
+                       "By continuing you accept the [terms](https://www.mittvors.no/terms) and the [privacy policy](https://www.mittvors.no/privacy). Hate speech and harassment aren’t tolerated and can close your account.")))
+            .font(.archivo(13, vekt: 500)).tint(blekk).foregroundColor(blekk.opacity(0.6))
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("konto-vilkar")
     }
 
     // MARK: Første gang: velg brukernavn (det andre ser i rommet og på tavla)
