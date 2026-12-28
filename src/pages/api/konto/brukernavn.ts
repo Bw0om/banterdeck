@@ -27,6 +27,10 @@ export const POST: APIRoute = async ({ request }) => {
     if (!bruker) return json({ feil: 'logg-inn', melding: 'Logg inn på nytt.' }, 401);
     if (erReservertNavn(brukernavn) && !erAdminKonto(bruker)) return json({ feil: 'brukernavn', melding: en ? 'That username is reserved. Pick another.' : 'Det brukernavnet er reservert. Velg et annet.' }, 400);
     const ok: any = await rpc('endre_brukernavn', { p_user: bruker.id, p_brukernavn: brukernavn });
+    if (ok && ok.vent) {
+      const d = new Date(ok.vent), dato = d.toLocaleDateString(en ? 'en-GB' : 'nb-NO', { day: 'numeric', month: 'long', timeZone: 'Europe/Oslo' });
+      return json({ feil: 'vent', melding: en ? 'You can change your username once a week. Next time: ' + dato + '.' : 'Du kan bytte brukernavn én gang i uka. Neste gang: ' + dato + '.' }, 429);
+    }
     if (!ok) return json({ feil: 'opptatt', melding: 'Brukernavnet er tatt. Prøv et annet.' }, 409);
     return json({ ok: true, brukernavn });
   } catch (e) {

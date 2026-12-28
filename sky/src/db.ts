@@ -238,8 +238,13 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
   /** Velg eller bytt brukernavn. false hvis noen andre har det (store og små bokstaver teller likt). */
   async endre_brukernavn(db, a) {
     if (await db.prepare('SELECT 1 FROM profiler WHERE lower(brukernavn) = lower(?) AND user_id != ?').bind(a.p_brukernavn, a.p_user).first()) return false;
+    // Høyst ett bytte i uka. Første valg av navn teller ikke, og samme navn på nytt er ikke et bytte.
+    const foer = await db.prepare('SELECT brukernavn, navn_byttet FROM profiler WHERE user_id = ?').bind(a.p_user).first<any>();
+    const bytte = !!(foer && foer.brukernavn);
+    if (bytte && foer.brukernavn === a.p_brukernavn) return true;
+    if (bytte && foer.navn_byttet && foer.navn_byttet > om(-7 * DOGN)) return { vent: new Date(Date.parse(foer.navn_byttet) + 7 * DOGN).toISOString() };
     try {
-      await db.prepare('INSERT INTO profiler (user_id, brukernavn, laget) VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET brukernavn = excluded.brukernavn').bind(a.p_user, a.p_brukernavn, naa()).run();
+      await db.prepare('INSERT INTO profiler (user_id, brukernavn, laget) VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET brukernavn = excluded.brukernavn, navn_byttet = ?').bind(a.p_user, a.p_brukernavn, naa(), bytte ? naa() : null).run();
       return true;
     } catch { return false; }   // noen andre rakk å ta det i samme øyeblikk
   },
