@@ -50,7 +50,7 @@ export const POST: APIRoute = async ({ request }) => {
       case 'lag': {
         const navn = rensNavn(d.navn);
         if (!navn) return json({ feil: 'navn', melding: 'Gi gjengen et navn.' }, 400);
-        if (erStygtNavn(navn)) return json({ feil: 'navn', melding: STYGT_NAVN.no }, 400);
+        if (erStygtNavn(navn)) return json({ feil: 'navn', melding: en ? STYGT_NAVN.en : STYGT_NAVN.no }, 400);
         const g = await rpc('gjeng_lag', { p_user: u.id, p_navn: navn });
         if (!g || g.feil) return json({ feil: 'tak', melding: (g && g.melding) || 'Fikk ikke laget gjengen.' }, 400);
         return json({ ok: true, gjeng: g });
@@ -65,7 +65,7 @@ export const POST: APIRoute = async ({ request }) => {
       case 'endre': {
         const navn = rensNavn(d.navn);
         if (!UUID.test(id) || !navn) return json({ feil: 'ugyldig' }, 400);
-        if (erStygtNavn(navn)) return json({ feil: 'navn', melding: STYGT_NAVN.no }, 400);
+        if (erStygtNavn(navn)) return json({ feil: 'navn', melding: en ? STYGT_NAVN.en : STYGT_NAVN.no }, 400);
         return (await rpc('gjeng_endre', { p_user: u.id, p_id: id, p_navn: navn })) ? json({ ok: true }) : json({ feil: 'eier', melding: 'Bare den som laget gjengen kan endre navnet.' }, 403);
       }
       case 'slett': {

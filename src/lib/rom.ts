@@ -1513,6 +1513,8 @@ function handlingInne(data: any, meg: any, h: any) {
       const hvem = String(h.hvem || '');
       if (!erVert || !hvem || hvem === data.vert) return { feil: 'bare-vert' };
       const p = data.spillere.find((x: any) => x.id === hvem); if (!p) return { ok: true };
+      // Den som fjernes, kommer ikke inn igjen i dette rommet: kontoen huskes, og navnet for gjester uten konto
+      data.ute = (data.ute || []).concat([{ k: p.konto || p.bruker || null, n: String(p.navn || '').toLowerCase() }]).slice(-40);
       taUtSpiller(data, hvem);
       melde(data, `${p.navn} ble fjernet`, `${p.navn} was removed`); return { ok: true };
     }
@@ -2292,6 +2294,15 @@ export function finnVenter(data: any, id: string, pollett: string) {
   const v = (data.venter || []).find((x: any) => x.id === id);
   return v && v.pollett === pollett ? v : null;
 }
+/** Er den som vil inn, fjernet fra rommet av verten? Kontoen avgjør; en gjest uten konto kjennes igjen på navnet. */
+export function erUtestengt(data: any, konto: string | null | undefined, navn: string) {
+  const ute: any[] = data.ute || [];
+  if (!ute.length) return false;
+  if (konto) return ute.some((u) => u.k === konto);
+  const n = String(navn || '').toLowerCase();
+  return ute.some((u) => u.n === n);
+}
+export const UTESTENGT = { no: 'Verten har fjernet deg fra dette rommet.', en: 'The host has removed you from this room.' };
 export function blimed(data: any, navn: string, lang: Lang | string = 'no') {
   return leggTil(data, { id: nyId(), pollett: nyPollett(), lang: rensLang(lang) }, navn);
 }

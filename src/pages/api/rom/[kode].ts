@@ -1,7 +1,7 @@
 // Ett rom: hente tilstanden (GET) eller gjøre noe i det (POST).
 // Telefonen identifiserer seg med spiller-id og pollett i egne felt, aldri i adressen.
 import type { APIRoute } from 'astro';
-import { kobleTv, hentRom, endreRom, visning, skjermVisning, skjermPinOk, handling, blimed, startSaldoFor, venteInn, finnVenter, finnSpiller, gyldigKode, rensNavn, erStygtNavn, STYGT_NAVN, lekelisteFor, loggRom, erPlussLek, rensLang, maalFor, maalEtter, klientFra, loggTellinger, type Telling } from '../../../lib/rom';
+import { kobleTv, hentRom, endreRom, visning, skjermVisning, skjermPinOk, handling, blimed, startSaldoFor, venteInn, finnVenter, finnSpiller, gyldigKode, rensNavn, erStygtNavn, STYGT_NAVN, erUtestengt, UTESTENGT, lekelisteFor, loggRom, erPlussLek, rensLang, maalFor, maalEtter, klientFra, loggTellinger, type Telling } from '../../../lib/rom';
 import { rpc } from '../../../lib/spilt';
 import { melding } from '../../../lib/rommelding';
 import { etterpaa } from '../../../lib/etterpaa';
@@ -180,6 +180,7 @@ export const POST: APIRoute = async ({ params, request }) => {
         const navn = rensNavn(d.navn);
         if (!navn) return { feil: 'navn', melding: 'Skriv inn et navn.', en: 'Enter a name.' };
         if (erStygtNavn(navn)) return { feil: 'navn', melding: STYGT_NAVN.no, en: STYGT_NAVN.en };
+        if (erUtestengt(data, d._konto || d._bruker, navn)) return { feil: 'utestengt', melding: UTESTENGT.no, en: UTESTENGT.en };
         if (d._venter) { const v: any = venteInn(data, navn, bLang); vent = v.spiller; return { ok: true }; }
         // Medlem som allerede er i rommet (f.eks. på en annen telefon): samme plass igjen
         // Innlogget og falt ut (appen ble lukket, nettet borte): samme figur, samme plass og samme slurker igjen
