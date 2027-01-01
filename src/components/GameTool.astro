@@ -11,7 +11,10 @@ import BINGO_EN from '../data/bingo.en.json';
 const { slug, lang = 'en' } = Astro.props as { slug: string; lang?: string };
 const en = lang === 'en';
 const EN = en;
-const bingoData: any = en ? BINGO_EN : BINGO;
+// Denne siden spiller fra Spotify-listene, så den bruker bare sangene som står i dem (de første iSpotify i hvert tiår).
+// Resten av låtene i bingo.json er for romlekene (Gjett året og Drikke-bingo med smakebiter).
+const bingoAlt: any = en ? BINGO_EN : BINGO;
+const bingoData: any = { ...bingoAlt, eras: bingoAlt.eras.map((e: any) => ({ ...e, songs: e.songs.slice(0, e.iSpotify ?? e.songs.length) })) };
 const deck: any = lang === 'no' || en ? ((en ? DECKS_EN : DECKS) as any)[slug] : null;
 const bingoFull: any = (lang === 'no' || en) && slug === 'drikke-bingo' ? bingoData : null;
 // «Blandet» er bare alle tiårene slått sammen – bygges i nettleseren i stedet for å sendes to ganger
