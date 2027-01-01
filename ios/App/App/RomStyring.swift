@@ -285,7 +285,15 @@ final class RomStyring {
     @ObservationIgnored private var varMinTur = false
     @ObservationIgnored private var sisteFase = ""
     @ObservationIgnored private var sisteSlurker = -1
-    @ObservationIgnored private var sisteUtNr = -1
+    /// «Noen spanderer»: siste øyeblikk som er sett, køen som vises ett navn om gangen, og det du selv har kvittert for
+    @ObservationIgnored private var skaalSett = -1
+    @ObservationIgnored private var skaalKo: [SkaalOyeblikk] = []
+    @ObservationIgnored private var skaalI = 0
+    @ObservationIgnored private var skaalAv = 0
+    @ObservationIgnored private var skaalGaar = false
+    @ObservationIgnored private var skaalTv = false
+    @ObservationIgnored private var skaalFikkNr = 0
+    @ObservationIgnored private var skaalKvittert: Set<Int> = []
     /// Verten har fått vite hvorfor leken ikke gir vorskroner (sies én gang per rom)
     @ObservationIgnored private var kronerSagt = false
     /// Boblene over figurene i festen: siste reaksjon som er vist, og rommet den hørte til
@@ -504,7 +512,7 @@ final class RomStyring {
         aktiv = true
         Self.sistRom = rom.kode
         sistNokkel = ""
-        varMinTur = false; sisteFase = ""; sisteSlurker = -1; sisteUtNr = -1; kronerSagt = false; ringSkjult = -1
+        varMinTur = false; sisteFase = ""; sisteSlurker = -1; skaalSett = -1; skaalKo = []; skaalFikkNr = 0; skaalKvittert = []; kronerSagt = false; ringSkjult = -1
         oppdater(t)
         Task { await hentInnlogging() }
     }
@@ -660,40 +668,91 @@ final class RomStyring {
         sisteFase = fase
         let slurker: Int = t.spiller(t.meg)?.slurker ?? 0
         let nye: Int = slurker - sisteSlurker
-        // Slurker som er delt ut siden sist: alle ser hvem som fikk, med stor skrift – aldri hvem som delte ut
-        let utdelt: [JSONVerdi] = t.raa["utdelinger"]?.liste ?? []
-        var fikk: [String: Int] = [:], rekke: [String] = [], utNr: Int = max(sisteUtNr, 0)
-        for u in utdelt {
-            let nr: Int = Int(u["nr"]?.tall ?? 0)
-            if nr > utNr { utNr = nr }
-            guard sisteUtNr >= 0, nr > sisteUtNr else { continue }
-            for x in u["liste"]?.liste ?? [] {
-                guard let id = x["id"]?.tekst else { continue }
-                if fikk[id] == nil { rekke.append(id) }
-                fikk[id, default: 0] += Int(x["n"]?.tall ?? 0)
-            }
+        // «Noen spanderer»: rommet sender øyeblikkene (hvem som fikk, hvor mange) noen sekunder etter at giveren trykket – aldri hvem som ga.
+        // De vises ett navn om gangen (skaalNeste). Det første svaret etter at du kom inn viser ikke det som alt har vært vist.
+        let sk: JSONVerdi? = t.raa["skaal"]
+        var iUtdeling: Int = 0
+        var skNr: Int = max(skaalSett, 0)
+        for x in sk?["ko"]?.liste ?? [] {
+            let nr: Int = Int(x["nr"]?.tall ?? 0)
+            if nr > skNr { skNr = nr }
+            guard skaalSett >= 0, nr > skaalSett, let id = x["id"]?.tekst else { continue }
+            let n: Int = Int(x["n"]?.tall ?? 0)
+            if id == t.meg { iUtdeling += n }
+            skaalKo.append(SkaalOyeblikk(nr: nr, id: id, n: n))
+            skaalAv += 1
         }
-        sisteUtNr = utNr
+        skaalSett = skNr
+        skaalTv = sk?["tv"]?.bool == true
+        if !skaalGaar, !skaalKo.isEmpty { skaalNeste() }
+        visSkaalFikk(t)
         // Verten får vite én gang hvorfor leken ikke gir vorskroner (ellers ser det bare ut som om de mangler)
         if !kronerSagt, let hvorfor = t.raa["utenKroner"]?.tekst {
             kronerSagt = true
             SkallViewController.delt?.visToast(hvorfor == "faa" ? T("Ingen vorskroner i denne leken: minst tre må være med.", "No vorskroner for this game: at least three must play.") : T("Ingen vorskroner i denne leken: minst to av dere må være logget inn.", "No vorskroner for this game: at least two of you must be signed in."))
         }
         let alkoholfri: Bool = t.raa["alkoholfri"]?.bool == true
-        if !rekke.isEmpty {
-            let rader: [UtdelingRad] = rekke.map { id in UtdelingRad(id: id, navn: id == t.meg ? T("Du", "You") : (t.spiller(id)?.navn ?? "?"), n: fikk[id] ?? 0, meg: id == t.meg) }
-            SkallViewController.delt?.visUtdeling(rader.sorted { $0.meg && !$1.meg }, alkoholfri: alkoholfri, engelsk: rom.lang == "en")
-        }
-        let iUtdeling: Int = fikk[t.meg ?? ""] ?? 0
         // Power hour: du trykker «Drukket» selv hvert minutt – da trengs ikke «Drikk!»-varselet
-        if !forste, nye > 0, nye < 60, !fase.hasPrefix("powerhour:") {
+        // Det som kom fra en utdeling, har sin egen skjerm og felles lyd – her gjelder bare resten
+        let egne: Int = nye - iUtdeling
+        if !forste, egne > 0, nye < 60, !fase.hasPrefix("powerhour:") {
             Lyd.spill("slurk")
             Haptikk.melding(.warning)
-            let hva: String = alkoholfri ? (nye == 1 ? T("straffepoeng", "point") : T("straffepoeng", "points")) : (nye == 1 ? T("slurk", "sip") : T("slurker", "sips"))
-            // Kom alt fra en utdeling, står det allerede med stor skrift
-            if nye > iUtdeling { SkallViewController.delt?.visToast((alkoholfri ? T("⚠️ STRAFFEPOENG! ", "⚠️ PENALTY! ") : T("🍺 DRIKK! ", "🍺 DRINK! ")) + "\(nye) " + hva) }
+            let hva: String = alkoholfri ? (egne == 1 ? T("straffepoeng", "point") : T("straffepoeng", "points")) : (egne == 1 ? T("slurk", "sip") : T("slurker", "sips"))
+            SkallViewController.delt?.visToast((alkoholfri ? T("⚠️ STRAFFEPOENG! ", "⚠️ PENALTY! ") : T("🍺 DRIKK! ", "🍺 DRINK! ")) + "\(egne) " + hva)
         }
         sisteSlurker = slurker
+    }
+
+    /// Neste navn i køen: banner øverst hos alle andre enn den som fikk, i fire sekunder. Lyden er felles – fra TV-en når den er med,
+    /// ellers den samme lyden på alle telefonene, også giverens, så ingen kan høre hvem det kom fra.
+    private func skaalNeste() {
+        guard !skaalKo.isEmpty, let t = rom.tilstand else { skaalGaar = false; skaalI = 0; skaalAv = 0; return }
+        let x: SkaalOyeblikk = skaalKo.removeFirst()
+        skaalGaar = true
+        skaalI += 1
+        if !skaalTv || Lyd.fjern { Lyd.spill("slurk") }
+        if x.id != t.meg, let p = t.spiller(x.id) {
+            let png: String = FigurTegner.hoder(t)[x.id]?["oi"] ?? ""
+            SkallViewController.delt?.visSkaalBanner(SkaalBanner(navn: p.navn, png: png, n: x.n, i: skaalI, av: skaalAv, alkoholfri: t.raa["alkoholfri"]?.bool == true, engelsk: rom.lang == "en"))
+        }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(4000))
+            self?.skaalNeste()
+        }
+    }
+
+    /// Du fikk: hele skjermen til du trykker «Skål, drukket». Har du fått flere, kommer de etter hverandre.
+    private func visSkaalFikk(_ t: RomTilstand) {
+        var mine: [SkaalOyeblikk] = []
+        for x in t.raa["skaal"]?["mine"]?.liste ?? [] {
+            let nr: Int = Int(x["nr"]?.tall ?? 0)
+            if nr > 0, !skaalKvittert.contains(nr) { mine.append(SkaalOyeblikk(nr: nr, id: t.meg ?? "", n: Int(x["n"]?.tall ?? 0))) }
+        }
+        guard let x = mine.first else {
+            if skaalFikkNr != 0 { skaalFikkNr = 0; SkallViewController.delt?.skjulSkaalFikk() }
+            return
+        }
+        guard skaalFikkNr != x.nr else { return }
+        skaalFikkNr = x.nr
+        let faatt: Int = t.spiller(t.meg)?.slurker ?? 0
+        let mest: Bool = faatt > 0 && !t.spillere.contains { $0.slurker > faatt }
+        let png: String = FigurTegner.hoder(t)[t.meg ?? ""]?["oi"] ?? ""
+        let nr: Int = x.nr
+        Haptikk.melding(.warning)
+        SkallViewController.delt?.visSkaalFikk(SkaalFikk(n: x.n, png: png, faatt: faatt, mest: mest, venter: mine.count - 1, alkoholfri: t.raa["alkoholfri"]?.bool == true, engelsk: rom.lang == "en") { [weak self] in
+            self?.skaalKvitter(nr)
+        })
+    }
+
+    private func skaalKvitter(_ nr: Int) {
+        Haptikk.valg()
+        skaalKvittert.insert(nr)
+        skaalFikkNr = 0
+        SkallViewController.delt?.skjulSkaalFikk()
+        let h: [String: Any] = ["handling": "skaal", "nr": nr]
+        gjor(h)
+        if let t = rom.tilstand { visSkaalFikk(t) }
     }
 
     /// Det folk skriver og reagerer med, står som boble over figuren deres i leiligheten (det som skjedde før du kom, vises ikke)
@@ -1091,15 +1150,15 @@ final class RomStyring {
         let gi: Int = t.spiller(t.meg)?.gi ?? 0
         guard gi > 0 else { return }
         let andre: [RomFolk] = lobby.folk.filter { !$0.meg }
-        visArk(DelUtArk(folk: andre, gi: gi, engelsk: rom.lang == "en") { [weak self] fordeling in
+        visArk(DelUtArk(folk: andre, gi: gi, alkoholfri: t.raa["alkoholfri"]?.bool == true, engelsk: rom.lang == "en") { [weak self] fordeling in
             var liste: [[String: Any]] = []
             for (id, n) in fordeling where n > 0 { liste.append(["id": id, "n": n]) }
             self?.ark?.dismiss(animated: true)
             guard !liste.isEmpty else { return }
-            Lyd.spill("slurk")
+            // Ingen lyd her: telefonen til den som deler ut, skal ikke røpe noe
             let h: [String: Any] = ["handling": "del-ut", "liste": liste]
             self?.gjor(h)
-        })
+        }, stort: true)
     }
 
     /// Arket du har oppe, går til full høyde (når tastaturet kommer opp i Stua-arket)
@@ -1716,116 +1775,310 @@ struct RomStuaArk: View {
     }
 }
 
-/// Del ut slurkene du har fått: pluss og minus per person, til du har delt ut det du vil
-/// Én som fikk slurker i en utdeling
-struct UtdelingRad: Identifiable { let id: String; let navn: String; let n: Int; let meg: Bool }
+// MARK: - Del ut: «Noen spanderer»
 
-/// Slurker er delt ut: hvem som fikk, med stor skrift, midt på skjermen hos alle. Hvem som delte ut, vises aldri.
-struct UtdelingVarsel: View {
-    let rader: [UtdelingRad]
+/// Ett øyeblikk i køen: hvem som fikk, og hvor mange. Hvem som ga, vet ikke telefonen.
+struct SkaalOyeblikk { let nr: Int; let id: String; let n: Int }
+
+/// Papirtonene arket og knappene bruker (faste, like i lyst og mørkt)
+private let spHand = Color(red: 1, green: 0.945, blue: 0.871)
+private let spAv = Color(red: 0.937, green: 0.902, blue: 0.855)
+
+/// Glasset fra nettsiden (24 × 28): bredt oppe, smalt nede
+private struct SlurkGlass: Shape {
+    func path(in r: CGRect) -> Path {
+        let sx: CGFloat = r.width / 24, sy: CGFloat = r.height / 28
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX + 4 * sx, y: r.minY + 3 * sy))
+        p.addLine(to: CGPoint(x: r.minX + 20 * sx, y: r.minY + 3 * sy))
+        p.addLine(to: CGPoint(x: r.minX + 18.2 * sx, y: r.minY + 25 * sy))
+        p.addLine(to: CGPoint(x: r.minX + 5.8 * sx, y: r.minY + 25 * sy))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// Banneret alle andre enn mottakeren ser øverst i fire sekunder: figuren, «IDA DRIKKER 2» og plassen i køen.
+/// Det tar ikke imot trykk, så leken under virker som før.
+struct SkaalBanner: View {
+    let navn: String
+    let png: String
+    let n: Int
+    let i: Int
+    let av: Int
     let alkoholfri: Bool
     let engelsk: Bool
     @State private var inne = false
     private func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
+    private var tittel: String {
+        if alkoholfri { return navn + T(" får ", " gets ") + "\(n) " + (n == 1 ? T("straffepoeng", "penalty point") : T("straffepoeng", "penalty points")) }
+        return navn + T(" drikker ", " drinks ") + "\(n)"
+    }
+    private var under: String {
+        let hvem: String = alkoholfri ? T("Noen deler ut", "Someone’s handing out") : T("Noen spanderer", "Someone’s buying")
+        return av > 1 ? hvem + " · \(i)" + T(" av ", " of ") + "\(av)" : hvem
+    }
     var body: some View {
-        let blekk: Color = Color(red: 0.086, green: 0.071, blue: 0.059), krem: Color = Color(red: 1, green: 0.973, blue: 0.933), gul: Color = Color(red: 1, green: 0.824, blue: 0.247)
-        let jeg: Bool = rader.contains { $0.meg }
-        let vist: [UtdelingRad] = Array(rader.prefix(5)), flere: Int = rader.count - vist.count
-        let tittel: String = jeg ? (alkoholfri ? T("⚠️ STRAFFEPOENG!", "⚠️ PENALTY!") : T("🍺 DRIKK!", "🍺 DRINK!")) : (alkoholfri ? T("Straffepoeng delt ut", "Penalty points handed out") : T("Slurker delt ut", "Sips handed out"))
-        VStack(spacing: 10) {
-            Text(tittel).font(.archivo(jeg ? 30 : 16, vekt: 900)).foregroundColor(jeg ? gul : krem.opacity(0.75)).textCase(jeg ? nil : .uppercase)
-            ForEach(vist) { r in
-                HStack(spacing: 12) {
-                    Text(r.navn).font(.archivo(r.meg ? 44 : 36, vekt: 900)).lineLimit(1).minimumScaleFactor(0.5)
-                    Spacer(minLength: 8)
-                    Text("+\(r.n)").font(.archivo(r.meg ? 44 : 36, vekt: 900)).monospacedDigit()
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Figur(png, 54)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(tittel.uppercased()).font(.archivo(30, vekt: 900)).lineLimit(2).minimumScaleFactor(0.6)
+                    Text(under).font(.archivo(15, vekt: 800)).lineLimit(1)
                 }
-                .foregroundColor(r.meg ? blekk : krem)
-                .padding(.horizontal, 16).padding(.vertical, r.meg ? 10 : 4)
-                .background(RoundedRectangle(cornerRadius: 14).fill(r.meg ? gul : Color.clear))
+                Spacer(minLength: 0)
             }
-            if flere > 0 { Text(T("og \(flere) til", "and \(flere) more")).font(.archivo(15, vekt: 700)).foregroundColor(krem.opacity(0.75)) }
+            .foregroundColor(Tema.morkBlekk)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Tema.oransje))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Tema.morkBlekk, lineWidth: 3))
+            .background(RoundedRectangle(cornerRadius: 6).fill(Tema.morkBlekk).offset(x: 5, y: 5))
+            .padding(.horizontal, 12).padding(.top, 8)
+            .offset(y: inne ? 0 : -160).opacity(inne ? 1 : 0)
+            Spacer(minLength: 0)
         }
-        .padding(20).frame(maxWidth: 340)
-        .background(RoundedRectangle(cornerRadius: 22).fill(blekk))
-        .overlay(RoundedRectangle(cornerRadius: 22).stroke(krem.opacity(0.25), lineWidth: 2))
-        .padding(24)
-        .scaleEffect(inne ? 1 : 0.9).opacity(inne ? 1 : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black.opacity(inne ? 0.45 : 0))
-        .onAppear { withAnimation(.spring(response: 0.32, dampingFraction: 0.72)) { inne = true } }
+        .onAppear { withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) { inne = true } }
         .accessibilityElement(children: .combine)
     }
 }
 
-private var utdelingVert: UIViewController?
-private var utdelingArbeid: DispatchWorkItem?
-extension SkallViewController {
-    /// Viser utdelingen midt på skjermen i noen sekunder. Den tar ikke imot trykk, så leken under virker som før.
-    func visUtdeling(_ rader: [UtdelingRad], alkoholfri: Bool, engelsk: Bool) {
-        utdelingArbeid?.cancel(); utdelingVert?.view.removeFromSuperview()
-        let vert = UIHostingController(rootView: UtdelingVarsel(rader: rader, alkoholfri: alkoholfri, engelsk: engelsk))
-        vert.view.backgroundColor = .clear
-        vert.view.isUserInteractionEnabled = false
-        vert.view.frame = view.bounds
-        vert.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(vert.view)
-        utdelingVert = vert
-        let arbeid = DispatchWorkItem {
-            UIView.animate(withDuration: 0.25, animations: { vert.view.alpha = 0 }) { _ in vert.view.removeFromSuperview(); if utdelingVert === vert { utdelingVert = nil } }
+/// Mottakerens skjerm: «Noen spanderer på deg», antallet som digre tall, figuren din, og «Skål, drukket» for å kvittere.
+/// Den blir stående til du trykker.
+struct SkaalFikk: View {
+    let n: Int
+    let png: String
+    /// Slurkene dine i kveld, og om det er flest i rommet
+    let faatt: Int
+    let mest: Bool
+    /// Hvor mange til som venter på deg etter denne
+    let venter: Int
+    let alkoholfri: Bool
+    let engelsk: Bool
+    let kvitter: () -> Void
+    @State private var inne = false
+    private func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
+    private var ord: String {
+        if alkoholfri { return n == 1 ? T("straffepoeng", "penalty point") : T("straffepoeng", "penalty points") }
+        return n == 1 ? T("slurk", "sip") : T("slurker", "sips")
+    }
+    private var under: String {
+        var t: String = T("Fått ", "Got ") + "\(faatt)" + T(" i kveld", " tonight")
+        if mest { t += T(" · mest i rommet", " · most in the room") }
+        if venter > 0 { t += " · \(venter)" + T(" til venter", " more waiting") }
+        return t
+    }
+    var body: some View {
+        VStack(spacing: 0) {
+            Text((alkoholfri ? T("Noen gir deg", "Someone hands you") : T("Noen spanderer på deg", "Someone’s buying you")).uppercased())
+                .font(.archivo(34, vekt: 900)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text("\(n)").font(.archivo(170, vekt: 900)).monospacedDigit()
+                Text(ord.uppercased()).font(.archivo(44, vekt: 900))
+            }
+            .lineLimit(1).minimumScaleFactor(0.4)
+            .scaleEffect(inne ? 1 : 1.5).opacity(inne ? 1 : 0)
+            Spacer(minLength: 8)
+            Figur(png).frame(maxWidth: 240, maxHeight: 240)
+            Button(action: kvitter) {
+                Text((alkoholfri ? T("Greit, notert", "Fine, noted") : T("Skål, drukket", "Cheers, done")).uppercased())
+                    .font(.archivo(26, vekt: 900)).frame(maxWidth: .infinity).frame(height: 68).foregroundColor(Tema.lys)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(Tema.morkBlekk))
+                    .background(RoundedRectangle(cornerRadius: 6).fill(Tema.morkBlekk.opacity(0.35)).offset(x: 5, y: 5))
+            }
+            .buttonStyle(.plain).accessibilityIdentifier("skaal-drukket")
+            Text(under).font(.archivo(17, vekt: 800)).multilineTextAlignment(.center).padding(.top, 16)
         }
-        utdelingArbeid = arbeid
-        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(3800), execute: arbeid)
+        .foregroundColor(Tema.morkBlekk)
+        .padding(.horizontal, 22).padding(.top, 40).padding(.bottom, 22)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Tema.gul.ignoresSafeArea())
+        .onAppear { withAnimation(.spring(response: 0.5, dampingFraction: 0.7).delay(0.15)) { inne = true } }
     }
 }
 
+private var skaalBannerVert: UIViewController?
+private var skaalBannerArbeid: DispatchWorkItem?
+private var skaalFikkVert: UIViewController?
+extension SkallViewController {
+    /// Flaten over alt annet, også over ark som er oppe: vinduet (eller skallet selv før det står i et vindu)
+    private var skaalFlate: UIView { view.window ?? view }
+
+    /// Banneret øverst i knappe fire sekunder. Det tar ikke imot trykk.
+    func visSkaalBanner(_ banner: SkaalBanner) {
+        skaalBannerArbeid?.cancel(); skaalBannerVert?.view.removeFromSuperview()
+        let flate: UIView = skaalFlate
+        let vert = UIHostingController(rootView: banner)
+        vert.view.backgroundColor = .clear
+        vert.view.isUserInteractionEnabled = false
+        vert.view.frame = flate.bounds
+        vert.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        flate.addSubview(vert.view)
+        // Har du selv fått, ligger skjermen din øverst
+        if let over = skaalFikkVert?.view, over.superview === flate { flate.bringSubviewToFront(over) }
+        skaalBannerVert = vert
+        let arbeid = DispatchWorkItem {
+            UIView.animate(withDuration: 0.25, animations: { vert.view.alpha = 0 }) { _ in vert.view.removeFromSuperview(); if skaalBannerVert === vert { skaalBannerVert = nil } }
+        }
+        skaalBannerArbeid = arbeid
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(3800), execute: arbeid)
+    }
+
+    /// Mottakerens skjerm: står til den kvitteres (skjulSkaalFikk)
+    func visSkaalFikk(_ skjerm: SkaalFikk) {
+        skaalFikkVert?.view.removeFromSuperview()
+        let flate: UIView = skaalFlate
+        let vert = UIHostingController(rootView: skjerm)
+        vert.view.backgroundColor = .clear
+        vert.view.frame = flate.bounds
+        vert.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        flate.addSubview(vert.view)
+        skaalFikkVert = vert
+    }
+
+    func skjulSkaalFikk() {
+        guard let vert = skaalFikkVert else { return }
+        skaalFikkVert = nil
+        UIView.animate(withDuration: 0.2, animations: { vert.view.alpha = 0 }) { _ in vert.view.removeFromSuperview() }
+    }
+}
+
+/// Giverens ark: trykk på dem som skal drikke, ett glass per trykk (eller pluss og minus). Øverst står hvor mange du har igjen,
+/// og på hvert kort hvor mange den personen får og hva hen har fått i kveld. Ingenting høres eller synes i rommet når du sender –
+/// det kommer noen sekunder senere, uten avsender.
 struct DelUtArk: View {
     let folk: [RomFolk]
     let gi: Int
+    let alkoholfri: Bool
     let engelsk: Bool
     let send: ([String: Int]) -> Void
     @State private var n: [String: Int] = [:]
 
     private var sum: Int { n.values.reduce(0, +) }
+    private var igjen: Int { gi - sum }
     private func T(_ no: String, _ en: String) -> String { engelsk ? en : no }
+    private var haandTekst: String {
+        if igjen == 0 { return T("Alle \(gi) er plassert", "All \(gi) are placed") }
+        if sum == 0 { return alkoholfri ? T("Trykk på den som skal få", "Tap whoever should get them") : T("Trykk på den som skal drikke", "Tap whoever should drink") }
+        return "\(igjen)" + T(" igjen – send nå eller spar dem", " left – send now or save them")
+    }
+    private var sendTekst: String {
+        if sum == 0 { return T("Velg hvem", "Choose who") }
+        return igjen > 0 ? T("Send \(sum) i skjul", "Send \(sum) in secret") : T("Send i skjul", "Send in secret")
+    }
+    private func leggTil(_ id: String) {
+        guard igjen > 0 else { return }
+        Haptikk.trykk()
+        n[id, default: 0] += 1
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(T("Del ut", "Hand out")).font(.archivo(24, vekt: 900)).padding(.top, 22)
-            Text("\(gi - sum)" + T(" igjen å dele ut", " left to hand out")).font(.archivo(14, vekt: 700)).opacity(0.75)
-            ScrollView {
-                VStack(spacing: 8) {
-                    ForEach(folk) { p in
-                        HStack(spacing: 10) {
-                            Figur(p.png, 40)
-                            Text(p.navn).font(.archivo(16, vekt: 800)).lineLimit(1)
-                            Spacer()
-                            rund("minus", paa: (n[p.id] ?? 0) > 0) { n[p.id] = max(0, (n[p.id] ?? 0) - 1) }
-                            Text("\(n[p.id] ?? 0)").font(.archivo(20, vekt: 900)).frame(minWidth: 28)
-                            rund("plus", paa: sum < gi) { n[p.id] = (n[p.id] ?? 0) + 1 }
+        VStack(alignment: .leading, spacing: 14) {
+            Text((T("Del ut ", "Hand out ") + "\(gi)").uppercased()).font(.archivo(40, vekt: 900)).padding(.top, 24)
+            HStack(spacing: 12) {
+                if gi <= 8 {
+                    HStack(spacing: 5) {
+                        ForEach(0..<gi, id: \.self) { i in
+                            SlurkGlass().fill(i < igjen ? Tema.gul : Color.clear)
+                                .overlay(SlurkGlass().stroke(Tema.morkBlekk, style: StrokeStyle(lineWidth: 2.2, lineJoin: .round, dash: i < igjen ? [] : [3, 2.5])))
+                                .frame(width: 20, height: 24)
                         }
                     }
                 }
+                Text(haandTekst).font(.archivo(16, vekt: 800)).lineLimit(2).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 50)
+            .background(RoundedRectangle(cornerRadius: 6).fill(spHand))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Tema.morkBlekk, lineWidth: 2.5))
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 14) {
+                    ForEach(folk) { p in kort(p) }
+                    if folk.count > 1 { alleKort }
+                }
+                .padding(.top, 12).padding(.trailing, 10).padding(.bottom, 6)
             }
             Button(action: { send(n) }) {
-                Text(sum == 0 ? T("Velg hvem som skal drikke", "Choose who drinks") : T("Send ", "Send ") + "\(sum)")
-                    .font(.archivo(16, vekt: 900)).frame(maxWidth: .infinity).frame(height: 50).foregroundColor(Tema.morkBlekk)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(Tema.gul))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Tema.morkBlekk, lineWidth: 2.5))
+                Text(sendTekst.uppercased()).font(.archivo(24, vekt: 900)).frame(maxWidth: .infinity).frame(height: 64)
+                    .foregroundColor(Tema.morkBlekk.opacity(sum == 0 ? 0.55 : 1))
+                    .background(RoundedRectangle(cornerRadius: 6).fill(sum == 0 ? spAv : Tema.gul))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Tema.morkBlekk.opacity(sum == 0 ? 0.55 : 1), lineWidth: 3))
+                    .background(RoundedRectangle(cornerRadius: 6).fill(sum == 0 ? Color.clear : Tema.morkBlekk).offset(x: 5, y: 5))
             }
-            .buttonStyle(.plain).disabled(sum == 0).opacity(sum == 0 ? 0.5 : 1)
+            .buttonStyle(.plain).disabled(sum == 0)
             .accessibilityIdentifier("del-ut-send")
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "eye.slash").font(.system(size: 17, weight: .bold))
+                Text(T("Ingen ser at det var deg. Telefonen er stille, og rommet får vite det om noen sekunder.", "Nobody sees it was you. Your phone stays silent, and the room finds out in a few seconds."))
+                    .font(.archivo(15, vekt: 600)).fixedSize(horizontal: false, vertical: true)
+            }
+            .opacity(0.8)
         }
         .padding(.horizontal, 18).padding(.bottom, 18)
-        .background(Tema.papir.ignoresSafeArea())
-        .foregroundColor(Tema.blekk)
+        .background(Tema.lys.ignoresSafeArea())
+        .foregroundColor(Tema.morkBlekk)
     }
 
-    private func rund(_ symbol: String, paa: Bool, _ gjor: @escaping () -> Void) -> some View {
-        Button(action: { Haptikk.trykk(); gjor() }) {
-            Image(systemName: symbol).font(.system(size: 15, weight: .bold)).frame(width: 40, height: 40)
-                .background(Circle().fill(Tema.kort)).overlay(Circle().stroke(Tema.blekk, lineWidth: 2))
+    /// Én person: trykk på figuren for å gi et glass. Merket oppe til høyre viser hvor mange hen får.
+    private func kort(_ p: RomFolk) -> some View {
+        let ant: Int = n[p.id] ?? 0
+        return VStack(spacing: 6) {
+            Button(action: { leggTil(p.id) }) {
+                VStack(spacing: 3) {
+                    Figur(p.png, 62)
+                    Text(p.navn.uppercased()).font(.archivo(16, vekt: 900)).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(T("fått ", "got ") + "\(p.slurker)" + T(" i kveld", " tonight")).font(.archivo(12, vekt: 700)).opacity(0.8).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .frame(maxWidth: .infinity).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).disabled(igjen == 0)
+            .accessibilityLabel(T("Én til ", "One for ") + p.navn)
+            HStack(spacing: 6) {
+                steg("minus", paa: ant > 0) { n[p.id] = max(0, ant - 1) }
+                steg("plus", paa: igjen > 0) { n[p.id] = ant + 1 }
+            }
         }
-        .buttonStyle(.plain).disabled(!paa).opacity(paa ? 1 : 0.35)
+        .padding(.horizontal, 6).padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 6).fill(ant > 0 ? Tema.gul : Color.white))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Tema.morkBlekk, lineWidth: 2.5))
+        .background(RoundedRectangle(cornerRadius: 6).fill(Tema.morkBlekk).offset(x: 3, y: 3))
+        .overlay(alignment: .topTrailing) {
+            if ant > 0 {
+                Text("\(ant)").font(.archivo(24, vekt: 900)).monospacedDigit().frame(minWidth: 38, minHeight: 38)
+                    .background(RoundedRectangle(cornerRadius: 4).fill(Tema.oransje))
+                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(Tema.morkBlekk, lineWidth: 2.5))
+                    .offset(x: 10, y: -10)
+            }
+        }
+    }
+
+    /// «Én til alle»: ett glass til hver, når du har nok igjen
+    private var alleKort: some View {
+        let kan: Bool = igjen >= folk.count
+        return Button(action: { Haptikk.trykk(); for p in folk { n[p.id, default: 0] += 1 } }) {
+            VStack(spacing: 4) {
+                Text(T("Én til alle", "One each").uppercased()).font(.archivo(16, vekt: 900)).multilineTextAlignment(.center)
+                Text(T("krever ", "needs ") + "\(folk.count)").font(.archivo(12, vekt: 700))
+            }
+            .frame(maxWidth: .infinity, minHeight: 120)
+            .background(RoundedRectangle(cornerRadius: 6).fill(spHand))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Tema.morkBlekk, style: StrokeStyle(lineWidth: 2.5, dash: [6, 4])))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(!kan).opacity(kan ? 1 : 0.45)
+        .accessibilityIdentifier("del-ut-alle")
+    }
+
+    private func steg(_ symbol: String, paa: Bool, _ gjor: @escaping () -> Void) -> some View {
+        Button(action: { Haptikk.trykk(); gjor() }) {
+            Image(systemName: symbol).font(.system(size: 15, weight: .heavy)).frame(maxWidth: .infinity).frame(height: 40)
+                .foregroundColor(Tema.morkBlekk.opacity(paa ? 1 : 0.4))
+                .background(RoundedRectangle(cornerRadius: 4).fill(paa ? Tema.lys : spAv))
+                .overlay(RoundedRectangle(cornerRadius: 4).stroke(Tema.morkBlekk.opacity(paa ? 1 : 0.4), lineWidth: 2.5))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(!paa)
+        .accessibilityLabel(symbol == "minus" ? T("Én færre", "One fewer") : T("Én flere", "One more"))
     }
 }

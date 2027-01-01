@@ -170,7 +170,7 @@ struct LekSymbol: View {
         "ring-of-fire": ("Trekk kort fra ringen rundt glasset", "Draw cards from the ring around the glass"),
         "dealer": ("Gjett kortet dealeren trekker", "Guess the card the dealer draws"),
         "forraeder": ("Lyver hen? Resten stemmer", "Lying or not? The rest vote"),
-        "gjettaret": ("Hør sangen, gjett året", "Hear the song, guess the year"),
+        "gjettaret": ("Hør sangen, plasser den i tid", "Hear the song, place it in time"),
         "seksmin": ("Si artist og sang før klokka ringer", "Name the artist and song before the clock rings"),
         "powerhour": ("Én slurk hvert minutt", "One sip every minute"),
         "tjueen": ("Trill mot 21 – men ikke over", "Roll towards 21 – but not over"),

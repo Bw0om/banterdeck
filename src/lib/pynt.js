@@ -64,7 +64,7 @@ export const EKSTRA = [
   { id: 'plante', navn: ['Plante', 'Plant'], laas: ['Tre kvelder på kontoen din', 'Three nights on your account'], kvelder: 3 },
   { id: 'lys', navn: ['Lyslenke', 'String lights'], laas: ['Fem kvelder på kontoen din', 'Five nights on your account'], kvelder: 5 },
   { id: 'plakat', navn: ['Nyhetsplakat', 'News poster'], laas: ['Spill Kategorikongen i rommet', 'Play Kategorikongen in this room'], lek: 'kategorikongen' },
-  { id: 'platespiller', navn: ['Platespiller', 'Record player'], laas: ['Spill Gjett året i rommet', 'Play Guess the Year in this room'], lek: 'gjett året' },
+  { id: 'platespiller', navn: ['Platespiller', 'Record player'], laas: ['Spill Platespilleren i rommet', 'Play The Record Player in this room'], lek: 'platespilleren' },
 ];
 /** Kan verten slå på denne tingen? vert: {kvelder, laast}, historikk: lekene som er spilt i rommet. */
 export function ekstraLov(id, vert, historikk) {

@@ -4159,9 +4159,10 @@
      },
      {
       "name": {
-       "no": "Gjett året",
-       "en": "Guess the Year"
+       "no": "Platespilleren",
+       "en": "The Record Player"
       },
+      "slug": "gjett-aret",
       "gear": {
        "no": "Mobil og Spotify",
        "en": "Phone and Spotify"

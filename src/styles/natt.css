@@ -597,45 +597,10 @@ html:not([data-theme="light"]).i-spill :is(.rom-kort,.rof-kort){background:#F7EF
 .sl-tall.okt,.sl-gi.okt .sl-tall{animation:slDytt 320ms var(--ease-out)}
 @keyframes slDytt{40%{transform:scale(1.14)}}
 
-/* Arket «Del ut»: glass som fylles, en bryter som glir, merker som skifter farge */
-.ut-ark .rom-tavle-topp h2 em{font-style:italic;font-weight:440;color:var(--gold-t)}
-html .ut-ark .rom-stor-knapp,html.i-spill .ut-ark .rom-stor-knapp{position:static}
 .reak-linje .reak-send{white-space:nowrap}
-.ut-rad{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0 4px}
-.ut-glass{display:flex;flex-wrap:wrap;gap:6px}
-.ut-glass svg{width:24px;height:28px}
-.ut-glass path{fill:transparent;stroke:var(--gold);stroke-width:1.8;stroke-linejoin:round;transition:fill 160ms ease}
-.ut-glass svg.fylt path{fill:var(--gold)}
-:root[data-theme="light"] .ut-glass path{stroke:var(--volt-kant)}
-:root[data-theme="light"] .ut-glass svg.fylt path{fill:var(--volt-kant)}
-.ut-steg{display:flex;gap:6px}
-.ut-steg button{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--hårstrek);background:none;color:var(--ink);font-size:22px;font-weight:700;transition:transform 120ms var(--ease-out),opacity 150ms ease}
-.ut-steg button:active{transform:scale(.92)}
-.ut-steg button:disabled{opacity:.35}
-.ut-spar,.ut-forklar{margin:0 0 12px;font-size:14px;font-weight:600;color:var(--muted);line-height:1.4}
-.ut-forklar{font-weight:500}
-.ut-modus{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;border-radius:16px;background:var(--bg);margin-bottom:8px}
-.ut-modus i{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 6px);border-radius:12px;background:var(--gold);transition:transform 220ms var(--ease-in-out)}
-.ut-modus.velg i{transform:translateX(calc(100% + 4px))}
-.ut-modus button{position:relative;min-height:46px;border:0;border-radius:12px;background:none;color:var(--muted);font-weight:800;font-size:16px;transition:color 200ms ease}
-.ut-modus button[aria-pressed=true]{color:var(--ink2)}
-.ut-liste{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:6px}
-.ut-liste button{width:100%;display:flex;align-items:center;gap:12px;min-height:54px;padding:0 10px 0 12px;border-radius:14px;border:1.5px solid transparent;background:var(--bg);color:var(--ink);text-align:left;transition:border-color 150ms ease}
-.ut-liste button.valgt{border-color:var(--gold)}
-.ut-init{width:34px;height:34px;flex:none;border-radius:50%;background:var(--card2);color:var(--gold-t);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
-.ut-navn{flex:1;display:flex;flex-direction:column;min-width:0}
-.ut-navn b{font-size:16px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ut-navn small{font-size:13px;color:var(--faint)}
-.ut-merke{min-width:44px;height:32px;box-sizing:border-box;padding:0 12px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;font-variant-numeric:tabular-nums;color:var(--faint);
-  transition:background-color 160ms ease,color 160ms ease}
-.ut-merke.pa{background:var(--accent);color:var(--ink2)}
-.ut-merke.tom{border:1.5px dashed var(--hårstrek)}
-.ut-send{width:100%;max-width:none}
-.ut-send:disabled{background:var(--card2);color:var(--faint);box-shadow:none}
 @media (prefers-reduced-motion:reduce){
   .aldri-folk span.ny,.sl-tall.okt,.sl-gi.okt .sl-tall{animation:none}
   .aldri-avslort.inn .aldri-tall,.aldri-avslort.inn .aldri-liste li{animation-name:aldriTon}
-  .ut-modus i{transition:none}
 }
 
 /* Bingo: lange ord krymper litt i stedet for å deles midt i ordet */
