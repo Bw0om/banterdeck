@@ -397,8 +397,9 @@ final class RomStyring {
         return false
     }
 
-    /// Ut av rommet på denne telefonen, tilbake til forsiden
-    func forlat(melding: String = "") {
+    /// Ut av rommet på denne telefonen, tilbake til forsiden. `igjen`: koden til rommet verten kastet deg ut av –
+    /// forsiden viser «Bli med igjen» med den.
+    func forlat(melding: String = "", igjen: String = "") {
         guard aktiv else { return }
         aktiv = false
         rom.eier = nil
@@ -419,7 +420,9 @@ final class RomStyring {
         TvSkjerm.delt.url = nil
         tvBedt = false
         ark?.dismiss(animated: true)
-        vis?("start", ["melding": melding])
+        var d: [String: Any] = ["melding": melding]
+        if !igjen.isEmpty { d["igjen"] = igjen }
+        vis?("start", d)
     }
 
     /// Du forlater rommet selv: plassen din fjernes i rommet (figuren går ut hos de andre), og du står på forsiden.
@@ -435,10 +438,42 @@ final class RomStyring {
         }
     }
 
-    /// Verten fjerner en spiller fra rommet
-    func fjern(_ id: String) {
-        let h: [String: Any] = ["handling": "fjern", "hvem": id]
-        gjor(h)
+    /// Verten tar en spiller ut av rommet – i festen eller midt i en lek. To valg i appens egen meny:
+    /// «Kast ut» (ute nå, men kan bli med igjen med koden) og «Steng ute» (kommer ikke inn igjen – spør en gang til).
+    func taUt(_ id: String, navn: String) {
+        let under: String = T("Kastet ut kan bli med igjen med koden. Stengt ute kommer ikke inn igjen i dette rommet.",
+                              "Kicked out can join again with the code. Banned can’t come back into this room.")
+        MenyVis.vis(T("Ta ut ", "Take out ") + navn + "?", under: under, lukk: T("Avbryt", "Cancel")) { l in
+            l.valg(T("Kast ut", "Kick out"), "rectangle.portrait.and.arrow.right") { [weak self] in
+                let h: [String: Any] = ["handling": "kast-ut", "hvem": id]
+                self?.gjor(h)
+            }
+            l.valg(T("Steng ute", "Ban"), "nosign", farlig: true) { [weak self] in self?.stengUte(id, navn: navn) }
+        }
+    }
+
+    /// «Steng ute» kan ikke angres: ett spørsmål til først
+    private func stengUte(_ id: String, navn: String) {
+        let under: String = navn + T(" kommer ikke inn igjen i dette rommet. Det kan ikke angres.", " won’t be able to come back into this room. This can’t be undone.")
+        MenyVis.vis(T("Stenge ", "Ban ") + navn + T(" ute?", "?"), under: under, lukk: T("Avbryt", "Cancel")) { l in
+            l.valg(T("Ja, steng ute", "Yes, ban"), "nosign", farlig: true) { [weak self] in
+                let h: [String: Any] = ["handling": "steng-ute", "hvem": id]
+                self?.gjor(h)
+            }
+        }
+    }
+
+    /// «Ta ut en spiller» under Mer (også midt i en lek): først hvem, så de to valgene
+    private func velgUt() {
+        guard let t = rom.tilstand, t.jegErVert else { return }
+        let andre: [RomSpiller] = t.spillere.filter { $0.id != t.vert }
+        if andre.isEmpty { return }
+        MenyVis.vis(T("Hvem skal ut?", "Who goes out?"), lukk: T("Avbryt", "Cancel")) { l in
+            for p in andre {
+                let id: String = p.id, navn: String = p.navn
+                l.valg(navn, "person.fill") { [weak self] in self?.taUt(id, navn: navn) }
+            }
+        }
     }
 
     private func overta(_ lang: String) {
@@ -446,11 +481,14 @@ final class RomStyring {
         rom.eier = { [weak self] t in MainActor.assumeIsolated { self?.oppdater(t) } }
         // Et skritt i leiligheten: bare figurene flytter seg (lobbyen, lydene og leken står som de sto)
         rom.steget = { [weak self] t in MainActor.assumeIsolated { if self?.aktiv == true { EtasjeStyring.felles.fest(t) } } }
-        // Rommet er utløpt eller du er fjernet fra det: tilbake til forsiden med beskjeden fra serveren
+        // Rommet er utløpt eller verten tok deg ut: tilbake til forsiden med beskjeden fra serveren.
+        // Kastet ut (ikke stengt ute): forsiden får koden, så «Bli med igjen» er ett trykk.
         rom.eierUte = { [weak self] in
             MainActor.assumeIsolated {
-                let grunn: String = RomKlient.delt.feil?.melding ?? ""
-                self?.forlat(melding: grunn)
+                let f: RomFeil? = RomKlient.delt.feil
+                let grunn: String = f?.melding ?? ""
+                let igjen: String = f?.ute == "kastet" ? RomStyring.sistRom : ""
+                self?.forlat(melding: grunn, igjen: igjen)
             }
         }
     }
@@ -1014,6 +1052,10 @@ final class RomStyring {
                 l.valg(T("Slik spiller dere", "How to play"), "book.fill") { SkallViewController.delt?.visReglerFraRom(regler) }
             }
             if t.jegErVert {
+                // Ta ut en spiller – også midt i en lek (leken går videre uten dem)
+                if t.spillere.count > 1 {
+                    l.valg(T("Ta ut en spiller", "Take a player out"), "person.fill.xmark") { [weak self] in self?.velgUt() }
+                }
                 if iLek {
                     l.valg(T("Avslutt leken", "End the game"), "stop.fill") { [weak self] in
                         let h: [String: Any] = ["handling": "avslutt"]
@@ -1323,7 +1365,7 @@ struct RomLobbySkjerm: View {
                 Task { await Venner.delt.spor(rom: kode, spiller: p.id, navn: p.navn) }
             }
             if kanFjerne {
-                l.valg(m.T("Fjern fra rommet", "Remove from the room"), "xmark.circle.fill", farlig: true) { RomStyring.delt.fjern(p.id) }
+                l.valg(m.T("Ta ut av rommet", "Take out of the room"), "person.fill.xmark", farlig: true) { RomStyring.delt.taUt(p.id, navn: p.navn) }
             }
         })
     }

@@ -1393,7 +1393,7 @@ function handlingInne(data: any, meg: any, h: any) {
     const l = (Array.isArray(h.liste) ? h.liste : []).map((x: any) => String(x || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60)).filter(Boolean).slice(0, 12);
     data.hjulListe = l.length >= 2 ? l : null; return { ok: true };
   }
-  const ekstra = ['start', 'avslutt', 'fjern', 'nullstill', 'slurk', 'reager', 'send', 'velg-annen', 'avslutt-kvelden', 'fortsett-kvelden', 'pluss-aktiver', 'alkoholfri', 'gjeng', 'gjeng-meg', 'kv-vinner', 'lov-valg', 'slipp-inn', 'avvis-inn', 'del-ut', 'stua-flytt', 'leil-gaa', 'stua-tema', 'stua-ekstra', 'stua-stil', 'stua-ut', 'min-pynt', 'over-nett', 'forlat', 'sofa-ny', 'sofa-fjern', 'en-start', 'en-neste', 'en-qz-kat', 'en-qz-fasit'].includes(h.handling) ? null : ekstraHandling(data, meg, h);
+  const ekstra = ['start', 'avslutt', 'fjern', 'kast-ut', 'steng-ute', 'nullstill', 'slurk', 'reager', 'send', 'velg-annen', 'avslutt-kvelden', 'fortsett-kvelden', 'pluss-aktiver', 'alkoholfri', 'gjeng', 'gjeng-meg', 'kv-vinner', 'lov-valg', 'slipp-inn', 'avvis-inn', 'del-ut', 'stua-flytt', 'leil-gaa', 'stua-tema', 'stua-ekstra', 'stua-stil', 'stua-ut', 'min-pynt', 'over-nett', 'forlat', 'sofa-ny', 'sofa-fjern', 'en-start', 'en-neste', 'en-qz-kat', 'en-qz-fasit'].includes(h.handling) ? null : ekstraHandling(data, meg, h);
   if (ekstra) return ekstra;
   switch (h.handling) {
     case 'start': {
@@ -1509,14 +1509,23 @@ function handlingInne(data: any, meg: any, h: any) {
       if (data.spill) lekFerdig(data);
       data.spill = null; melde(data, 'Tilbake i lobbyen', 'Back in the lobby'); return { ok: true };
     }
+    // Verten tar noen ut av rommet – i stua eller midt i en lek (leken repareres som når noen går selv: taUtSpiller).
+    //   kast-ut    ute nå, men kan bli med igjen med samme kode, som alle andre som kommer sent
+    //   steng-ute  ute, og kommer ikke inn igjen i dette rommet («fjern» er det gamle navnet, fra eldre telefoner)
+    case 'kast-ut':
+    case 'steng-ute':
     case 'fjern': {
       const hvem = String(h.hvem || '');
       if (!erVert || !hvem || hvem === data.vert) return { feil: 'bare-vert' };
       const p = data.spillere.find((x: any) => x.id === hvem); if (!p) return { ok: true };
-      // Den som fjernes, kommer ikke inn igjen i dette rommet: kontoen huskes, og navnet for gjester uten konto
-      data.ute = (data.ute || []).concat([{ k: p.konto || p.bruker || null, n: String(p.navn || '').toLowerCase() }]).slice(-40);
+      const steng = h.handling !== 'kast-ut';
+      // Stengt ute: kontoen huskes, og navnet for gjester uten konto. id og pollett: telefonen som ble tatt ut, får vite hvorfor.
+      if (steng) data.ute = (data.ute || []).concat([{ k: p.konto || p.bruker || null, n: String(p.navn || '').toLowerCase(), id: p.id, p: p.pollett }]).slice(-40);
+      else data.kastet = (data.kastet || []).concat([{ id: p.id, p: p.pollett }]).slice(-40);
       taUtSpiller(data, hvem);
-      melde(data, `${p.navn} ble fjernet`, `${p.navn} was removed`); return { ok: true };
+      if (steng) melde(data, `${p.navn} ble stengt ute`, `${p.navn} was banned`);
+      else melde(data, `${p.navn} ble kastet ut`, `${p.navn} was kicked out`);
+      return { ok: true };
     }
     case 'forlat': {
       // Du forlater rommet selv: plassen din er borte, og figuren går ut. Går verten, tar en annen over – festen blir i samme leilighet.
@@ -2281,13 +2290,16 @@ function taUtSpiller(data: any, hvem: string) {
     if (s.type === 'tosannheter' && s.aktiv === hvem && s.fase !== 'ferdig') Object.assign(s, { aktiv: data.spillere.map((p: any) => p.id).find((id: string) => !(s.sittet || []).includes(id)) || forste, fase: 'skriv', pastander: [], stemmer: {}, logn: -1, frist: null });
     if (s.type === 'forraeder' && s.aktiv === hvem) nyForraederRunde(s, data);
     if (s.type === 'quiz' && s.trekker === hvem && s.fase === 'trekk') { s.trekker = forste; }
+    if (s.type === 'dealer' && s.dealer === hvem) { s.dealer = forste; s.bom = 0; }   // kortstokken går videre
+    if (s.type === 'kort' && s.kb && s.kb.fase === 'gaar' && s.kb.holder === hvem) s.kb.holder = forste;   // Kategorier: bomba går videre
     if (typeof s.tur === 'number' && Array.isArray(s.ider)) {
       const i = s.ider.indexOf(hvem);
       if (i !== -1 && s.type !== 'yatzy' && s.type !== 'bussruta') { s.ider.splice(i, 1); if (s.tur > i) s.tur--; }
       if (s.tur >= s.ider.length) s.tur = 0;
     }
     if (s.type === 'president' || s.type === 'overunder') { const n = aktiveIder(data).length; if (s.tur >= n) s.tur = 0; }
-    if (s.hender && s.hender[hvem]) delete s.hender[hvem];
+    // Hånda blir liggende så lenge spilleren fortsatt står i turrekka (Bussruta) – ellers krasjet leken på en hånd som manglet
+    if (s.hender && s.hender[hvem] && !(Array.isArray(s.ider) && s.ider.includes(hvem))) delete s.hender[hvem];
   }
 }
 export function finnVenter(data: any, id: string, pollett: string) {
@@ -2302,7 +2314,22 @@ export function erUtestengt(data: any, konto: string | null | undefined, navn: s
   const n = String(navn || '').toLowerCase();
   return ute.some((u) => u.n === n);
 }
-export const UTESTENGT = { no: 'Verten har fjernet deg fra dette rommet.', en: 'The host has removed you from this room.' };
+export const UTESTENGT = { no: 'Verten har stengt deg ute av dette rommet.', en: 'The host has banned you from this room.' };
+export const KASTET = { no: 'Verten kastet deg ut. Du kan bli med igjen.', en: 'The host kicked you out. You can join again.' };
+/** Telefonen er ikke med lenger: tok verten den ut? «kastet» (kan bli med igjen) eller «utestengt» – ellers null.
+    Polletten må stemme, så bare telefonen det gjelder får vite det. */
+export function uteGrunn(data: any, id: string, pollett: string): 'kastet' | 'utestengt' | null {
+  if (!id || !pollett) return null;
+  const har = (l: any) => (Array.isArray(l) ? l : []).some((u: any) => u.id === id && u.p === pollett);
+  return har(data.ute) ? 'utestengt' : har(data.kastet) ? 'kastet' : null;
+}
+/** Svaret til en telefon verten har tatt ut: { ute, uteMelding } – tomt når den ikke er tatt ut. */
+export function uteSvar(data: any, id: string, pollett: string, lang: Lang | string = 'no') {
+  const g = uteGrunn(data, id, pollett);
+  if (!g) return {};
+  const m = g === 'kastet' ? KASTET : UTESTENGT;
+  return { ute: g, uteMelding: rensLang(lang) === 'en' ? m.en : m.no };
+}
 export function blimed(data: any, navn: string, lang: Lang | string = 'no') {
   return leggTil(data, { id: nyId(), pollett: nyPollett(), lang: rensLang(lang) }, navn);
 }
@@ -3855,7 +3882,7 @@ const GY_SANGER: Record<string, GySang[]> = (() => {
     // Bare sanger Apple har smakebit av (lista fra scripts/hent-lydadresser.mjs). e = tiåret/lista, g = sjangeren (Drikke-bingo)
     const sm = (SMAKEBITER as any)[x[0] + '|' + x[1]], g = sm && (SJANGER as any)[sm.id]; if (!g) return;
     const sang = { a: x[0], t: x[1], y: x[2], i: x[3] || '', id: sm.id, url: sm.url, e: String(e.id), g };
-    ut.bingo.push(sang); if (typeof e.id === 'number' || e.id === 'norsk' || e.gjettaret) ut.alle.push(sang); if (String(e.id) === 'norsk') ut.norsk.push(sang);
+    ut.bingo.push(sang); if (/^\d+$/.test(String(e.id)) || e.id === 'norsk' || e.gjettaret) ut.alle.push(sang); if (String(e.id) === 'norsk') ut.norsk.push(sang);
   }));
   return ut;
 })();

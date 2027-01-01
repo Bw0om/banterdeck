@@ -482,6 +482,8 @@ final class SkallViewController: UITabBarController, UITabBarControllerDelegate,
         // Feilen fra et forsøk appen selv gjorde (lag / bli med) skal ikke viskes ut av nettsidens forside, som melder seg sent.
         // Appens egen vei tilbake til forsiden bestemmer beskjeden; nettsiden bare når den har en, og ingenting er på gang.
         let melding: String = d["melding"] as? String ?? ""
+        // Verten kastet deg ut: koden til rommet, så forsiden kan vise «Bli med igjen» (bare når appen selv gikk til forsiden)
+        if startFraApp { startModell.igjen = d["igjen"] as? String ?? "" }
         if startFraApp { startModell.feil = melding }
         else if !melding.isEmpty && !RomStyring.delt.aktiv && startModell.travel == nil { startModell.feil = melding }
         if !RomStyring.paa { startModell.travel = nil }

@@ -155,6 +155,8 @@ struct RomFeil: Error, Equatable, CustomStringConvertible {
     let kode: String
     let melding: String
     let status: Int
+    /// Verten tok deg ut av rommet: «kastet» (du kan bli med igjen) eller «utestengt». Tom ellers.
+    var ute: String = ""
     var description: String { "\(kode) (\(status)): \(melding)" }
 }
 
@@ -401,7 +403,7 @@ final class RomKlient {
     }
     private struct MedLeker: Decodable { let leker: JSONVerdi? }
     private struct MedVersjon: Decodable { let versjon: Double? }
-    private struct Feilsvar: Decodable { let feil: String?; let melding: String? }
+    private struct Feilsvar: Decodable { let feil: String?; let melding: String?; let ute: String? }
 
     private func tekst(_ no: String, _ en: String) -> String { lang == "en" ? en : no }
 
@@ -427,7 +429,7 @@ final class RomKlient {
         if status == 204 { return nil }
         guard (200..<300).contains(status) else {
             let f = try? JSONDecoder().decode(Feilsvar.self, from: data)
-            throw RomFeil(kode: f?.feil ?? "server", melding: f?.melding ?? tekst("Det gikk ikke.", "That didn't work."), status: status)
+            throw RomFeil(kode: f?.feil ?? "server", melding: f?.melding ?? tekst("Det gikk ikke.", "That didn't work."), status: status, ute: f?.ute ?? "")
         }
         return data
     }
@@ -448,6 +450,17 @@ final class RomKlient {
             return taSteg(steg, versjon: (m["versjon"] as? NSNumber)?.intValue ?? 0, kode: m["kode"] as? String ?? "")
         }
         guard var t = try? JSONDecoder().decode(RomTilstand.self, from: data) else { return nil }
+        // Serveren kjenner ikke plassen din lenger: verten tok deg ut (svaret sier «kastet» eller «utestengt» i `ute`), eller du
+        // ble ikke sluppet inn fra venterommet. Rommet glemmes, og den som eier rommet (RomStyring) viser forsiden med beskjeden.
+        if meg != nil, t.meg == nil, !t.venter {
+            let svar: [String: Any] = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]) ?? [:]
+            let varVenter: Bool = tilstand?.venter ?? false
+            let standard: String = varVenter ? tekst("Du ble ikke sluppet inn denne gangen.", "You weren’t let in this time.")
+                : tekst("Du er ikke med i dette rommet lenger.", "You're no longer in this room.")
+            feil = RomFeil(kode: "ikke-med", melding: svar["uteMelding"] as? String ?? standard, status: 200, ute: svar["ute"] as? String ?? "")
+            glem()
+            return nil
+        }
         // Samme rom en gang til (svaret på ditt eget trykk og linja fra romverten bærer samme versjon): ingenting er nytt
         if let gammel = tilstand, gammel.versjon == t.versjon, gammel.kode == t.kode, gammel.lang == t.lang, gammel.meg == t.meg { return gammel }
         t.raa = (try? JSONDecoder().decode(JSONVerdi.self, from: data)) ?? .null
@@ -555,6 +568,7 @@ final class RomKlient {
         }
         sanntidVarsler += 1
         ta(data)
+        guard aktiv else { return }   // svaret sa at du er ute av rommet: linja er lagt ned
         if sanntid != .paa { sanntid = .paa }
         planlegg()
     }

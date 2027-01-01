@@ -29,6 +29,7 @@ final class StartModell {
     var navnKjent = false
     var kode = ""
     var fortsett = ""          // rommet du var i sist (kode), om noe
+    var igjen = ""             // rommet verten kastet deg ut av (kode): «Bli med igjen» er ett trykk
     var feil = ""
     var travel: String? = nil   // «lag» eller «bli» mens vi venter på serveren
     /// En lenke kom mens forsiden sto oppe og navnet mangler: «Bli med»-arket åpnes (telles opp for hver lenke)
@@ -107,6 +108,7 @@ final class StartModell {
         Task { @MainActor [weak self] in
             do {
                 try await gjor(lang)
+                self?.igjen = ""   // du er inne i et rom: «Bli med igjen» er brukt opp
                 Haptikk.melding(.success)
             } catch {
                 let f: RomFeil? = error as? RomFeil
@@ -125,6 +127,13 @@ final class StartModell {
         if n.isEmpty { feil = T("Skriv inn navnet ditt.", "Enter your name."); Haptikk.melding(.warning); return }
         guard RomStyring.paa else { kjor("bli", "return await window.__mvStart.bliMed(kode, navn)", ["kode": k, "navn": n]); return }
         iRom("bli") { lang in try await RomStyring.delt.bliMed(kode: k, navn: n, lang: lang) }
+    }
+
+    /// Verten kastet deg ut: inn igjen i samme rom med ett trykk
+    func bliMedIgjen() {
+        guard !igjen.isEmpty else { return }
+        kode = igjen
+        bliMed()
     }
 
     /// Gjengkortet: kvelden starter med ett trykk (eller du blir med i den som pågår). Navnet må være kjent – ellers kommer feltet fram.
@@ -343,8 +352,9 @@ struct StartSkjerm: View {
     private func valg(_ kortSkjerm: Bool) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             if !m.fortsett.isEmpty { fortsettKort }
+            if !m.igjen.isEmpty { igjenKort }
             // Gjengene dine: ett kort per gjeng – «Start kveld», eller «Bli med» når noen alt har startet. Ingen gjeng, ingen kort.
-            ForEach(m.gjenger.prefix(kortSkjerm || !m.fortsett.isEmpty ? 1 : 2)) { g in
+            ForEach(m.gjenger.prefix(kortSkjerm || !m.fortsett.isEmpty || !m.igjen.isEmpty ? 1 : 2)) { g in
                 gjengKort(g).transition(.move(edge: .bottom).combined(with: .opacity))
             }
             // Navnet huskes (endres under Deg) – feltet vises bare til vi har et
@@ -387,6 +397,23 @@ struct StartSkjerm: View {
             .background(skygget(RoundedRectangle(cornerRadius: 14), fyll: papir, skygge: 4))
         }
         .buttonStyle(TrykkStil()).disabled(m.travel != nil).accessibilityIdentifier("start-fortsett")
+    }
+
+    /// Verten kastet deg ut (ikke stengt ute): ett trykk inn igjen i samme rom
+    private var igjenKort: some View {
+        Button(action: m.bliMedIgjen) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(m.T("Bli med igjen i ", "Join ") + m.igjen + m.T("", " again")).font(.archivo(17, vekt: 800)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(m.T("Verten kastet deg ut", "The host kicked you out")).font(.archivo(14, vekt: 500)).opacity(0.75).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                Spacer()
+                if m.travel == "bli" { ProgressView().progressViewStyle(.circular).tint(blekk) } else { Text("→").font(.archivo(22, vekt: 800)) }
+            }
+            .padding(14).frame(height: 64).foregroundColor(blekk)
+            .background(skygget(RoundedRectangle(cornerRadius: 14), fyll: papir, skygge: 4))
+        }
+        .buttonStyle(TrykkStil()).disabled(m.travel != nil).accessibilityIdentifier("start-igjen")
     }
 
     private func navnefelt(_ ferdig: @escaping () -> Void) -> some View {

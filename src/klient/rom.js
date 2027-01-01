@@ -100,7 +100,7 @@ export function startRom(LEKNAVN, LANG) {
       .then(function (r) { ferdig(); return r; }, function (e) { ferdig(); throw e; })
       .then(function (r) {
         if (r.status === 204) return null;
-        return r.json().then(function (d) { if (!r.ok) { var e = new Error(d.melding || T('Feil', 'Something went wrong')); e.kode = d.feil; e.status = r.status; throw e; } return d; });
+        return r.json().then(function (d) { if (!r.ok) { var e = new Error(d.melding || T('Feil', 'Something went wrong')); e.kode = d.feil; e.ute = d.ute; e.status = r.status; throw e; } return d; });
       });
   }
   /** Kontokall (Pluss, verving, gjeng) sier også fra om språket. */
@@ -125,7 +125,7 @@ export function startRom(LEKNAVN, LANG) {
     if (h.handling === 'slurk') egenSlurkT = Date.now();
     if (h.handling === 'start' && h.lek) h.sett = (settListe()[h.lek] || []).slice(-1500);
     api('POST', romSti(kode), h).then(function (d) { opptatt = false; ta(d); })
-      .catch(function (e) { opptatt = false; if (e.kode === 'pluss') return visPlussTilbud(); toast(e.message); if (e.kode === 'ikke-med') glemRom(); });
+      .catch(function (e) { opptatt = false; if (e.kode === 'pluss') return visPlussTilbud(); if (e.kode === 'ikke-med' && e.ute) return visUte(e.ute, e.message); toast(e.message); if (e.kode === 'ikke-med') glemRom(); });
   }
   var ko = Promise.resolve();
   function gjorAlltid(h) {
@@ -227,6 +227,47 @@ export function startRom(LEKNAVN, LANG) {
     });
     document.body.appendChild(m);
     var forst = m.querySelector('button'); if (forst) forst.focus();
+  }
+  /** Verten tar ut en spiller – i stua eller midt i en lek. Først hvem (når det ikke er gitt), så hva:
+      «Kast ut» (kan bli med igjen) eller «Steng ute» (kommer ikke inn igjen – spør en gang til). */
+  function taUtValg(id) {
+    if (!erVert()) return;
+    lukkArk();
+    document.querySelectorAll('.rom-nettsp').forEach(function (x) { x.remove(); });
+    var m = document.createElement('div'); m.className = 'rom-nettsp ta-ut'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-labelledby', 'tuTittel');
+    var steg = id ? 'hva' : 'hvem';
+    function andre() { return ((tilstand && tilstand.spillere) || []).filter(function (p) { return p.id !== tilstand.vert; }); }
+    function valg(attr, tittel, under, klasse) { return '<button type="button" class="nsp-valg' + (klasse ? ' ' + klasse : '') + '" ' + attr + '><span><b>' + tittel + '</b>' + (under ? '<small>' + under + '</small>' : '') + '</span></button>'; }
+    function tegnValg() {
+      var p = andre().find(function (x) { return x.id === id; }), n = p ? esc(p.navn) : '', inne;
+      if (steg !== 'hvem' && !p) { m.remove(); return; }   // spilleren gikk selv i mellomtiden
+      if (steg === 'hvem') {
+        if (!andre().length) { m.remove(); return; }
+        inne = '<h2 id="tuTittel">' + T('Hvem skal ut?', 'Who goes out?') + '</h2>' + andre().map(function (x) { return valg('data-tu="hvem" data-id="' + esc(x.id) + '"', esc(x.navn), '', 'liten'); }).join('');
+      } else if (steg === 'hva') {
+        inne = '<h2 id="tuTittel">' + T('Ta ut ', 'Take out ') + n + '?</h2>' +
+          valg('data-tu="kast"', T('Kast ut', 'Kick out'), T('Ute av rommet nå, men kan bli med igjen med koden.', 'Out of the room now, but can join again with the code.')) +
+          valg('data-tu="steng"', T('Steng ute', 'Ban'), T('Ute, og kommer ikke inn igjen i dette rommet.', 'Out, and can’t come back into this room.'), 'farlig');
+      } else {
+        inne = '<h2 id="tuTittel">' + T('Stenge ', 'Ban ') + n + T(' ute?', '?') + '</h2><p>' + n + T(' kommer ikke inn igjen i dette rommet. Det kan ikke angres.', ' won’t be able to come back into this room. This can’t be undone.') + '</p>' +
+          valg('data-tu="steng-ja"', T('Ja, steng ute', 'Yes, ban'), '', 'farlig liten');
+      }
+      m.innerHTML = '<div class="nsp-inn">' + inne + '<button type="button" class="linkbtn tu-avbryt" data-tu="avbryt">' + T('Avbryt', 'Cancel') + '</button></div>';
+      var forst = m.querySelector('button'); if (forst) forst.focus();
+    }
+    m.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-tu]'); if (!b) return;
+      var hva = b.dataset.tu;
+      if (hva === 'hvem') { id = b.dataset.id; steg = 'hva'; return tegnValg(); }
+      if (hva === 'steng') { steg = 'sikker'; return tegnValg(); }
+      m.remove();
+      // gjorAlltid: trykket skal ikke forsvinne fordi et annet kall var på vei
+      if (hva === 'kast') gjorAlltid({ handling: 'kast-ut', hvem: id });
+      else if (hva === 'steng-ja') gjorAlltid({ handling: 'steng-ute', hvem: id });
+    });
+    m.addEventListener('keydown', function (e) { if (e.key === 'Escape') m.remove(); });
+    document.body.appendChild(m);
+    tegnValg();
   }
   function fellesLyd(d) { d = d || tilstand; return !!d && !harSkall() && ((d.vert === d.meg && !d.skjermPin) || fjern); }
   /** Telefonen slipper bare ut lyd som starter i et trykk. Over nett starter sangen når verten trykker – på en annen telefon.
@@ -567,7 +608,10 @@ export function startRom(LEKNAVN, LANG) {
     if (d.hendelse && d.hendelse.nr > sisteNr) { if (sisteNr || haddeTilstand) toast(d.hendelse.tekst); sisteNr = d.hendelse.nr; }
     borsPenger(d);
     borsBlalys(d);
-    if (d.meg === null && meg) { glemRom(); if (varVenter) tegnStart(T('Du ble ikke sluppet inn denne gangen.', 'You weren’t let in this time.')); return; }
+    if (d.meg === null && meg) {
+      if (d.ute) return visUte(d.ute, d.uteMelding);   // verten tok deg ut: si hvilken av de to det var
+      glemRom(); if (varVenter) tegnStart(T('Du ble ikke sluppet inn denne gangen.', 'You weren’t let in this time.')); return;
+    }
     // Alkoholfri for hele rommet: siden bytter slurker med straffepoeng på alle telefoner
     if (d.alkoholfri) document.documentElement.dataset.alkoholfri = '1';
     else if (document.documentElement.dataset.alkoholfri) delete document.documentElement.dataset.alkoholfri;
@@ -607,6 +651,14 @@ export function startRom(LEKNAVN, LANG) {
     return '<a class="rom-sprak' + (kl ? ' ' + kl : '') + '" href="' + esc(sti) + '" hreflang="' + til + '" lang="' + til + '" data-sprak="' + til + '" data-astro-reload>🌐 ' + (EN ? 'Norsk' : 'English') + '</a>';
   }
   root.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('[data-sprak]'); if (a) skriv('bd_romsprak', a.dataset.sprak); });
+  /** Verten tok deg ut av rommet. «kastet»: du kan bli med igjen – koden står klar på bli med-skjermen.
+      «utestengt»: rommet er stengt for deg, så koden tas bort. */
+  function visUte(hva, tekst) {
+    document.querySelectorAll('.rom-nettsp').forEach(function (x) { x.remove(); });
+    glemRom();
+    if (hva === 'utestengt') { settAdresse(''); kode = ''; tegnStart(tekst || T('Verten har stengt deg ute av dette rommet.', 'The host has banned you from this room.')); }
+    else tegnStart(tekst || T('Verten kastet deg ut. Du kan bli med igjen.', 'The host kicked you out. You can join again.'));
+  }
   function glemRom() {
     if (kode) { try { localStorage.removeItem('bd_rom_' + kode); var sr = les('bd_sist_rom'); if (sr && sr.k === kode) localStorage.removeItem('bd_sist_rom'); } catch (e) {} }
     meg = null; tilstand = null; versjon = 0; clearTimeout(timer); rtStopp(); lukkTavle(); lukkHjul(); slippVaaken();
@@ -1043,7 +1095,7 @@ export function startRom(LEKNAVN, LANG) {
         : rivalBunn !== null && (p.slurker || 0) === rivalBunn ? '<i class="rom-rival" title="' + T('Færrest slurker i kveld', 'Fewest sips tonight') + '">' + klistremerke('glorie', 'rom-rival-merke') + '</i>' : '';
       return '<span class="' + (p.id === t.meg ? 'meg' : '') + '">' + (p.id === t.vert ? ikon.krone : '') + (p.nett ? '<svg class="rom-nettmerke" role="img" aria-label="' + T('med over nett', 'joining online') + '" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="8" cy="8" r="6.2"/><path d="M1.8 8h12.4M8 1.8c2.2 2 2.2 10.4 0 12.4M8 1.8c-2.2 2-2.2 10.4 0 12.4"/></svg> ' : '') + esc(p.navn) + rival +
         (p.slurker ? ' <small>' + p.slurker + '</small>' : '') + (p.immun ? ' <small title="' + T('Immunitet', 'Immunity') + '">🛡️' + (p.immun > 1 ? p.immun : '') + '</small>' : '') +
-        (erVert() && p.id !== t.vert ? ' <button class="rom-fjern" data-g="fjern" data-id="' + p.id + '" aria-label="' + T('Fjern ', 'Remove ') + esc(p.navn) + '">×</button>' : '') + '</span>';
+        (erVert() && p.id !== t.vert ? ' <button class="rom-fjern" data-g="ta-ut" data-id="' + p.id + '" aria-label="' + T('Ta ut ', 'Take out ') + esc(p.navn) + '">×</button>' : '') + '</span>';
     }).join('') + '</div>';
   }
 
@@ -1558,6 +1610,8 @@ export function startRom(LEKNAVN, LANG) {
         : ['vann-auto', '⏱️', T('Slå av vannrunde hver time', 'Turn off the hourly water round'), vannIgjen()]);
     }
     if (s) rader.unshift(['skjerm', '📺', T('Storskjerm på TV-en', 'Big screen on the TV'), T('Vis rommet stort på en PC eller et nettbrett koblet til TV-en – med lyd over musikken.', 'Show the room big on a laptop or tablet hooked up to the TV – with sound over the music.')]);
+    // Ta ut en spiller – også midt i en lek: kast ut (kan bli med igjen) eller steng ute
+    if (t.spillere.length > 1) rader.push(['ta-ut', '🚪', T('Ta ut en spiller', 'Take a player out'), T('Kast ut (kan bli med igjen) eller steng ute.', 'Kick out (can join again) or ban.')]);
     rader.push(['nullstill', '🔄', T('Nullstill slurker', 'Reset sips'), T('Starter tellingen på poengtavla på nytt.', 'Restarts the count on the scoreboard.')]);
     if (!t.ferdig) rader.push(['avslutt-kvelden', '🏁', T('Avslutt kvelden', 'End the night'), T('Kårer kveldens vinner og viser oppsummeringen.', 'Crowns tonight’s winner and shows the recap.')]);
     return '<div class="rom-vert">' + (visSkjerm && t.skjermPin ? skjermBoks() : '') + (rask ? '<div class="rom-vert-rask">' + rask + '</div>' : '') +
@@ -7908,7 +7962,6 @@ export function startRom(LEKNAVN, LANG) {
     return false;
   }
   function farligTekst(g, b) {
-    if (g === 'fjern') return T('Fjern?', 'Remove?');
     if (g === 'forlat') return tilstand && tilstand.venter === true ? '' : T('Trykk igjen for å gå ut', 'Tap again to leave');
     // Før første spørsmål er ingenting spilt: tilbake til lekene uten å trykke to ganger
     if (g === 'avslutt') return tilstand && tilstand.spill && tilstand.spill.fase === 'klar' ? '' : T('Trykk igjen – avslutt leken', 'Tap again – end the game');
@@ -7935,6 +7988,7 @@ export function startRom(LEKNAVN, LANG) {
     var g = b.dataset.g;
     if (g === 'stua-ark') return stuaArk();
     if (g === 'mer-ark') return merArk();
+    if (g === 'ta-ut') return taUtValg(b.dataset.id || '');
     if (g === 'app-uke') return ukeArk();
     if (g === 'app-rof') return rofStartArk();
     if (g === 'lek-info') return lekInfoArk(b.dataset.lek);
@@ -8215,7 +8269,6 @@ export function startRom(LEKNAVN, LANG) {
       return tegn();
     }
     if (g === 'vl-start') return gjor({ handling: 'vl-start' });
-    if (g === 'fjern') return gjor({ handling: 'fjern', hvem: b.dataset.id });
     if (g === 'gjett') return gjor({ handling: 'gjett', paa: b.dataset.paa });
     if (g === 'vedd') { var sl = document.getElementById('veddSl'); return gjor({ handling: 'vedd', farge: b.dataset.farge, slurker: sl ? Number(sl.value) : 2 }); }
     if (g === 'utfordre') return gjor({ handling: 'utfordre', paa: b.dataset.paa });

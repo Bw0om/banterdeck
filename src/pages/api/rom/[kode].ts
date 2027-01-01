@@ -1,7 +1,7 @@
 // Ett rom: hente tilstanden (GET) eller gjøre noe i det (POST).
 // Telefonen identifiserer seg med spiller-id og pollett i egne felt, aldri i adressen.
 import type { APIRoute } from 'astro';
-import { kobleTv, hentRom, endreRom, visning, skjermVisning, skjermPinOk, handling, blimed, startSaldoFor, venteInn, finnVenter, finnSpiller, gyldigKode, rensNavn, erStygtNavn, STYGT_NAVN, erUtestengt, UTESTENGT, lekelisteFor, loggRom, erPlussLek, rensLang, maalFor, maalEtter, klientFra, loggTellinger, type Telling } from '../../../lib/rom';
+import { kobleTv, hentRom, endreRom, visning, skjermVisning, skjermPinOk, handling, blimed, startSaldoFor, venteInn, finnVenter, finnSpiller, gyldigKode, rensNavn, erStygtNavn, STYGT_NAVN, erUtestengt, UTESTENGT, uteSvar, lekelisteFor, loggRom, erPlussLek, rensLang, maalFor, maalEtter, klientFra, loggTellinger, type Telling } from '../../../lib/rom';
 import { rpc } from '../../../lib/spilt';
 import { melding } from '../../../lib/rommelding';
 import { etterpaa } from '../../../lib/etterpaa';
@@ -56,7 +56,9 @@ export const GET: APIRoute = async ({ params, request }) => {
     // Den som ikke er med i rommet, får bare se lobbyen – aldri hemmeligheter fra spillet (spionens sted, ord osv.)
     // ?kikk=1: bli med-skjermen vil bare vise hvem som er her og hva som spilles – ingen lekeliste
     const kikk = new URL(request.url).searchParams.get('kikk') === '1';
-    if (!meg) return json({ versjon: vis.versjon, vert: vis.vert, meg: null, spillere: kikk ? vis.spillere.map((p: any) => ({ id: p.id, navn: p.navn })) : vis.spillere, spill: vis.spill ? { type: vis.spill.type, navn: vis.spill.navn } : null, lang, kode, ...(kikk ? {} : { leker: lekelisteFor(lang, !!rom.data.tester) }) });
+    // Tok verten deg ut? Da sier svaret hvilken av de to det var (ute: «kastet» | «utestengt»), så telefonen kan forklare det
+    const ute = meg || kikk ? {} : uteSvar(rom.data, request.headers.get('x-spiller') || '', request.headers.get('x-pollett') || '', qLang);
+    if (!meg) return json({ ...ute, versjon: vis.versjon, vert: vis.vert, meg: null, spillere: kikk ? vis.spillere.map((p: any) => ({ id: p.id, navn: p.navn })) : vis.spillere, spill: vis.spill ? { type: vis.spill.type, navn: vis.spill.navn } : null, lang, kode, ...(kikk ? {} : { leker: lekelisteFor(lang, !!rom.data.tester) }) });
     const ut: any = { ...vis, kode };
     if (trengerLeker(request, lang)) ut.leker = lekelisteFor(lang, !!rom.data.tester);
     return json(ut);
@@ -198,7 +200,11 @@ export const POST: APIRoute = async ({ params, request }) => {
         return { ok: true };
       }
       meg = finnSpiller(data, String(d.id || ''), String(d.pollett || ''));
-      if (!meg) return { feil: 'ikke-med' };
+      if (!meg) {
+        // Tok verten deg ut? Samme feilkode som før (eldre telefoner glemmer rommet), men med beskjeden som sier hva som skjedde
+        const u: any = uteSvar(data, String(d.id || ''), String(d.pollett || ''), 'no'), uEn: any = u.ute ? uteSvar(data, String(d.id || ''), String(d.pollett || ''), 'en') : {};
+        return u.ute ? { feil: 'ikke-med', ute: u.ute, melding: u.uteMelding, en: uEn.uteMelding } : { feil: 'ikke-med' };
+      }
       const foer = maalFor(data, d), ut: any = handling(data, meg, d);
       tell = ut && ut.feil ? [] : maalEtter(data, d, foer);
       return ut;
@@ -214,7 +220,7 @@ export const POST: APIRoute = async ({ params, request }) => {
       const status = res.feil === 'finnes-ikke' ? 404 : res.feil === 'ikke-med' ? 403 : res.feil === 'opptatt' ? 409 : 400;
       // Feilen vises på språket til den som trykket (bli-med: body.lang / x-lang)
       const lang: Sprak = meg ? rensLang(meg.lang) : bLang;
-      return json({ feil: res.feil, melding: melding(res.feil, lang, res) }, status);
+      return json({ feil: res.feil, melding: melding(res.feil, lang, res), ...(res.ute ? { ute: res.ute } : {}) }, status);
     }
     // Si fra til de andre telefonene, og tell hvilke leker som startes (uten navn).
     // Et skritt i leiligheten: telefonen som gikk, får bare skrittet tilbake (den har resten av rommet fra før)
