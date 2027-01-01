@@ -24,7 +24,7 @@
 //   POST /api/konto/slett        slett kontoen og alt som hører til
 // Ikke med: Vipps, e-post og passord, verving, varsler i nettleseren og egne kortstokker.
 import { DurableObject } from 'cloudflare:workers';
-import { gyldigKode, rensLang, lekelisteFor, finnSpiller, finnVenter, visning, romFrist, romFristUte } from '../../src/lib/rom';
+import { gyldigKode, rensLang, lekelisteFor, finnSpiller, finnVenter, visning, romFrist, romFristUte, skjermPinOk } from '../../src/lib/rom';
 import { melding } from '../../src/lib/rommelding';
 import * as romNytt from '../../src/pages/api/rom/index';
 import * as romEtt from '../../src/pages/api/rom/[kode]';
@@ -67,7 +67,7 @@ import { forMange, type Vern } from './vern';
 type Env = { ROM: DurableObjectNamespace<Romvert>; DB: D1Database } & Vern;
 type Rom = { kode: string; data: any; versjon: number };
 /** Det verten husker om en linje mens den sover: hvem som er i andre enden, og når de meldte seg. */
-type Linje = { id: string; t?: number; d?: 1 };
+type Linje = { id: string; t?: number; d?: 1; s?: 1 };   // s: TV-en (ingen spiller – får skritt og «noe er nytt», og henter resten selv med PIN-en)
 /** Et skritt i leiligheten: hvem som gikk, og ruta ([x, y] eller [x, y, retning]) */
 type Steg = { id: string; pos: number[] };
 /** Telefonene pinger hvert 25. sekund. Den som ikke har gjort det på 70 sekunder, har mistet linja. */
@@ -158,6 +158,13 @@ export class Romvert extends DurableObject<Env> {
     if (!d || typeof d !== 'object' || d.handling !== 'hei') return;   // alt annet enn «hei» går over HTTP
     const rom = await this.les();
     if (!rom) { ws.send(JSON.stringify({ feil: 'finnes-ikke' })); return; }
+    // TV-en: PIN-en fra verten i stedet for en spiller. Den får skrittene i leiligheten med en gang, og et vink når noe annet er nytt.
+    if (typeof d.skjerm === 'string') {
+      if (!Array.isArray(rom.data.spillere) || !skjermPinOk(rom.data, d.skjerm)) { ws.send(JSON.stringify({ feil: 'skjerm-pin' })); return; }
+      ws.serializeAttachment({ id: '', s: 1 } satisfies Linje);
+      ws.send(JSON.stringify({ ny: rom.versjon }));
+      return;
+    }
     const id = String(d.id || ''), pollett = String(d.pollett || '');
     const meg = finnSpiller(rom.data, id, pollett);
     // Den som venter på å bli sluppet inn, får også en linje – den sier bare fra at noe har skjedd
@@ -257,6 +264,7 @@ export class Romvert extends DurableObject<Env> {
     for (const ws of this.ctx.getWebSockets()) {
       const linje = ws.deserializeAttachment() as Linje | null;
       if (!linje) continue;
+      if (linje.s) { try { ws.send(lett || JSON.stringify({ ny: rom.versjon })); } catch { /* linja er borte */ } continue; }
       const meg = rom.data.spillere.find((p: any) => p.id === linje.id);
       if (lett && linje.d && meg) { try { ws.send(lett); } catch { /* linja er borte */ } continue; }
       // Ikke (lenger) med i rommet – venter, eller kastet ut: telefonen spør selv og får riktig beskjed

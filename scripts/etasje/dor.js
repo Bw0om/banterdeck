@@ -140,6 +140,13 @@ globalThis.APP = (() => {
           FEST.vert = d.vertErMeg ? meg.id : 'p:' + d.vert; megFri = false;
           for (const f of folk) { if (f.meg) { const q = jeg && pos[jeg.id]; if (q && d.vertErMeg) { const [x, y] = ledigNaer(q[0] | 0, q[1] | 0); f.x = x; f.y = y; f.sti = []; } continue; }
             f.styrt = true; visNavn(f, 3.5); const q = pos[f.id.slice(2)]; if (q) { const [x, y] = ledigNaer(q[0] | 0, q[1] | 0); f.x = x; f.y = y; gaa(f, q); } }
+          /* Du kommer inn døra: gå dit du sto sist, ellers til nærmeste rute ingen andre står på eller er på vei til */
+          if (!d.vertErMeg && !d.tv && meg) { const c = ROM[naa], mq = jeg && pos[jeg.id], opptatt = new Set();
+            for (const f of folk) if (!f.meg) { opptatt.add(nk(...rute(f))); if (f.sti.length) opptatt.add(nk(...f.sti[f.sti.length - 1])); const q = pos[f.id.slice(2)]; if (q) opptatt.add(nk(q[0] | 0, q[1] | 0)); }
+            let best = null, bd = 1e9;
+            if (mq && !sperret.has(nk(mq[0] | 0, mq[1] | 0)) && sti([c.dor, 0], [mq[0] | 0, mq[1] | 0])) best = [mq[0] | 0, mq[1] | 0];
+            else for (let x = 0; x < c.nx; x++) for (let y = 1; y < c.ny; y++) { const a = Math.abs(x - c.dor) + Math.abs(y - 1); if (a < bd && !sperret.has(nk(x, y)) && !opptatt.has(nk(x, y)) && sti([c.dor, 0], [x, y])) { bd = a; best = [x, y]; } }
+            if (best) { meg.sti = []; gaaTil(meg, best); } }
         } else {
           const c = ROM[naa], ider = new Set(andre.map((p) => 'p:' + p.id));
           /* Gikk, eller mistet linja: figuren går ut døra (og forsvinner der). Kan den ikke gå dit, forsvinner den med en gang. */
@@ -149,7 +156,7 @@ globalThis.APP = (() => {
             if (f && f.gaarUt) { f.gaarUt = false; gaa(f, q || ledigNaer(c.dor, 1)); }   /* snudde i døra: kom tilbake */
             else if (!f) {   /* ny gjest: kommer inn døra */
               f = { id, x: c.dor, y: 0, retning: 1, fase: 0, sti: [], vent: 1, styrt: true }; folk.push(f); visNavn(f, 3.5);   /* så alle får hilst */
-              gaa(f, q || ledigNaer(1 + folk.length % Math.max(1, c.nx - 2), 1 + (folk.length * 2) % Math.max(1, c.ny - 2)));
+              gaa(f, q || ledigNaer(c.dor, 1));
             } else if (q && String(q) !== String(FEST.pos[p.id] || '')) gaa(f, q); }
         }
         FEST.pos = JSON.parse(JSON.stringify(pos)); FEST.megNett = !!(jeg && jeg.nett);

@@ -15,18 +15,14 @@ Det har kostet oss flere feilsøkingsrunder.
    **Den lista er beviset på at alt kom med.**
 6. Skriv en melding → **Commit to main** → **Push origin**
 
-Vercel bygger automatisk. Ferdig etter ca. ett minutt.
+**Opplastingen legger ikke ut noe av seg selv lenger.** Nettsiden og rommene ligger på Cloudflare (siden 11. desember 2026),
+og de oppdateres først når noen legger ut derfra. Det gjelder også ukefilene til Nyhetsrunden (`src/data/nyhetsrunden/`):
+last opp fila, og si fra til Claude («legg ut uka») – da bygges nettsiden og romverten og legges ut.
 
 ## Sjekk at det gikk bra
 
-Åpne byggeloggen i Vercel og se etter disse to linjene:
-
-```
-▶ src/pages/situations.astro
-▶ src/pages/dictionary.astro
-```
-
-Er de der, kjører den nye koden. Test så `mittvors.no/situations`.
+Åpne `mittvors.no/no/nyhetsrunden` og se at den nye uka står der. En ukefil vises tidligst fredag kl. 12.00 i sin uke
+(sett `"publiseres": "nå"` i fila for å vise den med en gang).
 
 ## Gamle adresser
 

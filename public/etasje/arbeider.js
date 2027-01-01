@@ -1329,7 +1329,9 @@ function musikk(dt) {
   else if (br === 'karaoke') { if (i % 2 === 0) tone(SKALA[mel], .42, 'sine', .08, 0, SKALA[mel] * 1.02); if (i % 4 === 0) kick(); }
 }
 /* Går figuren mot en rute noen andre står på eller er på vei inn i? */
-const tatt = (x, y, f) => folk.some((g) => { if (g === f || g.sete || g.tp || g.stup) return false; const r = rute(g); if (r[0] === x && r[1] === y) return true; return g.sti.length && g.sti[0][0] === x && g.sti[0][1] === y && (Math.abs(g.x - r[0]) + Math.abs(g.y - r[1]) > .02 || folk.indexOf(g) < folk.indexOf(f)); });
+/* Figurene går gjennom hverandre (ellers kan noen bli stengt inne bak møbler og folk, f.eks. når en står i døra).
+   staar: noen andre står stille på ruta – bare din egen figur bryr seg, og stopper da ett skritt før. */
+const staar = (x, y, f) => folk.some((g) => { if (g === f || g.sete || g.tp || g.stup || g.ov || g.gaarUt || g.sti.length || (FEST && FEST.tv && g.meg)) return false; const r = rute(g); return r[0] === x && r[1] === y; });
 function gaaTilBruk(f, m) {
   const fo = fot(m), [dx, dy] = UT[m.rot || 0], inni = (q) => fo.some(([x, y]) => x === q[0] && y === q[1]), kand = [...fo.map(([x, y]) => [x + dx, y + dy]), ...fo.flatMap(([x, y]) => [[x, y + 1], [x + 1, y], [x - 1, y], [x, y - 1]])].filter((q) => !inni(q));
   for (const q of kand) if (gaaTil(f, q)) { f.vilBruk = m; return q; } return null;
@@ -1849,18 +1851,17 @@ function flytt(f, dt) {
     if (!f.styrt && (!f.meg || megFri)) { f.vent -= dt; if (f.vent < 0) { f.vent = 9 + Math.random() * 11; rusle(f); } }   /* lange pauser mellom rusleturene: hver tur koster 30 bilder i sekundet på telefonen */
     return;
   }
-  { const [nx2, ny2] = f.sti[0], her = rute(f);
-    if ((nx2 !== her[0] || ny2 !== her[1]) && Math.abs(f.x - her[0]) + Math.abs(f.y - her[1]) < .02 && tatt(nx2, ny2, f)) {
-      f.venter = (f.venter || 0) + dt; f.fase = 0;
-      if (f.venter > .7) { f.venter = 0; const maal = f.sti[f.sti.length - 1], u = new Set(folk.filter((g) => g !== f && !g.sete && !g.tp && !g.stup).map((g) => nk(...rute(g)))), ny = u.has(nk(...maal)) ? null : sti(her, maal, u);
-        if (ny) f.sti = ny; else { f.sti = []; f.vilSete = f.vilTele = f.vilStup = f.vilBruk = null; if (f.meg) { mot = null; vilDor = false; } } }
-      return; }
-    f.venter = 0; }
+  /* Din egen figur på vei til en vanlig rute der en annen står stille: stopp ett skritt før, så dere ikke står oppå hverandre.
+     Gjelder ikke døra, seter, kiosker og annet du skal videre fra – og ikke de andres figurer: de går dit telefonen deres sier. */
+  const stoppFor = () => { if (!f.meg || f.sti.length !== 1 || vilDor || f.vilSete || f.vilTele || f.vilStup || f.vilBruk) return false; const [nx2, ny2] = f.sti[0], her = rute(f);
+    if ((nx2 === her[0] && ny2 === her[1]) || Math.abs(f.x - her[0]) + Math.abs(f.y - her[1]) >= .02 || !staar(nx2, ny2, f) || staar(her[0], her[1], f)) return false;
+    f.sti = []; f.fase = 0; mot = null; return true; };
+  if (stoppFor()) return;
   let igjen = (2.7 - .9 * (f.dyp || 0)) * dt; f.fase += dt * 11;
   while (igjen > 0 && f.sti.length) {
     const [tx, ty] = f.sti[0], dx = tx - f.x, dy = ty - f.y, l = Math.abs(dx) + Math.abs(dy);
     if (l > .001) f.retning = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3);
-    if (l <= igjen) { f.x = tx; f.y = ty; f.sti.shift(); igjen -= l; } else { f.x += Math.sign(dx) * Math.min(Math.abs(dx), igjen); f.y += Math.sign(dy) * Math.min(Math.abs(dy), igjen); igjen = 0; }
+    if (l <= igjen) { f.x = tx; f.y = ty; f.sti.shift(); igjen -= l; if (stoppFor()) return; } else { f.x += Math.sign(dx) * Math.min(Math.abs(dx), igjen); f.y += Math.sign(dy) * Math.min(Math.abs(dy), igjen); igjen = 0; }
   }
   if (!f.sti.length) {
     f.fase = 0;
@@ -2371,6 +2372,13 @@ globalThis.APP = (() => {
           FEST.vert = d.vertErMeg ? meg.id : 'p:' + d.vert; megFri = false;
           for (const f of folk) { if (f.meg) { const q = jeg && pos[jeg.id]; if (q && d.vertErMeg) { const [x, y] = ledigNaer(q[0] | 0, q[1] | 0); f.x = x; f.y = y; f.sti = []; } continue; }
             f.styrt = true; visNavn(f, 3.5); const q = pos[f.id.slice(2)]; if (q) { const [x, y] = ledigNaer(q[0] | 0, q[1] | 0); f.x = x; f.y = y; gaa(f, q); } }
+          /* Du kommer inn døra: gå dit du sto sist, ellers til nærmeste rute ingen andre står på eller er på vei til */
+          if (!d.vertErMeg && !d.tv && meg) { const c = ROM[naa], mq = jeg && pos[jeg.id], opptatt = new Set();
+            for (const f of folk) if (!f.meg) { opptatt.add(nk(...rute(f))); if (f.sti.length) opptatt.add(nk(...f.sti[f.sti.length - 1])); const q = pos[f.id.slice(2)]; if (q) opptatt.add(nk(q[0] | 0, q[1] | 0)); }
+            let best = null, bd = 1e9;
+            if (mq && !sperret.has(nk(mq[0] | 0, mq[1] | 0)) && sti([c.dor, 0], [mq[0] | 0, mq[1] | 0])) best = [mq[0] | 0, mq[1] | 0];
+            else for (let x = 0; x < c.nx; x++) for (let y = 1; y < c.ny; y++) { const a = Math.abs(x - c.dor) + Math.abs(y - 1); if (a < bd && !sperret.has(nk(x, y)) && !opptatt.has(nk(x, y)) && sti([c.dor, 0], [x, y])) { bd = a; best = [x, y]; } }
+            if (best) { meg.sti = []; gaaTil(meg, best); } }
         } else {
           const c = ROM[naa], ider = new Set(andre.map((p) => 'p:' + p.id));
           /* Gikk, eller mistet linja: figuren går ut døra (og forsvinner der). Kan den ikke gå dit, forsvinner den med en gang. */
@@ -2380,7 +2388,7 @@ globalThis.APP = (() => {
             if (f && f.gaarUt) { f.gaarUt = false; gaa(f, q || ledigNaer(c.dor, 1)); }   /* snudde i døra: kom tilbake */
             else if (!f) {   /* ny gjest: kommer inn døra */
               f = { id, x: c.dor, y: 0, retning: 1, fase: 0, sti: [], vent: 1, styrt: true }; folk.push(f); visNavn(f, 3.5);   /* så alle får hilst */
-              gaa(f, q || ledigNaer(1 + folk.length % Math.max(1, c.nx - 2), 1 + (folk.length * 2) % Math.max(1, c.ny - 2)));
+              gaa(f, q || ledigNaer(c.dor, 1));
             } else if (q && String(q) !== String(FEST.pos[p.id] || '')) gaa(f, q); }
         }
         FEST.pos = JSON.parse(JSON.stringify(pos)); FEST.megNett = !!(jeg && jeg.nett);

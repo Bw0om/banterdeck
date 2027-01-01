@@ -146,13 +146,44 @@ const LANG = EN ? 'en' : 'no';
     }
     function hent() {
       clearTimeout(timer);
-      api().then(function (d) { feil = 0; if (d) ta(d); planlegg(); })
+      api().then(function (d) { feil = 0; if (d) ta(d); if (tilstand) tvLinjeKobl(); planlegg(); })
         .catch(function (e) {
-          if (e.status === 403 || e.status === 404) { try { localStorage.removeItem('mv_tv'); } catch (x) {} tilstand = null; versjon = 0; return tegnKobling(e.message); }
+          if (e.status === 403 || e.status === 404) { try { localStorage.removeItem('mv_tv'); } catch (x) {} tilstand = null; versjon = 0; tvLinjeStopp(); return tegnKobling(e.message); }
           feil++; planlegg();
         });
     }
-    function planlegg() { clearTimeout(timer); timer = setTimeout(hent, Math.min(2000 + feil * 1500, 8000)); }
+    // Med åpen linje til rommet (tvLinje) kommer alt med en gang – da spør TV-en bare sjelden, som en sikring
+    function planlegg() { clearTimeout(timer); timer = setTimeout(hent, tvLinje.ok ? 10000 : Math.min(2000 + feil * 1500, 8000)); }
+    /* Åpen linje til romverten: skrittene i leiligheten kommer ferdige, og ellers et vink om at noe er nytt (da hentes rommet). */
+    var tvLinje = { ws: null, ok: false, hb: null, kode: '', neste: 0, bom: 0 };
+    function tvLinjeStopp() { clearInterval(tvLinje.hb); tvLinje.ok = false; tvLinje.kode = ''; tvLinje.neste = 0; if (tvLinje.ws) { var w = tvLinje.ws; tvLinje.ws = null; try { w.close(); } catch (e) {} } }
+    function tvLinjeKobl() {
+      if (!kode || kode.length !== 5 || !pin || !window.WebSocket) return;
+      if (tvLinje.ws && tvLinje.kode === kode) return;
+      // Kom ikke linja opp (nettet slipper den ikke gjennom), prøves den sjeldnere og sjeldnere – spørringen holder TV-en i gang imens
+      if (tvLinje.kode === kode && Date.now() < tvLinje.neste) return;
+      tvLinjeStopp(); tvLinje.kode = kode;
+      var ws, denne = kode;
+      try { ws = new WebSocket('wss://mittvors-rom.mittvors-sky.workers.dev/api/rom/' + encodeURIComponent(kode) + '/linje'); } catch (e) { return; }
+      tvLinje.ws = ws;
+      ws.onopen = function () { try { ws.send(JSON.stringify({ handling: 'hei', skjerm: pin })); } catch (e) {} tvLinje.hb = setInterval(function () { try { ws.send('ping'); } catch (e) {} }, 25000); };
+      ws.onmessage = function (e) {
+        if (e.data === 'pong' || tvLinje.ws !== ws) return;
+        var d; try { d = JSON.parse(e.data); } catch (x) { return; }
+        if (!d || d.feil) { hent(); return; }   // feil PIN eller rommet er borte: spørringen gir riktig beskjed
+        tvLinje.ok = true; tvLinje.bom = 0;
+        // Et skritt i leiligheten: bare figuren flytter seg, resten av skjermen står i ro
+        if (d.steg && tilstand && d.versjon === versjon + 1 && Array.isArray(d.steg.pos)) {
+          versjon = d.versjon; tilstand.versjon = d.versjon;
+          var st = tilstand.stua = tilstand.stua || {}; st.lpos = st.lpos || {}; st.lpos[d.steg.id] = d.steg.pos;
+          if (startet) tegnTvLeil(tilstand);
+          planlegg(); return;
+        }
+        if ((d.versjon || d.ny || 0) > versjon) hent(); else planlegg();
+      };
+      ws.onclose = function () { clearInterval(tvLinje.hb); if (tvLinje.ws !== ws) return; tvLinje.ws = null; tvLinje.ok = false; tvLinje.bom++; var om = Math.min(4000 * tvLinje.bom, 30000); tvLinje.neste = Date.now() + om - 200; planlegg(); setTimeout(function () { if (kode === denne && tilstand) tvLinjeKobl(); }, om); };
+      ws.onerror = function () { try { ws.close(); } catch (x) {} };
+    }
 
     /* Lyd ved faseskifte i de sosiale lekene. «hemmelig» spilles én gang for alle når rollene er delt ut – den sier ingenting om hvem. */
     function tvSosLyd(s) {
