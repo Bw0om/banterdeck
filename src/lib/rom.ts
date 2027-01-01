@@ -1316,8 +1316,8 @@ export function startSpill(data: any, lek: string, modus: string, sett?: Set<str
 /** Hvem har tur akkurat nå (for «hopp over»)? null når ingen enkeltperson holder spillet. */
 function turNokkel(s: any) {
   if (!s) return null;
-  if (s.type === 'bussruta' && s.fase === 1) return 'b1:' + s.tur;
-  if (s.type === 'yatzy' && !s.ferdig) return 'y:' + s.tur;
+  if (s.type === 'bussruta' && s.fase === 1) return 'b1:' + s.ider[s.tur];   // hvem, ikke plass: tas en spiller ut, får den neste sin egen klokke
+  if (s.type === 'yatzy' && !s.ferdig) return 'y:' + s.ider[s.tur];
   if (s.type === 'overunder') return 'o:' + s.tur;
   if (s.type === 'kort' && s.ring) return 'r:' + s.tur + ':' + s.nr;
   return null;
@@ -1410,16 +1410,13 @@ function hoppOver(data: any) {
   if (s.type === 'bussruta' && s.fase === 1) {
     const hvem = s.ider[s.tur]; s.steg = 0; s.tur++;
     s.melding = L(`${navnPaa(data, hvem)} ble hoppet over.`, `${navnPaa(data, hvem)} was skipped.`);
-    if (s.tur >= s.ider.length) { s.fase = 2; s.pyr = []; for (let i = 0; i < 15; i++) s.pyr.push(brTrekk(s)); s.pyrPos = 0; s.sist = null; }
+    if (s.tur >= s.ider.length) brPyramide(s);
   } else if (s.type === 'yatzy') {
     const hvem = s.ider[s.tur], b = s.blokker[hvem], f = YZ_FELT.find((x) => b[x] == null);
     if (f) b[f] = 0;   // strøk et felt, så spillet fortsatt kan bli ferdig
-    s.tur = (s.tur + 1) % s.ider.length; s.kast = 0; s.hold = [false, false, false, false, false];
+    s.tur++; yzNyTur(s);
     s.melding = L(`${navnPaa(data, hvem)} ble hoppet over (strøk ett felt).`, `${navnPaa(data, hvem)} was skipped (one box scratched).`);
-    if (s.ider.every((id: string) => YZ_FELT.every((x) => s.blokker[id][x] != null))) {
-      const liste = s.ider.map((id: string) => ({ id, navn: navnPaa(data, id), sum: yzSum(s.blokker[id]) })).sort((a: any, c: any) => c.sum - a.sum);
-      s.ferdig = liste;
-    }
+    yzFerdig(data);
   } else if (s.type === 'overunder') {
     s.tur = (s.tur + 1) % Math.max(1, ider.length);
   } else if (s.type === 'kort' && s.ring) {
@@ -1580,9 +1577,10 @@ function handlingInne(data: any, meg: any, h: any) {
       // Stengt ute: kontoen huskes, og navnet for gjester uten konto. id og pollett: telefonen som ble tatt ut, får vite hvorfor.
       if (steng) data.ute = (data.ute || []).concat([{ k: p.konto || p.bruker || null, n: String(p.navn || '').toLowerCase(), id: p.id, p: p.pollett }]).slice(-40);
       else data.kastet = (data.kastet || []).concat([{ id: p.id, p: p.pollett }]).slice(-40);
-      taUtSpiller(data, hvem);
+      // Meldingen først: avgjør uttaket noe i leken (ny runde, spillet ferdig), er det den meldingen rommet skal se
       if (steng) melde(data, `${p.navn} ble stengt ute`, `${p.navn} was banned`);
       else melde(data, `${p.navn} ble kastet ut`, `${p.navn} was kicked out`);
+      taUtSpiller(data, hvem);
       return { ok: true };
     }
     case 'forlat': {
@@ -1590,12 +1588,12 @@ function handlingInne(data: any, meg: any, h: any) {
       // Er verten alene, blir rommet stående som det er.
       if (erVert) {
         const ny = nyVert(data); if (!ny) return { ok: true };
+        melde(data, `${meg.navn} gikk – ${ny.navn} er vert nå`, `${meg.navn} left – ${ny.navn} is the host now`);
         taUtSpiller(data, meg.id);
-        data.vert = ny.id; data.arvet = true;
-        melde(data, `${meg.navn} gikk – ${ny.navn} er vert nå`, `${meg.navn} left – ${ny.navn} is the host now`); return { ok: true };
+        data.vert = ny.id; data.arvet = true; return { ok: true };
       }
-      taUtSpiller(data, meg.id);
-      melde(data, `${meg.navn} gikk`, `${meg.navn} left`); return { ok: true };
+      melde(data, `${meg.navn} gikk`, `${meg.navn} left`);
+      taUtSpiller(data, meg.id); return { ok: true };
     }
     case 'slurk':
       // Poengtavla kan ikke endres for hånd – lekene fører slurkene selv
@@ -2346,14 +2344,17 @@ function taUtSpiller(data: any, hvem: string) {
     if (s.type === 'dealer' && s.dealer === hvem) { s.dealer = forste; s.bom = 0; }   // kortstokken går videre
     if (s.type === 'gjettaret' && s.fase === 'lytt' && s.spilt && data.spillere.every((p: any) => s.svar[p.id] != null)) gyAvslor(data);   // den som gikk, holder ikke runden
     if (s.type === 'kort' && s.kb && s.kb.fase === 'gaar' && s.kb.holder === hvem) s.kb.holder = forste;   // Kategorier: bomba går videre
+    if (s.type === 'spion' && s.fase !== 'fasit') spUte(data, hvem);
     if (typeof s.tur === 'number' && Array.isArray(s.ider)) {
-      const i = s.ider.indexOf(hvem);
-      if (i !== -1 && s.type !== 'yatzy' && s.type !== 'bussruta') { s.ider.splice(i, 1); if (s.tur > i) s.tur--; }
-      if (s.tur >= s.ider.length) s.tur = 0;
+      const i = s.ider.indexOf(hvem), hadde = i === s.tur;   // hadde = det var deres tur
+      if (i !== -1) { s.ider.splice(i, 1); if (s.tur > i) s.tur--; }
+      // Bussruta: turen teller bare oppover (forbi siste spiller = pyramiden), så den skal ikke tilbake til første spiller
+      if (s.type === 'bussruta') { if (i !== -1) brUte(data, hvem, hadde); }
+      else if (s.tur >= s.ider.length) s.tur = 0;
+      if (s.type === 'yatzy' && i !== -1) { if (hadde) yzNyTur(s); yzFerdig(data); }
     }
     if (s.type === 'president' || s.type === 'overunder') { const n = aktiveIder(data).length; if (s.tur >= n) s.tur = 0; }
-    // Hånda blir liggende så lenge spilleren fortsatt står i turrekka (Bussruta) – ellers krasjet leken på en hånd som manglet
-    if (s.hender && s.hender[hvem] && !(Array.isArray(s.ider) && s.ider.includes(hvem))) delete s.hender[hvem];
+    if (s.hender && s.hender[hvem]) delete s.hender[hvem];
   }
 }
 export function finnVenter(data: any, id: string, pollett: string) {
@@ -3299,7 +3300,38 @@ export function startEgen(data: any, kort: any, navn: any) {
 const BR_SPM = [L('Rød eller svart?', 'Red or black?'), L('Over eller under forrige kort?', 'Higher or lower than the last card?'), L('Innenfor eller utenfor de to første?', 'Inside or outside the first two?'), L('Hvilken kortfarge?', 'Which suit?')];
 function brTrekk(s: any) { if (!s.stokk.length) s.stokk = kortstokk52(); return s.stokk.pop(); }
 function brRad(i: number) { return i < 5 ? 1 : i < 9 ? 2 : i < 12 ? 3 : i < 14 ? 4 : 5; }
+/** Alle har fire kort: pyramiden legges ut. */
+function brPyramide(s: any) { s.fase = 2; s.pyr = []; for (let i = 0; i < 15; i++) s.pyr.push(brTrekk(s)); s.pyrPos = 0; s.sist = null; }
+/** Den med flest kort igjen kjører bussen (bare de som er med i rommet står i s.ider). Ingen igjen: leken er over. */
+function brBuss(data: any) {
+  const s = data.spill; s.fase = 3; s.bussRekke = 0; s.sist = null; s.bussSist = null;
+  if (!s.ider.length) { s.ferdig = true; return; }
+  const maks = Math.max(...s.ider.map((id: string) => s.hender[id].length));
+  const kand = s.ider.filter((id: string) => s.hender[id].length === maks);
+  s.buss = kand[tilfeldig(kand.length)]; s.stokk = kortstokk52();
+  s.melding = L(`${navnPaa(data, s.buss)} har flest kort igjen (${maks}) og kjører bussen! Kom deg forbi ${s.maal} kort uten bildekort eller ess.`,
+    `${navnPaa(data, s.buss)} has the most cards left (${maks}) and rides the bus! Get past ${s.maal} cards without a face card or an ace.`);
+  melde(data, `${navnPaa(data, s.buss)} kjører bussen!`, `${navnPaa(data, s.buss)} rides the bus!`);
+}
+/** En spiller er tatt ut av Bussruta (allerede ute av s.ider): turen går videre, og en sjåfør som går, får en avløser. */
+function brUte(data: any, hvem: string, hadde: boolean) {
+  const s = data.spill;
+  if (s.fase === 1) { if (hadde) s.steg = 0; if (s.tur >= s.ider.length) brPyramide(s); }
+  else if (s.fase === 3 && s.buss === hvem && !s.ferdig) brBuss(data);
+}
 const YZ_SOMLE = 60000, YZ_STRYK = 2;
+/** Ny tur i Yatzy (s.tur er allerede flyttet): begeret er tomt og somleklokka starter på nytt. */
+function yzNyTur(s: any) { s.tur = s.tur % Math.max(1, s.ider.length); s.kast = 0; s.hold = [false, false, false, false, false]; s.drikk = null; s.melding = ''; s.trekkVed = Date.now(); }
+/** Har alle som er med fylt blokka, er spillet ferdig: vinneren deler ut 5, sisteplassen drikker opp. */
+function yzFerdig(data: any) {
+  const s = data.spill;
+  if (s.ferdig || !s.ider.every((id: string) => YZ_FELT.every((x) => s.blokker[id][x] != null))) return;
+  const liste = s.ider.map((id: string) => ({ id, navn: navnPaa(data, id), sum: yzSum(s.blokker[id]) })).sort((a: any, c: any) => c.sum - a.sum);
+  s.ferdig = liste;
+  if (!liste.length) return;
+  giUtdeling(data, liste[0].id, 5); giSlurker(data, liste[liste.length - 1].id, 5);
+  melde(data, `${liste[0].navn} vant Yatzy! ${liste[liste.length - 1].navn} drikker opp.`, `${liste[0].navn} won Yahtzee! ${liste[liste.length - 1].navn} finishes their drink.`);
+}
 const YZ_FELT = ['1', '2', '3', '4', '5', '6', 'p', 'pp', '3l', '4l', 'ls', 'ss', 'hus', 'sj', 'y'];
 function yzTell(t: number[]) { const c = [0, 0, 0, 0, 0, 0, 0]; t.forEach((x) => c[x]++); return c; }
 function yzPoeng(f: string, t: number[]) {
@@ -3454,7 +3486,7 @@ function nyeHandling(data: any, meg: any, h: any): any {
         `${navnPaa(data, aktiv)}: ${vnavnEn(k.v)}${k.f} – ${ok ? 'correct! Give out ' + n + '.' : 'wrong! Drink ' + n + '.'}`);
       s.steg++;
       if (s.steg === 4) { s.steg = 0; s.tur++; }
-      if (s.tur >= s.ider.length) { s.fase = 2; s.pyr = []; for (let i = 0; i < 15; i++) s.pyr.push(brTrekk(s)); s.pyrPos = 0; s.sist = null; melde(data, 'Alle har fire kort. Nå snus pyramiden!', 'Everyone has four cards. Time to flip the pyramid!'); }
+      if (s.tur >= s.ider.length) { brPyramide(s); melde(data, 'Alle har fire kort. Nå snus pyramiden!', 'Everyone has four cards. Time to flip the pyramid!'); }
       return { ok: true };
     }
     if (h.handling === 'br-snu') {
@@ -3475,12 +3507,7 @@ function nyeHandling(data: any, meg: any, h: any): any {
     if (h.handling === 'br-buss') {
       if (s.fase !== 2 || s.pyrPos < 15) return { ok: true };
       if (Date.now() - (s.sistSnu || 0) < 2200) return { ok: true };
-      const maks = Math.max(...s.ider.map((id: string) => s.hender[id].length));
-      const kand = s.ider.filter((id: string) => s.hender[id].length === maks);
-      s.buss = kand[tilfeldig(kand.length)]; s.fase = 3; s.bussRekke = 0; s.stokk = kortstokk52(); s.sist = null;
-      s.melding = L(`${navnPaa(data, s.buss)} har flest kort igjen (${maks}) og kjører bussen! Kom deg forbi ${s.maal} kort uten bildekort eller ess.`,
-        `${navnPaa(data, s.buss)} has the most cards left (${maks}) and rides the bus! Get past ${s.maal} cards without a face card or an ace.`);
-      melde(data, `${navnPaa(data, s.buss)} kjører bussen!`, `${navnPaa(data, s.buss)} rides the bus!`); return { ok: true };
+      brBuss(data); return { ok: true };
     }
     if (h.handling === 'br-kjor') {
       if (s.fase !== 3 || s.bussRekke >= s.maal) return { ok: true };
@@ -3536,14 +3563,9 @@ function nyeHandling(data: any, meg: any, h: any): any {
       b[f] = stryk ? 0 : yzPoeng(f, s.terninger);
       // Stryk (0 poeng i feltet) gir slurker
       const drakk = b[f] === 0 ? YZ_STRYK : 0; if (drakk) giSlurker(data, aktiv, drakk);
-      s.fNr = (s.fNr || 0) + 1; s.sistFelt = { id: aktiv, f, nr: s.fNr, stroket: stryk, drakk }; s.trekkVed = Date.now(); s.drikk = null;
-      s.tur = (s.tur + 1) % s.ider.length; s.kast = 0; s.hold = [false, false, false, false, false]; s.melding = '';
-      if (s.ider.every((id: string) => YZ_FELT.every((x) => s.blokker[id][x] != null))) {
-        const liste = s.ider.map((id: string) => ({ id, navn: navnPaa(data, id), sum: yzSum(s.blokker[id]) })).sort((a: any, c: any) => c.sum - a.sum);
-        s.ferdig = liste;
-        giUtdeling(data, liste[0].id, 5); giSlurker(data, liste[liste.length - 1].id, 5);
-        melde(data, `${liste[0].navn} vant Yatzy! ${liste[liste.length - 1].navn} drikker opp.`, `${liste[0].navn} won Yahtzee! ${liste[liste.length - 1].navn} finishes their drink.`);
-      }
+      s.fNr = (s.fNr || 0) + 1; s.sistFelt = { id: aktiv, f, nr: s.fNr, stroket: stryk, drakk };
+      s.tur++; yzNyTur(s);
+      yzFerdig(data);
       return { ok: true };
     }
     if (h.handling === 'nytt' || h.handling === 'runde') { if (!erVert) return { feil: 'bare-vert' }; return startNye(data, 'yatzy', '', aktiveIder(data, true)); }
@@ -4824,6 +4846,14 @@ function spSlutt(data: any, utfall: string, feilMistenkt: string | null = null) 
   else { data.spillere.forEach((p: any) => { if (p.id !== s.spion) giSlurker(data, p.id, 2); }); giUtdeling(data, s.spion, 2); }
   melde(data, utfall === 'fanget' ? `Muldvarpen ${navnPaa(data, s.spion)} ble tatt!` : `Muldvarpen ${navnPaa(data, s.spion)} vant!`,
     utfall === 'fanget' ? `The mole, ${navnPaa(data, s.spion)}, got caught!` : `The mole, ${navnPaa(data, s.spion)}, won!`);
+}
+/** En spiller er tatt ut midt i en runde. Muldvarpen: runden stryker uten slurker, og en ny starter. Andre: stemmene til og fra dem faller bort. */
+function spUte(data: any, hvem: string) {
+  const s = data.spill;
+  if (s.spion === hvem) { s.runde = (s.runde || 1) + 1; sosNyRunde(data); melde(data, 'Muldvarpen forlot rommet – ny runde', 'The mole left the room – new round'); return; }
+  if (s.starter === hvem) s.starter = data.spillere[0].id;
+  Object.keys(s.stemmer || {}).forEach((id) => { if (id === hvem || s.stemmer[id] === hvem) delete s.stemmer[id]; });
+  if (s.fase === 'stem' && alleHar(data, s.stemmer)) spTelling(data);
 }
 function pkStartSpill(data: any) {
   const s = data.spill;

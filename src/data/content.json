@@ -4164,24 +4164,38 @@
       },
       "slug": "gjett-aret",
       "gear": {
-       "no": "Mobil og Spotify",
-       "en": "Phone and Spotify"
+       "no": "Én telefon hver – eller én telefon og Spotify",
+       "en": "One phone each – or one phone and Spotify"
       },
       "pl": "2+",
       "rules": {
        "no": [
-        "Velg et tiår under – eller Blandet – og spill av låta på Spotify med knappen.",
-        "Alle gjetter året samtidig. Rop det ut eller skriv det ned.",
+        "En smakebit på 30 sekunder spilles i rommet, og alle svarer på hver sin telefon – verten også.",
+        "Verten velger musikk – en ferdig spilleliste, eller tiår og sjanger – og én av tre måter å spille på. Sangen kommer fra TV-en, eller fra vertens telefon.",
+        "b|Årstallet: skriv artist og sang, og velg et år. Ett poeng for hver. Du drikker 3 minus poengene dine – alle tre riktige: del ut tre.",
+        "b|Tidslinja: alle har sin egen rekke med sangkort, sortert etter år. Dra det blanke kortet dit sangen hører hjemme. Riktig plass: kortet er ditt. Feil: en slurk. Først til 8 kort vinner (verten kan velge 5 eller 10), og den med færrest kort tar tre slurker.",
+        "b|Før eller etter: kom sangen før eller etter den forrige? Ett trykk. Riktig: ett poeng. Feil: en slurk. Tre riktige på rad: del ut tre.",
+        "I Tidslinja og Før eller etter kan du også skrive artist og sang. Begge riktig: del ut en slurk.",
+        "Fasiten vises når alle har låst svaret. Verten kan vise den før, og da taper den som ikke har svart.",
+        "Har dere bare én telefon? Bruk verktøyet under: velg et tiår – eller Blandet – spill låta på Spotify, og la alle gjette året høyt før dere trykker «Vis året».",
         "b|Riktig år: del ut tre slurker.",
         "b|Ett år unna: del ut én.",
         "b|Ellers: drikk én slurk per fem år du bommet – maks tre.",
         "Noen låter kom ut ett år og slo gjennom året etter. Da står begge årene i forklaringen."
        ],
        "en": [
-        "Play the song on Spotify, then everyone guesses the year at once.",
+        "A 30-second preview plays in the room, and everyone answers on their own phone – the host too.",
+        "The host picks the music – a ready-made playlist, or a decade and a genre – and one of three ways to play. The song plays on the TV, or on the host’s phone.",
+        "b|The Year: write the artist and the song, and pick a year. One point each. You drink 3 minus your points – all three right: hand out three.",
+        "b|The Timeline: everyone has their own row of song cards in year order. Drag the blank card to where the song belongs. Right place: the card is yours. Wrong: one sip. First to 8 cards wins (the host can pick 5 or 10), and whoever has the fewest cards takes three sips.",
+        "b|Before or after: did the song come out before or after the previous one? One tap. Right: one point. Wrong: one sip. Three right in a row: hand out three.",
+        "In The Timeline and Before or after you can also write the artist and the song. Both right: hand out a sip.",
+        "The answer shows when everyone has locked in. The host can show it earlier, and then anyone who hasn’t answered loses.",
+        "Only one phone? Use the tool below: pick a decade – or Mixed – play the song on Spotify, and let everyone guess the year out loud before you tap “Show the year”.",
         "b|Exact year: hand out three sips.",
         "b|One year off: hand out one.",
-        "b|Otherwise: drink one sip per five years off – max three."
+        "b|Otherwise: drink one sip per five years off – max three.",
+        "Some songs came out one year and broke through the next. Then both years are in the explanation."
        ]
       },
       "fit": {
