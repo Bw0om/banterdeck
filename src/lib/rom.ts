@@ -2616,7 +2616,9 @@ export function startEkstra(data: any, lek: string, modus = ''): any {
     // Ingen klokke på veddingen: løpet starter når alle har veddet (2 sekunder pust), eller når verten trykker «Start løpet nå»
   } else if (lek === 'pyramiden') {
     if (n < 2) return feilL('for-faa', 'Pyramiden trenger minst to spillere.', 'Pyramid needs at least two players.');
-    const st = kortstokk52();
+    // Fire kort på hver hånd og femten i pyramiden: fra ti spillere holder ikke én kortstokk, da blandes det inn en til
+    let st = kortstokk52();
+    while (st.length < ider.length * 4 + 15) st = stokk(st.concat(kortstokk52()));
     const hender: any = {}; ider.forEach((id: string) => { hender[id] = st.splice(0, 4); });
     // Første kort snus med en gang; vertens telefon snur resten, ett hvert tiende sekund
     data.spill = { type: 'pyramiden', lek, navn: EKSTRA_NAVN.pyramiden, hender, pyr: st.splice(0, 15), pos: 1, snuddVed: Date.now(), pastander: [], lurt: {}, tatt: {}, avsl: null, n: 0, ferdig: false };
