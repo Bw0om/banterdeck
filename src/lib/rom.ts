@@ -3476,13 +3476,14 @@ function startNye(data: any, lek: string, modus: string, ider: string[]): any {
   if (lek === 'nyhetsrunden' || lek === 'aaret' || lek === 'privat') {
     const runder = publiserteRunder();
     const [rid, lengdeTekst] = String(modus || '').split(':');
+    // Appen som er ute nå skriver «Uke » foran feltet uke – derfor «1–53» (hele året) til neste app-versjon viser tittelen.
     // Årsrunden og en privat runde spilles som en ukerunde, men har egen tittel i stedet for «uke N»
     const egen = lek !== 'nyhetsrunden';
     const r = lek === 'privat' ? data.nrPrivat && data.nrPrivat.runde : lek === 'aaret' ? sisteAarsrunde() : runder.find((x: any) => rundeId(x) === rid) || runder[0];
     if (!r || !(r.sporsmal || []).length) return feilL('tom', 'Ingen runde er ute ennå.', 'No round is out yet.');
     const tittel = egen ? L(String(r.tittel || 'Nyhetsrunden'), String(r.tittelEn || r.tittel || 'Nyhetsrunden')) : null;
     if (egen) {
-      data.spill = { type: 'nyhetsrunden', lek, navn: tittel, tittel, spre: true, uke: r.aar || '', rid: rundeId(r), alle: r.sporsmal, runder: r.format === 2 && Array.isArray(r.runder) ? r.runder : null, sporsmal: [], idx: [], lengde: 0,
+      data.spill = { type: 'nyhetsrunden', lek, navn: tittel, tittel, spre: true, uke: String(r.uker || '1–52'), rid: rundeId(r), alle: r.sporsmal, runder: r.format === 2 && Array.isArray(r.runder) ? r.runder : null, sporsmal: [], idx: [], lengde: 0,
         i: 0, riktige: {}, fase: 'klar', svar: {}, resultat: {}, alt: null, stat: { naermest: {}, tall: 0, lurt: {}, tull: 0, ingen: [] } };
       nrPlukk(data, Number(lengdeTekst) || Number(r.lengde) || r.sporsmal.length);
       melde(data, `${tittel!.no} – ${data.spill.sporsmal.length} spørsmål`, `${tittel!.en} – ${data.spill.sporsmal.length} questions (in Norwegian)`); return { ok: true };
