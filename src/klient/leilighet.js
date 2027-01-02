@@ -7,6 +7,8 @@ import { ETASJE_VERSJON } from '../lib/etasje-versjon.js';
  * @param {{ kanGaa?: boolean, merkelapp?: string, maal?: (rute: number[]) => void, tittel?: (t: string) => void }} [valg]
  *   kanGaa: trykk på gulvet flytter figuren din (av på TV-en). maal: kalles når du er på vei til en ny rute i en fest.
  */
+/** Ordene i boblene over figurene når noe skjer i leken: [norsk, engelsk]. «a|b» = den det gjelder | de andre. */
+const HEND_ORD = { drikk: ['Skål!', 'Cheers!'], bom: ['Bom!|Oi!', 'Miss!|Whoa!'], pekt: ['Meg?', 'Me?'], vinner: ['Vant!', 'Won!'], pall: ['Vinner!|Tørstest', 'Winner!|Thirstiest'] };
 export function lagLeilighet(vert, valg) {
   valg = valg || {};
   const NS = 'http://www.w3.org/2000/svg';
@@ -91,8 +93,8 @@ export function lagLeilighet(vert, valg) {
     skriv: function (tekst) { if (tekst == null) kall('skrivSlutt', []); else kall('skriv', [String(tekst)]); },
     /** Leken stiller figurene opp: 'rundt' eller 'sider' (se APP.festStill) */
     still: function (type, grupper) { kall('festStill', [type, JSON.stringify(grupper || [])]); },
-    /** Det som skjer i leken, vist på figurene (se APP.festHend) */
-    hend: function (type, ider, tekst) { kall('festHend', [type, JSON.stringify(ider || []), tekst || '']); },
+    /** Det som skjer i leken, vist på figurene (se APP.festHend). Uten egen tekst står et kort ord i bobla, likt på telefon og TV. */
+    hend: function (type, ider, tekst, en) { kall('festHend', [type, JSON.stringify(ider || []), tekst || (HEND_ORD[type] || [])[en ? 1 : 0] || '']); },
     /** Gjestens figur i startleiligheten (forsiden) */
     gjest: function (fig, nokkel, pynt) { kall('gjest', [fig ? JSON.stringify(fig) : '', nokkel || 'gjest', pynt ? JSON.stringify(pynt) : '']); },
     stopp: function () {

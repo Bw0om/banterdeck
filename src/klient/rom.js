@@ -6053,7 +6053,7 @@ export function startRom(LEKNAVN, LANG) {
       setTimeout(function () { el.remove(); }, 2600);
       // Figuren i stua gjør det samme – hos alle
       if (r.t) { if (r.fra !== tilstand.meg || harSkall()) leilSi(r.fra, r.t); if (stua) stuaSnakk(stua, r.fra, r.t); el.remove(); return; }
-      if (r.slurk) { if (stua) stua.straff(r.fra, T('Ikke sånt her 🍺', 'Not here 🍺')); if (r.fra === tilstand.meg) { spillLyd('womp'); toast(T('Sånt sier vi ikke her. Det kostet en slurk 🍺', 'We don’t say that here. That cost you a sip 🍺')); } return; }
+      if (r.slurk) { if (stua) stua.straff(r.fra, T('Ikke sånt her', 'Not in here')); if (r.fra === tilstand.meg) { spillLyd('womp'); toast(T('Sånt sier vi ikke her. Det kostet en slurk 🍺', 'We don’t say that here. That cost you a sip 🍺')); } return; }
       if (!r.til) leilSi(r.fra, r.e);
       if (stua && !r.til) stua.reaksjon(r.fra, r.e, r.b || null);
       if (!(r.til && r.til === tilstand.meg) && r.fra !== tilstand.meg) spillLyd('pop');
@@ -8060,7 +8060,7 @@ export function startRom(LEKNAVN, LANG) {
   function leilSi(fra, tekst) { if (leilVises()) leil.si(fra, String(tekst), fra === tilstand.meg); }
   /** Det som skjer i leken, vises på figurene: slurker, bomba, hvem som vant, og straffen for den som banner */
   function leilHendelser() {
-    var vis = function (type, ider, tekst) { if (leilVises()) leil.hend(type, ider, tekst); };
+    var vis = function (type, ider, tekst) { if (leilVises()) leil.hend(type, ider, tekst, EN); };
     var hn = tilstand.stuaHend;
     if (hn) { if (stuaHendSett === null) stuaHendSett = hn.nr; else if (hn.nr > stuaHendSett) { stuaHendSett = hn.nr; vis(hn.type, hn.ider); } }
     if (tilstand.ferdig && tilstand.kaaringer && !stuaPallVist) {
