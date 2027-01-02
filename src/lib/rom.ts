@@ -2525,7 +2525,7 @@ const EKSTRA_INFO: EkstraInfo[] = [
   ['hvemskrev', 'Ukjent avsender', 'Unknown sender', 'Alle svarer anonymt på samme spørsmål. Så gjetter dere hvem som skrev hva.', 'Everyone answers the same question anonymously. Then you guess who wrote what.'],
   ['bloff', 'Skrøna', 'Tall tales', 'Finn på et troverdig feil svar. Lur de andre – og finn det ekte.', 'Make up a believable wrong answer. Fool the others – and spot the real one.'],
   ['samme', 'Saueflokken', 'The herd', 'Alle skriver ett ord i hemmelighet. Unike svar drikker.', 'Everyone secretly writes one word. Unique answers drink.'],
-  ['spion', 'Muldvarpen', 'The mole', 'Alle får samme hemmelige ord – bortsett fra muldvarpen, som får et nesten likt. Snakk rundt bordet, stem og avslør.', 'Everyone gets the same secret word – except the mole, who gets a near miss. Talk around the table, vote and unmask them.'],
+  ['spion', 'Muldvarpen', 'The mole', 'Alle får samme hemmelige ord – bortsett fra muldvarpen, som får et beslektet ord. Snakk rundt bordet, stem og avslør.', 'Everyone gets the same secret word – except the mole, who gets a related word. Talk around the table, vote and unmask them.'],
   ['pannekort', 'Lappen i panna', 'The forehead note', 'Skriv et ord til den du får tildelt. Du ser alles ord – bortsett fra ditt eget.', "Write a word for the person you're assigned. You see everyone's word – except your own."],
   ['skal', 'Skålsprinten', 'Cheers sprint', 'Trykk når det står SKÅL! Treigest drikker. For tidlig drikker dobbelt.', 'Tap when it says CHEERS! Slowest drinks. Too early drinks double.'],
   ['bussruta', 'Bussruta', 'Ride the bus', 'Fire spørsmål hver på egen telefon, så pyramiden – og taperen kjører bussen.', 'Four questions each on your own phone, then the pyramid – and the loser rides the bus.'],
@@ -4689,11 +4689,13 @@ function sosL(no: any, en: any): any {
 /** Lista på begge språk (samme rekkefølge i sosial.json og sosial.en.json). */
 function sosListe(felt: string) { const en = SE[felt] || []; return (S_[felt] || []).map((x: any, i: number) => sosL(x, en[i])); }
 const SFRIST = { skriv: 90, bloffSkriv: 60, stem: 30, samme: 30, sporsmal: 180, spionGjett: 30, spionStem: 45, pannekort: 75 };
-/* Muldvarpen: ordpar per tema (src/data/muldvarp.json). Alle får det første ordet, muldvarpen det andre. */
+/* Muldvarpen: ordfamilier per tema (src/data/muldvarp.json). Hver runde trekkes én familie: alle får ett ord derfra, muldvarpen et annet. */
 function mvTema(modus: string) { const t = (MULDVARP as any).temaer; return t.find((x: any) => x.id === modus) || t[tilfeldig(t.length)]; }
 function mvValg(s: any) {
-  // Fire valg til muldvarpen: det riktige ordet og tre andre fra samme tema (aldri muldvarpens eget)
-  const tema = mvTema(s.tema), alle: string[] = []; tema.par.forEach((p: string[]) => { p.forEach((o) => { if (o !== s.ordA && o !== s.ordB && !alle.includes(o)) alle.push(o); }); });
+  // Valgene til muldvarpen er resten av familien (alt unntatt muldvarpens eget ord), så alle er like sannsynlige som det riktige
+  if (Array.isArray(s.fam) && s.fam.includes(s.ordA)) return stokk(s.fam.filter((o: string) => o !== s.ordB));
+  // En runde som ble startet før ordfamiliene kom: det riktige ordet og tre andre fra temaet
+  const alle: string[] = []; mvTema(s.tema).familier.forEach((f: string[]) => { f.forEach((o) => { if (o !== s.ordA && o !== s.ordB && !alle.includes(o)) alle.push(o); }); });
   return stokk([s.ordA, ...stokk(alle).slice(0, 3)]);
 }
 /** Så lang kan en melding i praten være */
@@ -4729,9 +4731,11 @@ function sosNyRunde(data: any) {
   if (s.type === 'bloff') { const q = trekkFra(s, 'q', sosListe('bloff')); s.fase = 'skriv'; s.q = q.q; s.sant = q.a; s.fakta = q.fakta || null; s.falske = {}; s.valg = []; s.stemmer = {}; s.nr = s.nr || 0; s.lurt = s.lurt || {}; settFrist(s, SFRIST.bloffSkriv); }
   if (s.type === 'samme') { s.fase = 'skriv'; s.oppgave = trekkFra(s, 'oppg', sosListe('samme')); s.svar = {}; s.grupper = null; settFrist(s, SFRIST.samme); }
   if (s.type === 'spion') {
-    // Alle får samme ord, muldvarpen et nesten likt – og ingen vet om de er muldvarpen. Dere snakker, så stemmer dere.
-    const tema = mvTema(String(s.modus || '')), par = trekkFra(s, 'par:' + tema.id, tema.par);
-    s.fase = 'snakk'; s.tema = tema.id; s.ordA = par[0]; s.ordB = par[1]; s.spion = ider[tilfeldig(ider.length)]; s.starter = ider[tilfeldig(ider.length)];
+    // Alle får samme ord, muldvarpen et annet fra samme familie – og ingen vet om de er muldvarpen. Dere snakker, så stemmer dere.
+    // Familien gjentas ikke før temaet er brukt opp (s.brukt følger kvelden).
+    const tema = mvTema(String(s.modus || '')), fam: string[] = trekkFra(s, 'fam:' + tema.id, tema.familier);
+    const a = tilfeldig(fam.length), b = (a + 1 + tilfeldig(fam.length - 1)) % fam.length;
+    s.fase = 'snakk'; s.tema = tema.id; s.fam = fam.slice(); s.ordA = fam[a]; s.ordB = fam[b]; s.spion = ider[tilfeldig(ider.length)]; s.starter = ider[tilfeldig(ider.length)];
     s.stemmer = {}; s.utfall = null; s.valg = null; s.gjett = null; s.topp = null; s.frist = null;
   }
   if (s.type === 'pannekort') {

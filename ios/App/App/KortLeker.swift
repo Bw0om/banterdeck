@@ -1126,7 +1126,7 @@ enum Saueflokken: KortLek {
     }
 }
 
-/// Muldvarpen (Spion): alle har samme ord, én har et nesten likt. Snakk, stem, og la den som blir tatt gjette ordet
+/// Muldvarpen (Spion): alle har samme ord, én har et beslektet ord. Snakk, stem, og la den som blir tatt gjette ordet
 /// (spionSpill i rom.js). Når stemmetiden er ute, teller rommet opp selv (klokka i KortRom).
 enum Muldvarpen: KortLek {
     static func blokker(_ k: LekKontekst) -> [[String: Any]]? {
@@ -1182,7 +1182,7 @@ enum Muldvarpen: KortLek {
             ut.append(["type": "hold", "dekk": T("Hold for å se ordet ditt", "Hold to see your word"), "tittel": s["ord"]?.tekst ?? "", "under": under, "stil": ""])
         }
         if fase == "snakk" {
-            ut.append(Blokk.tekst(k.navn(s["starter"]?.tekst) + T(" begynner.", " starts.") + " " + T("Si én ting om ordet ditt, to runder rundt bordet. Ikke si selve ordet – og vær akkurat vag nok til at muldvarpen ikke skjønner det. Én av dere har et nesten likt ord og vet det ikke selv.", "Say one thing about your word, two rounds around the table. Don’t say the word itself – and stay just vague enough that the mole can’t work it out. One of you has a near-miss word and doesn’t know it.")))
+            ut.append(Blokk.tekst(k.navn(s["starter"]?.tekst) + T(" begynner.", " starts.") + " " + T("Si én ting om ordet ditt, to runder rundt bordet. Ikke si selve ordet – og vær akkurat vag nok til at muldvarpen ikke skjønner det. Én av dere har et beslektet ord og vet det ikke selv.", "Say one thing about your word, two rounds around the table. Don’t say the word itself – and stay just vague enough that the mole can’t work it out. One of you has a related word and doesn’t know it.")))
             if k.vert { ut.append(Blokk.knapp("sp-stem-start", T("Vi er klare til å stemme", "We’re ready to vote"), stil: "stor")) }
             else { ut.append(Blokk.tekst(vertNavn + T(" sier fra når dere skal stemme.", " calls the vote when you’re ready."))) }
             return ut
