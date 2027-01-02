@@ -26,7 +26,7 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
   const sk = bak ? skH : skV;
   const h = o.haar && o.haar.t !== 'ingen' && !(o.hatt && o.hatt.t === 'hijab') ? o.haar : null, hf = h && h.f, ht = h ? h.t : '', ov = o.over, un = o.under || { t: 'shorts', f: F.graa }, kjole = ov.t === 'kjole', bukse = !!{ bukse: 1, jogge: 1, russ: 1 }[un.t] && !kjole;
   const hatt = o.hatt && o.hatt.t !== 'ingen' ? o.hatt : null, sko = o.sko || { t: 'sko', f: HVIT }, hals = o.hals && o.hals.t !== 'ingen' ? o.hals : null;
-  const tett = !!(hatt && TETT[hatt.t]), loft = ({ krus: 7, pigg: 3, sleik: 3, kortkrus: 2 })[ht] || 0, lav = tett || !!(hatt && { hodetlf: 1, krone: 1, partyhatt: 1, grunnl: 1, krans: 1 }[hatt.t]);
+  const tett = !!(hatt && TETT[hatt.t]), loft = ({ krus: 7, pigg: 3, sleik: 3, kortkrus: 2 })[ht] || 0, lav = tett || !!(hatt && { hodetlf: 1, krone: 1, partyhatt: 1, grunnl: 1, krans: 1, idakrans: 1 }[hatt.t]);
   const c = bak ? 0 : 2.5; /* midten av halsen: alt på overkroppen måles herfra */
   const L = 27;
   const prikker = (x0, y0, w, hh, f) => [[.25, .3], [.7, .22], [.45, .62], [.8, .7], [.18, .8]].map(([a, b]) => `<circle cx="${x0 + w * a}" cy="${y0 + hh * b}" r="1.5" fill="${f}"/>`).join('');
@@ -265,6 +265,21 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
   };
   if (hatt) {
     const hfg = hatt.f, apen = (x) => `<g transform="translate(0 ${-loft})">${x}</g>`;
+    /* Idas krans: en flettet grein med mintblader og store blomster med kronblad. Bakfra: sløyfe med to bånd nedover */
+    const idakrans = () => {
+      const MB = mork(F.mint, .62), Q = (u) => [-14.2 * (1 - u) * (1 - u) + 14.2 * u * u, -79.8 * ((1 - u) * (1 - u) + u * u) - 182 * u * (1 - u)], T = (v) => (+v).toFixed(1);
+      const grein = 'M-14.2 -79.8Q0 -91 14.2 -79.8';
+      const blad = (u, v, l = 6.4) => { const [x, y] = Q(u); return `<path transform="translate(${T(x)} ${T(y)}) rotate(${v})" d="M0 .6Q-2.7 -${T(l * .4)} 0 -${l}Q2.7 -${T(l * .4)} 0 .6z" fill="${F.mint}" ${S(.9)}/><path transform="translate(${T(x)} ${T(y)}) rotate(${v})" d="M0 -.6V-${T(l * .62)}" stroke="${MB}" stroke-width=".7" stroke-linecap="round"/>`; };
+      const blomst = (u, r, far, midt, dy = 0) => { const [x, y0] = Q(u), y = y0 + dy; return [0, 1, 2, 3, 4].map((k) => { const a = (k * 72 - 90) * Math.PI / 180; return `<circle cx="${T(x + Math.cos(a) * r * .6)}" cy="${T(y + Math.sin(a) * r * .6)}" r="${T(r * .5)}" fill="${far}" ${S(.9)}/>`; }).join('') + `<circle cx="${T(x)}" cy="${T(y)}" r="${T(r * .56)}" fill="${far}"/><circle cx="${T(x)}" cy="${T(y)}" r="${T(r * .34)}" fill="${midt}" ${S(.7)}/>`; };
+      const knopp = (u, far, dy = 0) => { const [x, y] = Q(u); return `<circle cx="${T(x)}" cy="${T(y + dy)}" r="1.5" fill="${far}" ${S(.8)}/>`; };
+      const g = `<path d="${grein}" fill="none" stroke="${B}" stroke-width="4.4" stroke-linecap="round"/><path d="${grein}" fill="none" stroke="${MB}" stroke-width="2.4" stroke-linecap="round"/>`;
+      if (bak) return `<path d="M-1.2 -83.6q-4.6 7 -3.8 17.4l2.4 -2 1.8 2.6q-1.2 -9 1.6 -17z" fill="${F.rosa}" ${S(1.1)}/><path d="M1.2 -83.6q4.2 6 3.2 14.4l-2.2 -1.8 -1.8 2.4q1 -7.4 -1.2 -14z" fill="${mork(F.rosa, .86)}" ${S(1.1)}/>`
+        + g + blad(.04, -118, 5.6) + blad(.14, -38) + blad(.2, 150, 4.6) + blad(.3, -22) + blad(.7, 22) + blad(.8, -150, 4.6) + blad(.86, 38) + blad(.96, 118, 5.6)
+        + blomst(.1, 2.8, '#fff', F.rust) + blomst(.25, 3.3, F.rosa, F.gul) + blomst(.75, 3.3, F.rosa, F.gul) + blomst(.9, 2.8, '#fff', F.rust) + knopp(.36, F.gul, -.6) + knopp(.64, F.gul, -.6)
+        + `<path d="M0 -85.2l-5.4 -3.2v6.4zM0 -85.2l5.4 -3.2v6.4z" fill="${F.rosa}" ${S(1.1)}/><circle cx="0" cy="-85.2" r="1.7" fill="${mork(F.rosa, .82)}" ${S(.9)}/>`;
+      return g + blad(.03, -120, 5.6) + blad(.13, -46) + blad(.3, -26) + blad(.47, -8, 7) + blad(.66, 14) + blad(.82, 36) + blad(.97, 120, 5.6) + blad(.22, 160, 4.4) + blad(.76, -160, 4.4)
+        + knopp(.06, F.gul, .4) + blomst(.18, 3.2, '#fff', F.rust) + blomst(.38, 3.7, F.rosa, F.gul) + blomst(.74, 3.5, '#fff', F.rust) + blomst(.9, 3, F.rosa, F.gul) + knopp(.98, F.gul, .6) + blomst(.57, 4.6, F.rosa, F.gul, -.4) + knopp(.47, F.rust, 2.2);
+    };
     hode += ({
       caps: p('M-14.5 -76v-2q0-11 14.5-11t14.5 11v2z', hfg) + (bak ? `<path d="M-5 -76q5 -5 10 0" fill="none" ${S(1.4)}/>` : p('M4 -78.6h13q2.5 0 2.5 2t-2.5 2h-13z', mork(hfg, .8))),
       lue: `<circle cx="0" cy="-93.5" r="4.5" fill="${HVIT}" ${S()}/>` + p('M-14.5 -77v-3q0-12 14.5-12t14.5 12v3z', hfg) + r(-15, -81.5, 30, 6.5, mork(hfg, .82), 3),
@@ -281,6 +296,7 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
       nisselue: p('M-14.5 -78Q-14 -93 1 -93.6Q13 -93 18.6 -80L14.5 -78z', hfg) + r(-15.5, -81.5, 31, 6.5, HVIT, 3.2) + `<circle cx="${bak ? -19 : 19}" cy="-78.6" r="3.8" fill="${HVIT}" ${S()}/>`,
       viking: p('M-13 -84q-9 -2 -9.6 -13q5 4.4 10.6 5.6z', '#F1E3C4') + p('M13 -84q9 -2 9.6 -13q-5 4.4 -10.6 5.6z', '#F1E3C4') + p('M-14.5 -77v-2q0-12.5 14.5-12.5t14.5 12.5v2z', '#AEB6C2') + `<path d="M0 -91.4v13" ${S(1.6)}/>` + r(-15, -80.6, 30, 4.6, '#8B939E', 2) + [-10, -3.4, 3.4, 10].map((x) => `<circle cx="${x}" cy="-78.3" r="1" fill="${F.gull}"/>`).join('') + (bak ? '' : r(1.2, -78, 3.4, 8.4, '#8B939E', 1.4)),
       krans: apen([[-11.4, -80.4, F.rosa], [-6, -83.6, F.gul], [0, -84.8, '#fff'], [6, -83.6, F.rosa], [11.4, -80.4, F.gul]].map(([x, y, f]) => `<path d="M${x - 4} ${y + 1.6}q2 -3 4 -1.4q2 -1.6 4 1.4z" fill="${F.gronn}" ${S(.9)}/><circle cx="${x}" cy="${y}" r="2.7" fill="${f}" ${S(1)}/><circle cx="${x}" cy="${y}" r="1" fill="${F.rust}"/>`).join('')),
+      idakrans: apen(idakrans()),
       grunnl: apen(`<path d="M-10.6 -87q10.6 -15 21.2 0z" fill="${F.rod}" ${S(1.2)}/><path d="M-13.4 -87v-11.6l4.6 5 4.2 -8.6 4.6 7.2 4.6 -7.2 4.2 8.6 4.6 -5v11.6z" fill="${F.gull}" ${S()}/><path d="M-11.4 -88.6v-5.6M11.4 -88.6v-5.6" stroke="#FFE89A" stroke-width="1.4" stroke-linecap="round"/><circle cx="-13.4" cy="-99.4" r="1.8" fill="#FFE89A" ${S(1)}/><circle cx="-4.6" cy="-103" r="1.9" fill="#FFE89A" ${S(1)}/><circle cx="4.6" cy="-103" r="1.9" fill="#FFE89A" ${S(1)}/><circle cx="13.4" cy="-99.4" r="1.8" fill="#FFE89A" ${S(1)}/><circle cx="0" cy="-91.4" r="1.5" fill="${F.rod}" ${S(.8)}/><rect x="-14" y="-88" width="28" height="9.6" rx="1.6" fill="#FFE89A" ${S()}/><path d="M-13 -86.2h26M-13 -80.2h26" stroke="${F.gull}" stroke-width="1"/><text x="0" y="-80.7" font-size="6.6" font-weight="900" text-anchor="middle" fill="${B}">MV</text><circle cx="-10" cy="-83.2" r="1.3" fill="${F.rod}" ${S(.7)}/><circle cx="10" cy="-83.2" r="1.3" fill="${F.rod}" ${S(.7)}/>`),
       partyhatt: apen(p('M-7.5 -83l7.5 -20 7.5 20z', hfg) + `<path d="M-5 -89.5l9.4 -2.6M-2.6 -96l5 -1.4" stroke="${HVIT}" stroke-width="1.8"/><circle cx="0" cy="-104" r="2.8" fill="${F.gul}" ${S(1.3)}/>`),
     })[hatt.t] || '';
