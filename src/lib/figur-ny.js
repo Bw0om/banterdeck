@@ -131,6 +131,7 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
   kr += bak ? arm(9.5, PH ?? s * 26, BH) : ro(arm(-14, PV ?? -s * 13, BV), 'arm-ro-v');
   kr += `<rect x="${c - 3.5}" y="-60" width="7" height="6" fill="${o.hud}" ${S()}/>`;
   /* Rundt halsen: festes til halsen og følger kroppen i alle retninger */
+  const hij = !!(hatt && hatt.t === 'hijab'), krFor = kr;
   if (hals) {
     const hfg = hals.f || F.rod, kj = `M${c - 3.4} -57Q${c - 3.8} -47.6 ${c} -46.2Q${c + 3.8} -47.6 ${c + 3.4} -57`, kjB = 'M-3.6 -57.5q3.6 2.8 7.2 0';
     if (hals.t === 'kjede') kr += `<path d="${bak ? kjB : kj}" fill="none" stroke="${B}" stroke-width="3.2" stroke-linecap="round"/><path d="${bak ? kjB : kj}" fill="none" stroke="${F.gull}" stroke-width="1.6" stroke-linecap="round"/>` + (bak ? '' : `<circle cx="${c}" cy="-45.2" r="2" fill="${F.gull}" ${S(.9)}/>`);
@@ -142,6 +143,8 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
     if (!bak && hals.t === 'sloyfe') kr += `<path d="M${c} -53.5l-5.5 -3v6zM${c} -53.5l5.5 -3v6z" fill="${hfg}" ${S(1.4)}/><circle cx="${c}" cy="-53.5" r="1.6" fill="${mork(hfg, .8)}" ${S(.9)}/>`;
     if (!bak && hals.t === 'slips') kr += `<path d="M${c - 1.4} -55.6h2.8l1.3 9.6 -2.7 3.2 -2.7 -3.2z" fill="${hfg}" ${S(1.2)}/><path d="M${c - 1.7} -52.8h3.4" ${S(.9)}/>`;
   }
+  let halsOver = '';   // hijab: tette ting rundt halsen ligger under stoffet, lange smykker oppå
+  if (hij && hals) { const hs = kr.slice(krFor.length); kr = krFor; if (!bak && { kjede: 1, perler: 1, medalje: 1, lei: 1 }[hals.t]) halsOver = `<g transform="translate(0 ${hopp * .6})">${hs}</g>`; }
   u += `<g transform="translate(0 ${hopp * .6})">${kr}</g>`;
   const haandS = pose && pose.ting ? haandTing(pose.ting, (bak ? 10 : 11) - 22 * Math.sin((PH || 0) * Math.PI / 180), -53 + 22 * Math.cos((PH || 0) * Math.PI / 180) + hopp * .6) : '';
   if (bak) u += haandS;
@@ -239,6 +242,27 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
     if (o.arr) hode += `<path d="M${e2 - 1} -77.6l2.6 12" ${S(1)} opacity=".6"/><path d="M${e2 - .6} -66.6l2.4 -.6M${e2 - 1.2} -76.6l2.4 -.6" ${S(.8)} opacity=".6"/>`;
     if (ht === 'fletter') hode += flett(-14.5, -68) + flett(13.4, -68);
   }
+  /* Hijab: følger hodet, stoffet faller over hals og skuldre. Ansiktsåpningen er tegnet MOT klokka (ytterkanten med):
+     appen (SvgListe) kjenner ikke fill-rule og fyller da likevel ikke igjen ansiktet. */
+  const hijab = (hfg) => {
+    const n = parseInt(hfg.slice(1), 16), mk = ((n >> 16) * .3 + ((n >> 8) & 255) * .59 + (n & 255) * .11) < 90; /* mørkt stoff: lyse foldestreker, ellers synes de ikke */
+    const fold = (d, op = .42) => (mk ? `<path d="${d}" fill="none" stroke="${HVIT}" stroke-width="1.15" stroke-linecap="round" opacity=".3"/>` : strek(d, op));
+    const skygge = (d) => (mk ? '' : tone(d, .15));
+    if (bak) {
+      const ytre = 'M-14.6 -72Q-14.6 -88.6 0 -88.6Q14.6 -88.6 14.6 -72V-66Q14.6 -61.4 13.2 -59Q15.4 -54 14 -49.4Q9 -45.4 4.4 -45Q2 -42.6 0 -42.2Q-2 -42.6 -4.4 -45Q-9 -45.4 -14 -49.4Q-15.4 -54 -13.2 -59Q-14.6 -61.4 -14.6 -66z';
+      return p(ytre, hfg)
+        + skygge('M6.4 -86.4Q13.4 -83 13.4 -72V-66Q13.4 -61.6 11.8 -59Q14 -54 12.8 -50Q10 -47.6 7.4 -46.8Q10 -52 8.6 -58.6Q10.4 -63 10.4 -72Q10.4 -81 6.4 -86.4z')
+        + fold('M-9.4 -60.4Q0 -56 9.4 -60.4', .4)
+        + (fold('M-5 -56.4Q-5.6 -50.6 -2.4 -45.6M5 -56.4Q5.6 -50.6 2.4 -45.6', .34));
+    }
+    const ytre = 'M-14.6 -72Q-14.6 -88.6 0 -88.6Q14.6 -88.6 14.6 -72V-66Q14.6 -61.4 12.6 -59Q13.8 -54 12.4 -49.4Q9 -46.2 5.4 -46.8Q1.6 -43.4 -3 -44.6Q-8 -42.4 -13.2 -45.6Q-17 -51 -14.2 -59Q-14.6 -61.4 -14.6 -66z';
+    const aapning = 'M-9 -70Q-9 -60.2 1 -60.2H4Q13 -60.2 13 -69.6V-73Q13 -81.6 4 -81.6H2Q-9 -81.6 -9 -73z';
+    return `<path d="${ytre}${aapning}" fill="${hfg}" ${S()}/>`
+      + skygge('M-13.2 -66V-72Q-13.2 -84.4 -6.6 -86.8Q-10.8 -81 -10.8 -72V-68Q-10.8 -62 -8 -59.4Q-11.4 -56.6 -10.6 -52.6' + ('Q-11.4 -48.6 -9.4 -45.4Q-12.4 -46 -13.4 -48.4Q-15 -53 -13 -59') + 'Q-13.2 -61.4 -13.2 -66z')
+      + (`<path d="M-8.6 -74.4Q-8.2 -81.2 2 -81.2H4Q12.6 -81.2 12.6 -75.4Q11 -78.8 4 -78.8H2Q-6.2 -78.8 -8.6 -74.4z" fill="${mork(hfg, mk ? 1.9 : .8)}"/>`)
+      + fold('M11.8 -61Q4 -55.6 -9.6 -53.2', .45)
+      + (fold('M6.4 -55Q7.4 -51.4 6.6 -48.6M-9 -50.6Q-9.6 -48.4 -8.8 -46.4', .36));
+  };
   if (hatt) {
     const hfg = hatt.f, apen = (x) => `<g transform="translate(0 ${-loft})">${x}</g>`;
     hode += ({
@@ -251,7 +275,7 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
       krone: apen(`<path d="M-12 -80v-11l6 5 6-8 6 8 6-5v11z" fill="${F.gull}" ${S()}/><circle cx="0" cy="-83.5" r="1.6" fill="${F.rod}"/><circle cx="-7" cy="-83.5" r="1.2" fill="${F.bla}"/><circle cx="7" cy="-83.5" r="1.2" fill="${F.bla}"/>` + kroneGlitter()),
       pannebaand: r(-13.6, -82.5, 27.2, 4.6, hfg, 2.2) + (bak ? `<path d="M-2 -78l-3 6M2 -78l3 6" ${S(1.6)}/>` : ''),
       hodetlf: `<path d="M-14 -72q0 ${-19 - loft} 14 ${-19 - loft}t14 ${19 + loft}" fill="none" stroke="${B}" stroke-width="5.4"/><path d="M-14 -72q0 ${-19 - loft} 14 ${-19 - loft}t14 ${19 + loft}" fill="none" stroke="${hfg}" stroke-width="2.8"/>` + r(-18, -77, 6, 11, hfg, 2.6) + r(12, -77, 6, 11, hfg, 2.6),
-      hijab: bak ? p('M-15.5 -72Q-15.5 -89.5 0 -89.5Q15.5 -89.5 15.5 -72V-56q0 4 -5 4.5h-21q-5 -.5 -5 -4.5z', hfg) + skH(-15, -86, 30, 32, 6) + strek('M-9 -60q9 5 18 0', .35) : `<path fill-rule="evenodd" d="M-15.5 -72Q-15.5 -89.5 0 -89.5Q15.5 -89.5 15.5 -72V-58q0 5 -5 6.5h-21q-5 -1.5 -5 -6.5zM-9.4 -72Q-9.4 -80.6 2.6 -80.6Q13.3 -80.6 13.3 -72Q13.3 -61 2.6 -60.4Q-9.4 -61 -9.4 -72z" fill="${hfg}" ${S()}/>` + tone('M-14.3 -58V-72Q-14.3 -85 -6 -88Q-11 -82 -11 -72Q-11 -62 -7 -59q-3 3 -7.3 1z') + strek('M-8 -57q6 3.4 12 3.6', .4),
+      hijab: hijab(hfg),
       turban: p(bak ? 'M-15 -76Q-16 -92.5 0 -93.5Q16 -92.5 15 -76z' : 'M-15 -77Q-16 -92.5 0 -93.5Q16 -92.5 15 -77Q8 -81.5 2 -79.6Q-6 -81 -15 -77z', hfg) + strek(bak ? 'M-13 -80Q0 -93 13 -80M-14 -77Q0 -85 14 -77' : 'M-13 -80Q0 -92 13 -82M-9 -79Q2 -88 14 -79.6M2 -79.6Q0 -86 -6 -90', .5) + (bak ? '' : `<circle cx="2" cy="-83.4" r="1.8" fill="${F.gull}" ${S(.9)}/>`),
       russelue: p('M-14.5 -77v-3q0-10.5 14.5-10.5t14.5 10.5v3z', hfg) + (bak ? '' : p('M2 -78.8h12.4q2.4 0 2.4 1.9t-2.4 1.9h-12.4z', F.sort)) + `<path d="M-9 -87q-9 6 -8 21" fill="none" stroke="${B}" stroke-width="3.4" stroke-linecap="round"/><path d="M-9 -87q-9 6 -8 21" fill="none" stroke="${HVIT}" stroke-width="1.6" stroke-linecap="round"/><path d="M-18.6 -66h3.4l.6 6h-4.6z" fill="${hfg}" ${S(1.1)}/><circle cx="-13.6" cy="-80" r="1.3" fill="${F.gull}"/>`,
       nisselue: p('M-14.5 -78Q-14 -93 1 -93.6Q13 -93 18.6 -80L14.5 -78z', hfg) + r(-15.5, -81.5, 31, 6.5, HVIT, 3.2) + `<circle cx="${bak ? -19 : 19}" cy="-78.6" r="3.8" fill="${HVIT}" ${S()}/>`,
@@ -261,7 +285,7 @@ function fig(o, retning, fase, gaar, sitt = 0, pose = null) {
       partyhatt: apen(p('M-7.5 -83l7.5 -20 7.5 20z', hfg) + `<path d="M-5 -89.5l9.4 -2.6M-2.6 -96l5 -1.4" stroke="${HVIT}" stroke-width="1.8"/><circle cx="0" cy="-104" r="2.8" fill="${F.gul}" ${S(1.3)}/>`),
     })[hatt.t] || '';
   }
-  u += hd(hode) + HAAND + (LAG && pose.lag.foran ? pose.lag.foran : '');
+  u += hd(hode) + halsOver + HAAND + (LAG && pose.lag.foran ? pose.lag.foran : '');
   if (sitt) u = `<g transform="translate(0 ${(13 * sitt).toFixed(1)})">${u}</g>`;
   if (SD > .1) u = `<g transform="translate(0 ${SD.toFixed(2)})">${u}</g>`;
   return snu ? `<g transform="scale(-1 1)">${u}</g>` : u;
