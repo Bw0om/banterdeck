@@ -228,7 +228,7 @@ const LANG = EN ? 'en' : 'no';
       if (!sett) { sett = na; return; }
       // Slurker: én stor tavle over hvem som må drikke nå
       var drikk = [];
-      (d.spillere || []).forEach(function (p) { var f = sett.slurker[p.id]; if (f != null && na.slurker[p.id] > f) drikk.push({ navn: p.navn, n: na.slurker[p.id] - f }); });
+      (d.spillere || []).forEach(function (p) { var f = sett.slurker[p.id]; if (f != null && na.slurker[p.id] > f) { drikk.push({ navn: p.navn, n: na.slurker[p.id] - f }); tvDrakk[p.id] = { n: na.slurker[p.id] - f, til: Date.now() + 4500 }; } });
       // Når resultatet av en avstemning vises, står det allerede hvem som drikker – da holder det med resultatskjermen
       var resultatNaa = na.fase !== sett.fase && /forraeder:avslort|kort:aldri-avslort|kort:ee-avslort|kort:ee-forsvar|kort:rr-avslort|kort:ns-avslort|kort:kb-bom/.test(na.fase);
       var nyeUt = (d.utdelinger || []).filter(function (u) { return u.nr > (sett.ut || 0); });
@@ -319,38 +319,23 @@ const LANG = EN ? 'en' : 'no';
       spill('slurk');
       utT.push(setTimeout(function () { el.classList.add('ut'); }, 5300));
     }
-    /** «Noen spanderer»: mottakeren fyller hele TV-en – figuren, navnet i kjempeskrift og antallet – ett navn om gangen i 4 sekunder.
-        Nederst: hvor i køen vi er, og hvor mange hver har fått i kveld. Hvem som delte ut, vet ikke TV-en. */
-    var sk = { ko: [], el: null, t: [], i: 0, av: 0, d: null };
+    /** «Noen spanderer»: mottakeren fyller scenen – figuren, navnet i kjempeskrift og antallet – ett navn om gangen i 4 sekunder.
+        Køen står i nå-linja og kveldens slurker på hodene i rekka (tvSkaalRamme). Hvem som delte ut, vet ikke TV-en. */
+    var sk = { ko: [], naa: null, t: [], i: 0, av: 0, d: null };
     function visSkaal(nye, d) {
       sk.d = d; nye.forEach(function (x) { sk.ko.push(x); }); sk.av += nye.length;
-      if (!sk.el) skaalNeste();
+      if (!sk.naa) skaalNeste();
     }
     function skaalNeste() {
       sk.t.forEach(clearTimeout); sk.t = [];
-      if (sk.el) { sk.el.remove(); sk.el = null; }
-      var d = sk.d, x = sk.ko.shift(), folk = (d && d.spillere) || [];
+      var d = tilstand || sk.d, x = sk.ko.shift(), folk = (d && d.spillere) || [];
       var p = x && folk.find(function (o) { return o.id === x.id; });
       if (x && !p) { sk.i++; return skaalNeste(); }   // gikk hjem mens køen sto
-      if (!x) { sk.i = 0; sk.av = 0; return; }
+      if (!x) { var sto = !!sk.naa; sk.naa = null; sk.i = 0; sk.av = 0; if (sto) tegn(); return; }
       sk.i++;
-      var fri = !!d.alkoholfri, neste = sk.ko[0] && folk.find(function (o) { return o.id === sk.ko[0].id; });
-      var ord = fri ? T('straffepoeng', x.n === 1 ? 'penalty point' : 'penalty points') : (x.n === 1 ? T('slurk', 'sip') : T('slurker', 'sips'));
-      // Navnet fyller bredden: korte navn blir enorme, lange krymper så de får plass på én linje
-      var str = Math.min(22.6, 52 / (Math.max(2, String(p.navn).length) * 0.54));
-      var tavle = folk.slice().sort(function (a, b) { return (b.slurker || 0) - (a.slurker || 0); });
-      if (tavle.indexOf(p) > 6) tavle.splice(6, 0, tavle.splice(tavle.indexOf(p), 1)[0]);
-      sk.el = document.createElement('div'); sk.el.className = 'tv-skaal'; sk.el.setAttribute('role', 'status');
-      sk.el.innerHTML = '<div class="tvsp-v">' + window.mvHodeSvg(p, 'oi') + '</div>' +
-        '<div class="tvsp-h"><p class="tvsp-noen">' + (fri ? T('Noen deler ut til', 'Someone hands out to') : T('Noen spanderer på', 'Someone’s buying for')) + '</p>' +
-        '<p class="tvsp-navn" style="font-size:' + str.toFixed(2) + 'vw">' + esc(p.navn) + '</p>' +
-        '<p class="tvsp-antall"><b>' + x.n + '</b><span>' + ord + '</span></p></div>' +
-        '<div class="tvsp-bunn"><span class="tvsp-ko">' + (sk.av > 1 ? sk.i + T(' av ', ' of ') + sk.av + (neste ? T(' · neste: ', ' · next: ') + esc(neste.navn) : '') : (fri ? T('Fått i kveld', 'Received tonight') : T('Drukket i kveld', 'Drunk tonight'))) + '</span>' +
-        '<span class="tvsp-tavle">' + tavle.slice(0, 7).map(function (o) { return '<span class="tvsp-t' + (o === p ? ' naa' : '') + '">' + window.mvMiniHode(o) + '<b>' + (o.slurker || 0) + '</b></span>'; }).join('') + '</span></div>';
-      document.body.appendChild(sk.el);
+      sk.naa = { n: x.n, p: p, i: sk.i, av: sk.av, neste: sk.ko[0] ? folk.find(function (o) { return o.id === sk.ko[0].id; }) : null, t: Date.now() };
       spill('slurk');
-      var el = sk.el;
-      sk.t.push(setTimeout(function () { if (!sk.ko.length) el.classList.add('ut'); }, 3700));
+      tegn();
       sk.t.push(setTimeout(skaalNeste, 4000));
     }
     function visKnust(hvem) { spill('knus'); lag('tv-knust', '<b>💥 ' + T('RINGEN RØK!', 'THE RING BROKE!') + '</b><span>' + esc(hvem || '') + T(' drikker opp glasset', ' finishes their drink') + '</span>', 3200); }
@@ -363,7 +348,8 @@ const LANG = EN ? 'en' : 'no';
     function toast(t) { lag('tv-toast', esc(t), 4200); }
     function flyReak(liste, forrige) {
       liste.filter(function (r) { return r.nr > forrige; }).slice(-5).forEach(function (r, i) {
-        setTimeout(function () { lag('reak-fly tv-reak', '<span>' + esc(r.e) + '</span><small>' + esc(navn(r.fra)) + (r.til ? ' → ' + esc(navn(r.til)) : '') + '</small>', 2600).style.left = (10 + Math.random() * 70) + '%'; }, i * 250);
+        setTimeout(function () { var fl = tvFlis(r.fra), fr = fl ? fl.getBoundingClientRect() : null;
+          lag('reak-fly tv-reak', '<span>' + esc(r.e) + '</span><small>' + esc(navn(r.fra)) + (r.til ? ' → ' + esc(navn(r.til)) : '') + '</small>', 2600).style.left = (fr ? Math.max(3, Math.min(90, (fr.left + fr.width / 2) / innerWidth * 100 - 3)) : 10 + Math.random() * 70) + '%'; }, i * 250);
       });
     }
 
@@ -380,16 +366,158 @@ const LANG = EN ? 'en' : 'no';
       try { if (startet) hendelser(gml, d); } catch (e) {}
       tegn();
     }
-    function sidebar(d) {
-      var ut = '';
-      if (d.mester && !(d.spill && d.spill.rof && d.spill.rof.mester)) ut += '<section class="tv-mester"><h3>❓ ' + T('Spørsmålsmester', 'Question master') + '</h3><p><b>' + esc(navn(d.mester.id)) + '</b></p><p class="tv-liten">' + T('Svarer du på et spørsmål fra hen, drikker du.', 'Answer one of their questions and you drink.') + '</p></section>';
+    /* ---------- Rammen: fire faste soner på et lerret på 1920 × 1080 som skaleres til skjermen – topplinje, scene, nå-linje og spillerrekke.
+       scene() gir enten gammel HTML (en lek som ikke er bygd om ennå), eller et objekt:
+         { topp: { modus, midt, lek }, scene: '<html>', sceneKl: 'klasse', naa: { farge: 'gul'|'rosa'|'mint'|'oransje', v, h, klokke: { frist, varer } },
+           rekke: { <spiller-id>: { s: 'vent'|'ok'|'drikk'|'tur'|'neste', chip, val, u } } }
+       Rekka viser aldri noe hemmelig: bare det scenen selv legger i «rekke». ---------- */
+    function tvSkala() {
+      var de = document.documentElement.style;
+      de.setProperty('--tvs', Math.min(innerWidth / 1920, innerHeight / 1080).toFixed(4));
+      // Leker som ikke er bygd om, er tegnet i vw og vh. De krympes like mye på alle skjermer, så de får plass på scenen.
+      de.setProperty('--tvz', (0.77 * Math.min(1920 / innerWidth, 1080 / innerHeight)).toFixed(4));
+    }
+    tvSkala(); addEventListener('resize', tvSkala);
+    function tvSpiller(d, id) { return (d.spillere || []).find(function (p) { return p.id === id; }) || null; }
+    function tvNavnene(ider) { var n = (ider || []).map(function (id) { return navn(id); }); return n.length > 1 ? n.slice(0, -1).join(', ') + T(' og ', ' and ') + n[n.length - 1] : n[0] || ''; }
+    /** Skriftstørrelse som får teksten inn på bredden (smal, fet, store bokstaver er ca. 0,52 em per tegn). */
+    function tvPass(tekst, bredde, maks, min, linjer) {
+      var n = Math.max(1, String(tekst == null ? '' : tekst).length), per = linjer > 1 ? Math.ceil(n / linjer) + 2 : n;
+      return Math.max(min, Math.min(maks, Math.floor(bredde / (per * 0.52))));
+    }
+    function tvKode() { return kortDomene ? 'mittvors.no/' + kode : location.host + ' · ' + kode; }
+    function tvMesterId(d) { return d.mester && !(d.spill && d.spill.rof && d.spill.rof.mester) ? d.mester.id : ''; }
+    function tvTopp(d, t) {
+      t = t || {}; var s = d.spill, m = tvMesterId(d);
+      var lek = t.lek || (s ? s.navn : d.gjeng ? d.gjeng.navn : T('Stua', 'The lounge'));
+      // Plassen midtteksten har igjen (smal, fet skrift: ca. 0,5 em per tegn), så den krymper før noe kuttes
+      var mt = m ? T('Spørsmålsmester: ', 'Question master: ') + navn(m) : '', tekst = [mt, t.midt || ''].filter(Boolean);
+      var ledig = 1840 - 190 - String(lek).length * 28 - (t.modus ? String(t.modus).length * 19 + 52 : 0) - (d.gjeng && lek !== d.gjeng.navn ? String(d.gjeng.navn).length * 17 + 54 : 0) - (t.utenBli ? 0 : 130 + tvKode().length * 21) - tekst.length * 52 - (m ? 52 : 0);
+      var mpx = tvPass(tekst.join(''), Math.max(120, ledig), 36, 28);
+      return '<header class="tvr-topp"><span class="tv-logo">mitt<b>vors</b></span><span class="tvr-lek">' + esc(lek) + '</span>' +
+        (t.modus ? '<span class="tvr-modus">' + esc(t.modus) + '</span>' : '') +
+        (d.gjeng && lek !== d.gjeng.navn ? '<span class="tvr-gjeng">' + esc(d.gjeng.navn) + '</span>' : '') + '<span class="tvr-luft"></span>' +
+        (m ? '<span class="tvr-midt tvr-mester" style="font-size:' + mpx + 'px"><i>?</i>' + esc(mt) + '</span>' : '') +
+        (t.midt ? '<span class="tvr-midt" style="font-size:' + mpx + 'px">' + esc(t.midt) + '</span>' : '') +
+        (t.utenBli ? '' : '<span class="tvr-bli"><small>' + T('Bli med', 'Join') + '</small><b>' + esc(tvKode()) + '</b></span>') + '</header>';
+    }
+    function tvNaa(n) {
+      if (!n) return '';
+      var kl = '';
+      if (n.klokke && n.klokke.frist) {
+        var igjen = n.klokke.frist - (Date.now() + tvAvvik), varer = Math.max(n.klokke.varer || igjen, 1);
+        if (igjen > 0) kl = '<i class="tvr-klokke"><b style="width:' + Math.min(100, igjen / varer * 100).toFixed(1) + '%;animation-duration:' + Math.round(igjen) + 'ms"></b></i>';
+      }
+      return '<div class="tvr-naa n-' + (n.farge || 'gul') + '">' + kl + '<span class="tvr-naa-v">' + esc(n.v || '') + '</span><span class="tvr-naa-h">' + esc(n.h || '') + '</span></div>';
+    }
+    /** Spillerrekka: hode, navn, stilling i leken, status og kveldens slurker (rosa tall). 3–6 brede fliser, 7–8 og 9–11 smale med hodet over navnet. */
+    var tvDrakk = {}, tvNye = {};
+    function tvRekke(d, st) {
+      var alle = d.spillere || [], n = alle.length, naa = Date.now(), mester = tvMesterId(d);
+      st = st || {};
+      var kl = n <= 6 ? 'r-bred' : n <= 8 ? 'r-mid' : n <= 11 ? 'r-smal' : 'r-tett', bred = n <= 6;
+      var plass = bred ? 150 : Math.floor((1840 - (n - 1) * 10) / Math.max(1, n)) - 18, maks = bred ? 42 : n <= 8 ? 34 : n <= 11 ? 30 : 24;
+      return '<div class="tvr-rekke ' + kl + '">' + alle.map(function (p) {
+        var x = st[p.id] || {}, dr = tvDrakk[p.id], s = x.s || '', til = 0;
+        // Fikk noen slurker nå (i en lek som ikke sier det selv), blir flisa rosa en liten stund
+        if (!s && dr && dr.til > naa) { s = 'drikk'; x = { chip: '+' + dr.n, val: x.val, u: 'oi' }; til = dr.til; }
+        var under = bred ? (x.val ? '<span class="tvf-v">' + esc(x.val) + '</span>' : '') + (x.chip ? '<span class="tvf-c">' + esc(x.chip) + '</span>' : '')
+          : (x.val || x.chip ? '<span class="tvf-v">' + esc(x.val || x.chip) + '</span>' : '');
+        return '<div class="tvf' + (s ? ' s-' + s : '') + '" data-id="' + esc(p.id) + '"' + (til ? ' data-til="' + til + '"' : '') + '><div class="tvf-h"><span class="tvf-hk">' +
+          (window.mvMiniHode ? window.mvMiniHode(p, x.u === 'oi' || x.u === 'flat' ? x.u : '') : '<b class="tvf-i">' + esc(String(p.navn || '?').charAt(0)) + '</b>') + '</span>' +
+          (p.slurker > 0 ? '<b class="tvf-sl">' + p.slurker + '</b>' : '') + (p.id === mester ? '<b class="tvf-m">?</b>' : '') + '</div>' +
+          '<div class="tvf-t"><span class="tvf-n" style="font-size:' + tvPass(p.navn, plass, maks, 28) + 'px">' + esc(p.navn) + '</span>' + under + '</div></div>'; }).join('') + '</div>';
+    }
+    /** Det hele rommet ser mellom lekene: hvem som vant sist, slurker i kveld, neste lek og koden for dem som kommer nå. */
+    function tvErMellom(d) {
       var k = d.kveld;
-      if (k && k.stilling && k.stilling.some(function (x) { return x.p > 0; })) ut += '<section><h3>🏅 ' + T('Kveldspoeng', 'Night points') + '</h3><ol class="tv-liste">' + k.stilling.slice(0, 8).map(function (x) { return '<li><span>' + esc(navn(x.id)) + '</span><b>' + x.p + '</b></li>'; }).join('') + '</ol></section>';
-      var sl = (d.spillere || []).slice().sort(function (a, b) { return b.slurker - a.slurker; });
-      if (sl.some(function (p) { return p.slurker > 0; })) ut += '<section><h3>' + (d.alkoholfri ? '⚠️ ' + T('Straffepoeng', 'Penalty points') : '🍺 ' + T('Slurker', 'Sips')) + '</h3><ol class="tv-liste">' + sl.slice(0, 8).map(function (p) { return '<li><span>' + esc(p.navn) + '</span><b>' + p.slurker + '</b></li>'; }).join('') + '</ol></section>';
-      var b = d.bors;
-      if (b && b.tavle && b.tavle.length) ut += '<section><h3>📈 ' + T('Vorsbørsen', 'The Exchange') + '</h3><ol class="tv-liste">' + b.tavle.slice(0, 6).map(function (x, i) { return '<li><span>' + (i === 0 ? '👑 ' : '') + esc(navn(x.id)) + '</span><b>' + Math.round(x.kr).toLocaleString(EN ? 'en-GB' : 'nb-NO') + '</b></li>'; }).join('') + '</ol>' +
-        (b.avgjort && b.avgjort.length ? '<p class="tv-liten">' + T('Sist avgjort: ', 'Last settled: ') + esc(b.avgjort[0].q) + ' → <b>' + esc(b.avgjort[0].type === 'hvem' ? navn(b.avgjort[0].vinner) : navn(b.avgjort[0].vinner)) + '</b></p>' : '') + '</section>';
+      return !!((k && k.runder && k.runder.length) || (d.spillere || []).some(function (p) { return p.slurker > 0; }) || (k && k.stilling && k.stilling.some(function (x) { return x.p > 0; })));
+    }
+    function tvStolper(rader, farge, enhetBred) {
+      var maks = rader.reduce(function (m, x) { return Math.max(m, x.n); }, 0) || 1, rh = Math.max(44, Math.min(74, Math.floor(560 / Math.max(1, rader.length))));
+      return '<div class="tvm-stolper" style="--rh:' + rh + 'px;--nf:' + Math.round(Math.max(30, rh * 0.68)) + 'px">' + rader.map(function (x) {
+        return '<div class="tvm-stolpe"><span>' + esc(x.navn) + '</span><i style="width:' + Math.max(3, x.n / maks * 100).toFixed(1) + '%;background:' + farge + '"></i><b>' + x.n + '</b></div>'; }).join('') + '</div>';
+    }
+    function tvVinnerBoks(d, ider, etikett, under) {
+      var p = tvSpiller(d, ider[0]), tekst = tvNavnene(ider);
+      return '<p class="tvr-etikett">' + esc(etikett) + '</p><div class="tvm-vinner">' + (p && window.mvMiniHode && ider.length === 1 ? '<div class="tvm-hode">' + window.mvMiniHode(p) + '</div>' : '') +
+        '<p class="tvm-navn" style="font-size:' + tvPass(tekst, ider.length === 1 ? 380 : 560, 124, 52, tekst.length > 14 ? 2 : 1) + 'px">' + esc(tekst) + '</p></div>' + (under ? '<p class="tvr-ingress">' + esc(under) + '</p>' : '');
+    }
+    function tvLobby(d) {
+      var alle = d.spillere || [], n = alle.length, vert = tvSpiller(d, d.vert), naa = Date.now(), rk = {}, k = d.kveld;
+      var qr = window.BDqr ? window.BDqr(lenke()) : '', sted = d.gjeng ? d.gjeng.navn : T('Stua', 'The lounge');
+      if (vert) rk[vert.id] = { s: 'tur', chip: T('Vert', 'Host') };
+      alle.forEach(function (p) { if (tvNye[p.id] > naa && p.id !== d.vert) rk[p.id] = { s: 'ok', chip: T('Kom nå', 'Just in') }; });
+      if (!tvErMellom(d)) {
+        return { topp: { lek: sted, modus: vert ? T('Vert: ', 'Host: ') + vert.navn : '', utenBli: true },
+          scene: '<div class="tvl-v"><p class="tvr-etikett">' + T('Bli med fra telefonen', 'Join from your phone') + '</p><div id="tvTavlePlass"></div>' +
+            '<div class="tvl-rad"><div class="tvl-qr">' + qr + '</div><div class="tvl-t"><p class="tvl-steg">' + T('Skann koden<br>eller gå til', 'Scan the code<br>or go to') + '</p>' +
+            '<p class="tvl-lenke" style="font-size:' + tvPass(tvKode(), 520, 58, 34) + 'px">' + esc(tvKode()) + '</p></div></div></div>' +
+            '<div class="tv-leil-plass tvl-h" id="tvLeilPlass"></div>',
+          naa: { farge: 'gul', v: vert ? vert.navn + T(' velger lek', ' is picking a game') : '', h: d.valgt ? T('Neste: ', 'Up next: ') + (d.valgt.navn || d.valgt.lek) : '' },
+          rekke: rk };
+      }
+      // Mellom lekene
+      var runder = (k && k.runder) || [], sist = runder[runder.length - 1], vin = (sist && sist.plass && sist.plass[0]) || [], poeng = {}, harPoeng = false;
+      ((k && k.stilling) || []).forEach(function (x) { poeng[x.id] = x.p; if (x.p > 0) harPoeng = true; });
+      vin = vin.filter(function (id) { return tvSpiller(d, id); });
+      var venstre = vin.length ? tvVinnerBoks(d, vin, T('Vant ', 'Won ') + (sist.navn || ''), '') : '', b = d.bors, rom = vin.length ? 3 : 6;
+      if (b && b.tavle && b.tavle.length) {
+        venstre += '<div class="tvm-liste"><p class="tvr-etikett">' + T('Vorsbørsen', 'The Exchange') + '</p>' + b.tavle.slice(0, rom).map(function (x) { return '<p><span>' + esc(navn(x.id)) + '</span><b>' + Math.round(x.kr).toLocaleString(EN ? 'en-GB' : 'nb-NO') + '</b></p>'; }).join('') +
+          (b.avgjort && b.avgjort.length ? '<p class="tvm-sist">' + T('Sist avgjort: ', 'Last settled: ') + esc(b.avgjort[0].q) + ' → ' + esc(navn(b.avgjort[0].vinner)) + '</p>' : '') + '</div>';
+      } else if (harPoeng) {
+        venstre += '<div class="tvm-liste"><p class="tvr-etikett">' + T('Kveldspoeng', 'Night points') + '</p>' + k.stilling.slice(0, rom).map(function (x) { return '<p><span>' + esc(navn(x.id)) + '</span><b>' + x.p + '</b></p>'; }).join('') + '</div>';
+      }
+      var sl = alle.slice().sort(function (a, c) { return (c.slurker || 0) - (a.slurker || 0); }), torst = sl[0] && sl[0].slurker > 0 && (!sl[1] || sl[1].slurker < sl[0].slurker) ? sl[0] : null;
+      alle.forEach(function (p) { var r = rk[p.id] || (rk[p.id] = {}); if (harPoeng) r.val = (poeng[p.id] || 0) + T(' poeng', poeng[p.id] === 1 ? ' point' : ' points'); if (vin.indexOf(p.id) !== -1) { r.s = 'tur'; r.chip = T('Vant', 'Won'); } });
+      var neste = d.valgt ? (d.valgt.navn || d.valgt.lek) : '';
+      return { topp: { lek: sted, modus: T('Mellom lekene', 'Between games'), midt: runder.length && runder.length < 8 ? runder.length + (runder.length === 1 ? T(' lek spilt', ' game played') : T(' leker spilt', ' games played')) : '' },
+        sceneKl: 'tvm',
+        scene: (venstre ? '<div class="tvm-v">' + venstre + '</div>' : '') +
+          '<div class="tvm-m"><p class="tvr-etikett">' + (d.alkoholfri ? T('Straffepoeng i kveld', 'Penalty points tonight') : T('Slurker i kveld', 'Sips tonight')) + '</p>' +
+          tvStolper(sl.slice(0, 11).map(function (p) { return { navn: p.navn, n: p.slurker || 0 }; }), '#FF9CC2') + '</div>' +
+          '<div class="tvm-h"><p class="tvr-etikett">' + T('Neste lek', 'Next game') + '</p><p class="tvm-neste" style="font-size:' + (neste ? tvPass(neste, 350, 120, 56, neste.length > 8 ? 2 : 1) : 76) + 'px">' + esc(neste || (vert ? vert.navn + T(' velger', ' is picking') : '…')) + '</p>' +
+          '<div class="tvm-qr"><div class="tvl-qr">' + qr + '</div><p>' + T('Flere på vei?', 'More coming?') + '<b>' + esc(kode) + '</b></p></div></div>',
+        naa: { farge: 'gul', v: vert ? vert.navn + (neste ? T(' starter neste lek', ' starts the next game') : T(' velger neste lek', ' is picking the next game')) : '', h: torst ? (d.alkoholfri ? T('Flest straffepoeng: ', 'Most penalty points: ') : T('Tørstest: ', 'Thirstiest: ')) + torst.navn : '' },
+        rekke: rk };
+    }
+    /** «Noen spanderer» inne i rammen: scenen blir oransje, køen står i nå-linja, og mottakeren blir rosa i rekka. Giveren vises ingen steder. */
+    function tvSkaalRamme(d, ut) {
+      var x = sk.naa, p = x.p, fri = !!d.alkoholfri, rk = {};
+      var ord = fri ? T('straffepoeng', x.n === 1 ? 'penalty point' : 'penalty points') : (x.n === 1 ? T('slurk', 'sip') : T('slurker', 'sips'));
+      rk[p.id] = { s: 'drikk', chip: fri ? '+' + x.n : T('Drikker ', 'Drinks ') + x.n, u: 'oi' };
+      var topp = ut.topp || {};
+      return { topp: { lek: topp.lek, modus: fri ? T('Utdeling', 'Hand-out') : T('Noen spanderer', 'Someone’s buying'), midt: topp.midt }, sceneKl: 'tvsp',
+        scene: '<div class="tvsp-bilde">' + (window.mvHodeSvg ? window.mvHodeSvg(p, 'oi') : '') + '</div><div class="tvsp-hoyre" role="status"><p class="tvsp-noen">' + (fri ? T('Noen deler ut til', 'Someone hands out to') : T('Noen spanderer på', 'Someone’s buying for')) + '</p>' +
+          '<p class="tvsp-navn" style="font-size:' + tvPass(p.navn, 1130, 340, 110) + 'px">' + esc(p.navn) + '</p><p class="tvsp-tall"><b>' + x.n + '</b><span>' + ord + '</span></p></div>',
+        naa: { farge: 'rosa', v: fri ? p.navn + ' +' + x.n : p.navn + T(' drikker ', ' drinks ') + x.n,
+          h: x.av > 1 ? x.i + T(' av ', ' of ') + x.av + (x.neste ? T(' · neste: ', ' · next: ') + x.neste.navn : '') : '' },
+        rekke: rk };
+    }
+    var tvBenkSist = null, tvFristSett = {};
+    function tvRamme(d) {
+      var ut = scene(d), alle = d.spillere || [], s = d.spill;
+      if (typeof ut === 'string') {
+        ut = { scene: ut, eldre: true };
+        // En lek som bare viser «hvem har svart» på benken sin: det står i rekka i stedet, og benken tegnes ikke
+        var b = tvBenkSist;
+        if (b && b.oppe && b.oppe !== true) {
+          var rk = {}, har = 0;
+          alle.forEach(function (p) { var ja = b.oppe.indexOf(p.id) !== -1; if (ja) har++; rk[p.id] = { s: ja ? 'ok' : 'vent', chip: ja ? T('Ferdig', 'Done') : T('Venter', 'Waiting') }; });
+          ut.rekke = rk; ut.sceneKl = 'i-rekka';
+          if (har < alle.length) {
+            var kl = null;
+            if (s && s.frist) { var ig = s.frist - (Date.now() + tvAvvik); if (ig > 0) { if (!tvFristSett[s.frist]) { tvFristSett = {}; tvFristSett[s.frist] = ig; } kl = { frist: s.frist, varer: tvFristSett[s.frist] }; } }
+            ut.naa = { farge: 'gul', v: T('Svar på telefonen', 'Answer on your phone'), h: har + T(' av ', ' of ') + alle.length + T(' ferdige', ' done'), klokke: kl };
+          }
+        }
+      }
+      if (sk.naa && !d.ferdig && tvSpiller(d, sk.naa.p.id)) ut = tvSkaalRamme(d, ut);
+      else {
+        // Vorsbørsen: noe er meldt – det haster, så det tar nå-linja til det er avgjort
+        var ml = d.bors && d.bors.meldte && d.bors.meldte.length ? d.bors.meldte : null;
+        if (ml) ut.naa = { farge: 'oransje', v: T('Meldt: ', 'Reported: ') + ml.map(function (a) { return (a.type === 'hvem' ? navn(a.utfall) + ' – ' : '') + a.q; }).join(' · '), h: T('Stem på telefonen', 'Vote on your phone') };
+      }
       return ut;
     }
     function ring(s) {
@@ -690,6 +818,8 @@ const LANG = EN ? 'en' : 'no';
     function tvBenk(d, alle, o) {
       o = o || {}; var r = o.sider || null, n = alle.length, oi = o.oi || [];
       if (!n) return '';
+      // Viser benken bare hvem som har svart, står det i spillerrekka i rammen i stedet (tvRamme) – da tegnes ikke benken
+      if (!r && !o.par && !o.duo && !o.stol && !o.bombe && !oi.length && !o.gul && !(o.merk && o.merk.length) && !o.uttrykk && !o.stirr) { tvBenkSist = { oppe: o.oppe || [] }; return ''; }
       var plass = o.par ? tvRrPlasser(alle, o.par) : o.duo ? tvDuoPlasser(alle, o.duo) : o.stol && r ? tvStolSider(alle, o.stol, r) : o.stol ? tvStolPlasser(alle, o.stol) : tvEePlasser(alle, r), w = n <= 6 ? 7.5 : n <= 10 ? 6 : 4.8;
       // Navnelappen kan være bredere enn hodet når det er god plass (få spillere), så «Marius» ikke blir «Mari…»
       var stil = '--w:' + w + 'vw;--nw:' + (n <= 6 ? w * 1.5 : n <= 10 ? w * 1.15 : w).toFixed(2) + 'vw' + (r && r.fa ? ';--fa:' + r.fa : '') + (r && r.fb ? ';--fb:' + r.fb : '');
@@ -1069,102 +1199,113 @@ const LANG = EN ? 'en' : 'no';
       var e = document.createElement('script'); e.src = '/smakebit.js?v=5'; e.onload = function () { window.mvSmakebit(spor, nr); klar(); }; document.head.appendChild(e);
     }
     function gyScene(d, s) {
-      var g = s.gy, alle = d.spillere || [], har = g.harSvart || [], sum = {};
+      var g = s.gy, alle = d.spillere || [], har = g.harSvart || [], sum = {}, vert = navn(d.vert);
       (g.tavle || []).forEach(function (x) { sum[x.id] = x.sum; });
       // Tre måter å spille på: Årstallet (poeng), Tidslinja (kort i din egen rekke) og Før eller etter (poeng)
-      var tl = g.maate === 'tidslinje', fe = g.maate === 'foretter';
+      var tl = g.maate === 'tidslinje', fe = g.maate === 'foretter', mal = g.mal || (tl ? 8 : 10);
       var enhet = function (n) { return tl ? T(' kort', n === 1 ? ' card' : ' cards') : T(' poeng', n === 1 ? ' point' : ' points'); };
       var ord = function (n) { var o = { 1: ['ett', 'one'], 2: ['to', 'two'], 3: ['tre', 'three'], 4: ['fire', 'four'], 5: ['fem', 'five'], 8: ['åtte', 'eight'], 10: ['ti', 'ten'], 15: ['femten', 'fifteen'] }[n]; return o ? T(o[0], o[1]) : String(n); };
-      var navnene = function (ider) { var n = ider.map(function (id) { return esc(navn(id)); }); return n.length > 1 ? n.slice(0, -1).join(', ') + T(' og ', ' and ') + n[n.length - 1] : n[0] || ''; };
-      var mal = (g.musikk ? esc(g.musikk.navn) + ' · ' : '') + T('først til ', 'first to ') + (g.mal || 10) + (tl ? T(' kort', ' cards') : '');   // spillelista verten har valgt står i merket
-      var hode = '<div class="tvnr-hode"><p class="tv-etikett">' + T('Platespilleren', 'The Record Player') + (g.maateNavn ? ' · ' + esc(g.maateNavn) : '') + T(' · rom ', ' · room ') + esc(kode || '') + '</p><span class="tvlh-chip">' +
-        (g.fase === 'ferdig' ? T('Ferdig', 'Done') : g.fase === 'klar' ? mal : T('Sang ', 'Song ') + (g.i + 1) + ' · ' + mal) + '</span></div>';
-      var p = function (n) { return tl ? n + T(' kort', n === 1 ? ' card' : ' cards') : n + T(' p', ' pts'); };
-      var sist = g.slutt && g.slutt.sist && g.slutt.sist.length ? '<p class="tvtl-bunn">' + navnene(g.slutt.sist) + (g.slutt.sist.length > 1 ? T(' har færrest kort og tar tre slurker hver.', ' have the fewest cards and take three sips each.') : T(' har færrest kort og tar tre slurker.', ' has the fewest cards and takes three sips.')) + '</p>' : '';
-      /** Tidslinja: én rad per spiller med ei rute for hvert kort fram til målet – aldri hvor noen har lagt kortet. Sju eller flere: to kolonner. */
-      var tlRader = function (status) {
-        var m = g.mal || 8;
-        return '<div class="tvtl' + (alle.length >= 7 ? ' to' : '') + (alle.length > 10 ? ' tett' : '') + '">' + alle.map(function (x) {
-          var n = sum[x.id] || 0, st = status(x), ruter = '';
-          for (var i = 0; i < Math.max(m, n); i++) ruter += '<i class="' + (i < n ? (st[3] && i === n - 1 ? 'n' : 'p') : '') + '"></i>';
-          return '<div class="tvtl-r' + (st[2] ? ' ' + st[2] : '') + '">' + tvHode(d, x.id, '', '') + '<b>' + esc(x.navn) + '</b><div class="tvtl-s">' + ruter + '</div><span class="' + st[0] + '">' + st[1] + '</span></div>'; }).join('') + '</div>';
-      };
+      var stilling = function (id) { var n = sum[id] || 0; return tl ? n + '/' + mal + enhet(n) : n + enhet(n); };
+      var rk = {}; alle.forEach(function (x) { rk[x.id] = { val: stilling(x.id) }; });
+      var maalTekst = T('først til ', 'first to ') + mal + enhet(mal), liste = g.musikk ? g.musikk.navn : '';
+      var topp = { modus: g.maateNavn || '', midt: g.fase === 'ferdig' ? T('Ferdig', 'Done') : g.fase === 'klar' ? liste : T('Sang ', 'Song ') + (g.i + 1) + T(' · til ', ' · to ') + mal + enhet(mal) };
+      var hoyest = 0; alle.forEach(function (x) { hoyest = Math.max(hoyest, sum[x.id] || 0); });
+      var foran = alle.filter(function (x) { return (sum[x.id] || 0) === hoyest; }).map(function (x) { return x.id; });
+      var leder = hoyest > 0 && foran.length < alle.length && foran.length <= 2 ? tvNavnene(foran) + (foran.length > 1 ? T(' leder · ', ' lead · ') : T(' leder · ', ' leads · ')) + (tl ? hoyest + T(' av ', ' of ') + mal + enhet(mal) : hoyest + enhet(hoyest)) : '';
+      var sistI = (g.slutt && g.slutt.sist) || [], sistTekst = sistI.length ? tvNavnene(sistI) + (sistI.length > 1 ? T(' har færrest kort og tar tre slurker hver', ' have the fewest cards and take three sips each') : T(' har færrest kort og tar tre slurker', ' has the fewest cards and takes three sips')) : '';
+      var plate = function (kl) { return '<div class="tvg-plate' + (kl ? ' ' + kl : '') + '"><i></i><b></b></div>'; };
+
       if (g.fase === 'ferdig') {
         var l = g.tavle || [], vin = (g.slutt && g.slutt.vinnere) || (l[0] ? [l[0].id] : []);
-        return '<div class="tv-scene tvnr"><div class="tvgy"><div class="tvgy-hoyre">' + hode + '<h1 class="tv-sporsmal">' + (l[0] ? (vin.length > 1 ? navnene(vin) + T(' deler seieren med ', ' share the win with ') : esc(l[0].navn) + T(' vant med ', ' won with ')) + l[0].sum + enhet(l[0].sum) : '') + '</h1>' +
-          sist + '<p class="tv-stor">' + esc(navn(d.vert)) + T(' velger: spill igjen eller neste lek.', ' picks: play again or the next game.') + '</p>' +
-          '<div class="tvou-folk">' + l.map(function (x) { return '<div>' + tvHode(d, x.id, '', '') + '<b>' + esc(x.navn) + '</b><span>' + p(x.sum) + '</span></div>'; }).join('') + '</div></div></div></div>';
+        vin.forEach(function (id) { if (rk[id]) { rk[id].s = 'tur'; rk[id].chip = T('Vant', 'Won'); } });
+        sistI.forEach(function (id) { if (rk[id] && vin.indexOf(id) === -1) { rk[id].s = 'drikk'; rk[id].chip = T('Drikk 3', 'Drink 3'); rk[id].u = 'flat'; } });
+        return { topp: topp, sceneKl: 'tvm', rekke: rk,
+          scene: '<div class="tvm-v">' + (vin.length ? tvVinnerBoks(d, vin, (vin.length > 1 ? T('Delte seieren i ', 'Shared the win in ') : T('Vant ', 'Won ')) + s.navn, l[0] ? l[0].sum + enhet(l[0].sum) : '') : '') + '</div>' +
+            '<div class="tvm-m"><p class="tvr-etikett">' + T('Stillingen', 'Final standings') + '</p>' + tvStolper(l.slice(0, 11).map(function (x) { return { navn: x.navn, n: x.sum }; }), '#63E2A8') + '</div>',
+          naa: { farge: sistTekst ? 'rosa' : 'gul', v: sistTekst || vert + T(' velger: spill igjen eller neste lek', ' picks: play again or the next game'), h: sistTekst ? vert + T(' velger neste', ' picks the next') : '' } };
       }
       if (g.fase === 'klar') {
-        return '<div class="tv-scene tvnr"><div class="tvgy"><div class="tvgy-plate"></div><div class="tvgy-hoyre">' + hode +
-          '<h1 class="tv-sporsmal">' + T('Først til ', 'First to ') + (g.mal || 10) + enhet(g.mal || 10) + '</h1>' +
-          '<p class="tv-stor">' + (tl ? T('Alle får sin egen rekke med årstall. Dra sangen dit den hører hjemme: riktig luke, og kortet er ditt. ', 'Everyone gets their own row of years. Drag the song to where it belongs: right slot, and the card is yours. ')
-            : fe ? T('Kom sangen før eller etter den forrige? Riktig gir ett poeng, feil en slurk. ', 'Did the song come before or after the previous one? Right gives a point, wrong a sip. ')
-            : T('Skriv artist og sang og gjett året: ett poeng for hver. ', 'Write the artist and song and guess the year: one point each. ')) + esc(navn(d.vert)) + T(' starter.', ' starts.') + '</p>' +
-          '<div class="tvou-folk">' + alle.map(function (x) { return '<div>' + tvHode(d, x.id, '', '') + '<b>' + esc(x.navn) + '</b></div>'; }).join('') + '</div></div></div></div>';
+        var steg = tl ? [T('Alle hører 30 sekunder av en sang', 'Everyone hears 30 seconds of a song'), T('Dra kortet dit året passer hos deg', 'Drag the card to where the year fits'), T('Riktig luke: kortet er ditt. Feil: én slurk', 'Right slot: the card is yours. Wrong: one sip')]
+          : fe ? [T('Alle hører 30 sekunder av en sang', 'Everyone hears 30 seconds of a song'), T('Kom den før eller etter forrige sang?', 'Did it come before or after the last song?'), T('Riktig: ett poeng. Feil: én slurk', 'Right: one point. Wrong: one sip')]
+          : [T('Alle hører 30 sekunder av en sang', 'Everyone hears 30 seconds of a song'), T('Skriv artist og sang, og gjett året', 'Write the artist and song, and guess the year'), T('Ett poeng for hver du treffer', 'One point for each one you get')];
+        var pitch = tl ? T('Hør sangen. Legg den på riktig plass i tidslinja di.', 'Hear the song. Put it in the right place in your timeline.')
+          : fe ? T('Hør sangen. Kom den før eller etter den forrige?', 'Hear the song. Did it come before or after the last one?')
+          : T('Hør sangen. Hvem synger, hva heter den, og når kom den?', 'Hear the song. Who sings it, what is it called, and when?');
+        return { topp: topp, sceneKl: 'tvg-klar', rekke: rk,
+          scene: '<div class="tvg-kt"><div class="tvg-merke">' + plate() + '</div><div class="tvg-ktt"><p class="tvr-kjempe" style="font-size:' + tvPass(s.navn, 1040, 150, 80) + 'px">' + esc(s.navn) + '</p><p class="tvr-ingress">' + pitch + '</p></div>' +
+            '<div class="tvg-maal"><small>' + T('Målet', 'The goal') + '</small><b>' + T('Først til', 'First to') + '<br>' + mal + enhet(mal) + '</b></div></div>' +
+            '<ol class="tvg-steg">' + steg.map(function (t, i) { return '<li><b>' + (i + 1) + '</b><span>' + t + '</span></li>'; }).join('') + '</ol>',
+          naa: { farge: 'gul', v: vert + T(' starter første sang', ' starts the first song'), h: alle.length + T(' spillere', alle.length === 1 ? ' player' : ' players') } };
       }
       if (g.fase === 'fasit' && g.fasit) {
-        var f = g.fasit, res = g.resultat || {}, spenn = 5;
-        var fasiten = '<div class="tvgy-fasit"><span class="tvgy-stempel">' + f.aar + '</span><div><h1 class="tv-sporsmal">' + esc(f.tittel) + '</h1><p class="tv-stor">' + esc(f.artist) + '</p></div></div>';
-        var merke = function (ok, tekst) { return '<i class="tvgy-m' + (ok ? ' ja' : '') + '">' + tekst + (ok ? ' ✓' : ' ✗') + '</i>'; };
+        var f = g.fasit, res = g.resultat || {}, drikker = [], merker = '', ekstra = '', naaH = leder;
+        var lapp = function (kl, tekst) { return '<span class="' + kl + '">' + esc(tekst) + '</span>'; };
+        var beggeTo = alle.filter(function (x) { var r = res[x.id]; return r && r.pa && r.pt; }).map(function (x) { return x.id; });
         if (tl) {
-          // Året stort, så treff eller bom for hver – og hvem som vant, om det er avgjort
-          var vinnere = (g.slutt && g.slutt.vinnere) || [];
-          var avgjort = g.slutt ? '<p class="tvtl-vant">' + navnene(vinnere) + (vinnere.length > 1 ? T(' deler seieren!', ' share the win!') : T(' har ', ' has ') + ord(sum[vinnere[0]] || g.mal) + T(' kort og vinner!', ' cards and wins!')) + '</p>'
-            : g.ekstra ? '<p class="tvtl-vant">' + T('Likt i toppen! Én ekstra sang avgjør.', 'Tied at the top! One extra song decides.') + '</p>' : '';
-          return '<div class="tv-scene tvnr"><div class="tvgy"><div class="tvgy-hoyre tvtl-fasit">' + hode + fasiten + avgjort +
-            tlRader(function (x) { var r = res[x.id]; if (!r) return ['venter', '–', 'av'];
-              var begge = r.pa && r.pt ? ' · ' + T('artist + sang', 'artist + song') : '';
-              return vinnere.indexOf(x.id) !== -1 ? ['vant', T('Vinner', 'Winner') + begge, '', r.rett] : r.rett ? ['ja', T('Nytt kort', 'New card') + begge, '', true] : ['nei', (r.svart ? T('En slurk', 'One sip') : T('Ikke plassert', 'Not placed')) + begge, 'feil']; }) + sist + '</div></div></div>';
+          // Året stort, treff eller bom på hver spiller i rekka – og hvem som vant, om det er avgjort
+          var vinnere = (g.slutt && g.slutt.vinnere) || [], traff = 0, bom = 0;
+          alle.forEach(function (x) {
+            var r = res[x.id], k = rk[x.id]; if (!r) return;
+            if (r.rett) { traff++; k.s = 'ok'; k.chip = T('Nytt kort', 'New card'); }
+            else if (r.svart || r.slurker) { bom++; k.s = 'drikk'; k.chip = T('Drikk ', 'Drink ') + (r.slurker || 1); k.u = 'oi'; drikker.push(x.id); }
+            else { bom++; k.s = 'vent'; k.chip = T('Ikke lagt', 'Not placed'); }
+            if (vinnere.indexOf(x.id) !== -1) { k.s = 'tur'; k.chip = T('Vinner', 'Winner'); }
+          });
+          merker = lapp('m-ok', traff + T(' traff luka', ' hit the slot')) + (bom ? lapp('m-drikk', bom + T(' bommet', ' missed')) : '');
+          if (beggeTo.length) ekstra = '<p class="tvg-ekstra">' + T('Artist + sang: ', 'Artist + song: ') + esc(tvNavnene(beggeTo)) + '</p>';
+          if (g.slutt) naaH = tvNavnene(vinnere) + (vinnere.length > 1 ? T(' deler seieren!', ' share the win!') : T(' har ', ' has ') + ord(sum[vinnere[0]] || mal) + T(' kort og vinner!', ' cards and wins!'));
+          else if (g.ekstra) naaH = T('Likt i toppen! Én ekstra sang avgjør', 'Tied at the top! One extra song decides');
+        } else if (fe) {
+          // Året, og hvordan rommet delte seg – først nå står det hva hver svarte
+          var fr = g.forrige || {}, ant = { for: 0, etter: 0, ingen: 0 };
+          var rett = function (v) { return v === 'for' ? f.aar <= fr.y : f.aar >= fr.y; };
+          alle.forEach(function (x) {
+            var r = res[x.id], k = rk[x.id]; if (!r) return;
+            var v = r.svart ? r.valg : 'ingen'; ant[v] = (ant[v] || 0) + 1;
+            if (v !== 'ingen' && rett(v)) { k.s = 'ok'; k.chip = r.rad >= 3 ? T('3 på rad', '3 in a row') : (v === 'for' ? T('Før', 'Before') : T('Etter', 'After')) + ' · +1'; }
+            else { k.s = 'drikk'; k.chip = v === 'ingen' ? T('Drikk 1', 'Drink 1') : (v === 'for' ? T('Før', 'Before') : T('Etter', 'After')) + T(' · drikk', ' · drink'); k.u = 'oi'; drikker.push(x.id); }
+          });
+          merker = lapp(rett('for') ? 'm-ok' : 'm-drikk', T('Før ', 'Before ') + fr.y + ' · ' + ant.for) + lapp(rett('etter') ? 'm-ok' : 'm-drikk', T('Etter ', 'After ') + fr.y + ' · ' + ant.etter) +
+            (ant.ingen ? lapp('m-drikk', T('Svarte ikke · ', 'No answer · ') + ant.ingen) : '');
+          if (beggeTo.length) ekstra = '<p class="tvg-ekstra">' + T('Artist + sang: ', 'Artist + song: ') + esc(tvNavnene(beggeTo)) + '</p>';
+        } else {
+          // Årstallet: gjetningen og poengene står på hver spiller; scenen sier hvor mange som traff hva
+          var tr = { a: 0, t: 0, y: 0 };
+          alle.forEach(function (x) {
+            var r = res[x.id], k = rk[x.id]; if (!r) return;
+            if (r.pa) tr.a++; if (r.pt) tr.t++; if (r.py) tr.y++;
+            k.val = (r.aar != null ? r.aar + ' · ' : '') + '+' + (r.poeng || 0) + ' p';
+            if (r.poeng >= 3) { k.s = 'ok'; k.chip = T('Deler ut 3', 'Hands out 3'); }
+            else { k.s = 'drikk'; k.chip = T('Drikk ', 'Drink ') + (r.slurker || 0); k.u = 'flat'; drikker.push(x.id); }
+          });
+          merker = lapp(tr.a ? 'm-ok' : 'm-tom', T('Artist · ', 'Artist · ') + tr.a) + lapp(tr.t ? 'm-ok' : 'm-tom', T('Sang · ', 'Song · ') + tr.t) + lapp(tr.y ? 'm-ok' : 'm-tom', T('Året · ', 'Year · ') + tr.y);
         }
-        if (fe) {
-          // Året, og hvordan rommet delte seg – navnene kommer først nå
-          var fr = g.forrige || {}, gr = { for: [], etter: [], ingen: [] };
-          alle.forEach(function (x) { var r = res[x.id]; if (r) (gr[r.svart ? r.valg : 'ingen'] || gr.ingen).push(x); });
-          var boks = function (v, tittel) {
-            var ok = v === 'for' ? f.aar <= fr.y : f.aar >= fr.y;
-            return '<div class="tvfe-b' + (ok ? ' ja' : '') + '"><p>' + tittel + ' ' + fr.y + ' · ' + gr[v].length + '</p><div>' + gr[v].map(function (x) { var r = res[x.id]; return '<span>' + tvHode(d, x.id, '', ok ? '' : 'flat') + '<b>' + esc(x.navn) + '</b>' + (r.rad >= 3 ? '<i>' + T('3 på rad', '3 in a row') + '</i>' : r.pa && r.pt ? '<i>' + T('artist + sang', 'artist + song') + '</i>' : '') + '</span>'; }).join('') + '</div><em>' + (ok ? T('Riktig · +1 poeng', 'Right · +1 point') : T('Feil · en slurk', 'Wrong · one sip')) + '</em></div>';
-          };
-          return '<div class="tv-scene tvnr"><div class="tvgy"><div class="tvgy-hoyre">' + hode + fasiten +
-            '<div class="tvfe">' + boks('for', T('Før', 'Before')) + boks('etter', T('Etter', 'After')) + '</div>' +
-            (gr.ingen.length ? '<p class="tvtl-bunn">' + navnene(gr.ingen.map(function (x) { return x.id; })) + T(' svarte ikke: en slurk.', ' did not answer: one sip.') + '</p>' : '') +
-            '<div class="tvou-folk">' + alle.map(function (x) { return '<div>' + tvHode(d, x.id, '', '') + '<b>' + esc(x.navn) + '</b><span>' + p(sum[x.id] || 0) + '</span></div>'; }).join('') + '</div></div></div></div>';
-        }
-        alle.forEach(function (x) { var r = res[x.id]; if (r && r.bom != null) spenn = Math.max(spenn, r.bom); });
-        var pos = function (aar) { return (50 + Math.max(-1, Math.min(1, (aar - f.aar) / spenn)) * 46).toFixed(1); };
-        var naaler = alle.filter(function (x) { return res[x.id] && res[x.id].aar != null; }).map(function (x, i) {
-          return '<div class="tvgy-naal" style="left:' + pos(res[x.id].aar) + '%;--i:' + i + ';--h:' + (i % 3) + '">' + tvHode(d, x.id, '', res[x.id].bom === 0 ? '' : 'flat') + '<b>' + res[x.id].aar + '</b></div>'; }).join('');
-        return '<div class="tv-scene tvnr"><div class="tvgy"><div class="tvgy-hoyre">' + hode + fasiten +
-          '<div class="tvgy-linje"><i style="left:4%">' + (f.aar - spenn) + '</i><i style="left:96%">' + (f.aar + spenn) + '</i><em></em>' + naaler + '</div>' +
-          '<div class="tvou-folk">' + alle.filter(function (x) { return res[x.id]; }).map(function (x) {
-            var r = res[x.id];
-            return '<div>' + tvHode(d, x.id, '', '') + '<b>' + esc(x.navn) + '</b>' +
-              (r.svart ? '<em class="tvgy-merker">' + merke(r.pa, T('Artist', 'Artist')) + merke(r.pt, T('Sang', 'Song')) + merke(r.py, T('År', 'Year')) + '</em>' : '') +
-              '<span' + (r.poeng >= 3 ? '' : ' class="feil"') + '>' + (r.svart ? '+' + r.poeng + ' · ' : '') + (r.poeng >= 3 ? T('Deler ut 3', 'Hands out 3') : T('Drikker ', 'Drinks ') + r.slurker) + '</span></div>'; }).join('') + '</div></div></div></div>';
+        var lik = tl || fe, naaV = sistTekst ? sistTekst
+          : !drikker.length ? (lik ? T('Alle traff', 'Everyone got it') : T('Ingen drikker', 'Nobody drinks'))
+          : (drikker.length <= 3 ? tvNavnene(drikker) : drikker.length + T(' stykker', ' players')) + (lik ? (drikker.length > 1 ? T(' drikker én', ' drink one') : T(' drikker én', ' drinks one')) : (drikker.length > 1 ? T(' drikker', ' drink') : T(' drikker', ' drinks')));
+        return { topp: topp, sceneKl: 'tvg-fasit', rekke: rk,
+          scene: '<div class="tvg-aar">' + esc(f.aar) + '</div><div class="tvg-fh"><p class="tvr-etikett">' + T('Fasit', 'The answer') + '</p>' +
+            '<p class="tvr-stor tvg-tittel" style="font-size:' + tvPass(f.tittel, 940, 150, 64, String(f.tittel || '').length > 13 ? 2 : 1) + 'px">' + esc(f.tittel) + '</p>' +
+            '<p class="tvg-artist" style="font-size:' + tvPass(f.artist, 1150, 76, 44) + 'px">' + esc(f.artist) + '</p><p class="tvg-sum">' + merker + '</p>' + ekstra + '</div>',
+          naa: { farge: drikker.length || sistTekst ? 'rosa' : 'mint', v: naaV, h: naaH } };
       }
-      var plate = '<div class="tvgy-plate' + (g.spilt > 0 ? ' snurrer' : '') + '"></div>', starter = esc(navn(d.vert)) + T(' starter sangen', ' starts the song');
-      if (tl) {
-        // Mens sangen spiller: bare hvem som har plassert. Hvor kortet ligger, vet bare den som la det.
-        var topp = 0; alle.forEach(function (x) { topp = Math.max(topp, sum[x.id] || 0); });
-        var foran = alle.filter(function (x) { return (sum[x.id] || 0) === topp; }).map(function (x) { return x.id; }), mangler = (g.mal || 8) - topp;
-        return '<div class="tv-scene tvnr"><div class="tvgy">' + plate + '<div class="tvgy-hoyre">' + hode +
-          '<h1 class="tv-sporsmal">' + (g.spilt > 0 ? T('Hvor hører den hjemme?', 'Where does it belong?') : g.ekstra ? T('Ekstra sang avgjør', 'An extra song decides') : starter) + '</h1>' +
-          tlRader(function (x) { return har.indexOf(x.id) !== -1 ? ['ja', T('Plassert', 'Placed')] : ['venter', g.spilt > 0 ? T('Tenker …', 'Thinking …') : '…']; }) +
-          '<p class="tvtl-bunn">' + T('Først til ', 'First to ') + ord(g.mal || 8) + T(' kort. ', ' cards. ') + (mangler > 0 && foran.length < alle.length ? navnene(foran) + (foran.length > 1 ? T(' mangler ', ' need ') : T(' mangler ', ' needs ')) + ord(mangler) + '.' : '') + '</p></div></div></div>';
-      }
-      if (fe) {
-        // Forrige sang som kort. Før fasiten: bare hvor mange som har låst – ikke hva noen har svart.
-        var fo = g.forrige || {};
-        return '<div class="tv-scene tvnr"><div class="tvgy">' + plate + '<div class="tvgy-hoyre">' + hode +
-          '<h1 class="tv-sporsmal">' + (g.spilt > 0 ? T('Før eller etter ', 'Before or after ') + fo.y + '?' : starter) + '</h1>' +
-          '<div class="tvfe-forrige"><b>' + fo.y + '</b><span>' + (fo.a || fo.t ? T('Forrige sang: ', 'Previous song: ') + esc(fo.a) + ' – ' + esc(fo.t) : T('Første sang måles mot dette året', 'The first song is measured against this year')) + '</span></div>' +
-          '<p class="tv-stor">' + har.length + T(' av ', ' of ') + alle.length + T(' har låst. Samme år teller som riktig.', ' have locked in. The same year counts as right.') + '</p>' +
-          '<div class="tvou-folk">' + alle.map(function (x) { var laast = har.indexOf(x.id) !== -1; return '<div class="' + (laast ? '' : 'tvgy-venter') + '">' + tvHode(d, x.id, '', '') + '<b>' + esc(x.navn) + '</b><span>' + (laast ? T('Låst', 'Locked') : '…') + ' · ' + p(sum[x.id] || 0) + '</span></div>'; }).join('') + '</div></div></div></div>';
-      }
-      return '<div class="tv-scene tvnr"><div class="tvgy">' + plate + '<div class="tvgy-hoyre">' + hode +
-        '<h1 class="tv-sporsmal">' + (g.spilt > 0 ? T('Hvilken sang er det?', 'Which song is it?') : starter) + '</h1>' +
-        '<p class="tv-stor">' + T('Skriv artist og sang og gjett året på telefonen. Ett poeng for hver.', 'Write the artist and song and guess the year on your phone. One point each.') + '</p>' +
-        '<div class="tvou-folk">' + alle.map(function (x) { var laast = har.indexOf(x.id) !== -1; return '<div class="' + (laast ? '' : 'tvgy-venter') + '">' + tvHode(d, x.id, '', '') + '<b>' + esc(x.navn) + '</b><span>' + (laast ? T('Låst', 'Locked') : '…') + ' · ' + p(sum[x.id] || 0) + '</span></div>'; }).join('') + '</div></div></div></div>';
+      // Mens sangen spiller: bare hvem som har låst. Hvor kortet ligger og hva noen har svart, vet bare den som svarte.
+      var spiller = g.spilt > 0, mangler = alle.filter(function (x) { return har.indexOf(x.id) === -1; }).map(function (x) { return x.id; });
+      alle.forEach(function (x) { if (!spiller) return; var ja = har.indexOf(x.id) !== -1; rk[x.id].s = ja ? 'ok' : 'vent'; rk[x.id].chip = ja ? T('Låst', 'Locked') : T('Tenker', 'Thinking'); });
+      var fo = g.forrige || {};
+      var spm = !spiller ? (g.ekstra ? T('Ekstra sang avgjør', 'An extra song decides') : vert + T(' starter sangen', ' starts the song'))
+        : tl ? T('Hvor hører den hjemme?', 'Where does it belong?') : fe ? T('Før eller etter ', 'Before or after ') + fo.y + '?' : T('Hvilken sang er det?', 'Which song is it?');
+      var under = tl ? T('Dra kortet inn i tidslinja di på telefonen.', 'Drag the card into your timeline on your phone.')
+        : fe ? T('Samme år teller som riktig.', 'The same year counts as right.')
+        : T('Skriv artist og sang og gjett året på telefonen.', 'Write the artist and song and guess the year on your phone.');
+      var forrige = fe ? '<div class="tvg-forrige"><b>' + esc(fo.y) + '</b><span>' + (fo.a || fo.t ? T('Forrige sang: ', 'Previous song: ') + esc(fo.a) + ' – ' + esc(fo.t) : T('Første sang måles mot dette året', 'The first song is measured against this year')) + '</span></div>' : '';
+      var hale = mangler.length && spiller ? T('Venter på ', 'Waiting for ') + (mangler.length <= 2 ? tvNavnene(mangler) : mangler.length)
+        : spiller ? T('Alle har låst', 'Everyone has locked in') : leder || maalTekst.charAt(0).toUpperCase() + maalTekst.slice(1);
+      return { topp: topp, sceneKl: 'tvg-vent', rekke: rk,
+        scene: plate('stor' + (spiller ? ' snurrer' : '')) + '<div class="tvg-m">' + (liste ? '<p class="tvr-etikett">' + esc(liste) + '</p>' : '') +
+          '<p class="tvr-stor tvg-q" style="font-size:' + tvPass(spm, fe ? 820 : 800, 136, 72, 2) + 'px">' + esc(spm) + '</p>' + forrige + '<p class="tvr-ingress">' + under + '</p></div>' +
+          '<div class="tvg-teller' + (alle.length > 9 ? ' smal' : '') + '"><b>' + har.length + '<i>/</i>' + alle.length + '</b><small>' + (tl ? T('har lagt kortet', 'have placed the card') : T('har låst', 'have locked in')) + '</small></div>',
+        naa: { farge: 'gul', v: !spiller ? T('Gjør dere klare', 'Get ready') : tl ? T('Legg kortet på telefonen', 'Place the card on your phone') : T('Svar på telefonen', 'Answer on your phone'), h: hale } };
     }
     /* ---------- Seks minutter på TV-en: hvem som har turen og hvem som dømmer. Klokka vises aldri – lunta høres de siste sekundene ---------- */
     var tvSm = { k: '', slutt: 0, tikk: 0, t: null, fase: '' };
@@ -1186,7 +1327,7 @@ const LANG = EN ? 'en' : 'no';
       };
       gaa();
     }
-    function smScene(d, s) {
+    function seksScene(d, s) {
       var m = s.sm, alle = d.spillere || [], tavle = {};
       (m.tavle || []).forEach(function (x) { tavle[x.id] = x; });
       var hode = '<div class="tvnr-hode"><p class="tv-etikett">' + T('Seks minutter · rom ', 'Six minutes · room ') + esc(kode || '') + '</p><span class="tvlh-chip">' +
@@ -2000,15 +2141,9 @@ const LANG = EN ? 'en' : 'no';
       tvGyLyd(s && !d.ferdig ? (s.type === 'gjettaret' ? s.gy : s.type === 'bingo' ? s.bingoTv : s.type === 'seksmin' ? s.sm : null) : null);   // Drikke-bingo spiller smakebiter på samme måte
       if (d.ferdig && d.kaaringer) {
         return '<div class="tv-scene tv-slutt"><h1>' + T('Kveldens kåringer', 'Tonight’s awards') + '</h1><div class="tv-kaaringer">' + d.kaaringer.map(function (x, i) {
-          return '<div class="tv-pris" style="animation-delay:' + (i * 0.6) + 's"><span>' + x.ikon + '</span><small>' + esc(x.tittel) + '</small><b>' + esc(x.navn) + '</b><em>' + esc(x.tall) + '</em></div>'; }).join('') + '</div><div class="tv-stua-plass tv-pall" id="tvStuaPlass"></div></div>';
+          return '<div class="tv-pris" style="animation-delay:' + (i * 0.6) + 's"><span>' + x.ikon + '</span><small>' + esc(x.tittel) + '</small><b>' + esc(x.navn) + '</b><em>' + esc(x.tall) + '</em></div>'; }).join('') + '</div><div class="tv-leil-plass tv-pall" id="tvLeilPlass"></div></div>';
       }
-      if (!s) {
-        var qr = window.BDqr ? window.BDqr(lenke()) : '';
-        return '<div class="tv-scene tv-lobby"><div class="tv-lobby-venstre"><div id="tvTavlePlass"></div>' +
-          '<div class="tv-lobby-rad"><div class="tv-qr">' + qr + '</div><div><p class="tv-etikett">' + T('Bli med fra telefonen', 'Join from your phone') + '</p><p class="tv-lobby-lenke">' + esc(kortDomene ? 'mittvors.no/' + kode : location.host) + '</p>' +
-          (d.valgt ? '<p class="tv-stor">' + T('Neste: ', 'Up next: ') + '<b>' + esc(d.valgt.navn || d.valgt.lek) + '</b></p>' : '<p class="tv-stor">' + T('Skann koden, så er du med.', 'Scan the code and you’re in.') + '</p>') + '</div></div>' +
-          '<ul class="tv-dor" id="tvDor" aria-live="polite"></ul></div><div class="tv-leil-plass" id="tvLeilPlass"></div></div>';
-      }
+      if (!s) return tvLobby(d);
       var topp = '<p class="tv-etikett">' + esc(s.navn) + '</p>';
       if (s.type === 'nyhetsrunden' && s.nr) return tvMedBenk(nrScene(d, s.nr), s.nr.fase === 'spm' ? tvBenk(d, d.spillere || [], { oppe: s.nr.harSvart || [] }) : '');
       if (s.type === 'quiz' && s.qz) return tvMedBenk(qzScene(d, s.qz), s.qz.fase === 'spm' ? tvBenk(d, d.spillere || [], { oppe: s.qz.harSvart || [] }) : '');
@@ -2088,7 +2223,7 @@ const LANG = EN ? 'en' : 'no';
       if (s.type === 'pyramiden' && s.py) return pyScene(d, s);
       if (s.type === 'dealer' && s.ftd) return ftdScene(d, s);
       if (s.type === 'gjettaret' && s.gy) return gyScene(d, s);
-      if (s.type === 'seksmin' && s.sm) return smScene(d, s);
+      if (s.type === 'seksmin' && s.sm) return seksScene(d, s);
       if (s.type === 'powerhour' && s.ph) return phScene(d, s);
       if (s.type === 'tjueen' && s.tj) return tjScene(d, s);
       if (s.type === 'gris' && s.gr) return grScene(d, s);
@@ -2112,19 +2247,28 @@ const LANG = EN ? 'en' : 'no';
     /* ---------- stua: de samme figurene som på telefonene, og TV-en i stua viser kortet ---------- */
     document.addEventListener('mv-stua-klar', function () { if (tilstand && startet) tegn(); });
     var REAK_LYD = { '🍻': 'klirr', '😂': 'latter', '😱': 'ooh', '👏': 'applaus', '🤘': 'latter' };
+    function tvFlis(id) { try { return rot.querySelector('.tvf[data-id="' + String(id).replace(/["\\]/g, '') + '"]'); } catch (e) { return null; } }
+    /** Leiligheten står bare framme i stua og på slutten av kvelden. Ellers er det hodene i rekka som er figurene. */
+    function tvLeilOppe() { return !!(tvLeil && tvLeilEl && tvLeilEl.isConnected); }
+    function tvBoble(fra, tekst) {
+      var el = lag('tv-boble', '<b>' + esc(navn(fra)) + '</b>' + esc(tekst), 3400), fl = tvFlis(fra);
+      if (fl) { var r = fl.getBoundingClientRect(); el.style.left = Math.max(2, Math.min(66, (r.left + r.width / 2) / innerWidth * 100 - 8)) + '%'; el.style.bottom = Math.round(innerHeight - r.top + 10) + 'px'; }
+    }
     function stuaReak(liste, forrige) {
-      if (!tvLeil || !forrige) return;
+      if (!forrige) return;
       liste.forEach(function (r) {
         if (r.nr <= forrige || r.til) return;
         if (r.t) { tvSnakk(r.fra, r.t); return; }
-        if (r.slurk) { tvLeil.hend('straff', [r.fra], 'Ikke sånt her 🍺'); spill('ooh'); return; }
-        tvLeil.si(r.fra, r.e); if (r.b) tvLeil.hend(r.b, [r.fra]); if (REAK_LYD[r.e]) spill(REAK_LYD[r.e]);
+        if (r.slurk) { if (tvLeilOppe()) tvLeil.hend('straff', [r.fra], 'Ikke sånt her 🍺'); spill('ooh'); return; }
+        if (tvLeilOppe()) { tvLeil.si(r.fra, r.e); if (r.b) tvLeil.hend(r.b, [r.fra]); }
+        if (REAK_LYD[r.e]) spill(REAK_LYD[r.e]);
       });
     }
     /* Snakkebobler på TV-en, med de samme små overraskelsene som på telefonene */
     function tvSnakk(fra, tekst) {
+      var oppe = tvLeilOppe(), t = String(tekst).toLowerCase(), alle = (tilstand.spillere || []).map(function (p) { return p.id; });
+      if (!oppe) { tvBoble(fra, tekst); if (/sk[åa]l|cheers|🍻/.test(t)) spill('klirr'); else if (/😂|haha|lol/.test(t)) spill('latter'); return; }
       tvLeil.si(fra, tekst);
-      var t = String(tekst).toLowerCase(), alle = (tilstand.spillere || []).map(function (p) { return p.id; });
       if (/sk[åa]l|cheers|🍻/.test(t)) { setTimeout(function () { tvLeil.hend('skaal', alle); }, 400); spill('klirr'); }
       else if (/❤|elsker|love|😍/.test(t)) tvLeil.hend('kyss', [fra]);
       else if (/😂|haha|lol/.test(t)) spill('latter');
@@ -2134,16 +2278,17 @@ const LANG = EN ? 'en' : 'no';
     }
     /* ---------- lobbyen: vertens leilighet med alle i rommet, romkoden på avgangstavla og hvem som kom inn døra ---------- */
     var tvHendSett = null, tvPallVist = false, tvStraffSett = null, tvStilt = '';
-    var tvLeilEl = null, tvLeil = null, tvLeilSist = '', tvTavleEl = null, tvTavleKode = '', tvKjente = null, tvDorListe = [];
-    /** Nye i rommet havner øverst i «kom inn døra»-lista (lyden spilles i hendelser()) */
+    var tvLeilEl = null, tvLeil = null, tvLeilSist = '', tvTavleEl = null, tvTavleKode = '', tvKjente = null;
+    /** Nye i rommet får «Kom nå» på flisa si i rekka en liten stund (lyden spilles i hendelser()) */
     function tvDorSjekk(d) {
       var ider = (d.spillere || []).map(function (p) { return p.id; });
-      if (tvKjente) (d.spillere || []).forEach(function (p) { if (tvKjente.indexOf(p.id) === -1) tvDorListe.unshift({ id: p.id, navn: p.navn, ny: true }); });
+      if (tvKjente) ider.forEach(function (id) { if (tvKjente.indexOf(id) === -1) tvNye[id] = Date.now() + 9000; });
       tvKjente = ider;
-      tvDorListe = tvDorListe.filter(function (x) { return ider.indexOf(x.id) !== -1; }).slice(0, 4);
     }
     function tegnTvLeil(d) {
-      var plass = document.getElementById('tvLeilPlass'); if (!plass || !window.mvLeil) return;
+      var plass = document.getElementById('tvLeilPlass');
+      // Leiligheten står bare framme i stua og på slutten av kvelden. Det som skjer imens, skal ikke spilles av når den kommer tilbake.
+      if (!plass || !window.mvLeil) { if (d.stuaHend) tvHendSett = d.stuaHend.nr; tvStraffSett = d.stua && d.stua.straff ? d.stua.straff.nr : 0; return; }
       if (!tvLeilEl) {
         tvLeilEl = document.createElement('div'); tvLeilEl.className = 'tv-leil';
         tvLeil = window.mvLeil.lag(tvLeilEl, { kanGaa: false, merkelapp: T('Leiligheten med alle i rommet', 'The apartment with everyone in the room') });
@@ -2190,26 +2335,22 @@ const LANG = EN ? 'en' : 'no';
         tvTavleEl.querySelector('#tvTavleTil').textContent = d.gjeng ? d.gjeng.navn : vert ? T('Til: ', 'To: ') + vert.navn : '';
         tvTavleEl.querySelector('#tvTavleAnt').textContent = n + T(' om bord', ' on board');
       }
-      var dor = document.getElementById('tvDor');
-      if (dor) {
-        dor.innerHTML = tvDorListe.map(function (x) { return '<li' + (x.ny ? ' class="ny"' : '') + '><b>' + esc(x.navn) + '</b> ' + T('kom inn døra', 'came in the door') + '</li>'; }).join('');
-        tvDorListe.forEach(function (x) { x.ny = false; });
-      }
     }
     var rofKortTid = 0, rofDempT = null;
     function tegn() {
       var d = tilstand; if (!d) return;
       tvDorSjekk(d);
       if (!startet) return tegnStart();
-      var meldt = d.bors && d.bors.meldte && d.bors.meldte.length ? '<div class="tv-meldt">📣 ' + d.bors.meldte.map(function (a) { return (a.type === 'hvem' ? esc(navn(a.utfall)) + ' – ' : '') + esc(a.q); }).join(' · ') + ' <small>' + T('stem på telefonen', 'vote on your phone') + '</small></div>' : '';
-      var side = d.ferdig ? '' : (d.spill ? '<section class="tv-stua-seksjon"><div class="tv-leil-plass" id="tvLeilPlass"></div></section>' : '') + sidebar(d);
       // Nytt kort eller nytt spørsmål? Da deles det ut på TV-en også – alle ser mot skjermen samtidig
       var sp = d.spill, nokkel = sp ? [sp.type, sp.lek, sp.pos, sp.fase, sp.tekst, sp.kort ? (sp.kort.t || '') + (sp.kort.v || '') + (sp.kort.s || '') : ''].join('|') : '';
       var nyttKort = !!(nokkel && nokkel !== sistTvKort); sistTvKort = nokkel;
       var kbFra = tvKbRekt(), benkFra = tvBenkRekter();
-      rot.innerHTML = '<header class="tv-hode"><span class="tv-logo">mitt<b>vors</b></span>' + (d.gjeng ? '<span class="tv-gjeng">' + esc(d.gjeng.navn) + '</span>' : '') +
-        '<span class="tv-kode">' + T('Bli med: ', 'Join: ') + '<b>' + esc(lenkeTekst()) + '</b></span></header>' +
-        '<div class="tv-hoved' + (side ? '' : ' uten-side') + '"><div class="tv-scenebox">' + scene(d) + '</div>' + (side ? '<aside class="tv-side">' + side + '</aside>' : '') + '</div>' + meldt;
+      tvBenkSist = null;
+      // Rammen: topplinje, scene, nå-linje og spillerrekke. Leken fyller bare scenen.
+      var r = tvRamme(d), rolig = sk.naa && Date.now() - sk.naa.t > 400 ? ' rolig' : '';
+      rot.innerHTML = '<div class="tvr' + (r.eldre ? ' tvr-gml' : '') + (r.naa ? '' : ' uten-naa') + '">' + tvTopp(d, r.topp) +
+        '<div class="tvr-scene' + (r.sceneKl ? ' ' + r.sceneKl + rolig : '') + '">' + (r.eldre ? '<div class="tvr-eldre">' + r.scene + '</div>' : r.scene) + '</div>' + tvNaa(r.naa) + tvRekke(d, r.rekke) + '</div>';
+      rot.querySelectorAll('.tvf[data-til]').forEach(function (el) { setTimeout(function () { if (el.isConnected) { el.classList.remove('s-drikk'); var c = el.querySelector('.tvf-c'); if (c) c.remove(); } }, Math.max(0, +el.dataset.til - Date.now())); });
       tegnTvLeil(d);
       tvKbFly(kbFra); tvBenkGli(benkFra);
       if (nyttKort) { var inn = rot.querySelector('.tv-kort, .tv-sporsmal, .tv-rof-kort .rof-kort'); if (inn) inn.classList.add('kort-inn'); }
@@ -2296,13 +2437,7 @@ const LANG = EN ? 'en' : 'no';
     .tv-manuell{margin-top:5vh;color:#D9D2C7}
     .tv-manuell summary{cursor:pointer;font-weight:800}
     .tv-manuell .tv-kobling{margin-top:2vh;max-width:none;padding:0;background:none;border:0;box-shadow:none}
-    .tv-hode{display:flex;align-items:center;gap:24px;padding:1.2vh 2.5vw;font-size:1em}
     .tv-logo{font-family:var(--display);font-weight:800;font-size:1.5em}.tv-logo b{color:var(--gold)}
-    .tv-gjeng{padding:4px 14px;border-radius:999px;background:var(--card2);font-weight:700}
-    .tv-kode{margin-left:auto;opacity:.85}.tv-kode b{color:var(--gold);font-size:1.15em}
-    .tv-hoved{flex:1;display:grid;grid-template-columns:1fr minmax(260px,24vw);gap:2vw;padding:0 2.5vw 2vh;min-height:0}
-    .tv-hoved.uten-side{grid-template-columns:1fr}
-    .tv-scenebox{min-height:0;display:flex}
     .tv-scene{flex:1;display:flex;gap:3vw;align-items:center;justify-content:center}
     .tv-sentrert{flex-direction:column;text-align:center;gap:2vh}
     .tv-scene h1{font-size:2.6em;margin:0;line-height:1.1}
@@ -2315,12 +2450,6 @@ const LANG = EN ? 'en' : 'no';
     .tv-chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:2vh;padding:0;list-style:none;justify-content:center}
     .tv-lobby .tv-chips{justify-content:flex-start}
     .tv-chips span{background:var(--card2);padding:8px 18px;border-radius:999px;font-weight:700}
-    .tv-side{display:flex;flex-direction:column;gap:2vh;overflow:hidden}
-    .tv-side section{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:1.4vh 1.2vw}
-    .tv-side h3{margin:0 0 1vh;font-size:1em}
-    .tv-liste{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.6vh}
-    .tv-mester p{margin:0}.tv-mester b{font-family:var(--display);font-size:1.6em;color:var(--gold)}
-    .tv-liste li{display:flex;justify-content:space-between;gap:12px;font-weight:600}.tv-liste li b{color:var(--gold)}
     .tv-ring.rofr-bord{--S:min(66vh,40vw);touch-action:auto}
     .tv-ring .rofr-k{width:calc(var(--S) * .065);height:calc(var(--S) * .095);margin:calc(var(--S) * -.0475) 0 0 calc(var(--S) * -.0325);border-width:2px}
     .tv-ring .rofr-glass{width:calc(var(--S) * .2);height:calc(var(--S) * .26);margin:calc(var(--S) * -.13) 0 0 calc(var(--S) * -.1)}
@@ -2393,7 +2522,6 @@ const LANG = EN ? 'en' : 'no';
     .tv-pris{background:var(--card);border:1px solid rgba(200,255,46,.35);border-radius:24px;padding:2.4vh 1.6vw;display:flex;flex-direction:column;align-items:center;text-align:center;gap:.4vh;opacity:0;animation:tvInn .6s cubic-bezier(.2,1.5,.4,1) forwards}
     .tv-pris span{font-size:2.6em}.tv-pris small{text-transform:uppercase;letter-spacing:.1em;color:var(--gold);font-weight:800}.tv-pris b{font-family:var(--display);font-size:1.8em}.tv-pris em{opacity:.75;font-style:normal}
     @keyframes tvInn{from{opacity:0;transform:translateY(30px) scale(.9)}to{opacity:1;transform:none}}
-    .tv-meldt{background:var(--accent);color:var(--ink2);font-weight:800;padding:1.4vh 2.5vw;font-size:1.2em;animation:tvPuls 1.2s ease-in-out infinite}.tv-meldt small{opacity:.8;font-weight:600}
     @keyframes tvPuls{50%{background:#E8705A}}
     .tv-kobling{margin:auto;max-width:720px;text-align:center;display:flex;flex-direction:column;gap:2.4vh;align-items:center;padding:4vh 4vw}
     .tv-kobling h1{font-size:2.6em;margin:0}
@@ -2421,7 +2549,6 @@ const LANG = EN ? 'en' : 'no';
     .tv-scene h1,.tv-drikk b,.tv-knust b,.tv-banner b,.tv-logo{font-stretch:125%;font-weight:900;letter-spacing:-.03em}
     .tv-kode b,.tv-liste li b,.tv-pris em{font-stretch:66%;font-weight:900}
     .tv-lobby h1{font-stretch:68%;font-size:4.2em;letter-spacing:.02em}
-    .tv-side section{background:rgb(var(--card-rgb) / .7)}
     /* Tittelkort når en ny lek starter: hele rommet ser opp samtidig */
     .tv-intro{position:fixed;inset:0;z-index:8500;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;padding:4vh 8vw;text-align:center;
       background:radial-gradient(ellipse at top,#2A1A22,#0A0609 70%);animation:tvIntroLag 200ms var(--ease-out) both}
@@ -2431,8 +2558,8 @@ const LANG = EN ? 'en' : 'no';
     .tv-intro-strek{width:12vw;height:3px;border-radius:3px;background:var(--gold);transform-origin:center;animation:tvIntroStrek 600ms var(--ease-in-out) 300ms both}
     .tv-intro-folk{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 14px;max-width:70vw;margin-top:1vh}
     .tv-intro-folk span{background:var(--card2);padding:8px 18px;border-radius:999px;font-weight:700;font-size:1.2em;animation:tvIntroOpp 300ms var(--ease-out) both}
-    .tv-hoved{transition:opacity 500ms var(--ease-out),transform 500ms var(--ease-out)}
-    body.tv-intro-paa .tv-hoved{opacity:0;transform:translateY(12px) scale(.98);transition:none}
+    .tvr-scene{transition:opacity 500ms var(--ease-out)}
+    body.tv-intro-paa .tvr-scene{opacity:0;transition:none}
     @keyframes tvIntroLag{from{opacity:0}}
     @keyframes tvIntroUt{to{opacity:0}}
     @keyframes tvIntroOpp{from{opacity:0;transform:translateY(8px)}}
@@ -2442,8 +2569,6 @@ const LANG = EN ? 'en' : 'no';
     @media (prefers-reduced-motion:reduce){
       .tv-intro-etikett,.tv-intro h1,.tv-intro-folk span{animation-name:tvIntroFade}
       .tv-intro-strek{animation:tvIntroFade 300ms ease-out both}
-      .tv-hoved{transition:opacity 500ms var(--ease-out)}
-      body.tv-intro-paa .tv-hoved{transform:none}
     }
     /* Alle svarer: kortet til venstre, hvem som har svart til høyre */
     .tv-aldri{gap:4vw;align-items:center}
@@ -2478,27 +2603,6 @@ const LANG = EN ? 'en' : 'no';
     @keyframes tvAldriNavn{from{opacity:0;transform:translateY(12px)}}
     @keyframes tvTon{from{opacity:0}}
     /* «Noen spanderer»: mottakeren fyller hele skjermen. Faste farger fra appen – oransje flate, gul ramme, blekk. */
-    .tv-skaal{position:fixed;inset:0;z-index:9500;background:#FF5B1F;color:#16120F;font-family:var(--display);overflow:hidden;animation:tvTon 200ms ease-out;transition:opacity 300ms ease}
-    .tv-skaal.ut{opacity:0}
-    .tv-skaal p{margin:0}
-    .tvsp-v{position:absolute;left:4vw;top:5.5vh;width:34vw;height:72vh;box-sizing:border-box;background:#FFD23F;border:.5vw solid #16120F;border-radius:8px;box-shadow:.9vw .9vw 0 #16120F;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;animation:tvspInn 520ms cubic-bezier(.22,1,.36,1) backwards}
-    .tvsp-v .mv-hode{width:auto;height:94%}
-    .tvsp-h{position:absolute;left:43vw;right:3vw;top:5vh}
-    .tvsp-noen{font-stretch:72%;font-weight:900;text-transform:uppercase;font-size:3.9vw;line-height:1}
-    .tv-skaal .tvsp-navn{margin-top:1.6vh;font-stretch:66%;font-weight:900;text-transform:uppercase;line-height:.82;letter-spacing:-.01em;white-space:nowrap;transform-origin:0 60%;animation:tvspSmell 520ms cubic-bezier(.22,1,.36,1) 250ms backwards}
-    .tv-skaal .tvsp-antall{display:inline-flex;align-items:baseline;gap:1.6vw;margin-top:3.4vh;background:#16120F;color:#FFD23F;border-radius:8px;padding:.5vw 2.4vw 1vw;transform-origin:0 50%;animation:tvspSmell 520ms cubic-bezier(.22,1,.36,1) 600ms backwards}
-    .tvsp-antall b{font-stretch:75%;font-weight:900;font-size:14.8vw;line-height:.85;font-variant-numeric:tabular-nums}
-    .tvsp-antall span{font-stretch:66%;font-weight:900;text-transform:uppercase;font-size:7.8vw;line-height:.9}
-    .tvsp-bunn{position:absolute;left:0;right:0;bottom:0;height:16.5vh;box-sizing:border-box;background:#16120F;color:#FFF8EE;display:flex;align-items:center;justify-content:space-between;gap:3vw;padding:0 4vw}
-    .tvsp-ko{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-stretch:72%;font-weight:900;text-transform:uppercase;font-size:3.1vw}
-    .tvsp-tavle{display:flex;align-items:center;gap:1.3vw;flex:none}
-    .tvsp-t{display:flex;align-items:center;gap:.4vw;padding:.3vw .5vw}
-    .tvsp-t .mv-mini{display:block;width:3.4vw;height:auto;overflow:visible}
-    .tvsp-t b{font-stretch:78%;font-weight:900;font-size:3.3vw;line-height:1;font-variant-numeric:tabular-nums}
-    .tvsp-t.naa{background:#FFD23F;color:#16120F;border-radius:6px;padding-right:.9vw}
-    @keyframes tvspInn{from{opacity:0;transform:translateX(-5vw)}}
-    @keyframes tvspSmell{from{opacity:0;transform:scale(1.5)}}
-    @media (prefers-reduced-motion:reduce){.tvsp-v,.tv-skaal .tvsp-navn,.tv-skaal .tvsp-antall{animation:none}}
     /* Noen deler ut: panelet kommer, glassene fylles ett og ett, så navnene */
     .tv-utdeling{position:fixed;inset:0;z-index:9500;display:flex;align-items:center;justify-content:center;background:rgba(10,6,9,.6);animation:tvTon 220ms ease-out;transition:opacity 300ms ease}
     .tv-utdeling.ut{opacity:0}
@@ -2540,22 +2644,12 @@ const LANG = EN ? 'en' : 'no';
     .tv-tavle-kode b{display:grid;place-items:center;width:min(8.2vw,13vh);height:min(10.6vw,17vh);background:#2A292E;color:#FFE07A;border-radius:8px;font-family:var(--display);font-stretch:80%;font-weight:900;font-size:min(7vw,11vh);line-height:1;
       background-image:linear-gradient(transparent calc(50% - 1.5px),#0b0b0d calc(50% - 1.5px),#0b0b0d calc(50% + 1.5px),transparent calc(50% + 1.5px));transform-origin:50% 50%;animation:tvFlapp .5s cubic-bezier(.3,.7,.3,1) both}
     @keyframes tvFlapp{0%{transform:perspective(600px) rotateX(-90deg);opacity:0}60%{transform:perspective(600px) rotateX(18deg);opacity:1}100%{transform:none}}
-    .tv-dor{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.8vh;min-height:4.4em}
-    .tv-dor li{font-size:1.35em;font-weight:700;color:#FFF8EE}
-    .tv-dor li b{color:#63E2A8}
-    .tv-dor li.ny{animation:tvDorInn .45s cubic-bezier(.3,.7,.3,1) both}
-    @keyframes tvDorInn{from{transform:translateX(-24px);opacity:0}to{transform:none;opacity:1}}
     .tv-leil{background:#FF5B1F;border:4px solid #FFF8EE;border-radius:8px;box-shadow:10px 10px 0 #FFD23F;padding:1vh 1vw;display:flex;align-items:center;justify-content:center}
     .tv-leil .leil-svg{display:block;width:100%;height:auto;max-height:74vh}
-    @media (prefers-reduced-motion:reduce){.tv-tavle-kode b,.tv-dor li.ny{animation:none}}
-    .tv-side .tv-leil{box-shadow:6px 6px 0 #FFD23F;border-width:3px;padding:.4vh .4vw}
-    .tv-side .tv-leil .leil-svg{max-height:32vh}
+    @media (prefers-reduced-motion:reduce){.tv-tavle-kode b{animation:none}}
     .tv-stua-plass.to{display:grid;grid-template-columns:1fr 1fr;gap:1vw}
     .tv-ute{background:#1C1B1F}
-    .tv-stua-seksjon{padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
-    .tv-stua-seksjon .tv-stua{box-shadow:6px 6px 0 #FFD23F;border-width:3px}
     .tv-chips span{border:3px solid #FFF8EE;border-radius:4px!important;background:#2A292E;box-shadow:3px 3px 0 #000;font-family:var(--display);font-stretch:85%;font-weight:850}
-    .tv-side section{border:3px solid #FFF8EE!important;border-radius:6px!important;background:#2A292E!important;box-shadow:6px 6px 0 #FFD23F}
     .tv-kort,.tv-scene .rof-kort{background:#FFF8EE!important;color:#16120F!important;border:5px solid #16120F!important;border-radius:10px!important;box-shadow:14px 14px 0 #FF5B1F!important}
     .tv-etikett{font-family:var(--display);font-stretch:80%;font-weight:900;text-transform:uppercase;letter-spacing:.06em;color:#FFD23F}
     .tv-sporsmal{font-family:var(--display);font-stretch:78%;font-weight:900;color:#FFF8EE;max-width:24ch;line-height:1.02}
@@ -2911,10 +3005,10 @@ const LANG = EN ? 'en' : 'no';
     .tvmv-linje{color:#D9D2C7;font-weight:800}
     .tvmv-sted{color:#16120F;background:#63E2A8;padding:0 .25em;border-radius:4px}
     .tvmv-ring{position:relative;flex:none;width:min(34vw,58vh);aspect-ratio:1;border:4px solid #FFF8EE;border-radius:50%;background:#2A292E}
-    .tvmv-ring svg{position:absolute;inset:0;width:100%;height:100%}
-    .tvmv-ring path{fill:none;stroke:#6B6A70;stroke-width:1.2;stroke-linecap:round}
-    .tvmv-ring path.siste{stroke:#FFD23F;stroke-dasharray:200;animation:tvmvPil .6s cubic-bezier(.23,1,.32,1) both}
-    .tvmv-ring marker path{fill:#FFD23F;stroke:none}
+    .tvmv-ring > svg{position:absolute;inset:0;width:100%;height:100%}
+    .tvmv-ring > svg path{fill:none;stroke:#6B6A70;stroke-width:1.2;stroke-linecap:round}
+    .tvmv-ring > svg path.siste{stroke:#FFD23F;stroke-dasharray:200;animation:tvmvPil .6s cubic-bezier(.23,1,.32,1) both}
+    .tvmv-ring > svg marker path{fill:#FFD23F;stroke:none}
     @keyframes tvmvPil{from{stroke-dashoffset:200}to{stroke-dashoffset:0}}
     .tvmv-plass{position:absolute;width:9vw;transform:translate(-50%,-55%);display:flex;flex-direction:column;align-items:center;gap:.3vw}
     .tvmv-plass>b{font-size:1.1vw;font-weight:900}
@@ -3566,6 +3660,185 @@ const LANG = EN ? 'en' : 'no';
     .tvbr-buss rect{fill:#FFF8EE;stroke:#16120F;stroke-width:1.6}.tvbr-buss rect.kropp{fill:#FFD23F;stroke-width:2.4}.tvbr-buss rect.rute{fill:#7CC6FE}.tvbr-buss circle{fill:#16120F}
     @media (prefers-reduced-motion:reduce){.tvbf-liste li.inn,.tvbf-strek.inn path,.tvbf-ring.inn path,.tvbf-penn.inn,.tvbf-marg.inn,.tvbf-best li,.tvbr-kort.snu,.tvbr-svar.inn,.tvbr-buss.kjor,.tvbr-buss svg{animation:none}}
     @media (prefers-reduced-motion:reduce){.tvmv-ring path.siste,.tvmv-hode.tur,.tvmv-kort.inn .snu,.tvpk-lapp.inn{animation:none}.tvmv-kort .snu{transition:none}}
-</style>
+
+    /* ================= RAMMEN: ett lerret på 1920 × 1080, skalert til skjermen. Fire faste soner. =================
+       Skriftskala (px på lerretet): kjempe 240–340 · stor 100–170 · linje 38–54 · brød 40–48 · minst 28. */
+    .tvr{--tv-kjempe:300px;--tv-stor:136px;--tv-linje:40px;--tv-brod:46px;--tv-min:28px;
+      position:fixed;left:50%;top:50%;width:1920px;height:1080px;margin:-540px 0 0 -960px;transform:scale(var(--tvs,1));transform-origin:50% 50%;
+      background:#1C1B1F;color:#FFF8EE;overflow:hidden;font-family:var(--display);font-size:var(--tv-brod);font-weight:500;line-height:1.2;letter-spacing:0}
+    .tvr p,.tvr ol,.tvr ul{margin:0;padding:0;list-style:none}
+    .tvr *{box-sizing:border-box}
+    .tvr-etikett{font-stretch:80%;font-weight:900;text-transform:uppercase;letter-spacing:.05em;font-size:38px;line-height:1;color:#FFD23F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .tvr-kjempe,.tvr-stor{font-stretch:66%;font-weight:900;text-transform:uppercase;line-height:.9;text-wrap:balance;overflow-wrap:anywhere}
+    .tvr-kjempe{font-size:var(--tv-kjempe)}.tvr-stor{font-size:var(--tv-stor)}
+    .tvr-ingress{font-size:var(--tv-brod);font-weight:500;line-height:1.2;color:#FFF8EE}
+    /* topplinja */
+    .tvr-topp{position:absolute;left:0;top:0;width:1920px;height:96px;background:#16120F;border-bottom:4px solid #FFF8EE;display:flex;align-items:center;gap:24px;padding:0 40px;white-space:nowrap}
+    .tvr-topp .tv-logo{font-size:34px;line-height:1.15;padding:2px 12px 4px;flex:none;margin-right:8px}
+    .tvr-lek{flex:0 0 auto;max-width:760px;font-stretch:66%;font-weight:900;text-transform:uppercase;font-size:54px;line-height:1.1;overflow:hidden;text-overflow:ellipsis}
+    .tvr-modus{flex:none;background:#FFD23F;color:#16120F;font-stretch:70%;font-weight:900;text-transform:uppercase;font-size:36px;line-height:1;padding:6px 14px 7px;border-radius:4px}
+    .tvr-gjeng{flex:none;border:3px solid #FFF8EE;font-stretch:72%;font-weight:800;text-transform:uppercase;font-size:30px;line-height:1;padding:6px 12px;border-radius:4px}
+    .tvr-luft{flex:1 0 8px}
+    .tvr-midt{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;font-stretch:72%;font-weight:800;text-transform:uppercase;font-size:36px;line-height:1.5;padding-right:24px;border-right:4px solid rgba(255,248,238,.3)}
+    .tvr-mester i{display:inline-grid;place-items:center;width:40px;height:40px;margin-right:12px;vertical-align:-3px;background:#FFD23F;color:#16120F;border-radius:4px;font-style:normal;font-weight:900;font-size:32px;line-height:1}
+    .tvr-bli{flex:none;display:flex;align-items:baseline;gap:14px}
+    .tvr-bli small{font-stretch:80%;font-weight:800;text-transform:uppercase;font-size:var(--tv-min);color:#D9D2C7}
+    .tvr-bli b{font-stretch:70%;font-weight:900;text-transform:uppercase;font-size:40px;color:#FFE07A}
+    /* scenen */
+    .tvr-scene{position:absolute;left:0;top:96px;width:1920px;height:704px;padding:40px 48px;display:flex;align-items:center;gap:56px;overflow:hidden}
+    .tvr.uten-naa .tvr-scene{height:768px}
+    /* Leker som ikke er bygd om ennå: tegnet i vw/vh, krympet til scenen. Egen overskrift med leknavnet skjules – den står i topplinja. */
+    .tvr-gml .tvr-scene{padding:0;display:block}
+    .tvr-eldre{position:absolute;inset:0;zoom:var(--tvz,.77);display:flex;padding:1.4vh 2.5vw 1.2vh;overflow:hidden;font-family:var(--sans);font-size:clamp(16px,1.6vw,26px);font-weight:450;line-height:1.5;letter-spacing:-.003em;color:#FFF8EE}
+    .tvr-eldre > .tv-scene{min-width:0;min-height:0}
+    .tvr-eldre .tv-scene > .tv-etikett:first-child,.tvr-eldre .tvnr-hode > .tv-etikett:first-child{display:none}
+    .tvr-eldre .tvpr-folk:has(> :nth-child(7)){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.6vh .6vw}
+    .tvr-eldre .tvpr-folk:has(> :nth-child(7)) > div{min-width:0;gap:.4vw;padding:.5vh .4vw}
+    .tvr-eldre .tvpr-folk:has(> :nth-child(7)) .tvpr-ring{width:2.6vw;height:2.6vw}
+    .tvr-eldre .tvpr-folk:has(> :nth-child(7)) .tvpr-ring .tvnr-h{width:2.2vw;height:2.2vw}
+    .tvr-eldre .tvpr-folk:has(> :nth-child(7)) b{font-size:1.35vw}
+    .tvr-eldre .tvpr-folk:has(> :nth-child(7)) em{font-size:.9vw;padding:.1vh .3vw}
+    .tvr-scene.i-rekka .tvnr-teller{display:none}
+    .tvr-eldre .tv-slutt{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:1vh 2vw;align-items:start}
+    .tvr-eldre .tv-slutt > h1{grid-column:1 / -1}
+    .tvr-eldre .tv-slutt .tv-kaaringer{margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+    .tvr-eldre .tv-slutt .tv-leil .leil-svg{max-height:58vh}
+    /* nå-linja */
+    .tvr-naa{position:absolute;left:0;top:800px;width:1920px;height:64px;display:flex;align-items:center;justify-content:space-between;gap:48px;padding:0 40px;font-stretch:72%;font-weight:900;text-transform:uppercase;font-size:var(--tv-linje);line-height:1;color:#16120F;white-space:nowrap;border-top:4px solid #16120F;border-bottom:4px solid #16120F}
+    .tvr-naa span{min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+    .tvr-naa-h{font-weight:800;flex:0 1 auto}
+    .tvr-naa-v{flex:0 1 auto}
+    .n-gul{background:#FFD23F}.n-rosa{background:#FF9CC2}.n-mint{background:#63E2A8}.n-oransje{background:#FF5B1F}
+    .tvr-klokke{position:absolute;left:0;top:-18px;width:100%;height:14px;background:#3A393F}
+    .tvr-klokke b{display:block;height:100%;background:#FFD23F;animation:tvrKlokke linear forwards}
+    @keyframes tvrKlokke{to{width:0}}
+    /* spillerrekka */
+    .tvr-rekke{position:absolute;left:0;top:864px;width:1920px;height:216px;background:#16120F;display:flex;gap:14px;padding:16px 40px 14px}
+    .tvf{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:12px;border:4px solid #FFF8EE;border-radius:8px;padding:0 12px;background:#2A292E;color:#FFF8EE;transition:background-color 300ms ease,border-color 300ms ease}
+    .tvf-h{position:relative;width:104px;height:116px;flex:none}
+    .tvf-hk{position:absolute;inset:0;display:block;overflow:hidden}
+    .tvf-h .mv-mini{display:block;width:100%;height:100%}
+    .tvf-i{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:#FFF8EE;color:#16120F;font-weight:900;font-size:56px}
+    .tvf-sl,.tvf-m{position:absolute;left:-8px;top:-10px;min-width:44px;height:44px;padding:0 6px;display:grid;place-items:center;background:#FF9CC2;color:#16120F;border:4px solid #16120F;border-radius:4px;font-stretch:72%;font-weight:900;font-size:30px;line-height:1;font-variant-numeric:tabular-nums}
+    .tvf-m{left:auto;right:-8px;background:#FFD23F}
+    .tvf-t{min-width:0;flex:1;display:flex;flex-direction:column;gap:5px;white-space:nowrap}
+    .tvf-n{font-stretch:66%;font-weight:900;text-transform:uppercase;line-height:1;overflow:hidden;text-overflow:ellipsis}
+    .tvf-v{font-stretch:76%;font-weight:800;text-transform:uppercase;font-size:var(--tv-min);line-height:1;opacity:.88;overflow:hidden;text-overflow:ellipsis}
+    .tvf-c{font-stretch:72%;font-weight:900;text-transform:uppercase;font-size:30px;line-height:1;margin-top:2px;overflow:hidden;text-overflow:ellipsis}
+    .tvf.s-ok{background:#63E2A8;color:#16120F;border-color:#63E2A8}
+    .tvf.s-drikk{background:#FF9CC2;color:#16120F;border-color:#FF9CC2}
+    .tvf.s-tur{background:#FFD23F;color:#16120F;border-color:#FFD23F}
+    .tvf.s-neste{border-color:#FFD23F}.tvf.s-neste .tvf-c{color:#FFD23F}
+    .tvf.s-vent{background:transparent;border-style:dashed;border-color:rgba(255,248,238,.5)}
+    .tvf.s-vent .tvf-h{border-bottom:4px solid rgba(255,248,238,.5)}
+    .tvf.s-vent .mv-mini{opacity:.5;transform:translateY(22px)}
+    .tvf.s-vent .tvf-n,.tvf.s-vent .tvf-c,.tvf.s-vent .tvf-v{color:#B9B2A8}
+    .tvf.s-drikk .tvf-sl{background:#16120F;color:#FF9CC2}
+    .r-mid,.r-smal,.r-tett{gap:10px}
+    :is(.r-mid,.r-smal,.r-tett) .tvf{flex-direction:column;justify-content:center;gap:4px;padding:0 6px}
+    :is(.r-mid,.r-smal,.r-tett) .tvf-t{flex:none;width:100%;align-items:center;gap:3px;text-align:center}
+    :is(.r-mid,.r-smal,.r-tett) .tvf-n,:is(.r-mid,.r-smal,.r-tett) .tvf-v{max-width:100%}
+    .r-mid .tvf-h{width:92px;height:102px}
+    .r-smal .tvf-h{width:84px;height:93px}
+    .r-tett .tvf-h{width:64px;height:71px}
+    :is(.r-mid,.r-smal,.r-tett) .tvf-sl{left:-30px;top:-2px}
+    :is(.r-mid,.r-smal,.r-tett) .tvf-m{right:-30px;top:-2px}
+    .r-tett .tvf-sl,.r-tett .tvf-m{min-width:34px;height:34px;font-size:24px;border-width:3px;left:-18px}
+    .r-tett .tvf-m{left:auto;right:-18px}
+    .r-tett .tvf-v{font-size:24px}
+    /* stua (før første lek): koden og QR-en størst, leiligheten på halve scenen */
+    .tvr-scene:has(> .tvl-v){align-items:stretch;gap:44px}
+    .tvl-v{width:900px;flex:none;display:flex;flex-direction:column;gap:18px;justify-content:center}
+    .tvr .tv-tavle{display:block;padding:14px 22px;border:4px solid #FFF8EE;box-shadow:8px 8px 0 #FFD23F}
+    .tvr .tv-tavle p{font-size:30px;line-height:1.2;gap:40px}
+    .tvr .tv-tavle-kode{gap:14px;margin:10px 0}
+    .tvr .tv-tavle-kode b{width:150px;height:158px;font-size:138px}
+    .tvl-rad{display:flex;gap:36px;align-items:center}
+    .tvl-qr{background:#fff;border:6px solid #16120F;border-radius:8px;box-shadow:8px 8px 0 #FFD23F;padding:6px;width:270px;height:270px;flex:none}
+    .tvl-qr svg{display:block;width:100%;height:100%}
+    .tvl-t{min-width:0}
+    .tvl-steg{font-size:48px;font-weight:600;line-height:1.15}
+    .tvr .tvl-lenke{font-stretch:68%;font-weight:900;text-transform:uppercase;color:#FFD23F;line-height:1.1;margin-top:10px;white-space:nowrap}
+    .tvl-h{flex:1;min-width:0;display:flex;padding:0 10px 10px 0}
+    .tvr .tvl-h .tv-leil{flex:1;min-width:0;padding:10px;border-width:6px}
+    .tvr .tvl-h .tv-leil .leil-svg{width:100%;height:100%;max-height:none}
+    /* mellom lekene og «ferdig»: vinner, stolper, neste lek */
+    .tvr-scene.tvm{align-items:stretch;gap:52px}
+    .tvm-v{width:640px;flex:none;display:flex;flex-direction:column;gap:20px;justify-content:center;min-width:0}
+    .tvm-vinner{background:#FFD23F;color:#16120F;border:8px solid #16120F;border-radius:8px;box-shadow:14px 14px 0 #FFF8EE;display:flex;align-items:center;gap:18px;padding:16px 22px;margin-right:14px;min-height:190px}
+    .tvm-hode{width:150px;height:166px;flex:none;overflow:hidden}.tvm-hode .mv-mini{display:block;width:100%;height:100%}
+    .tvm-navn{font-stretch:66%;font-weight:900;text-transform:uppercase;line-height:.92;min-width:0;overflow-wrap:anywhere}
+    .tvm-liste{display:flex;flex-direction:column;gap:6px;margin-right:14px}
+    .tvm-liste p:not(.tvr-etikett){display:flex;justify-content:space-between;gap:24px;font-stretch:72%;font-weight:800;text-transform:uppercase;font-size:40px;line-height:1.15;border-top:3px solid rgba(255,248,238,.25);padding-top:4px}
+    .tvm-liste p span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .tvm-liste b{color:#FFD23F;font-weight:900;font-variant-numeric:tabular-nums}
+    .tvm-liste .tvm-sist{display:block!important;font-stretch:100%!important;font-weight:500!important;text-transform:none!important;font-size:30px!important;color:#D9D2C7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .tvm-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px;justify-content:center}
+    .tvm-stolper{display:flex;flex-direction:column;gap:6px}
+    .tvm-stolpe{display:grid;grid-template-columns:minmax(0,30%) 1fr 92px;align-items:center;gap:16px;height:var(--rh,74px)}
+    .tvm-stolpe span{font-stretch:66%;font-weight:900;text-transform:uppercase;font-size:var(--nf,50px);line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .tvm-stolpe i{height:70%;border:4px solid #16120F;border-radius:4px;box-shadow:5px 5px 0 #FFF8EE;justify-self:start}
+    .tvm-stolpe b{font-stretch:70%;font-weight:900;font-size:calc(var(--nf,50px) * 1.15);line-height:1;text-align:right;font-variant-numeric:tabular-nums}
+    .tvm-h{width:420px;flex:none;background:#2A292E;border:5px solid #FFF8EE;border-radius:8px;padding:24px 28px;display:flex;flex-direction:column;gap:14px;min-width:0}
+    .tvm-neste{font-stretch:66%;font-weight:900;text-transform:uppercase;line-height:.92;overflow-wrap:anywhere}
+    .tvm-qr{margin-top:auto;display:flex;align-items:center;gap:20px}
+    .tvm-qr .tvl-qr{width:180px;height:180px;border-width:4px;padding:4px;box-shadow:6px 6px 0 #FFD23F}
+    .tvr .tvm-qr p{font-size:30px;font-weight:600;line-height:1.15}
+    .tvm-qr b{display:block;font-stretch:70%;font-weight:900;font-size:52px;color:#FFE07A;line-height:1.05}
+    /* «Noen spanderer»: scenen blir oransje */
+    .tvr-scene.tvsp{background:#FF5B1F;color:#16120F;gap:72px;padding-left:64px}
+    .tvsp-bilde{width:500px;height:600px;flex:none;background:#FFD23F;border:8px solid #16120F;box-shadow:16px 16px 0 #16120F;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;animation:tvspInn 520ms cubic-bezier(.22,1,.36,1) backwards}
+    .tvsp-bilde .mv-hode{display:block;height:94%;width:auto}
+    .tvsp-hoyre{min-width:0;flex:1}
+    .tvsp-noen{font-stretch:68%;font-weight:900;text-transform:uppercase;font-size:76px;line-height:1}
+    .tvr .tvsp-navn{font-stretch:66%;font-weight:900;text-transform:uppercase;line-height:.86;margin:6px 0 22px;white-space:nowrap;transform-origin:0 60%;animation:tvspSmell 520ms cubic-bezier(.22,1,.36,1) 250ms backwards}
+    .tvsp-tall{display:inline-flex;align-items:baseline;gap:26px;background:#16120F;color:#FFD23F;border-radius:8px;padding:6px 40px 18px;font-stretch:68%;font-weight:900;text-transform:uppercase;font-size:130px;line-height:1;transform-origin:0 50%;animation:tvspSmell 520ms cubic-bezier(.22,1,.36,1) 600ms backwards}
+    .tvsp-tall b{font-size:210px;line-height:.9;font-variant-numeric:tabular-nums}
+    .tvsp.rolig :is(.tvsp-bilde,.tvsp-navn,.tvsp-tall){animation:none}
+    @keyframes tvspInn{from{opacity:0;transform:translateX(-90px)}}
+    @keyframes tvspSmell{from{opacity:0;transform:scale(1.5)}}
+    @media (prefers-reduced-motion:reduce){.tvsp-bilde,.tvr .tvsp-navn,.tvsp-tall,.tvg-plate.snurrer i{animation:none}}
+    /* Platespilleren */
+    .tvg-plate{position:relative;width:180px;height:180px;border-radius:50%;background:#16120F;border:6px solid #FF5B1F;flex:none}
+    .tvg-plate i{position:absolute;inset:14%;border-radius:50%;border:4px solid #3A393F;border-top-color:#8A8790}
+    .tvg-plate b{position:absolute;left:50%;top:50%;width:30%;height:30%;transform:translate(-50%,-50%);border-radius:50%;background:#FFD23F;border:6px solid #16120F}
+    .tvg-plate.stor{width:400px;height:400px;border-width:10px}.tvg-plate.stor i{border-width:6px}.tvg-plate.stor b{border-width:10px}
+    .tvg-plate.snurrer i{animation:tvgSnurr 1.8s linear infinite}
+    @keyframes tvgSnurr{to{transform:rotate(360deg)}}
+    .tvr-scene.tvg-klar{flex-direction:column;align-items:stretch;justify-content:center;gap:48px}
+    .tvg-kt{display:flex;align-items:center;gap:44px}
+    .tvg-merke{width:236px;height:236px;background:#FFD23F;border:6px solid #16120F;border-radius:8px;box-shadow:10px 10px 0 #FFF8EE;display:grid;place-items:center;flex:none;transform:rotate(-3deg)}
+    .tvg-ktt{min-width:0;flex:1}.tvg-ktt .tvr-kjempe{margin-bottom:14px;white-space:nowrap}
+    .tvg-maal{background:#FFD23F;color:#16120F;border:6px solid #16120F;border-radius:8px;box-shadow:10px 10px 0 #FFF8EE;padding:14px 26px 18px;flex:none;transform:rotate(2deg);margin-right:14px}
+    .tvg-maal small{display:block;font-stretch:80%;font-weight:900;text-transform:uppercase;font-size:30px;letter-spacing:.05em}
+    .tvg-maal b{display:block;font-stretch:66%;font-weight:900;text-transform:uppercase;font-size:84px;line-height:.92;white-space:nowrap}
+    .tvr .tvg-steg{display:flex;border-top:4px solid #FFF8EE}
+    .tvg-steg li{flex:1;display:flex;align-items:center;gap:24px;padding:28px 28px 0 0;font-size:42px;font-weight:600;line-height:1.15}
+    .tvg-steg li + li{padding-left:28px}
+    .tvg-steg b{width:100px;height:100px;flex:none;display:grid;place-items:center;background:#FFD23F;color:#16120F;border:5px solid #16120F;border-radius:6px;font-stretch:70%;font-weight:900;font-size:76px;line-height:1}
+    .tvr-scene.tvg-vent{justify-content:space-between}
+    .tvg-m{flex:1;min-width:0}
+    .tvr .tvg-q{margin:14px 0 24px}
+    .tvg-forrige{display:flex;align-items:center;gap:22px;margin-bottom:18px;min-width:0}
+    .tvg-forrige b{flex:none;background:#FFF8EE;color:#16120F;border:5px solid #16120F;border-radius:6px;box-shadow:6px 6px 0 #FFD23F;font-stretch:70%;font-weight:900;font-size:72px;line-height:1;padding:6px 16px 8px}
+    .tvg-forrige span{min-width:0;font-size:40px;font-weight:600;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .tvg-teller{width:450px;flex:none;background:#FFD23F;color:#16120F;border:6px solid #16120F;border-radius:8px;box-shadow:12px 12px 0 #FFF8EE;padding:18px 16px 26px;text-align:center;margin-right:12px}
+    .tvg-teller b{display:block;font-stretch:66%;font-weight:900;font-size:270px;line-height:.9;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .tvg-teller.smal b{font-size:210px;line-height:1.1}
+    .tvg-teller b i{font-style:normal;opacity:.45;margin:0 6px}
+    .tvg-teller small{display:block;font-stretch:72%;font-weight:900;text-transform:uppercase;font-size:44px;line-height:1;margin-top:10px;white-space:nowrap}
+    .tvr-scene.tvg-fasit{gap:72px}
+    .tvg-aar{background:#FFD23F;color:#16120F;border:8px solid #16120F;border-radius:8px;box-shadow:16px 16px 0 #FFF8EE;font-stretch:70%;font-weight:900;font-size:330px;line-height:.86;padding:26px 40px 34px;transform:rotate(-3deg);flex:none;margin-left:10px;font-variant-numeric:tabular-nums}
+    .tvg-fh{min-width:0;flex:1}
+    .tvr .tvg-tittel{margin:14px 0 10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding-bottom:.06em}
+    .tvg-artist{font-weight:600;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .tvr .tvg-sum{display:flex;flex-wrap:wrap;gap:14px 18px;margin-top:30px}
+    .tvg-sum span{font-stretch:72%;font-weight:900;text-transform:uppercase;font-size:44px;line-height:1;color:#16120F;padding:10px 18px 12px;border-radius:6px;white-space:nowrap}
+    .tvg-sum .m-ok{background:#63E2A8}.tvg-sum .m-drikk{background:#FF9CC2}.tvg-sum .m-tom{background:#3A393F;color:#D9D2C7}
+    .tvr .tvg-ekstra{margin-top:18px;font-size:40px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    /* snakkeboble over flisa når leiligheten ikke er framme */
+    .tv-boble{position:fixed;z-index:9400;left:40%;bottom:22vh;max-width:32vw;background:#FFF8EE;color:#16120F;border:.25vw solid #16120F;border-radius:8px;box-shadow:.4vw .4vw 0 #16120F;padding:.5vw 1vw;font-family:var(--display);font-size:2vw;font-weight:650;line-height:1.15;animation:tvTon 200ms ease-out}
+    .tv-boble b{font-stretch:72%;font-weight:900;text-transform:uppercase;margin-right:.4em}
+  </style>
 </body>
 </html>
