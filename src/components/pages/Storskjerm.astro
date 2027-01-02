@@ -550,7 +550,14 @@ const LANG = EN ? 'en' : 'no';
     /** «Gjelder nå»: regler (knekt), spørsmålsmester (dame), makkere (8) og tommel (5). Tom liste = ingenting. */
     function tvRofSist(a) {
       var tp = a.taper || [], st = a.straff || [];
-      if (a.type === 'alarm') return tp.length > 3 ? tp.length + T(' trykket ikke – én slurk hver', ' didn’t tap – one sip each') : tp.length ? tvNavnene(tp) + T(' var sist – én slurk', (tp.length > 1 ? ' were' : ' was') + ' last – one sip') : T('Alle rakk det', 'Everyone made it');
+      if (a.type === 'alarm' && tp.length > 3) {
+        // Mange som bommet: nevn heller de få som rakk det. Er det mange på begge sider, står alle navnene
+        var rakk = (tilstand.spillere || []).map(function (p) { return p.id; }).filter(function (id) { return tp.indexOf(id) === -1; });
+        if (!rakk.length) return T('Ingen rakk det – én slurk hver', 'Nobody made it – one sip each');
+        if (rakk.length <= 3) return T('Bare ', 'Only ') + tvNavnene(rakk) + T(' rakk det – én slurk til resten', ' made it – one sip for the rest');
+        return (tp.length <= 5 ? tvNavnene(tp) : tp.length + T(' av ', ' of ') + (tp.length + rakk.length)) + T(' trykket ikke – én slurk hver', ' didn’t tap – one sip each');
+      }
+      if (a.type === 'alarm') return tp.length ? tvNavnene(tp) + T(' var sist – én slurk', (tp.length > 1 ? ' were' : ' was') + ' last – one sip') : T('Alle rakk det', 'Everyone made it');
       return T('Fossefallet er over', 'The waterfall is over') + (st.length ? ' – ' + tvNavnene(st) + T(' slapp for tidlig: 2 ekstra slurker', ' let go too early: 2 extra sips') : '');
     }
     /** Ringen med kortene som er igjen, glasset med kongene i midten, og hvem som drar i et kort akkurat nå. */
@@ -2185,6 +2192,8 @@ const LANG = EN ? 'en' : 'no';
     function tvFlis(id) { try { return rot.querySelector('.tvf[data-id="' + String(id).replace(/["\\]/g, '') + '"]'); } catch (e) { return null; } }
     /** Leiligheten står bare framme i stua og på slutten av kvelden. Ellers er det hodene i rekka som er figurene. */
     function tvLeilOppe() { return !!(tvLeil && tvLeilEl && tvLeilEl.isConnected); }
+    /** Ordene i boblene over figurene på TV-en (telefonene bruker små tegn, TV-en ord som kan leses fra sofaen). */
+    function tvHendOrd(type) { return ({ drikk: T('Skål!', 'Cheers!'), bom: T('Bom!|Oi!', 'Miss!|Whoa!'), pekt: T('Meg?', 'Me?'), vinner: T('Vant!', 'Won!'), pall: T('Vinner!|Tørstest', 'Winner!|Thirstiest') })[type] || ''; }
     function tvBoble(fra, tekst) {
       var el = lag('tv-boble', '<b>' + esc(navn(fra)) + '</b>' + esc(tekst), 3400), fl = tvFlis(fra);
       if (fl) { var r = fl.getBoundingClientRect(); el.style.left = Math.max(2, Math.min(66, (r.left + r.width / 2) / innerWidth * 100 - 8)) + '%'; el.style.bottom = Math.round(innerHeight - r.top + 10) + 'px'; }
@@ -2194,7 +2203,7 @@ const LANG = EN ? 'en' : 'no';
       liste.forEach(function (r) {
         if (r.nr <= forrige || r.til) return;
         if (r.t) { tvSnakk(r.fra, r.t); return; }
-        if (r.slurk) { if (tvLeilOppe()) tvLeil.hend('straff', [r.fra], 'Ikke sånt her 🍺'); spill('ooh'); return; }
+        if (r.slurk) { if (tvLeilOppe()) tvLeil.hend('straff', [r.fra], T('Ikke sånt her', 'Not in here')); spill('ooh'); return; }
         if (tvLeilOppe()) { tvLeil.si(r.fra, r.e); if (r.b) tvLeil.hend(r.b, [r.fra]); }
         if (REAK_LYD[r.e]) spill(REAK_LYD[r.e]);
       });
@@ -2249,8 +2258,8 @@ const LANG = EN ? 'en' : 'no';
       tvStilt = stN;
       // Det som skjer i leken, vises på figurene – og vinneren jubler når kvelden er over
       var hn = d.stuaHend, st = d.stua || {};
-      if (hn) { if (tvHendSett === null) tvHendSett = hn.nr; else if (hn.nr > tvHendSett) { tvHendSett = hn.nr; tvLeil.hend(hn.type, hn.ider); if (hn.type === 'bom') spill('ooh'); if (hn.type === 'vinner') spill('applaus'); } }
-      if (d.ferdig && d.kaaringer && !tvPallVist) { tvPallVist = true; var kv = d.kaaringer.find(function (k) { return k.kode === 'vinner'; }) || d.kaaringer.find(function (k) { return k.kode === 'slapp'; }), kt = d.kaaringer.find(function (k) { return k.kode === 'torst'; }); if (kv) { tvLeil.hend('pall', [kv.id, kt && kt.id !== kv.id ? kt.id : '']); spill('virvel'); setTimeout(function () { spill('applaus'); }, 1500); } }
+      if (hn) { if (tvHendSett === null) tvHendSett = hn.nr; else if (hn.nr > tvHendSett) { tvHendSett = hn.nr; tvLeil.hend(hn.type, hn.ider, tvHendOrd(hn.type)); if (hn.type === 'bom') spill('ooh'); if (hn.type === 'vinner') spill('applaus'); } }
+      if (d.ferdig && d.kaaringer && !tvPallVist) { tvPallVist = true; var kv = d.kaaringer.find(function (k) { return k.kode === 'vinner'; }) || d.kaaringer.find(function (k) { return k.kode === 'slapp'; }), kt = d.kaaringer.find(function (k) { return k.kode === 'torst'; }); if (kv) { tvLeil.hend('pall', [kv.id, kt && kt.id !== kv.id ? kt.id : ''], tvHendOrd('pall')); spill('virvel'); setTimeout(function () { spill('applaus'); }, 1500); } }
       if (!d.ferdig) tvPallVist = false;
       var snr = st.straff ? st.straff.nr : 0;
       if (tvStraffSett === null) tvStraffSett = snr;

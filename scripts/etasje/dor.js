@@ -173,11 +173,13 @@ globalThis.APP = (() => {
     festHend(type, idTekst, tekst) { if (!FEST) return; let ider = []; try { ider = JSON.parse(idTekst) || []; } catch (e) {}
       const av = (id) => folk.find((x) => x.id === 'p:' + id) || (!FEST.tv && id && FEST.megId === String(id) ? meg : null), mine = ider.map(av).filter(Boolean), andre = folk.filter((f) => !mine.includes(f) && !(FEST.tv && f.meg));
       const lenge = (f, t, sek) => { f.sier = { t, til: tid + sek }; };
-      if (type === 'drikk') mine.forEach((f) => { gjor(f, 'skaal', 3); si(f, '🍺'); });
-      else if (type === 'bom') { mine.forEach((f) => si(f, '💥')); andre.forEach((f) => si(f, '😱')); }
-      else if (type === 'pekt') mine.forEach((f) => si(f, '😳'));
-      else if (type === 'vinner') { mine.forEach((f) => { gjor(f, 'juble', 4); si(f, '🏆'); }); andre.forEach((f) => gjor(f, 'klapp', 3)); }
-      else if (type === 'pall') { const v = av(ider[0]), t = av(ider[1]); if (v) { gjor(v, 'juble', 60); lenge(v, '🏆', 60); } if (t && t !== v) lenge(t, '😵', 20); folk.filter((f) => f !== v && f !== t && !(FEST.tv && f.meg)).forEach((f) => gjor(f, 'klapp', 4)); }
+      /* Skjermen som kaller kan gi ordene selv («Bom!|Oi!»), f.eks. TV-en som ikke bruker emoji. Uten tekst: de vanlige tegnene. */
+      const ord = type === 'straff' ? [] : String(tekst || '').split('|'), o = (i, e) => (ord[i] || '').trim() || e;
+      if (type === 'drikk') mine.forEach((f) => { gjor(f, 'skaal', 3); si(f, o(0, '🍺')); });
+      else if (type === 'bom') { mine.forEach((f) => si(f, o(0, '💥'))); andre.forEach((f) => si(f, o(1, '😱'))); }
+      else if (type === 'pekt') mine.forEach((f) => si(f, o(0, '😳')));
+      else if (type === 'vinner') { mine.forEach((f) => { gjor(f, 'juble', 4); si(f, o(0, '🏆')); }); andre.forEach((f) => gjor(f, 'klapp', 3)); }
+      else if (type === 'pall') { const v = av(ider[0]), t = av(ider[1]); if (v) { gjor(v, 'juble', 60); lenge(v, o(0, '🏆'), 60); } if (t && t !== v) lenge(t, o(1, '😵'), 20); folk.filter((f) => f !== v && f !== t && !(FEST.tv && f.meg)).forEach((f) => gjor(f, 'klapp', 4)); }
       else if (type === 'straff') mine.forEach((f) => { gjor(f, 'skaal', 3); const k = [...String(tekst || '🍺').trim()]; si(f, k.length > 22 ? k.slice(0, 21).join('') + '…' : k.join('')); });
       else if (GESTER.some((g) => g[0] === type)) mine.forEach((f) => gjor(f, type)); },
     /* Leken stiller figurene opp i rommet, likt på alle skjermer (din egen figur også).
