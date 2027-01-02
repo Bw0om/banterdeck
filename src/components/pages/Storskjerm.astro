@@ -2042,11 +2042,11 @@ const LANG = EN ? 'en' : 'no';
     }
     function nrScene(d, n) {
       var alle = d.spillere || [], vk = n.rid + ':' + n.i + ':' + n.fase, inn = vk !== tvnrVist; tvnrVist = vk;
-      var uke = T('Uke ', 'Week ') + n.uke;
+      var uke = n.tittel ? esc(n.tittel) : T('Uke ', 'Week ') + n.uke;   // årsrunden og private runder har egen tittel
       var dato = n.fase === 'ferdig' ? uke + T(' · ferdig', ' · done') : n.fase === 'klar' ? uke + ' · ' + n.lengde + T(' spørsmål', ' questions') : uke + ' · ' + (n.i + 1) + ' / ' + n.antall;
       var stilling = n.fase === 'klar' ? '' : '<ol class="tvnr-stilling" aria-label="' + T('Stillingen', 'Standings') + '">' + (n.tavle || []).slice(0, 4).map(function (x) {
         return '<li>' + esc(x.navn) + ' <b>' + x.riktige + '</b></li>'; }).join('') + '</ol>';
-      var avis = '<div class="tvnr-avis"><div><b>Nyhetsrunden</b><span>' + dato + '</span></div>' + stilling + '</div>';
+      var avis = '<div class="tvnr-avis"><div><b>' + (n.tittel ? esc(n.tittel) : 'Nyhetsrunden') + '</b><span>' + (n.tittel ? dato.replace(uke + ' · ', '') : dato) + '</span></div>' + stilling + '</div>';
       if (n.fase === 'klar') return '<div class="tv-scene tvnr"><div class="tvnr-hoved">' + avis +
         '<h1 class="tv-sporsmal tvnr-forside">' + uke + '. ' + T('Hva fikk dere med dere?', 'Were you paying attention?') + '</h1>' +
         '<div class="tvnr-folk">' + alle.map(function (p) { return tvHode(d, p.id); }).join('') + '</div>' +
@@ -2059,7 +2059,7 @@ const LANG = EN ? 'en' : 'no';
             (i === 1 ? '<svg class="tvnr-krone" viewBox="0 0 40 26" aria-hidden="true"><path d="M3 23l3-19 8 8 6-11 6 11 8-8 3 19z"/></svg>' : '') +
             tvHode(d, x.id, 'stor') + '<b>' + esc(x.navn) + '</b><div class="tvnr-blokk"><span>' + x.riktige + '</span></div></div>';
         }).join('') + '</div>';
-        var tittel = l[0] && l[0].riktige ? T('Ukens nyhetsnerd: ', 'News nerd of the week: ') + '<em>' + esc(l[0].navn) + '</em>' : T('Ingen fikk noe riktig', 'Nobody got anything right');
+        var tittel = l[0] && l[0].riktige ? (n.tittel ? T('Årets nyhetsnerd: ', 'News nerd of the year: ') : T('Ukens nyhetsnerd: ', 'News nerd of the week: ')) + '<em>' + esc(l[0].navn) + '</em>' : T('Ingen fikk noe riktig', 'Nobody got anything right');
         return '<div class="tv-scene tvnr"><div class="tvnr-hoved">' + avis + '<div class="tvnr-slutt"><h1 class="tv-sporsmal">' + tittel + '</h1>' + pall + '</div></div></div>';
       }
       var aapen = n.fase === 'svar', sv = n.svarene || {}, res = n.resultat || {}, har = n.harSvart || [], midt = '';

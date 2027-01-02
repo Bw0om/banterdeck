@@ -6,7 +6,14 @@ const filer = import.meta.glob('../data/nyhetsrunden/*.json', { eager: true }) a
 export const alleRunder: any[] = Object.values(filer)
   .map((m: any) => m.default || m)
   .sort((a, b) => b.aar - a.aar || b.uke - a.uke);
-export const rundeId = (r: any) => `${r.aar}-${String(r.uke).padStart(2, '0')}`;
+export const rundeId = (r: any) => (r.id ? String(r.id) : `${r.aar}-${String(r.uke).padStart(2, '0')}`);
+
+// Årsrunder («Året som gikk») ligger i undermappa aar/, så de holdes utenfor ukesidene, arkivet og «ukas runde» på forsiden.
+// I rommet er de en egen lek (id «aaret») som spilles med de samme reglene som en ukerunde.
+const aarFiler = import.meta.glob('../data/nyhetsrunden/aar/*.json', { eager: true }) as Record<string, any>;
+export const aarsRunder: any[] = Object.values(aarFiler).map((m: any) => m.default || m).sort((a, b) => b.aar - a.aar);
+/** Nyeste årsrunde som er ute – uten «publiseres» vises den fra 27. desember kl. 12 i sitt år. */
+export const sisteAarsrunde = (naa = Date.now()) => aarsRunder.find((r) => (r.publiseres ? publiseringstid(r) : fraOslo(r.aar, 11, 27, 12, 0)) <= naa) || null;
 
 /** Hvor mange minutter Oslo ligger foran UTC på et gitt tidspunkt (60 om vinteren, 120 om sommeren). */
 function osloForskyvning(utcMs: number) {

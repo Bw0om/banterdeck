@@ -60,7 +60,7 @@ export const GET: APIRoute = async ({ params, request }) => {
     const ute = meg || kikk ? {} : uteSvar(rom.data, request.headers.get('x-spiller') || '', request.headers.get('x-pollett') || '', qLang);
     if (!meg) return json({ ...ute, versjon: vis.versjon, vert: vis.vert, meg: null, spillere: kikk ? vis.spillere.map((p: any) => ({ id: p.id, navn: p.navn })) : vis.spillere, spill: vis.spill ? { type: vis.spill.type, navn: vis.spill.navn } : null, lang, kode, ...(kikk ? {} : { leker: lekelisteFor(lang, !!rom.data.tester) }) });
     const ut: any = { ...vis, kode };
-    if (trengerLeker(request, lang)) ut.leker = lekelisteFor(lang, !!rom.data.tester);
+    if (trengerLeker(request, lang)) ut.leker = lekelisteFor(lang, !!rom.data.tester, rom.data.nrPrivat);
     return json(ut);
   } catch (e) {
     console.warn('Rom kunne ikke hentes:', (e as Error).message);
@@ -248,7 +248,7 @@ export const POST: APIRoute = async ({ params, request }) => {
     }
     const lang: Sprak = meg ? rensLang(meg.lang) : bLang;
     const svar: any = { ...visning(res.data, res.versjon, meg, lang), kode };
-    if (trengerLeker(request, lang)) svar.leker = lekelisteFor(lang, !!res.data.tester);
+    if (trengerLeker(request, lang)) svar.leker = lekelisteFor(lang, !!res.data.tester, res.data.nrPrivat);
     if (ny) { svar.id = ny.id; svar.pollett = ny.pollett; }
     return json(svar);
   } catch (e) {

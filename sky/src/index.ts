@@ -274,7 +274,7 @@ export class Romvert extends DurableObject<Env> {
   private svar(rom: Rom, meg: any, medLeker: boolean) {
     const lang = rensLang(meg.lang);
     const ut: any = { ...visning(rom.data, rom.versjon, meg, lang), kode: rom.kode };
-    if (medLeker) ut.leker = lekelisteFor(lang, !!rom.data.tester);
+    if (medLeker) ut.leker = lekelisteFor(lang, !!rom.data.tester, rom.data.nrPrivat);
     return ut;
   }
 }

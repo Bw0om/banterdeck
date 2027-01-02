@@ -115,7 +115,7 @@ const TEGNING = {
 };
 
 /** Lekesiden (slug) → rommets id, der de ikke heter det samme */
-const FRA_SLUG = { 'skal-refleksen': 'skal', 'over-eller-under': 'overunder', 'fuck-the-dealer': 'dealer', 'gjett-aret': 'gjettaret', 'power-hour': 'powerhour', '21-med-terninger': 'tjueen', kategorikongen: 'quiz' };
+const FRA_SLUG = { aaret: 'nyhetsrunden', privat: 'nyhetsrunden', 'skal-refleksen': 'skal', 'over-eller-under': 'overunder', 'fuck-the-dealer': 'dealer', 'gjett-aret': 'gjettaret', 'power-hour': 'powerhour', '21-med-terninger': 'tjueen', kategorikongen: 'quiz' };
 
 /** Rommets id for en lek med symbol (tar også lekens slug), ellers '' */
 export function symbolId(idEllerSlug) {

@@ -24,7 +24,7 @@ import { kveld, lekStartet, lekFerdig, velgVinner, kaarVinner, kveldVisning, ute
 import { ROM_RUTER } from './leilighet.js';
 import { MAKS_REGEL } from './lovbok';
 import { borsHandling, borsVisning, borsTilGjeng, settStart, nySpillerIBors, borsTilPluss, BUTIKK } from './bors';
-import { publiserteRunder, rundeId } from './nyhetsrunden';
+import { publiserteRunder, rundeId, sisteAarsrunde } from './nyhetsrunden';
 import { KATEGORIER, kategori, quizType, frittRett } from './quiz';
 import { sjekk as sjekkSvar } from './gjett-svar';
 
@@ -101,8 +101,14 @@ export function lekeliste(lang: Lang | string = 'no') {
   return lekelisteRa(sp).map((l: any) => (PLUSS_ROM.includes(l.id) ? { ...l, pluss: true } : l));
 }
 /** Lista telefonene får: bare lekene som er sluppet (lib/godkjente.ts). Testere får alle, med test: true på resten. */
-export function lekelisteFor(lang: Lang | string = 'no', tester = false) {
-  const l = lekeliste(lang);
+export function lekelisteFor(lang: Lang | string = 'no', tester = false, privat: any = null) {
+  let l = lekeliste(lang);
+  // Privat runde (tabellen nr_privat): ligger bare i rommet til kontoen som eier den, og står øverst i lista der
+  if (privat && privat.runde) {
+    const t = String(privat.runde.tittel || 'Privat runde');
+    l = [{ id: 'privat', navn: t, type: 'nyhetsrunden', moduser: [{ v: String(privat.runde.id || 'privat'), t }], om: rensLang(lang) === 'en' ? 'A private round. Only this room has it.' : 'En privat runde. Den finnes bare i dette rommet.' }, ...l];
+    return tester ? l.map((x: any) => (x.id === 'privat' || romLekGodkjent(x.id) ? x : { ...x, test: true })) : l.filter((x: any) => x.id === 'privat' || romLekGodkjent(x.id));
+  }
   return tester ? l.map((x: any) => (romLekGodkjent(x.id) ? x : { ...x, test: true })) : l.filter((x: any) => romLekGodkjent(x.id));
 }
 function moduserFor(lek: string, lang: Lang) {
@@ -1458,7 +1464,7 @@ function handlingInne(data: any, meg: any, h: any) {
       if (h.lek !== 'egen' && erPlussLek(String(h.lek || '')) && !romHarPluss(data)) return feilL('pluss', 'Denne leken krever mittvors pluss hos verten.', 'This game needs the host to have mittvors pluss.');
       // Leker som ikke er sluppet ennå: bare for testere (API-ruta setter h._tester etter å ha sjekket kontoen)
       if (h._tester) data.tester = true;
-      if (h.lek !== 'egen' && !data.tester && !romLekGodkjent(String(h.lek || ''))) return feilL('ikke-klar', 'Denne leken er ikke klar ennå.', 'This game isn’t ready yet.');
+      if (h.lek !== 'egen' && !data.tester && !(h.lek === 'privat' && data.nrPrivat) && !romLekGodkjent(String(h.lek || ''))) return feilL('ikke-klar', 'Denne leken er ikke klar ennå.', 'This game isn’t ready yet.');
       if (h.lek === 'lov') return feilL('ukjent-lek', 'Gjengens lov er ikke lenger et eget spill – vinneren av kvelden velger regel.', 'The Crew’s Law is no longer a separate game – the winner of the night picks a rule.');
       const forrige = data.spill;
       if (forrige) lekFerdig(data);
@@ -2511,7 +2517,7 @@ function rfMottakere(data: any, k: any, trekker: string | null): string[] {
 }
 const PY_VINDU = 10000;
 function pyRad(pos: number) { return pos < 5 ? 1 : pos < 9 ? 2 : pos < 12 ? 3 : pos < 14 ? 4 : 5; }
-export const EKSTRA = ['opus', 'overunder', 'veddelopet', 'pyramiden', 'gris', 'president', 'regelfabrikken', 'tosannheter', 'bussruta', 'yatzy', 'nyhetsrunden', 'dealer', 'quiz', 'gjettaret', 'powerhour', 'tjueen', 'seksmin', ...SOS];
+export const EKSTRA = ['opus', 'overunder', 'veddelopet', 'pyramiden', 'gris', 'president', 'regelfabrikken', 'tosannheter', 'bussruta', 'yatzy', 'nyhetsrunden', 'aaret', 'privat', 'dealer', 'quiz', 'gjettaret', 'powerhour', 'tjueen', 'seksmin', ...SOS];
 export const REAKSJONER = ['🍻', '😂', '🔥', '😱', '👏', '😍', '🤢', '🥴', '🙈', '🤘', '🫡'];
 /** Noe skjedde i rommet som figurene reagerer på (drikk, bom, pekt, vinner). Siste gjelder; telefonene spiller den av én gang. */
 function stuaHendelse(data: any, type: string, ider: string[]) {
@@ -2555,9 +2561,13 @@ export function ekstraLeker(lang: Lang | string = 'no') {
     return { id, navn: en ? x[2] : x[1], type: id, moduser, om: en ? x[4] : x[3] };
   };
   const sek = en ? 'sec' : 'sek';
+  // Årsrunden («Året som gikk») er en egen lek i lista, så den er ett trykk unna også i appen (som ikke har ukevelger)
+  const aar = sisteAarsrunde();
   return [
     ...(nr.length ? [{ id: 'nyhetsrunden', navn: tr(EKSTRA_NAVN.nyhetsrunden, en ? 'en' : 'no'), type: 'nyhetsrunden', moduser: nr,
       om: en ? "The host reads out this week's questions and everyone answers on their own phone – then you see who missed. The questions are in Norwegian." : 'Verten leser opp ukas spørsmål. Alle svarer på sin egen telefon – så ser dere hvem som bommet.' }] : []),
+    ...(aar ? [{ id: 'aaret', navn: en ? String(aar.tittelEn || aar.tittel) : String(aar.tittel), type: 'nyhetsrunden', moduser: [{ v: rundeId(aar), t: String(aar.aar) }],
+      om: en ? 'The whole year as one quiz, month by month, with double sips in the December finale. The questions are in Norwegian.' : 'Hele året som én quiz, måned for måned. I desemberfinalen teller alle slurker dobbelt.' }] : []),
     info('quiz', [{ v: '6', t: en ? '6 questions' : '6 spørsmål' }, { v: '10', t: en ? '10 questions' : '10 spørsmål' }, { v: '15', t: en ? '15 questions' : '15 spørsmål' }]),
     info('hvemskrev'), info('bloff'), info('samme'), info('spion', [{ v: 'alle', t: en ? 'All themes' : 'Alle temaer' }].concat((MULDVARP as any).temaer.map((t: any) => ({ v: t.id, t: en ? t.en : t.navn })))), info('pannekort'), info('skal'), info('bussruta'), info('yatzy'), info('tosannheter'),
     info('regelfabrikken', [{ v: '45', t: '45 ' + sek }, { v: '60', t: '60 ' + sek }, { v: '90', t: '90 ' + sek }]),
@@ -2582,7 +2592,7 @@ function aktiveIder(data: any, alle = false) {
 
 export function startEkstra(data: any, lek: string, modus = ''): any {
   const n = data.spillere.length, ider = aktiveIder(data, true);
-  if (lek === 'bussruta' || lek === 'yatzy' || lek === 'nyhetsrunden') return startNye(data, lek, modus, ider);
+  if (lek === 'bussruta' || lek === 'yatzy' || lek === 'nyhetsrunden' || lek === 'aaret' || lek === 'privat') return startNye(data, lek, modus, ider);
   if (SOS.includes(lek)) return startSos(data, lek, ider, modus);
   if (lek === 'quiz') return startQuiz(data, modus, ider);
   if (lek === 'gjettaret') return startGjettAaret(data, modus, ider);
@@ -3386,7 +3396,17 @@ const NR_LENGDE = 15;
 function nrPlukk(data: any, n: number) {
   const s = data.spill, alle = s.alle || [], brukt = new Set(((data.nrBrukt || {})[s.rid] || []) as number[]);
   const ider = alle.map((_: any, i: number) => i);
-  const valgt = ider.filter((i: number) => !brukt.has(i)).concat(ider.filter((i: number) => brukt.has(i))).slice(0, Math.max(1, Math.min(n, alle.length))).sort((a: number, b: number) => a - b);
+  const maks = Math.max(1, Math.min(n, alle.length));
+  let rekke = ider.filter((i: number) => !brukt.has(i)).concat(ider.filter((i: number) => brukt.has(i)));
+  // Årsrunder og private runder: en kortere runde tar like stor andel fra hver del (ellers kom aldri desember med)
+  if (s.spre && maks < alle.length) {
+    const per: Record<string, number[]> = {};
+    rekke.forEach((i: number) => { const k = String(alle[i].runde || 0); (per[k] = per[k] || []).push(i); });
+    const vekt = new Map<number, number>();
+    Object.values(per).forEach((l) => l.forEach((i, k) => vekt.set(i, (k + 0.5) / l.length)));
+    rekke = rekke.slice().sort((a: number, b: number) => vekt.get(a)! - vekt.get(b)! || a - b);
+  }
+  const valgt = rekke.slice(0, maks).sort((a: number, b: number) => a - b);
   s.idx = valgt; s.sporsmal = valgt.map((i: number) => alle[i]); s.lengde = valgt.length;
 }
 function nrMerkBrukt(data: any) {
@@ -3453,11 +3473,20 @@ function startNye(data: any, lek: string, modus: string, ider: string[]): any {
     data.spill = { type: 'yatzy', lek, navn: EKSTRA_NAVN.yatzy, ider: ider.slice(), tur: 0, terninger: [1, 2, 3, 4, 5], hold: [false, false, false, false, false], kast: 0, nr: 0, blokker, melding: '', ferdig: null, trekkVed: Date.now(), drikk: null, sistFelt: null, fNr: 0 };
     melde(data, 'Nytt spill: Drikke-Yatzy', 'New game: Drinking Yahtzee'); return { ok: true };
   }
-  if (lek === 'nyhetsrunden') {
+  if (lek === 'nyhetsrunden' || lek === 'aaret' || lek === 'privat') {
     const runder = publiserteRunder();
     const [rid, lengdeTekst] = String(modus || '').split(':');
-    const r = runder.find((x: any) => rundeId(x) === rid) || runder[0];
+    // Årsrunden og en privat runde spilles som en ukerunde, men har egen tittel i stedet for «uke N»
+    const egen = lek !== 'nyhetsrunden';
+    const r = lek === 'privat' ? data.nrPrivat && data.nrPrivat.runde : lek === 'aaret' ? sisteAarsrunde() : runder.find((x: any) => rundeId(x) === rid) || runder[0];
     if (!r || !(r.sporsmal || []).length) return feilL('tom', 'Ingen runde er ute ennå.', 'No round is out yet.');
+    const tittel = egen ? L(String(r.tittel || 'Nyhetsrunden'), String(r.tittelEn || r.tittel || 'Nyhetsrunden')) : null;
+    if (egen) {
+      data.spill = { type: 'nyhetsrunden', lek, navn: tittel, tittel, spre: true, uke: r.aar || '', rid: rundeId(r), alle: r.sporsmal, runder: r.format === 2 && Array.isArray(r.runder) ? r.runder : null, sporsmal: [], idx: [], lengde: 0,
+        i: 0, riktige: {}, fase: 'klar', svar: {}, resultat: {}, alt: null, stat: { naermest: {}, tall: 0, lurt: {}, tull: 0, ingen: [] } };
+      nrPlukk(data, Number(lengdeTekst) || Number(r.lengde) || r.sporsmal.length);
+      melde(data, `${tittel!.no} – ${data.spill.sporsmal.length} spørsmål`, `${tittel!.en} – ${data.spill.sporsmal.length} questions (in Norwegian)`); return { ok: true };
+    }
     data.spill = { type: 'nyhetsrunden', lek, navn: EKSTRA_NAVN.nyhetsrunden, modus: L('uke ' + r.uke, 'week ' + r.uke), uke: r.uke, rid: rundeId(r), alle: r.sporsmal, runder: r.format === 2 && Array.isArray(r.runder) ? r.runder : null, sporsmal: [], idx: [], lengde: 0,
       i: 0, riktige: {}, fase: 'klar', svar: {}, resultat: {}, alt: null, stat: { naermest: {}, tall: 0, lurt: {}, tull: 0, ingen: [] } };
     nrPlukk(data, Number(lengdeTekst) || NR_LENGDE);
@@ -3607,12 +3636,12 @@ function nyeHandling(data: any, meg: any, h: any): any {
       if (s.i + 1 >= s.sporsmal.length) {
         s.fase = 'ferdig';
         const liste = data.spillere.map((p: any) => ({ id: p.id, navn: p.navn, riktige: s.riktige[p.id] || 0 })).sort((a: any, b: any) => b.riktige - a.riktige);
-        if (liste[0]) melde(data, `${liste[0].navn} vant Nyhetsrunden med ${liste[0].riktige} riktige!`, `${liste[0].navn} won Nyhetsrunden with ${liste[0].riktige} correct!`);
+        if (liste[0]) melde(data, `${liste[0].navn} vant ${s.tittel ? s.tittel.no : 'Nyhetsrunden'} med ${liste[0].riktige} riktige!`, `${liste[0].navn} won ${s.tittel ? s.tittel.en : 'Nyhetsrunden'} with ${liste[0].riktige} correct!`);
         return { ok: true };
       }
       s.i++; nrNyttSpm(s); nrMerkBrukt(data); return { ok: true };
     }
-    if (h.handling === 'nytt') { const r = publiserteRunder()[0]; return startNye(data, 'nyhetsrunden', (s.rid || (r ? rundeId(r) : '')) + ':' + (Number(h.antall) || s.lengde || NR_LENGDE), []); }
+    if (h.handling === 'nytt') { const r = publiserteRunder()[0]; return startNye(data, s.lek === 'aaret' || s.lek === 'privat' ? s.lek : 'nyhetsrunden', (s.rid || (r ? rundeId(r) : '')) + ':' + (Number(h.antall) || s.lengde || NR_LENGDE), []); }
     return null;
   }
   return null;
@@ -3633,7 +3662,7 @@ function nyeVisning(s: any, meg: any, data: any) {
     const runde = nrRunde(s, q), forrige = s.i > 0 ? s.sporsmal[s.i - 1] : null;
     const topp = (o: any) => { let id: any = null, n = 0; Object.keys(o || {}).forEach((k) => { if (o[k] > n) { n = o[k]; id = k; } }); return id ? { id, n } : null; };
     return {
-      fase: s.fase, i: s.i, antall: s.sporsmal.length, uke: s.uke, rid: s.rid || null, qtype: q ? nrType(q) : null, alt: s.alt, vert: data.vert,
+      fase: s.fase, i: s.i, antall: s.sporsmal.length, uke: s.uke, tittel: s.tittel || null, rid: s.rid || null, qtype: q ? nrType(q) : null, alt: s.alt, vert: data.vert,
       // Format 2: den egentlige typen (spmType – ikke «type», som er spillets type og må forbli «nyhetsrunden»), runden (nyRunde = første spørsmål i runden), vanskelighet 1–3 og enheten på nærmest-spørsmål
       spmType: q ? q.type : null, runde, nyRunde: !!runde && (!forrige || forrige.runde !== q.runde), vansk: (q && q.vanskelighet) || 0, enhet: (q && q.enhet) || '',
       godtas: aapen && q && Array.isArray(q.godtas) ? q.godtas : [],

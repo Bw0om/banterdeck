@@ -1015,6 +1015,13 @@ const FUNKSJONER: Record<string, (db: Db, a: Arg) => Promise<any>> = {
       .bind(naa().slice(0, 10), String(a.p_hva), String(a.p_ref).slice(0, 40), n).run();
     return null;
   },
+  // ---------- private quizrunder (nr_privat): runden til kontoen, om den har en som ikke er utløpt ----------
+  async nr_privat_hent(db, a) {
+    const konto = String(a.p_user || ''); if (!konto) return null;
+    const r = await db.prepare('SELECT id, json FROM nr_privat WHERE konto = ? AND (utloper IS NULL OR utloper > ?) ORDER BY id LIMIT 1').bind(konto, naa()).first<any>();
+    if (!r) return null;
+    try { const runde = JSON.parse(r.json); return runde && Array.isArray(runde.sporsmal) && runde.sporsmal.length ? { ...runde, id: String(r.id) } : null; } catch { return null; }
+  },
   // ---------- innsendt fra gjestene: forslag og «Noe galt?» ----------
   async innsendt_ny(db, a) {
     const type = String(a.p_type || '');

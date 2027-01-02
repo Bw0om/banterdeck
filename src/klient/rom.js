@@ -1490,7 +1490,7 @@ export function startRom(LEKNAVN, LANG) {
       var lekId = l.id;
       var mod = l.type === 'nyhetsrunden' && l.moduser && l.moduser[0] ? l.moduser[0].v : '*';
       // Nyhetsrunden: velg uke først. Ring of Fire: kortreglene kan endres før start. Resten starter med ett trykk.
-      var g = laast ? 'start' : l.type === 'nyhetsrunden' ? 'app-uke' : l.id === 'ring-of-fire' ? 'app-rof' : 'start';
+      var g = laast ? 'start' : l.type === 'nyhetsrunden' && l.moduser && l.moduser.length > 1 ? 'app-uke' : l.id === 'ring-of-fire' ? 'app-rof' : 'start';
       return '<button type="button" class="app-lek' + (laast ? ' laast' : '') + '" data-g="' + g + '" data-lek="' + esc(lekId) + '" data-modus="' + esc(mod) + '">' + klistremerke(l.id, 'app-lek-merke') +
         '<span><b>' + esc(l.navn) + '</b></span><span class="lek-info" role="button" tabindex="0" data-g="lek-info" data-lek="' + esc(l.id) + '" aria-label="' + T('Om ', 'About ') + esc(l.navn) + '">i</span><i aria-hidden="true">' + (laast ? '🔒' : '▶') + '</i></button>';
     }
@@ -1530,7 +1530,7 @@ export function startRom(LEKNAVN, LANG) {
       var laast = !!(l.pluss && !t.pluss), min = forFa(l);
       var lekId = l.id;
       var mod = l.type === 'nyhetsrunden' && l.moduser && l.moduser[0] ? l.moduser[0].v : '*';
-      var g = laast ? 'start' : l.type === 'nyhetsrunden' ? 'app-uke' : l.id === 'ring-of-fire' ? 'app-rof' : 'start';
+      var g = laast ? 'start' : l.type === 'nyhetsrunden' && l.moduser && l.moduser.length > 1 ? 'app-uke' : l.id === 'ring-of-fire' ? 'app-rof' : 'start';
       return { id: l.id, navn: l.navn, om: l.om || '', g: g, lek: lekId, modus: mod, laast: laast, pluss: !!l.pluss, min: min || 0,
         regler: (REGLER[reglerNokkelFor(l)] || []).map(function (x) { return T(x[0], x[1]); }) };
     }
@@ -1819,7 +1819,7 @@ export function startRom(LEKNAVN, LANG) {
   root.addEventListener('toggle', function (e) { var d = e.target; if (d && d.dataset && d.dataset.regler) apneRegler[d.dataset.regler] = d.open; }, true);
   /** Lekene i lobbyen sortert i grupper som kan åpnes og lukkes, så lista ikke blir uendelig lang. */
   var GRUPPER = [
-    [T('Snakk, stem og avslør', 'Talk, vote and reveal'), ['quiz', 'nyhetsrunden', 'gjettaret', 'seksmin', 'hvemskrev', 'samme', 'spion', 'pannekort', 'tosannheter', 'regelfabrikken']],
+    [T('Snakk, stem og avslør', 'Talk, vote and reveal'), ['privat', 'quiz', 'nyhetsrunden', 'aaret', 'gjettaret', 'seksmin', 'hvemskrev', 'samme', 'spion', 'pannekort', 'tosannheter', 'regelfabrikken']],
     [T('Kort og terninger', 'Cards and dice'), ['ring-of-fire', 'dealer', 'veddelopet', 'overunder', 'tjueen', 'bingo']],
     [T('Raske runder', 'Quick rounds'), ['skal', 'powerhour']],
   ];
@@ -5022,8 +5022,11 @@ export function startRom(LEKNAVN, LANG) {
     return '<div class="nr-klokke' + (igjen <= 10 ? ' snart' : '') + '"><svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="24"/><path d="' + nrPai(igjen / fristTot[sp.frist]) + '"/><circle class="kant" cx="28" cy="28" r="24"/></svg>' +
       '<span data-frist="' + sp.frist + '" aria-label="' + T('sekunder igjen', 'seconds left') + '">' + igjen + '</span></div>';
   }
+  /* Årsrunden og private runder har egen tittel (s.tittel) i stedet for «Uke N» */
+  function nrHvilken(s) { return s.tittel ? '' : T('Uke ', 'Week ') + s.uke; }
+  function nrNavn(s) { return s.tittel || 'Nyhetsrunden'; }
   function nrTopp(s, tekst, klokke) {
-    return '<div class="nr-topp nr-avis"><div class="nr-avis-tekst"><b>Nyhetsrunden</b><span>' + T('Uke ', 'Week ') + s.uke + ' · ' + tekst + '</span></div>' + (klokke ? nrKlokke() : '') + '</div>';
+    return '<div class="nr-topp nr-avis"><div class="nr-avis-tekst"><b>' + esc(nrNavn(s)) + '</b><span>' + (s.tittel ? '' : nrHvilken(s) + ' · ') + tekst + '</span></div>' + (klokke ? nrKlokke() : '') + '</div>';
   }
   function nrSporsmal(s, liten) {
     var r = s.runde, regel = r && s.nyRunde && s.fase === 'spm' && r.regel ? '<p class="nr-regel">' + esc(r.regel) + '</p>' : '';
@@ -5083,11 +5086,11 @@ export function startRom(LEKNAVN, LANG) {
     var lengder = function (g) { var valg = [10, 15, 30].filter(function (n) { return n < s.totalt; }).concat([s.totalt]).filter(function (n, i, a) { return a.indexOf(n) === i; });
       return valg.map(function (n) { return { n: n, g: g, tekst: n === s.totalt ? T('Hele', 'All') : n <= 10 ? T('Kort', 'Short') : T('Vanlig', 'Usual'), valgt: g === 'nr-lengde' && s.lengde === n }; }); };
     var d = { fase: s.fase, i: s.i || 0, antall: s.antall || 0, uke: String(s.uke || ''), vert: vert, naa: Date.now() + klokkeAvvik, frist: 0, lokale: EN ? 'en-GB' : 'nb-NO',
-      tittel: 'Nyhetsrunden', under: T('Uke ', 'Week ') + s.uke + ' · ' + (s.fase === 'klar' ? s.lengde + T(' spørsmål', ' questions') : s.fase === 'ferdig' ? s.antall + T(' spørsmål', ' questions') : T('Spørsmål ', 'Question ') + (s.i + 1) + T(' av ', ' of ') + s.antall),
+      tittel: nrNavn(s), under: (s.tittel ? '' : nrHvilken(s) + ' · ') + (s.fase === 'klar' ? s.lengde + T(' spørsmål', ' questions') : s.fase === 'ferdig' ? s.antall + T(' spørsmål', ' questions') : T('Spørsmål ', 'Question ') + (s.i + 1) + T(' av ', ' of ') + s.antall),
       slutt: [], stua: T('Stua', 'Lounge'), mer: T('Mer', 'More') };
     skjermRom(d, jobber, ['flat']);   // nyere app: leser rommet og sender svar og vertens knapper selv
     if (s.fase === 'klar') {
-      d.klar = { forside: T('Uke ', 'Week ') + s.uke + '.', under: T('Hva fikk dere med dere?', 'Were you paying attention?'), hoder: alle.map(function (p) { return hode(p.id); }),
+      d.klar = { forside: s.tittel ? s.tittel + '.' : nrHvilken(s) + '.', under: T('Hva fikk dere med dere?', 'Were you paying attention?'), hoder: alle.map(function (p) { return hode(p.id); }),
         lengder: vert ? lengder('nr-lengde') : [], start: vert ? T('Første spørsmål', 'First question') : '', vent: vert ? '' : T('Venter på at ', 'Waiting for ') + navn(s.vert) + T(' starter …', ' to start …') };
       return Promise.all(jobber).then(function () { return d; });
     }
@@ -5098,10 +5101,10 @@ export function startRom(LEKNAVN, LANG) {
       if (k.tall) kaar.push({ tittel: T('Tallgeni:', 'Number genius:'), tekst: navn(k.tall.id) + T(' var nærmest på ', ' was closest on ') + k.tall.n + T(' av ', ' of ') + k.tallAntall + T(' tallspørsmål', ' number questions') });
       if (k.lurt) kaar.push({ tittel: T('Lurt av tull:', 'Fooled by nonsense:'), tekst: navn(k.lurt.id) + T(' trodde på ', ' believed ') + k.lurt.n + T(' av ', ' of ') + k.tullAntall + T(' tullesaker', ' made-up stories') });
       if (k.ingen) kaar.push({ tittel: T('Ingen fikk:', 'Nobody got:'), tekst: '«' + String(k.ingen.q).slice(0, 90) + (String(k.ingen.q).length > 90 ? '…' : '') + '» (' + k.ingen.svar + ')' });
-      d.ferdig = { tittel: !l[0] || !l[0].riktige ? T('Ingen fikk noe riktig', 'Nobody got anything right') : delt.length > 1 ? T('Delt seier: ', 'Shared win: ') + delt.map(function (x) { return x.navn; }).join(T(' og ', ' and ')) : T('Ukens nyhetsnerd: ', 'News nerd of the week: ') + l[0].navn,
+      d.ferdig = { tittel: !l[0] || !l[0].riktige ? T('Ingen fikk noe riktig', 'Nobody got anything right') : delt.length > 1 ? T('Delt seier: ', 'Shared win: ') + delt.map(function (x) { return x.navn; }).join(T(' og ', ' and ')) : (s.tittel ? T('Årets nyhetsnerd: ', 'News nerd of the year: ') : T('Ukens nyhetsnerd: ', 'News nerd of the week: ')) + l[0].navn,
         pall: l.slice(0, 3).map(function (x, i) { return Object.assign(hode(x.id), { navn: x.navn, n: x.riktige, plass: i + 1 }); }),
         kaaringer: kaar, rest: l.slice(3).map(function (x, i) { return Object.assign(hode(x.id), { navn: x.navn, n: x.riktige, plass: i + 4 }); }),
-        nyEtikett: vert ? T('Ny runde fra uke ', 'New round from week ') + s.uke : '', lengder: vert ? lengder('nr-nytt') : [], smaa: vert ? T('Kort og vanlig tar spørsmål dere ikke har hatt ennå.', 'Short and usual pick questions you have not had yet.') : '' };
+        nyEtikett: vert ? (s.tittel ? T('Ny runde', 'New round') : T('Ny runde fra uke ', 'New round from week ') + s.uke) : '', lengder: vert ? lengder('nr-nytt') : [], smaa: vert ? T('Kort og vanlig tar spørsmål dere ikke har hatt ennå.', 'Short and usual pick questions you have not had yet.') : '' };
       if (s.rid) { var sp = nrSpilt(); if (sp.indexOf(s.rid) === -1) { sp.push(s.rid); skriv('bd_nr_spilt', sp.slice(-300)); } }
       return Promise.all(jobber).then(function () { return d; });
     }
@@ -5890,7 +5893,7 @@ export function startRom(LEKNAVN, LANG) {
     if (s.fase === 'klar') {
       var valg = [10, 15, 30].filter(function (n) { return n < s.totalt; }).concat([s.totalt]).filter(function (n, i, a) { return a.indexOf(n) === i; });
       return nrTopp(s, s.lengde + T(' spørsmål', ' questions'), false) +
-        '<p class="nr-forside">' + T('Uke ', 'Week ') + s.uke + '.<br>' + T('Hva fikk dere med dere?', 'Were you paying attention?') + '</p>' +
+        '<p class="nr-forside">' + (s.tittel ? esc(s.tittel) : nrHvilken(s)) + '.<br>' + T('Hva fikk dere med dere?', 'Were you paying attention?') + '</p>' +
         '<div class="nr-folk nr-folk-h">' + alle.map(function (p, i) { return '<span style="--i:' + i + '">' + nrHode(p.id) + '</span>'; }).join('') + '</div>' +
         (vert ? '<div class="nr-lengder">' + valg.map(function (n) {
               return '<button type="button" data-g="nr-lengde" data-n="' + n + '" aria-pressed="' + (s.lengde === n) + '"><b>' + n + '</b><small>' + (n === s.totalt ? T('Hele', 'All') : n <= 10 ? T('Kort', 'Short') : T('Vanlig', 'Usual')) + '</small></button>'; }).join('') + '</div>' +
@@ -5940,7 +5943,7 @@ export function startRom(LEKNAVN, LANG) {
     var l = s.tavle || [], k = s.kaaringer || {}, nokkel = 'slutt:' + s.rid + ':' + s.antall, inn = nrVist !== nokkel;
     if (s.rid) { var sp = nrSpilt(); if (sp.indexOf(s.rid) === -1) { sp.push(s.rid); skriv('bd_nr_spilt', sp.slice(-300)); } }
     var delt = l.filter(function (x) { return l[0] && x.riktige === l[0].riktige; });
-    var tittel = !l[0] || !l[0].riktige ? T('Ingen fikk noe riktig', 'Nobody got anything right') : delt.length > 1 ? T('Delt seier: ', 'Shared win: ') + delt.map(function (x) { return esc(x.navn); }).join(T(' og ', ' and ')) : T('Ukens nyhetsnerd: ', 'News nerd of the week: ') + esc(l[0].navn);
+    var tittel = !l[0] || !l[0].riktige ? T('Ingen fikk noe riktig', 'Nobody got anything right') : delt.length > 1 ? T('Delt seier: ', 'Shared win: ') + delt.map(function (x) { return esc(x.navn); }).join(T(' og ', ' and ')) : (s.tittel ? T('Årets nyhetsnerd: ', 'News nerd of the year: ') : T('Ukens nyhetsnerd: ', 'News nerd of the week: ')) + esc(l[0].navn);
     var plass = [l[1], l[0], l[2]], hoyde = [0.66, 1, 0.48];
     var pall = '<div class="nr-pall' + (inn ? ' inn' : '') + '">' + plass.map(function (x, i) {
       if (!x) return '<div></div>';
@@ -5953,10 +5956,10 @@ export function startRom(LEKNAVN, LANG) {
     if (k.ingen) kaar.push('<b>' + T('Ingen fikk:', 'Nobody got:') + '</b> «' + esc(String(k.ingen.q).slice(0, 90)) + (String(k.ingen.q).length > 90 ? '…' : '') + '» (' + esc(k.ingen.svar) + ')');
     var rest = l.slice(3);
     var valg = [10, 15, 30].filter(function (n) { return n < s.totalt; }).concat([s.totalt]).filter(function (n, i, a) { return a.indexOf(n) === i; });
-    var ut = '<p class="nr-etikett">' + T('Nyhetsrunden · uke ', 'Nyhetsrunden · week ') + s.uke + ' · ' + s.antall + T(' spørsmål', ' questions') + '</p><h2 class="nr-vinner">' + tittel + '</h2>' + pall +
+    var ut = '<p class="nr-etikett">' + (s.tittel ? esc(s.tittel) : T('Nyhetsrunden · uke ', 'Nyhetsrunden · week ') + s.uke) + ' · ' + s.antall + T(' spørsmål', ' questions') + '</p><h2 class="nr-vinner">' + tittel + '</h2>' + pall +
       (kaar.length ? '<ul class="nr-kaaringer">' + kaar.map(function (x, i) { return '<li style="--i:' + i + '">' + x + '</li>'; }).join('') + '</ul>' : '') +
       (rest.length ? '<ol class="nr-rest" start="4">' + rest.map(function (x) { return '<li>' + nrHode(x.id) + '<span>' + esc(x.navn) + '</span><b>' + x.riktige + '</b></li>'; }).join('') + '</ol>' : '') +
-      (vert ? '<p class="nr-etikett">' + T('Ny runde fra uke ', 'New round from week ') + s.uke + '</p><div class="nr-lengder">' + valg.map(function (n) {
+      (vert ? '<p class="nr-etikett">' + (s.tittel ? T('Ny runde', 'New round') : T('Ny runde fra uke ', 'New round from week ') + s.uke) + '</p><div class="nr-lengder">' + valg.map(function (n) {
             return '<button type="button" data-g="nr-nytt" data-n="' + n + '"><b>' + n + '</b><small>' + (n === s.totalt ? T('Hele', 'All') : n <= 10 ? T('Kort', 'Short') : T('Vanlig', 'Usual')) + '</small></button>'; }).join('') + '</div>' +
           '<p class="small">' + T('Kort og vanlig tar spørsmål dere ikke har hatt ennå.', 'Short and usual pick questions you have not had yet.') + '</p>' : '');
     nrVist = nokkel;
@@ -7355,7 +7358,7 @@ export function startRom(LEKNAVN, LANG) {
   /** Appen, før start: Nyhetsrunden – hvilken uke? Nyeste øverst, spilte uker er merket. */
   function ukeArk() {
     lukkArk();
-    var l = (tilstand.leker || []).find(function (x) { return x.type === 'nyhetsrunden'; }); if (!l) return;
+    var l = (tilstand.leker || []).find(function (x) { return x.id === 'nyhetsrunden'; }); if (!l) return;
     var m = lagArk('uke-ark', l.navn), kropp = m.querySelector('.ark-kropp'), spilt = nrSpilt();
     kropp.innerHTML = '<p class="small">' + T('Velg uke. Nyeste først.', 'Pick a week. Newest first.') + '</p><div class="uke-liste">' + (l.moduser || []).map(function (mo) {
       return '<button type="button" class="btn' + (spilt.indexOf(mo.v) !== -1 ? ' ghost' : ' gold') + '" data-g="start" data-lek="' + l.id + '" data-modus="' + esc(mo.v) + '">' + esc(mo.t) + (spilt.indexOf(mo.v) !== -1 ? ' ✓' : '') + '</button>';

@@ -104,7 +104,10 @@ struct NrData {
         fase = f; i = tall(s["i"]); antall = tall(s["antall"]); uke = som(s["uke"]); vert = t.jegErVert; naa = t.naa; lokale = lok
         let lengde = tall(s["lengde"]), totalt = tall(s["totalt"])
         let vertId = s["vert"]?.tekst ?? t.vert
-        under = T("Uke ", "Week ") + uke + " · " + (f == "klar" ? "\(lengde)" + T(" spørsmål", " questions") : f == "ferdig" ? "\(antall)" + T(" spørsmål", " questions") : T("Spørsmål ", "Question ") + "\(i + 1)" + T(" av ", " of ") + "\(antall)")
+        // Årsrunden og private runder har egen tittel i stedet for «Uke N»
+        let egenTittel: String = s["tittel"]?.tekst ?? ""
+        if !egenTittel.isEmpty { tittel = egenTittel }
+        under = (egenTittel.isEmpty ? T("Uke ", "Week ") + uke + " · " : "") + (f == "klar" ? "\(lengde)" + T(" spørsmål", " questions") : f == "ferdig" ? "\(antall)" + T(" spørsmål", " questions") : T("Spørsmål ", "Question ") + "\(i + 1)" + T(" av ", " of ") + "\(antall)")
         stua = T("Stua", "Lounge"); mer = T("Mer", "More")
         func lengder(_ g: String) -> [NrLengde] {
             var valg = [10, 15, 30].filter { $0 < totalt }
@@ -113,7 +116,7 @@ struct NrData {
         }
 
         if f == "klar" {
-            klar = NrKlar(forside: T("Uke ", "Week ") + uke + ".", under: T("Hva fikk dere med dere?", "Were you paying attention?"), hoder: alle.map { fjes($0.id) },
+            klar = NrKlar(forside: (egenTittel.isEmpty ? T("Uke ", "Week ") + uke : egenTittel) + ".", under: T("Hva fikk dere med dere?", "Were you paying attention?"), hoder: alle.map { fjes($0.id) },
                           lengder: vert ? lengder("nr-lengde") : [], start: vert ? T("Første spørsmål", "First question") : "",
                           vent: vert ? "" : T("Venter på at ", "Waiting for ") + navn(vertId) + T(" starter …", " to start …"))
             return
@@ -137,11 +140,11 @@ struct NrData {
             let tittel: String
             if l.first == nil || l[0].riktige == 0 { tittel = T("Ingen fikk noe riktig", "Nobody got anything right") }
             else if delt.count > 1 { tittel = T("Delt seier: ", "Shared win: ") + delt.map(\.navn).joined(separator: T(" og ", " and ")) }
-            else { tittel = T("Ukens nyhetsnerd: ", "News nerd of the week: ") + l[0].navn }
+            else { tittel = (egenTittel.isEmpty ? T("Ukens nyhetsnerd: ", "News nerd of the week: ") : T("Årets nyhetsnerd: ", "News nerd of the year: ")) + l[0].navn }
             func plass(_ x: (id: String, navn: String, riktige: Int), _ nr: Int) -> NrPall { NrPall(id: x.id, navn: x.navn, png: figurPng(hoder, x.id), n: x.riktige, plass: nr) }
             ferdig = NrFerdig(tittel: tittel, pall: l.prefix(3).enumerated().map { j, x in plass(x, j + 1) }, kaaringer: kaar,
                               rest: l.dropFirst(3).enumerated().map { j, x in plass(x, j + 4) },
-                              nyEtikett: vert ? T("Ny runde fra uke ", "New round from week ") + uke : "", lengder: vert ? lengder("nr-nytt") : [],
+                              nyEtikett: vert ? (egenTittel.isEmpty ? T("Ny runde fra uke ", "New round from week ") + uke : T("Ny runde", "New round")) : "", lengder: vert ? lengder("nr-nytt") : [],
                               smaa: vert ? T("Kort og vanlig tar spørsmål dere ikke har hatt ennå.", "Short and usual pick questions you have not had yet.") : "")
             return
         }

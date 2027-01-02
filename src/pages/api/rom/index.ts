@@ -37,16 +37,17 @@ export const POST: APIRoute = async ({ request }) => {
       try {
         const u = await innloggetBruker(request);
         if (!u) return null;
-        const [ph, le]: any[] = await Promise.all([
+        const [ph, le, privat]: any[] = await Promise.all([
           rpc('pynt_hent', { p_user: u.id }),
           rpc('leilighet_hent', { p_user: u.id }).catch(() => null),   // leilighetene bor bare hos Cloudflare
+          rpc('nr_privat_hent', { p_user: u.id }).catch(() => null),   // privat quizrunde som bare denne kontoen har
         ]);
         const laast = await laastFor(u.id, ph && Array.isArray(ph.laast) ? ph.laast : []);
         const pynt = ph ? rensPynt(ph.valgt, laast) : {};
         let fig: any = null, leil: any = null;
         try { fig = le && le.data ? await figMedProf(rpc, rensFig, u.id, le) : null; leil = le && le.data ? rensRom(le.data.rom, le.data.prof && le.data.prof.dyr) : null; } catch { /* uten figur */ }
         const pl = await plussStatus(u.id).catch(() => null);
-        return { id: u.id, pynt, fig, leil, laast, kvelder: Number(ph && ph.kvelder) || 0, plussTil: pl && pl.aktiv && pl.til ? Date.parse(pl.til) : 0 };
+        return { id: u.id, privat: privat && privat.sporsmal ? privat : null, pynt, fig, leil, laast, kvelder: Number(ph && ph.kvelder) || 0, plussTil: pl && pl.aktiv && pl.til ? Date.parse(pl.til) : 0 };
       } catch { return null; /* rommet virker uten */ }
     };
     const [tester, konto] = await Promise.all([erTester(request).catch(() => false), medKonto()]);
@@ -54,6 +55,8 @@ export const POST: APIRoute = async ({ request }) => {
       const v = data.spillere[0];
       if (!konto || !v) return;
       if (konto.leil) data.leil = konto.leil;
+      // Privat quizrunde: følger med inn i rommet, så bare dette rommet har den i lekelista
+      if (konto.privat) data.nrPrivat = { runde: konto.privat };
       // Verten har Pluss: rommet er låst opp fra start (flere enn fire, alle lekene)
       if (konto.plussTil > Date.now()) data.pluss = { til: Math.min(konto.plussTil, Date.now() + 24 * 3600 * 1000) };
       v.bruker = konto.id; v.pynt = konto.pynt; if (konto.fig) v.fig = konto.fig; v.kvelder = konto.kvelder; v.laast = konto.laast;
@@ -61,7 +64,7 @@ export const POST: APIRoute = async ({ request }) => {
     // Tellingen skjer etter at svaret er sendt (verten telles også som app eller nettside)
     etterpaa(loggRom('lag', 'rom').then(() => loggRom('klient', klientFra(request))));
     // Rommet følger med i svaret, så telefonen slipper å hente det etterpå
-    return json({ ...visning(data, 1, spiller, lang), kode, id: spiller.id, pollett: spiller.pollett, lang, leker: lekelisteFor(lang, tester) });
+    return json({ ...visning(data, 1, spiller, lang), kode, id: spiller.id, pollett: spiller.pollett, lang, leker: lekelisteFor(lang, tester, data.nrPrivat) });
   } catch (e) {
     console.warn('Rom kunne ikke lages:', (e as Error).message);
     return json({ feil: 'server', melding: en ? "Couldn't create the room right now. Try again in a bit." : 'Fikk ikke laget rommet akkurat nå. Prøv igjen om litt.' }, 503);
